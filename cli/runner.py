@@ -16,6 +16,7 @@ from cli.args import parse_cli_arguments
 from cli.commands import (
     handle_init_config,
     handle_generate_pm,
+    handle_import_pm,
     execute_course_workflow,
 )
 
@@ -53,6 +54,11 @@ def main_entry():
         # 2. Handle AI PM syllabus automated design (--generate-pm)
         if args.generate_pm:
             handle_generate_pm(args)
+            return
+
+        # 2b. Nhập PM thô KS26 vào template PM (--import-pm)
+        if args.import_pm:
+            handle_import_pm(args)
             return
 
         # 3. Handle main course material generation workflow

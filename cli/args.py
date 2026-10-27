@@ -131,6 +131,11 @@ def parse_cli_arguments():
         help="Enable automatic PM/Syllabus design from PLO/CLO via AI Agent"
     )
     parser.add_argument(
+        "--import-pm",
+        action="store_true",
+        help="Nhập PM thô KS26 (workbook nhiều sheet) vào template PM của agent, không gọi LLM (dùng cùng --pm-config)"
+    )
+    parser.add_argument(
         "--pm-config",
         type=str,
         default=r"config/pm_generator_config.json",
