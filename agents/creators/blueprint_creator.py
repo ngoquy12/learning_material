@@ -47,7 +47,7 @@ def blueprint_creator_agent(state: AgentState) -> AgentState:
     # session-wide storyline). Resolving the SAME deterministic session domain here, exactly like
     # reading_creator.py/practical_lab_creator.py do, and forcing the LLM to anchor its scenario on
     # it closes the gap at the earliest point in the pipeline instead of only patching consumers.
-    from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt
+    from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt, is_neutral_domain
     session_domain_data = state.get("session_domain") or get_domain_for_session(session_id)
     chosen_domain = state.get("chosen_domain") or session_domain_data.get("name_vi", "Hệ thống Doanh nghiệp")
     domain_prompt_block = format_domain_rules_for_prompt(session_domain_data)
@@ -81,20 +81,30 @@ def blueprint_creator_agent(state: AgentState) -> AgentState:
         bad_good_guide_bad = "Mã nguồn sai lỗi"
         bad_good_guide_good = "Mã nguồn đúng khắc phục"
 
-    sys_prompt = f"""You are a Lead Curriculum Architect & Senior Engineer at Rikkei Education.
-Your task is to draft a comprehensive, unified learning resource blueprint (Bản phác thảo học liệu) for a single lesson.
-This blueprint serves as the single source of truth for the entire lesson's resources (HTML Reading material, Quiz questions, and Hands-on Practical Labs).
-
-=== UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
+    if is_neutral_domain(session_domain_data):
+        # --domain none: không có domain doanh nghiệp chung, ví dụ bám nội dung của chính lesson.
+        domain_contract = f"""=== EXAMPLE CONTEXT (NO FIXED BUSINESS DOMAIN) ===
+{domain_prompt_block}
+================================================="""
+        scenario_directive = "1. LESSON-GROUNDED SCENARIO: Establish exactly ONE concrete, everyday scenario taken from this lesson's own examples/description in the PM. All progressive examples (3.1, 3.2, 3.3), syntax templates, and gotchas must revolve around this exact scenario and use consistent naming conventions."
+    else:
+        domain_contract = f"""=== UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
 {domain_prompt_block}
 CRITICAL DOMAIN CONSISTENCY MANDATE:
 - "real_world_scenario" MUST be a concrete module/feature of this UNIFIED BUSINESS DOMAIN ({chosen_domain}) — NOT a new, independently invented business idea.
 - This domain is fixed for the ENTIRE SESSION (all lessons), not just this lesson — every other lesson in this same session anchors on the exact same domain, so this blueprint must read as one more chapter of that same continuous storyline.
 - ABSOLUTELY FORBIDDEN to switch to an unrelated domain (e.g. do not invent "digital banking" or "warehouse management" if the unified domain above is hotel booking / e-commerce / etc.).
-=================================================
+================================================="""
+        scenario_directive = "1. UNIFIED BUSINESS SCENARIO: Establish exactly ONE concrete real-world scenario that is a specific module of the UNIFIED BUSINESS DOMAIN above. All progressive examples (3.1, 3.2, 3.3), syntax templates, and gotchas must revolve around this exact scenario and use consistent naming conventions."
+
+    sys_prompt = f"""You are a Lead Curriculum Architect & Senior Engineer at Rikkei Education.
+Your task is to draft a comprehensive, unified learning resource blueprint (Bản phác thảo học liệu) for a single lesson.
+This blueprint serves as the single source of truth for the entire lesson's resources (HTML Reading material, Quiz questions, and Hands-on Practical Labs).
+
+{domain_contract}
 
 STRICT DIRECTIVES:
-1. UNIFIED BUSINESS SCENARIO: Establish exactly ONE concrete real-world scenario that is a specific module of the UNIFIED BUSINESS DOMAIN above. All progressive examples (3.1, 3.2, 3.3), syntax templates, and gotchas must revolve around this exact scenario and use consistent naming conventions.
+{scenario_directive}
 2. PROGRESSIVE DIFFICULTY CONTRACT (BEGINNER-FIRST, SIMPLE -> ADVANCED): "progressive_examples" MUST escalate gradually — 3.1 genuinely minimal, 3.2 adds exactly ONE new layer of complexity, 3.3 is the only one allowed full enterprise complexity. Never invert this order.
 3. STRICT KNOWLEDGE SCOPE BOUNDARIES:
    - ALLOWED KNOWLEDGE (Concepts already taught or in current lesson details): {allowed_scope or 'Basic fundamentals up to current lesson'}

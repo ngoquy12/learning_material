@@ -5,7 +5,7 @@ import re
 import os
 from typing import Dict, Any, List
 from core.llm import call_llm
-from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt
+from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt, is_neutral_domain
 
 
 def _build_domain_prompt_block(session_id: str, session_title: str, chosen_domain: str) -> str:
@@ -14,6 +14,8 @@ def _build_domain_prompt_block(session_id: str, session_title: str, chosen_domai
         return ""
     session_domain_data = get_domain_for_session(session_id, session_title, chosen_domain)
     domain_rules = format_domain_rules_for_prompt(session_domain_data)
+    if is_neutral_domain(session_domain_data):
+        return domain_rules  # --domain none: không ép một domain nghiệp vụ chung cho cả session
     active_domain = session_domain_data.get("name_vi", chosen_domain)
     return f"""
 === UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===

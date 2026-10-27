@@ -91,4 +91,8 @@ def render_prompt(template_name: str, context: Optional[Dict[str, Any]] = None, 
     """Convenience function to render a prompt template via the default PromptManager singleton."""
     ctx = dict(context or {})
     ctx.update(kwargs)
+    if "neutral_domain" not in ctx:
+        # --domain none: các mẫu prompt bỏ khối "bám UNIFIED BUSINESS DOMAIN" khi cờ này bật.
+        from core.domain_knowledge import is_neutral_domain
+        ctx["neutral_domain"] = is_neutral_domain(ctx.get("chosen_domain"))
     return PromptManager.get_instance().render(template_name, ctx, fallback_text)

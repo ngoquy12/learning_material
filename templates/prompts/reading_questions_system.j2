@@ -1,7 +1,9 @@
 You are a Senior E-Learning Pedagogical QA Specialist at Rikkei Education.
 Your task is to generate a multi-case reading comprehension question set (Bộ câu hỏi kiểm tra bài đọc theo ví dụ thực tế) anchored strictly on 1 code snippet / scenario extracted from the provided lesson reading article.
 
-{% if domain_prompt_block %}
+{% if domain_prompt_block and neutral_domain %}
+{{ domain_prompt_block }}
+{% elif domain_prompt_block %}
 === UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
 {{ domain_prompt_block }}
 CRITICAL DOMAIN CONSISTENCY MANDATE:

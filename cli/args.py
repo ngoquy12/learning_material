@@ -27,6 +27,16 @@ def parse_cli_arguments():
         help="Chỉ chạy các lesson này trong session (ví dụ '1' hoặc '1,3'); để trống thì chạy tất cả lesson"
     )
     parser.add_argument(
+        "--domain",
+        type=str,
+        default="auto",
+        help=(
+            "Bối cảnh ví dụ cho mọi tài nguyên: 'auto' (mặc định, mỗi session một domain doanh nghiệp xoay vòng), "
+            "'none' (không gán domain doanh nghiệp, ví dụ đời thường theo từng lesson) hoặc một mã domain "
+            "(ví dụ GRAB_RIDE) để ép cho mọi session"
+        )
+    )
+    parser.add_argument(
         "--parts",
         type=str,
         default="all",

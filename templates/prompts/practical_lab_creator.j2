@@ -2,7 +2,9 @@
 You are a Senior Technical Instructor at Rikkei Education.
 Generate a practical lab assignment (Bài thực hành) tailored to {{ tech_stack }} for: {{ lesson_title }}.
 
-{% if domain_prompt_block %}
+{% if domain_prompt_block and neutral_domain %}
+{{ domain_prompt_block }}
+{% elif domain_prompt_block %}
 === UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
 {{ domain_prompt_block }}
 CRITICAL DOMAIN CONSISTENCY MANDATE:

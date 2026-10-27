@@ -122,6 +122,17 @@ def execute_course_workflow(args):
     requested_sessions = [s.strip().lower() for s in args.session.split(",")] if args.session != "all" else ["all"]
     _wanted_lessons = parse_lesson_filter(getattr(args, "lesson", ""))
 
+    # --domain: đặt một lần cho cả lần chạy, trước mọi chỗ chọn domain bên dưới
+    # (nhánh song song chạy bằng thread nên cùng thấy chế độ này).
+    from core.domain_knowledge import set_domain_mode
+    try:
+        domain_mode = set_domain_mode(getattr(args, "domain", "auto"))
+    except ValueError as exc:
+        print(f"Lỗi: {exc}")
+        return
+    if domain_mode != "auto":
+        print(f"Chế độ domain: {domain_mode}")
+
     print(f"Loading spreadsheet: {excel_path}")
     all_sessions = parse_all_sessions(excel_path)
     sessions = all_sessions

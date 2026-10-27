@@ -21,7 +21,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from core.renderers.pptx.deck_engine import build_deck
 from core.sanitizers.json_recoverer import robust_json_parse
 from core.llm import call_llm
-from core.domain_knowledge import get_domain_blueprint
+from core.domain_knowledge import get_domain_blueprint, is_neutral_domain
 from agents.reviewers.slide_deck_reviewer import review_session_slide_deck
 
 logger = logging.getLogger(__name__)
@@ -442,6 +442,8 @@ def generate_session_slide_deck(
 
     chosen_domain = kwargs.get("chosen_domain")
     domain_context = get_domain_blueprint(chosen_domain) if chosen_domain else None
+    if is_neutral_domain(domain_context):
+        domain_context = None  # --domain none: không gợi ý bối cảnh doanh nghiệp cho slide
 
     agent = SlideDeckCreatorAgent()
     pptx_path, review_result = agent.generate_slide_deck(

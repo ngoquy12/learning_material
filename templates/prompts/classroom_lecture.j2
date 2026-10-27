@@ -7,7 +7,9 @@ Technology Stack: {{ tech_stack }}
 Lesson Outline:
 {{ lesson_outline_text }}
 
-{% if domain_prompt_block %}
+{% if domain_prompt_block and neutral_domain %}
+{{ domain_prompt_block }}
+{% elif domain_prompt_block %}
 === UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
 {{ domain_prompt_block }}
 CRITICAL DOMAIN CONSISTENCY MANDATE:

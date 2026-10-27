@@ -7,7 +7,7 @@ and includes dynamic LLM fallback generation for unlimited domain expansion with
 """
 
 import random
-from typing import Dict, Any, List
+from typing import Any, Dict, List, Optional
 
 # Expansive Registry of 20+ Relatable Real-World Industry Business Domains
 BUSINESS_DOMAINS: Dict[str, Dict[str, Any]] = {
@@ -200,17 +200,90 @@ def get_available_domain_ids() -> List[str]:
     """Returns list of all available domain identifiers."""
     return list(BUSINESS_DOMAINS.keys())
 
+# Domain "trung tính": dùng khi chạy với `--domain none`. Môn không hợp với một bối cảnh
+# doanh nghiệp cố định (ví dụ cần ví dụ đời thường riêng cho từng lesson) thì không bị ép
+# vào một domain xoay vòng theo số session.
+NEUTRAL_DOMAIN_ID = "NONE"
+NEUTRAL_DOMAIN: Dict[str, Any] = {
+    "domain_id": NEUTRAL_DOMAIN_ID,
+    "name_vi": "Ví dụ đời thường theo nội dung từng lesson",
+    "description": "Không gán bối cảnh doanh nghiệp cố định; mỗi lesson tự chọn ví dụ đời thường khớp nội dung của nó.",
+    "relatable_context": "Ví dụ đời thường, gần gũi, bám đúng ví dụ/mô tả của lesson trong PM.",
+    "entities": [],
+    "core_rules": [],
+}
+
+# Chế độ chọn domain của lần chạy: "auto" (xoay vòng theo số session như trước),
+# "none" (domain trung tính) hoặc một mã trong BUSINESS_DOMAINS (ép cho mọi session).
+# Pipeline chỉ dùng thread (không tiến trình con) nên một biến cấp module là đủ.
+_DOMAIN_MODE = "auto"
+
+
+def set_domain_mode(mode: Any) -> str:
+    """Đặt chế độ domain cho lần chạy (gọi một lần từ cờ `--domain`). Trả chế độ đã chuẩn hóa."""
+    global _DOMAIN_MODE
+    raw = str(mode or "").strip()
+    if not raw or raw.lower() == "auto":
+        normalized = "auto"
+    elif raw.lower() == "none":
+        normalized = "none"
+    elif raw.upper() in BUSINESS_DOMAINS:
+        normalized = raw.upper()
+    else:
+        raise ValueError(
+            f"Giá trị --domain không hợp lệ: '{raw}'. Dùng 'auto', 'none' hoặc một mã domain: "
+            + ", ".join(BUSINESS_DOMAINS.keys())
+        )
+    _DOMAIN_MODE = normalized
+    return normalized
+
+
+def get_domain_mode() -> str:
+    """Chế độ domain hiện tại: 'auto', 'none' hoặc mã domain bị ép."""
+    return _DOMAIN_MODE
+
+
+def neutral_domain_blueprint() -> Dict[str, Any]:
+    """Bản sao blueprint trung tính (bản sao để nơi gọi sửa không làm bẩn bản gốc)."""
+    return {**NEUTRAL_DOMAIN, "entities": [], "core_rules": []}
+
+
+def is_neutral_domain(domain: Any) -> bool:
+    """True nếu `domain` (mã, tên hiển thị hoặc blueprint) là domain trung tính."""
+    if isinstance(domain, dict):
+        domain = domain.get("domain_id", "")
+    text = str(domain or "").strip()
+    return bool(text) and (text.upper() == NEUTRAL_DOMAIN_ID or text == NEUTRAL_DOMAIN["name_vi"])
+
+
+def _forced_domain() -> Optional[Dict[str, Any]]:
+    """Blueprint do chế độ ép (none / mã cụ thể); None khi chế độ là auto."""
+    if _DOMAIN_MODE == "none":
+        return neutral_domain_blueprint()
+    if _DOMAIN_MODE in BUSINESS_DOMAINS:
+        return BUSINESS_DOMAINS[_DOMAIN_MODE]
+    return None
+
+
 def get_domain_blueprint(domain_id: str) -> Dict[str, Any]:
     """Retrieves standard domain metadata by ID, falling back to SHOPEE_FOOD if not found."""
     clean_id = str(domain_id).upper().strip()
+    if is_neutral_domain(domain_id):
+        return neutral_domain_blueprint()
     if clean_id in BUSINESS_DOMAINS:
         return BUSINESS_DOMAINS[clean_id]
-    
+    forced = _forced_domain()
+    if forced is not None:
+        return forced
+
     # Random fallback if requested ID is not registered
     return random.choice(list(BUSINESS_DOMAINS.values()))
 
 def select_random_domain() -> Dict[str, Any]:
     """Selects a random relatable enterprise business domain."""
+    forced = _forced_domain()
+    if forced is not None:
+        return forced
     return random.choice(list(BUSINESS_DOMAINS.values()))
 
 def get_domain_for_session(session_id: str, session_title: str = "", default_domain: str = "") -> Dict[str, Any]:
@@ -218,9 +291,14 @@ def get_domain_for_session(session_id: str, session_title: str = "", default_dom
     Deterministically resolves a single unified domain for a session based on session_id or title,
     ensuring 100% domain consistency across all session resources.
     """
+    if is_neutral_domain(default_domain):
+        return neutral_domain_blueprint()
     if default_domain and str(default_domain).upper().strip() in BUSINESS_DOMAINS:
         return BUSINESS_DOMAINS[str(default_domain).upper().strip()]
-    
+    forced = _forced_domain()
+    if forced is not None:
+        return forced
+
     # Extract session number if present
     m = re.search(r'\d+', session_id)
     if m:
@@ -239,6 +317,12 @@ def get_domain_for_session(session_id: str, session_title: str = "", default_dom
 
 def format_domain_rules_for_prompt(domain_info: Dict[str, Any]) -> str:
     """Formats domain metadata into a concise prompt instruction block."""
+    if is_neutral_domain(domain_info):
+        return """
+BỐI CẢNH VÍ DỤ: không dùng bối cảnh doanh nghiệp cố định cho session này.
+- Mỗi ví dụ phải bám đúng ví dụ/mô tả của chính lesson này trong PM; không tự gán một hệ thống nghiệp vụ chung cho cả session.
+- Dữ liệu ví dụ đơn giản, gần gũi đời thường, đủ để làm rõ đúng khái niệm đang học.
+"""
     rules_text = "\n".join(f"- {rule}" for rule in domain_info.get("core_rules", []))
     entities_text = ", ".join(domain_info.get("entities", []))
     
@@ -261,6 +345,8 @@ def domain_markers(domain_id: str) -> List[str]:
     viên nói "ShopeeFood" hay "đơn đặt món", không bao giờ chứa mã đó nguyên văn, nên
     kiểm tra bằng mã luôn báo trôi domain giả.
     """
+    if is_neutral_domain(domain_id):
+        return []  # domain trung tính không có dấu hiệu nhận diện, nên không kiểm tra
     clean_id = str(domain_id or "").upper().strip()
     markers = {clean_id.lower(), clean_id.lower().replace("_", " "), clean_id.lower().replace("_", "")}
     info = BUSINESS_DOMAINS.get(clean_id)
@@ -277,5 +363,7 @@ def domain_markers(domain_id: str) -> List[str]:
 
 def text_mentions_domain(text: str, domain_id: str) -> bool:
     """True nếu `text` nhắc tới domain theo bất kỳ cách nhận diện nào của `domain_markers`."""
+    if is_neutral_domain(domain_id):
+        return True  # --domain none: không có domain nào để bám, coi như đạt
     lowered = (text or "").lower()
     return any(marker in lowered for marker in domain_markers(domain_id))
