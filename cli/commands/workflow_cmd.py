@@ -16,6 +16,8 @@ from core.lesson_summary import build_lesson_summary
 from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
 from cli.curriculum_parser import (
     parse_all_sessions,
+    parse_lesson_filter,
+    lesson_matches,
     detect_tech_stack_from_curriculum,
     get_context_curriculum,
     initialize_skeleton_structure,
@@ -118,6 +120,7 @@ def execute_course_workflow(args):
 
     requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework", "mindmap"]
     requested_sessions = [s.strip().lower() for s in args.session.split(",")] if args.session != "all" else ["all"]
+    _wanted_lessons = parse_lesson_filter(getattr(args, "lesson", ""))
 
     print(f"Loading spreadsheet: {excel_path}")
     all_sessions = parse_all_sessions(excel_path)
@@ -443,6 +446,8 @@ def execute_course_workflow(args):
                 
                 for idx, lesson in enumerate(session["lessons"]):
                     lesson_id = lesson["lesson_id"]
+                    if not lesson_matches(lesson_id, _wanted_lessons):
+                        continue
                     lesson_title = lesson["title"]
                     lesson_details = lesson.get("details", "")
                     expected_output = lesson.get("expected_output", "")
@@ -553,6 +558,8 @@ def execute_course_workflow(args):
                 # Standard Sequential Execution (Default)
                 for idx, lesson in enumerate(session["lessons"]):
                     lesson_id = lesson["lesson_id"]
+                    if not lesson_matches(lesson_id, _wanted_lessons):
+                        continue
                     lesson_title = lesson["title"]
                     lesson_details = lesson.get("details", "")
                     expected_output = lesson.get("expected_output", "")

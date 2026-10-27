@@ -21,6 +21,12 @@ def parse_cli_arguments():
         help="Session ID to run (e.g. 'Session 01', 'Session 02', or 'all')"
     )
     parser.add_argument(
+        "--lesson",
+        type=str,
+        default="",
+        help="Chỉ chạy các lesson này trong session (ví dụ '1' hoặc '1,3'); để trống thì chạy tất cả lesson"
+    )
+    parser.add_argument(
         "--parts",
         type=str,
         default="all",

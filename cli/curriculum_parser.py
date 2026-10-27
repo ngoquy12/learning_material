@@ -264,6 +264,27 @@ def parse_all_sessions(excel_path: str):
             
     return sessions
 
+def parse_lesson_filter(raw) -> set:
+    """`--lesson 1,3` hoặc `--lesson "Lesson 02"` -> tập số lesson cần chạy; rỗng nghĩa là chạy tất cả."""
+    if raw is None or not str(raw).strip():
+        return set()
+    wanted = set()
+    for part in str(raw).split(","):
+        nums = re.findall(r"\d+", part)
+        if not nums:
+            raise ValueError(f"--lesson chỉ nhận số hoặc dạng 'Lesson 02', không nhận '{part.strip()}'.")
+        wanted.add(int(nums[-1]))
+    return wanted
+
+
+def lesson_matches(lesson_id: str, wanted: set) -> bool:
+    """True nếu không lọc, hoặc số trong id lesson (ví dụ 'Lesson 02') nằm trong tập cần chạy."""
+    if not wanted:
+        return True
+    nums = re.findall(r"\d+", str(lesson_id))
+    return bool(nums) and int(nums[-1]) in wanted
+
+
 def get_context_curriculum(sessions: list, current_session_id: str) -> list:
     """
     To prevent LLM context window overflow, this function returns a truncated version
