@@ -52,6 +52,8 @@ class SessionType(str, Enum):
 _DEFAULT_ORIENTATION_KEYWORDS: List[str] = [
     "định hướng",
     "tổng quan lộ trình",
+    "tổng quan môn học",
+    "lộ trình và demo",
     "giới thiệu môn học",
     "giới thiệu khóa học",
     "giới thiệu khoá học",
@@ -128,6 +130,10 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
         return SessionType[explicit_type]
         
     title = str(session_data.get("session_title", "") or session_data.get("title", "")).lower()
+    # Chi tiết của LESSON (mô tả PM) chỉ được xét khi người gọi truyền tường minh khoá
+    # `lesson_details`. Cố ý KHÔNG đọc khoá "details" của dict buổi học: phân loại buổi
+    # (quyết định bỏ quiz/bài thực hành) giữ nguyên như trước.
+    lesson_details = str(session_data.get("lesson_details", "") or "").lower()
     
     explicit_code = str(session_data.get("session_code", "")).upper().strip()
     if explicit_code in SessionType.__members__:
@@ -138,8 +144,10 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
     # Buổi định hướng xét TRƯỚC các loại khác: tên buổi định hướng thường kèm chữ
     # "giới thiệu"/"tổng quan" về lộ trình hoặc sản phẩm, dễ bị luật khác bắt nhầm.
     orientation_keywords = get_orientation_keywords()
-    if any(kw in title for kw in orientation_keywords) or any(
-        kw in raw_type for kw in orientation_keywords
+    if (
+        any(kw in title for kw in orientation_keywords)
+        or any(kw in raw_type for kw in orientation_keywords)
+        or any(kw in lesson_details for kw in orientation_keywords)
     ):
         return SessionType.ORIENTATION
 
@@ -151,6 +159,30 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
         return SessionType.PRACTICE
         
     return SessionType.THEORY
+
+
+def is_orientation_lesson(lesson_title: str, lesson_details: str = "", session_kind: Any = "") -> bool:
+    """
+    NGUỒN DUY NHẤT trả lời "lesson này có phải bài định hướng không".
+
+    Bộ sinh bài đọc, vòng thử lại của reviewer và validator chạy sau đều phải gọi hàm
+    này. Trước đây mỗi nơi tự đoán: classifier giữ một bản sao danh sách tín hiệu riêng,
+    reviewer truyền `lesson_type = session_kind`, mà `detect_session_type` trả NGAY loại
+    tường minh ("THEORY") và bỏ qua tiêu đề; còn validator chạy sau lại chỉ có tiêu đề.
+    Kết quả: cùng một bài, nơi sinh coi là bài lập trình, nơi kiểm coi là định hướng.
+
+    Lesson là định hướng khi buổi chứa nó được khai báo ORIENTATION, HOẶC tiêu đề/chi
+    tiết lesson chứa từ khoá định hướng (cùng danh sách `get_orientation_keywords()`).
+    Loại buổi khác (THEORY...) KHÔNG che mất tiêu đề/chi tiết: một buổi lý thuyết hoàn
+    toàn có thể mở đầu bằng một lesson định hướng.
+    """
+    kind = str(getattr(session_kind, "value", session_kind) or "").upper().strip()
+    if kind == SessionType.ORIENTATION.value:
+        return True
+    return (
+        detect_session_type({"session_title": lesson_title or "", "lesson_details": lesson_details or ""})
+        is SessionType.ORIENTATION
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────

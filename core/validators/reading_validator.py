@@ -45,6 +45,19 @@ def count_visible_words(html: str) -> int:
     return len(soup.get_text(separator=" ").split())
 
 
+def shrink_feedback(word_count: int) -> str:
+    """
+    Phản hồi rút gọn có SỐ cụ thể. Bản cũ chỉ nói "hãy rút gọn" nên LLM cắt quá ít
+    (lần chạy thật: 3133 -> 2597 -> 2772 từ, hết lượt thử vẫn vượt).
+    """
+    cut = max(word_count - READING_WORD_MAX, 0)
+    return (
+        f"Bài đọc quá dài (đang {word_count} từ, cần <= {READING_WORD_MAX} từ, cắt khoảng {cut} từ) "
+        f"so với giới hạn {READING_TARGET_MINUTES} phút ({READING_WORD_MIN}-{READING_WORD_MAX} từ). "
+        "Hãy bỏ ví dụ phụ và giải thích lặp lại, giữ 1 vấn đề chính."
+    )
+
+
 def validate_reading_json_payload(payload: Dict[str, Any]) -> Tuple[bool, List[str]]:
     """Validates structured JSON payload before rendering Jinja2 HTML."""
     if not isinstance(payload, dict) or not payload:
@@ -79,16 +92,17 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     # Dùng chung bộ phân loại ở core/session_types.py thay vì giữ bản sao heuristic
     # riêng. Hai bản sao trôi khỏi nhau nghĩa là cùng một bài học được coi là buổi
     # định hướng ở nơi này nhưng không phải ở nơi kia.
-    from core.session_types import SessionType, detect_session_type
+    #
+    # `lesson_type` là LOẠI BUỔI (session_kind) chứ không phải loại lesson: trước đây nó
+    # được truyền làm "session_type" nên khi buổi là THEORY, detect_session_type trả ngay
+    # THEORY và bỏ qua tiêu đề — bài định hướng bị chấm như bài lập trình trong vòng thử
+    # lại, rồi lại bị chấm như bài định hướng khi kiểm sau (chỉ có tiêu đề).
+    from core.session_types import is_orientation_lesson
 
-    is_orientation = bool(metadata.get("is_orientation")) or (
-        detect_session_type(
-            {
-                "session_title": metadata.get("lesson_title", ""),
-                "session_type": metadata.get("lesson_type", ""),
-            }
-        )
-        is SessionType.ORIENTATION
+    is_orientation = bool(metadata.get("is_orientation")) or is_orientation_lesson(
+        str(metadata.get("lesson_title", "") or ""),
+        str(metadata.get("lesson_details", "") or ""),
+        metadata.get("lesson_type", ""),
     )
     
     # 1. HTML & JS Syntax Validation
@@ -109,7 +123,15 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     if is_orientation:
         # Orientation Lesson Validation (Session 01)
         # Check that NO runnable code sandboxes exist
-        if "pyodide-editor" in content or "runCode(" in content or "runVizStep(" in content:
+        # Xét trên HTML đã bỏ <script>: mẫu trang luôn kèm hàm JS runVizStep() dùng chung,
+        # kiểm trên HTML thô thì MỌI bài sinh từ mẫu đều bị coi là có code demo.
+        no_script = re.sub(r"<script\b[^>]*>.*?</script>", " ", content, flags=re.DOTALL | re.IGNORECASE)
+        if (
+            "pyodide-editor" in no_script
+            or "runCode(" in no_script
+            or "runVizStep(" in no_script
+            or 'id="viz-code-display"' in no_script
+        ):
             errors.append("Bài đọc Định hướng Session 01 vi phạm quy chuẩn: CẤM tạo code demo hoặc code sandbox rỗng.")
             
         # Check presence of 3 core orientation topics
@@ -188,10 +210,7 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
         upper = int(READING_WORD_MAX * READING_WORD_TOLERANCE_HIGH)
         lower = int(READING_WORD_MIN * READING_WORD_TOLERANCE_LOW)
         if word_count > upper:
-            errors.append(
-                f"Bài đọc quá dài ({word_count} từ) so với giới hạn {READING_TARGET_MINUTES} phút "
-                f"({READING_WORD_MIN}-{READING_WORD_MAX} từ). Hãy rút gọn, giữ một vấn đề chính."
-            )
+            errors.append(shrink_feedback(word_count))
         elif word_count < lower:
             errors.append(
                 f"Bài đọc quá ngắn ({word_count} từ), thiếu chiều sâu so với mức {READING_WORD_MIN}-{READING_WORD_MAX} từ."

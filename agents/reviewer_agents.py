@@ -309,21 +309,33 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     tech_stack = require_tech_stack(state, "html_ux_reviewer")
     
     # 1. Programmatic Master Resource Validator (HTML DOM, JS Linter, 5-Step Walkthrough)
+    from core.session_types import is_orientation_lesson
+
+    _ssot = state.get("core_ssot") or {}
+    _lesson_title = state.get("lesson_title") or _ssot.get("session_title", "")
+    _lesson_details = _ssot.get("lesson_details", "") or state.get("lesson_details", "")
+    _session_kind = state.get("session_kind") or state.get("lesson_type", "")
     is_valid_master, master_errs = validate_resource(
         "READING",
         html_content,
         {
             "tech_stack": tech_stack,
             "enforce_word_budget": True,
-            # Thiếu 2 trường này thì nhánh bài đọc định hướng không bao giờ chạy, và
-            # bài định hướng bị chấm như bài kỹ thuật (bắt buộc 5 section + khối mã).
-            "lesson_title": state.get("lesson_title")
-            or (state.get("core_ssot") or {}).get("session_title", ""),
-            "lesson_type": state.get("session_kind") or state.get("lesson_type", ""),
+            "lesson_title": _lesson_title,
+            "lesson_details": _lesson_details,
+            "lesson_type": _session_kind,
+            # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây
+            # chỉ truyền lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm
+            # như bài lập trình (5 section, khối mã, giới hạn số từ) trong vòng thử lại.
+            "is_orientation": is_orientation_lesson(_lesson_title, _lesson_details, _session_kind),
         },
     )
     if not is_valid_master:
-        master_fb = f"Lỗi kiểm định lập trình tự động (Master Validator Error): {'; '.join(master_errs[:2])}"
+        # Lỗi độ dài luôn được đưa vào phản hồi: nó thường nằm cuối danh sách và bị cắt
+        # mất khi chỉ lấy 2 lỗi đầu, khiến LLM không biết phải rút gọn bao nhiêu.
+        shown = list(master_errs[:2])
+        shown += [e for e in master_errs[2:] if e.startswith(("Bài đọc quá dài", "Bài đọc quá ngắn"))]
+        master_fb = f"Lỗi kiểm định lập trình tự động (Master Validator Error): {'; '.join(shown)}"
         print(f"  - Result: REJECTED (Master Validator check failed). Feedback: '{master_fb}'")
         return {"status": "REJECTED", "feedback": master_fb}
 

@@ -260,7 +260,9 @@ def get_lesson_content(session_id: str, lesson_id: str, lesson_title: str, lesso
     print(f"  [Pedagogical Router] Lesson '{lesson_title}' -> Strategy: {viz_decision['strategy']} ({viz_decision['skill_name']}) | Rationale: {viz_decision['rationale']}")
     
     from agents.creators.reading_creator import classify_reading_type
-    reading_type_info = classify_reading_type(lesson_title, lesson_details)
+    reading_type_info = classify_reading_type(
+        lesson_title, lesson_details, (state or {}).get("session_kind", "")
+    )
     print(f"  [Smart Reading Router] Classified '{lesson_title}' -> Type: {reading_type_info['type']} ({reading_type_info['name']})")
     
     lessons_learned_prompt = ""

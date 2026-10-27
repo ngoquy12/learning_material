@@ -5,33 +5,45 @@ Reading Material Lesson Type Classifier and Pedagogical Routing Guidelines.
 
 from typing import Dict, Any
 
-def classify_reading_type(lesson_title: str, lesson_details: str) -> Dict[str, str]:
+def orientation_prompt_guideline(lesson_title: str) -> str:
+    """Hướng dẫn viết bài đọc định hướng, dùng chung cho mọi môn (không gắn công cụ/công nghệ cụ thể)."""
+    return (
+        f"Author an ORIENTATION LESSON reading for the lesson '{lesson_title}'.\n"
+        "Cover, in this order and in plain language:\n"
+        "1. Course overview & learning roadmap ('Tổng quan nội dung & Lộ trình môn học'): course modules and milestones as a timeline or a structured list.\n"
+        "2. Learning method & prerequisites ('Phương pháp học tập & Kiến thức tiền đề'): how to study this course, the AI-usage policy stated in the PM details (if any), and prerequisite knowledge.\n"
+        "3. Final product of the course ('Sản phẩm cuối môn'): what students will build/deliver, its features and evaluation outcomes.\n"
+        "PM COVERAGE MANDATE: every concept listed in the PM 'Curriculum Details' (for example an introductory definition and why it matters) MUST be explained at a conceptual level with everyday examples, tables or diagrams — never skip a PM point.\n"
+        "STRICT DIRECTIVES:\n"
+        "- ABSOLUTELY FORBIDDEN to generate code demo snippets, executable sandboxes, step-by-step code execution visualizers (no Section 2.4 simulator), or empty code blocks for this lesson.\n"
+        "- Flexible sub-headings allowed (do NOT force the 3 progressive code examples of a programming lesson).\n"
+        "- Use 100% Accented Vietnamese for text and 2D Flat Vector Infographics/Timeline visual components."
+    )
+
+
+def classify_reading_type(lesson_title: str, lesson_details: str, session_kind: str = "") -> Dict[str, str]:
     """Classify a lesson's reading type and return metadata including prompt_guideline.
     Called by common_utils.py and generators to route LLM prompt generation.
     MUST always include: type, name, prompt_guideline.
+
+    "Có phải bài định hướng không" do core.session_types.is_orientation_lesson quyết
+    định — cùng nguồn với reviewer và validator. Không giữ bản sao danh sách tín hiệu
+    riêng ở đây nữa: hai bản sao trôi khỏi nhau là cùng một bài bị sinh như bài lập
+    trình nhưng lại bị kiểm như bài định hướng.
     """
+    from core.session_types import is_orientation_lesson
+
+    lesson_title = lesson_title or ""
+    lesson_details = lesson_details or ""
     text_to_check = (lesson_title + " " + lesson_details).lower()
-    
-    orientation_signals = ["tổng quan lộ trình", "định hướng", "tổng quan môn học", "demo sản phẩm", "lộ trình và demo"]
-    is_orientation = any(sig in text_to_check for sig in orientation_signals)
-    
-    if is_orientation:
+
+    if is_orientation_lesson(lesson_title, lesson_details, session_kind):
         return {
             "type": "ORIENTATION_LESSON",
             "name": lesson_title,
-            "prompt_guideline": (
-                "Author a Session 01 Orientation lesson titled 'Tổng quan lộ trình và Demo sản phẩm'.\n"
-                "Structure the document into exactly 3 clear main sub-sections:\n"
-                "1. '1. Tổng quan nội dung & Lộ trình môn học': Summarize course modules and learning milestones as a visual connected Timeline component (<div class='timeline-track'>...) or a structured list.\n"
-                "2. '2. Phương pháp học tập hiệu quả & Kiến thức tiền đề': Detail proactive learning strategies, AI Pair-Programming workflow (Cursor/Windsurf), and prerequisite skills/knowledge required.\n"
-                "3. '3. Demo sản phẩm dự án đầu ra': Present demo specifications, features, and outcomes of the capstone/mini-project students will build upon course completion.\n"
-                "STRICT DIRECTIVES:\n"
-                "- ABSOLUTELY FORBIDDEN to generate code demo snippets, executable sandboxes, or empty code blocks for this lesson.\n"
-                "- Flexible titles and layout allowed (do NOT force rigid 5-section IDs).\n"
-                "- Use 100% Accented Vietnamese for text and 2D Flat Vector Infographics/Timeline visual components."
-            )
+            "prompt_guideline": orientation_prompt_guideline(lesson_title),
         }
-        
+
     coding_keywords = ["python", "javascript", "c++", "cpp", "java", "sql", "react", "html", "css", "c#", "typescript", "programming", "code", "syntax", "array", "variable", "loop", "function", "struct", "class", "pointer", "oop"]
     
     is_coding = any(kw in text_to_check for kw in coding_keywords)

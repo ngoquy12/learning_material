@@ -41,6 +41,14 @@ CRITICAL DOMAIN CONSISTENCY MANDATE:
 ========================================================
 {% endif %}
 
+{% if is_orientation_lesson %}
+=== ORIENTATION LESSON DIRECTIVE (OVERRIDES CODE-RELATED RULES BELOW) ===
+{{ orientation_guideline }}
+- Rules below that mention code blocks, syntax snippets, code sandboxes or the 2.4 step-by-step
+  visualizer DO NOT apply to this lesson. Use tables, timelines, Mermaid flowcharts and callouts instead.
+========================================================
+{% endif %}
+
 === READING TIME BUDGET (HARD LIMIT) ===
 - The student reads this lesson in {{ reading_minutes }} minutes. The WHOLE page (all sections, code and
   interactive parts) must total {{ word_min }}-{{ word_max }} words of visible text. Longer pages are rejected.
@@ -87,8 +95,13 @@ MANDATORY RULES & DIRECTIVES:
    - Every text sentence, list item, bullet point, question, and explanation MUST 100% end with a period (.). Never leave sentences unpunctated.
 
 6. SECTION 3 PROGRESSIVE EXAMPLES RULE:
+{% if is_orientation_lesson %}
+   - Section 3 presents the final product of the course and the learning milestones as 3 sub-sections (`3.1`, `3.2`, `3.3`) using tables, timelines or flowcharts. ABSOLUTELY NO CODE BLOCKS!
+{% else %}
    - Section 3 MUST provide 3 progressive examples: Example 3.1 (Minimal baseline) ➔ Example 3.2 (Business logic) ➔ Example 3.3 (Enterprise production).
-{% if is_non_code_subject %}
+{% endif %}
+{% if is_orientation_lesson %}
+{% elif is_non_code_subject %}
    - EACH EXAMPLE (`3.1`, `3.2`, `3.3`) MUST be accompanied by a Mermaid flowchart/sequence diagram (`<pre class="mermaid">...流程图代码...</pre>`), a Gherkin specification block (`<pre><code class="language-gherkin">...</code></pre>`), or a structured HTML specification card. ABSOLUTELY NO PROGRAMMING CODE!
 {% else %}
    - EACH EXAMPLE (`3.1`, `3.2`, `3.3`) MUST be accompanied by an execution code block: `<pre><code class="language-{{ tech_stack }}">...</code></pre>`.
@@ -115,7 +128,7 @@ MANDATORY RULES & DIRECTIVES:
     - 🚨 ZERO SCOPE LEAKAGE CONTRACT 🚨: All examples, gotchas, and explanations MUST strictly stay within ALLOWED KNOWLEDGE.
 
 12. DYNAMIC ADAPTIVE INTERACTIVE VISUALIZER SCHEMA:
-{% if is_non_code_subject %}
+{% if is_non_code_subject or is_orientation_lesson %}
     - For Pure Concept / Process / Theory / Architecture / Agile / UML lessons:
       * `interactive_visualizer`: { "is_applicable": false }
 {% else %}

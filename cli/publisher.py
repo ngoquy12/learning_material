@@ -261,3 +261,16 @@ def print_generation_summary(summary: list):
         print(f"  - Quiz JSON:    {s['quiz_file']}")
         print(f"  - Video Script: {s['video_script_file']}")
         print()
+
+    # Đơn vị hết lượt thử mà vẫn chưa đạt được đánh dấu PENDING_HUMAN_REVIEW (hoặc
+    # FAILED). Liệt kê lại ở CUỐI báo cáo để không bị lẫn vào danh sách như đã xuất bản.
+    from core.artifact_status import is_failed, needs_human_review
+
+    flagged = [s for s in summary if needs_human_review(s.get("status")) or is_failed(s.get("status"))]
+    if flagged:
+        print("=====================================================================")
+        print(f"CẢNH BÁO: {len(flagged)} đơn vị CHƯA ĐẠT kiểm duyệt, CẦN DUYỆT TAY trước khi dùng:")
+        for s in flagged:
+            lbl = f"{s['session_id']} - {s['lesson_id']}" if s.get('lesson_id') else s['session_id']
+            print(f"  - {lbl} - {s.get('title', '')}: {s.get('status')}")
+        print("=====================================================================")

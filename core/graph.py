@@ -308,7 +308,8 @@ def pipeline_html_production(state: AgentState) -> AgentState:
             print(
                 f"\n[CẢNH BÁO TỪ PM] Bài đọc HTML (reading.html) chưa đạt chuẩn kiểm duyệt ở {state.get('session_id', 'Session')} - {state.get('lesson_id', 'Lesson')}.\n"
                 f"Phản hồi cuối: {state['review_logs'][-1]['feedback'] if state.get('review_logs') else 'Không có phản hồi.'}\n"
-                f"Hệ thống BỎ QUA LỖI và đánh dấu cần Review Thủ công (Pending Human Review) để tiếp tục tiến trình."
+                f"Bài đọc CHƯA ĐẠT sau {3} lần sinh lại: bản trên đĩa là bản nháp CẦN DUYỆT TAY, không phải bản đã duyệt "
+                f"(trạng thái {ArtifactStatus.PENDING_HUMAN_REVIEW.value}; báo cáo cuối lượt chạy sẽ liệt kê lại)."
             )
             state["artifacts_status"]["html"] = ArtifactStatus.PENDING_HUMAN_REVIEW
         save_state_checkpoint(state)

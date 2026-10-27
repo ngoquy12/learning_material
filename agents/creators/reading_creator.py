@@ -253,6 +253,16 @@ def generate_reading_html(
     from core.course_nature import is_non_code_subject
     is_non_code = is_non_code_subject(tech_stack=tech_stack, lesson_title=lesson_title)
 
+    # Cùng nguồn quyết định với reviewer và validator (core.session_types). Trước đây
+    # hàm này không hỏi gì cả nên bài định hướng luôn được sinh như bài lập trình.
+    from core.session_types import is_orientation_lesson
+    from core.renderers.reading.lesson_classifier import orientation_prompt_guideline
+    is_orientation = is_orientation_lesson(lesson_title, lesson_details, (state or {}).get("session_kind", ""))
+    if is_orientation:
+        print(f"  [Reading Creator SSOT] {lesson_id} là bài ĐỊNH HƯỚNG: dùng prompt định hướng, không code demo, không mô phỏng 2.4.")
+    # Bài định hướng không có mã để chạy: mọi khối mã (nếu LLM vẫn viết) chỉ hiển thị tĩnh.
+    static_code = is_non_code or is_orientation
+
     system_prompt = render_prompt("prompts/reading_master_prompt.j2", {
         "section1_title": f"Tại sao cần học {lesson_title}?",
         "section2_title": "Kiến thức và cú pháp cơ bản",
@@ -263,13 +273,27 @@ def generate_reading_html(
         "chosen_domain": chosen_domain,
         "domain_prompt_block": domain_prompt_block,
         "is_non_code_subject": is_non_code,
+        "is_orientation_lesson": is_orientation,
+        "orientation_guideline": orientation_prompt_guideline(lesson_title) if is_orientation else "",
         "reading_minutes": READING_TARGET_MINUTES,
         "word_min": READING_WORD_MIN,
         "word_max": READING_WORD_MAX,
     })
 
     blueprint = state.get("lesson_blueprint")
-    if blueprint:
+    if blueprint and is_orientation:
+        # Blueprint dùng chung với quiz/lab nên vẫn mang ví dụ code lũy tiến và lỗi code;
+        # bài định hướng chỉ lấy kịch bản và tên/giải thích khái niệm, bỏ mọi đoạn mã.
+        concepts = [
+            {"concept_name": c.get("concept_name", ""), "description": c.get("description", "")}
+            for c in (blueprint.get("key_concepts") or [])
+            if isinstance(c, dict)
+        ]
+        blueprint_context = f"""Dữ liệu phác thảo bài học (Lesson Blueprint, chỉ phần khái niệm — KHÔNG dùng mã nguồn):
+- Kịch bản thống nhất: {json.dumps(blueprint.get('real_world_scenario', {}), ensure_ascii=False)}
+- Các khái niệm cốt lõi: {json.dumps(concepts, ensure_ascii=False)}
+"""
+    elif blueprint:
         blueprint_context = f"""Dữ liệu phác thảo bài học (Lesson Blueprint):
 - Kịch bản thống nhất: {json.dumps(blueprint.get('real_world_scenario', {}), ensure_ascii=False)}
 - Các khái niệm cốt lõi: {json.dumps(blueprint.get('key_concepts', []), ensure_ascii=False)}
@@ -278,6 +302,13 @@ def generate_reading_html(
 """
     else:
         blueprint_context = ""
+
+    orientation_contract = f"""ORIENTATION LESSON MANDATE (this is NOT a programming lesson):
+{orientation_prompt_guideline(lesson_title)}
+PM CONTENT TO COVER (every point, none skipped): {lesson_details}
+1. Map the content onto the 5 rendered sections: Section 1 = why this course matters and the roadmap; Section 2 = the PM concepts above explained conceptually (2.1, 2.2, 2.3) plus learning method and AI-usage policy; Section 3 = the final product of the course and learning milestones (3.1, 3.2, 3.3) using tables, timelines or flowcharts; Section 4 = key takeaways and common study mistakes.
+2. ABSOLUTELY NO code blocks, NO code demo, NO sandbox. "interactive_visualizer" MUST be {{"is_applicable": false}} and "example_code" MUST be empty.
+3. Stay within {READING_WORD_MIN}-{READING_WORD_MAX} words: one main message, no side examples."""
 
     user_prompt = f"""{blueprint_context}
 Author focused reading material content (total {READING_WORD_MIN}-{READING_WORD_MAX} words, {READING_TARGET_MINUTES} minutes of reading) for:
@@ -290,7 +321,7 @@ Allowed Knowledge Scope: {allowed_scope or 'Fundamentals up to current lesson'}
 Forbidden Knowledge Scope (STRICTLY PROHIBITED): {forbidden_scope or 'Future unlearned tech/syntax'}
 
 MANDATORY STRUCTURE & PEDAGOGY CONTRACT (keep every part concise to fit the word budget):
-{'''CRITICAL NON-CODE MANDATE:
+{orientation_contract if is_orientation else '''CRITICAL NON-CODE MANDATE:
 This course is 100% NON-CODING (Theory, Process, Modeling, Methodology).
 ABSOLUTELY FORBIDDEN to include ANY programming code (NO Python, NO JavaScript, NO C/Java, NO `def `, NO `print()`, NO code demo functions).
 Section 2 MUST use Mermaid flowcharts, SVG diagrams, and parameter tables under each sub-heading (2.1, 2.2, 2.3).
@@ -376,7 +407,7 @@ Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / c
         or 'viz-code-display' in know_html
         or 'Mô phỏng cơ chế vận hành từng bước' in know_html
     )
-    if not has_existing_viz_in_know and not is_non_code:
+    if not has_existing_viz_in_know and not is_non_code and not is_orientation:
         viz_spec = data.get("interactive_visualizer") or data.get("visualizer_spec")
         raw_sec2_4 = data.get("section2_4_html") or ""
         if viz_spec and isinstance(viz_spec, dict):
@@ -401,8 +432,8 @@ Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / c
     notes_html = re.sub(r'^\s*<(?:h1|h2)\b[^>]*>.*?</(?:h1|h2)>\s*', '', notes_html, flags=re.DOTALL | re.IGNORECASE).strip()
 
     lang_info = resolve_language_info(tech_stack)
-    know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=is_non_code, sb_prefix="sec2")
-    ex_text = convert_code_to_live_sandbox(ex_text, lang_info, force_static=is_non_code, sb_prefix="sec3")
+    know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=static_code, sb_prefix="sec2")
+    ex_text = convert_code_to_live_sandbox(ex_text, lang_info, force_static=static_code, sb_prefix="sec3")
     notes_html = convert_code_to_live_sandbox(notes_html, lang_info, force_static=True, sb_prefix="sec4")
     know_html = re.sub(r'(<div[^>]*id="line-\d+"[^>]*>)\s*\d+\.\s*', r'\1', know_html)
 
@@ -412,8 +443,8 @@ Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / c
         "section_titles": {
             "sec1": section1_title,
             "sec2": section2_title,
-            "sec3": "Các ví dụ ứng dụng thực tiễn",
-            "sec4": "Tổng kết bài học & Các lỗi thường gặp",
+            "sec3": "Sản phẩm cuối môn & Lộ trình học tập" if is_orientation else "Các ví dụ ứng dụng thực tiễn",
+            "sec4": "Tổng kết & Lưu ý khi bắt đầu môn học" if is_orientation else "Tổng kết bài học & Các lỗi thường gặp",
             "sec5": "Tài liệu tham khảo & Câu hỏi ôn tập"
         },
         "sec1_html": prob_html,
