@@ -174,7 +174,8 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
             errors.append("Phát hiện comment code bằng Tiếng Anh. Tất cả comment trong code snippets phải viết bằng Tiếng Việt có dấu dễ hiểu.")
 
     # 8. Section 2.4 Step-by-Step Execution Visualizer Verification
-    if "section-2" in content:
+    is_orientation_page = bool(metadata and metadata.get("is_orientation"))
+    if "section-2" in content and not is_orientation_page:
         has_viz_24 = bool(re.search(r'sec-2-4|mô phỏng cơ chế vận hành|step-by-step execution visualizer|viz-line-|mech-line-', content, re.IGNORECASE))
         if not has_viz_24:
             errors.append("Bài đọc thiếu Section 2.4: Trình mô phỏng cơ chế vận hành từng bước (Step-by-Step Execution Visualizer). Bắt buộc phải có Section 2.4 cho các bài đọc kỹ thuật.")
@@ -185,7 +186,7 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
         errors.append(f"Dung lượng bài đọc quá ngắn ({len(content.encode('utf-8'))//1024} KB). Bài đọc phải đủ nội dung cho {READING_TARGET_MINUTES} phút đọc (giới hạn từ nằm ở reading_validator).")
 
     # 10. 2-Tier Sidebar TOC Verification
-    if "toc-link" in content:
+    if "toc-link" in content and not is_orientation_page:
         has_sublinks = bool(re.search(r'sec-2-1|sec-2-2|sec-3-1|sec-3-2', content, re.IGNORECASE))
         if not has_sublinks:
             errors.append("Mục lục Sidebar thiếu các menu con cấp 2 (Sub-headings 2.1, 2.2, 2.3, 2.4, 3.1). Vui lòng chèn menu 2 cấp dạng cây cho Sidebar.")
@@ -194,7 +195,7 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
     tech_stack_meta = (metadata.get("tech_stack") if metadata else "") or ""
     tech_lower = tech_stack_meta.lower().strip()
     is_python_tech = (tech_lower == "python" or "python" in tech_lower) and not any(kw in tech_lower for kw in ["sql", "git", "bash", "docker", "agile", "architecture", "uml", "design"])
-    if is_python_tech:
+    if is_python_tech and not is_orientation_page:
         sandbox_count = len(re.findall(r'runPythonCode|code-sb-', content))
         if sandbox_count < 2:
             errors.append("Bài đọc môn Python thiếu Live Pyodide Sandboxes tương tác (tối thiểu 2 khối sandbox có nút Chạy).")

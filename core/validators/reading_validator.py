@@ -205,7 +205,7 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     # 5b. Giới hạn thời lượng đọc (nguồn: core/reading_budget.py)
     # Chỉ áp dụng khi người gọi bật (reviewer của pipeline): các lời gọi kiểm tra cấu trúc
     # với đoạn HTML mẫu ngắn không bị coi là bài đọc hoàn chỉnh.
-    if metadata.get("enforce_word_budget") and not is_orientation:
+    if metadata.get("enforce_word_budget"):  # bài định hướng cũng đọc trong 15 phút nên cùng một giới hạn
         word_count = count_visible_words(content)
         upper = int(READING_WORD_MAX * READING_WORD_TOLERANCE_HIGH)
         lower = int(READING_WORD_MIN * READING_WORD_TOLERANCE_LOW)
@@ -222,7 +222,8 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
 
     # 7. Automated Visual Regression & Layout Inspection (Rule 3 & 11)
     from core.validators.visual_linter import validate_html_visual_layout
-    is_valid_vis, visual_errors = validate_html_visual_layout(content, metadata)
+    # Bài định hướng không có sandbox, Section 2.4 hay mục lục 2 cấp: báo cho bộ kiểm hình thức biết.
+    is_valid_vis, visual_errors = validate_html_visual_layout(content, {**metadata, "is_orientation": is_orientation})
     if not is_valid_vis:
         errors.extend(visual_errors)
 
