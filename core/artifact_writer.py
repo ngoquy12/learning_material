@@ -16,6 +16,28 @@ from typing import Dict, Optional
 from core.state import DEFAULT_LESSON_PARTS, AgentState
 
 
+def _quiz_title(state: AgentState, lesson_dir: Path) -> str:
+    """Tên lesson (hoặc session khi không có lesson con) cho tiêu đề quiz.md, lấy từ PM trước, thư mục sau."""
+    import json
+    import re
+
+    session_id, lesson_id = state.get("session_id", ""), state.get("lesson_id", "")
+    try:
+        sessions = json.loads(state.get("full_curriculum") or "[]")
+    except (TypeError, ValueError):
+        sessions = []
+    for s in sessions if isinstance(sessions, list) else []:
+        if not isinstance(s, dict) or s.get("session_id") != session_id:
+            continue
+        if not lesson_id:
+            return str(s.get("title") or session_id)
+        for l in s.get("lessons", []) or []:
+            if isinstance(l, dict) and l.get("lesson_id") == lesson_id and l.get("title"):
+                return str(l["title"])
+    # Thư mục dạng "Lesson 01 - Tên bài": bỏ tiền tố mã.
+    return re.sub(r"^(Lesson|Session)\s*\d+\s*-\s*", "", lesson_dir.name).strip() or lesson_dir.name
+
+
 def write_state_artifacts_to_disk(
     state: AgentState,
     lesson_dir: Optional[Path] = None
@@ -120,7 +142,7 @@ def write_state_artifacts_to_disk(
                 json.dump(state["quiz_json"], f, ensure_ascii=False, indent=2)
             written["quiz"] = str(quiz_sub / "quiz.json")
 
-            from core.quiz_excel import export_lesson_quiz_to_excel
+            from core.quiz_excel import export_lesson_quiz_to_excel, write_lesson_quiz_markdown
             excel_path_file = quiz_sub / excel_name
 
             quiz_data = state.get("quiz_json", {})
@@ -130,6 +152,9 @@ def write_state_artifacts_to_disk(
                 quiz_items = quiz_data
 
             if quiz_items:
+                # quiz.md cùng nội dung với quiz.json (thay tệp giữ chỗ lúc dựng khung) để
+                # cổng quiz_lesson và giảng viên đọc được; xlsx là bản import LMS.
+                write_lesson_quiz_markdown(quiz_items, str(quiz_sub / "quiz.md"), _quiz_title(state, lesson_dir))
                 export_lesson_quiz_to_excel(quiz_items, str(excel_path_file))
                 written["quiz"] = str(excel_path_file)
         except Exception as e:

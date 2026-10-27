@@ -1,0 +1,72 @@
+[
+  {
+    "question_type": "SYNTAX",
+    "question": "Nguyen Van A vừa cài Git xong trên máy mới và chuẩn bị tạo cặp khóa để xác thực an toàn khi đẩy code lên `RikkeiClass21/library-app` mà không cần nhập lại mật khẩu mỗi lần push. Lệnh nào dưới đây tạo đúng một cặp khóa SSH hiện đại, đồng thời đính kèm chú thích email để dễ nhận diện khi quản lý nhiều máy?",
+    "options": [
+      "git config --global user.email \"a@example.com\"",
+      "ssh -T git@github.com",
+      "ssh-keygen -t ed25519 -C \"a@example.com\"",
+      "git clone git@github.com:RikkeiClass21/library-app.git"
+    ],
+    "correct_option_index": 2,
+    "explanation": "Tham số `-t ed25519` chọn thuật toán mã hóa hiện đại, an toàn và nhanh để sinh cặp khóa; `-C` đính kèm một chú thích (thường là email) giúp nhận diện khóa khi quản lý nhiều máy. Đây là lệnh duy nhất trong bốn lựa chọn thực sự tạo ra cặp khóa SSH.",
+    "instant_feedback": "Hãy phân biệt ba việc khác nhau: tạo khóa (`ssh-keygen`), khai báo danh tính tác giả commit (`git config`), và kiểm tra kết nối sau khi đã có khóa (`ssh -T`). Lệnh A chỉ khai báo email tác giả commit, không liên quan tới xác thực SSH; lệnh B chỉ dùng để kiểm tra một kết nối đã thiết lập sẵn; lệnh D chỉ tải mã nguồn về máy. ---",
+    "time_limit_sec": 30
+  },
+  {
+    "question_type": "EXECUTION_FLOW",
+    "question": "Cả nhóm gửi code qua Google Drive. Le Van C và Tran Thi B cùng tải `LibraryController.java` lúc 9h00. Tran Thi B sửa xong sớm và upload đè lên Drive lúc 10h30, trong khi Le Van C vẫn đang sửa. Vì Drive chỉ giữ một bản theo tên file, điều gì nhiều khả năng xảy ra sau thao tác upload đè đó?",
+    "options": [
+      "Drive tự gộp hai phần việc lại vì nó ghi nhận từng dòng code do mỗi người đã sửa.",
+      "Drive giữ cả hai bản dưới hai tên file khác nhau nên nhóm có thể đối chiếu về sau.",
+      "Drive báo xung đột và yêu cầu Le Van C chọn dòng code nào được giữ lại trên file.",
+      "Bản cũ bị thay thế hoàn toàn, nhóm không biết ai sửa dòng nào và không khôi phục được."
+    ],
+    "correct_option_index": 3,
+    "explanation": "Drive chỉ lưu một bản theo tên file nên upload đè sẽ thay thế toàn bộ nội dung trước đó, không ghi lại ai sửa dòng nào, lúc nào và không có cách lấy lại bản cũ. Đây chính là lý do nhóm cần hệ thống quản lý phiên bản như Git, vốn ghi lại lịch sử thay đổi và cho phép gộp (merge) mà không ghi đè lẫn nhau.",
+    "instant_feedback": "Drive không phải hệ thống quản lý phiên bản: nó không gộp thay đổi theo từng dòng, không tự tạo thêm bản lưu và không cảnh báo xung đột. Việc ghi lại lịch sử, biết ai sửa gì và hợp nhất thay đổi là năng lực của Git. ---",
+    "time_limit_sec": 30
+  },
+  {
+    "question_type": "CODE_TRACE",
+    "question": "Tran Thi B có hai repo trên cùng một máy: `library-app` và `mon-hoc-khac`. Cô mở `mon-hoc-khac` trước và chạy `git config user.name \"Tran Thi B\"` (không có `--global`). Sau đó cô chuyển sang thư mục `library-app` (repo này từ trước tới giờ chưa từng cấu hình `user.name` ở bất kỳ đâu) và chạy `git config --list`. Kết quả về `user.name` trong repo `library-app` sẽ ra sao?",
+    "options": [
+      "Hiển thị \"Tran Thi B\" vì cấu hình cục bộ tự động áp dụng cho mọi repo khác trên cùng một máy.",
+      "Git báo lỗi và từ chối chạy `git config --list` ở repo `library-app` vì thiếu cấu hình tác giả.",
+      "Tự động lấy `user.name` theo tên tài khoản hệ điều hành đang đăng nhập trên máy của Tran Thi B.",
+      "Không có dòng `user.name` nào, vì lệnh thiếu `--global` chỉ ghi vào cấu hình của repo `mon-hoc-khac`."
+    ],
+    "correct_option_index": 3,
+    "explanation": "Khi không truyền `--global`, Git chỉ ghi giá trị vào file cấu hình cục bộ (`.git/config`) của đúng repo đang đứng tại thời điểm chạy lệnh. Vì repo `library-app` chưa từng được cấu hình `user.name` ở global lẫn local, lệnh `git config --list` tại đây sẽ không có dòng `user.name` nào.",
+    "instant_feedback": "Cấu hình cục bộ (local) chỉ gắn với đúng repo nơi lệnh được chạy, không lan sang bất kỳ repo nào khác trên cùng máy. Git cũng không tự lấy tên tài khoản hệ điều hành làm `user.name`, và `git config --list` không báo lỗi khi thiếu cấu hình tác giả. ---",
+    "time_limit_sec": 30
+  },
+  {
+    "question_type": "COMPARISON",
+    "question": "Nguyen Van A giải thích cho cả nhóm sự khác nhau giữa việc tạo một commit trên máy và việc commit đó thật sự \"lên GitHub\". Nhận định nào mô tả đúng nhất sự khác biệt này?",
+    "options": [
+      "Tạo commit và chạy push thực chất là cùng một thao tác, chỉ khác tên gọi tùy theo hệ điều hành đang dùng.",
+      "Commit chỉ lưu vào Repository cục bộ; phải chạy `git push` thì thành viên khác mới thấy trên GitHub.",
+      "Commit tự động đồng bộ lên GitHub ngay khi lưu file, không cần chạy thêm bất kỳ lệnh nào khác sau đó.",
+      "Commit chỉ thực hiện được khi máy có Internet, còn push vẫn chạy được ngay cả lúc máy đang offline."
+    ],
+    "correct_option_index": 1,
+    "explanation": "Repository cục bộ và Remote trên GitHub là hai vùng lưu trữ tách biệt trong mô hình bốn vùng của Git. Commit chỉ ghi lịch sử vào Repository cục bộ; `git push` là bước bắt buộc để đồng bộ commit đó lên Remote cho cả nhóm cùng thấy.",
+    "instant_feedback": "Đừng gộp commit và push thành một hành động — chúng tác động tới hai vùng lưu trữ khác nhau trong mô hình bốn vùng của Git. Thực tế ngược lại với phương án D: commit chạy được khi offline (vì chỉ ghi vào máy), còn push mới cần kết nối tới GitHub. ---",
+    "time_limit_sec": 30
+  },
+  {
+    "question_type": "TRAP_PREDICTION",
+    "question": "Le Van C clone repo `RikkeiClass21/library-app` bằng địa chỉ HTTPS. Khi chạy `git push`, terminal hỏi mật khẩu, và C định nhập đúng mật khẩu đăng nhập tài khoản GitHub của chính mình. Nếu C làm đúng như dự định, điều gì nhiều khả năng xảy ra nhất?",
+    "options": [
+      "Bị từ chối với lỗi \"Support for password authentication was removed\" vì GitHub không nhận mật khẩu qua HTTPS.",
+      "Push thành công ngay lập tức vì mật khẩu đăng nhập luôn được GitHub chấp nhận cho mọi thao tác Git qua HTTPS.",
+      "GitHub tự động chuyển yêu cầu xác thực sang ứng dụng hai lớp (2FA) ngay trên terminal mà C không cần làm gì thêm.",
+      "Thao tác push treo vô thời hạn cho tới khi C tự thay giao thức HTTPS bằng SSH ngay trong lúc lệnh đang chạy."
+    ],
+    "correct_option_index": 0,
+    "explanation": "Từ năm 2021, GitHub đã ngừng hỗ trợ xác thực bằng mật khẩu tài khoản khi thao tác Git qua giao thức HTTPS. Thay vào đó, C cần dùng SSH key hoặc tạo Personal Access Token để dùng thay cho mật khẩu.",
+    "instant_feedback": "Mật khẩu đăng nhập tài khoản không còn được GitHub chấp nhận cho thao tác Git qua HTTPS dù C nhập đúng tuyệt đối. Cũng không có cơ chế tự động chuyển sang 2FA ngay trên terminal hay tự đổi giao thức; C phải chủ động thiết lập SSH key hoặc Personal Access Token.",
+    "time_limit_sec": 30
+  }
+]
