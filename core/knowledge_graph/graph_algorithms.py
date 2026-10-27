@@ -112,6 +112,23 @@ def resolve_concepts_in_text(text: str, ontology: CurriculumOntologyGraph) -> Se
     return matched_concept_ids
 
 
+def resolve_prior_knowledge(
+    sessions: List[Dict[str, Any]],
+    ontology: CurriculumOntologyGraph
+) -> Set[str]:
+    """
+    Khái niệm nền mà người học ĐÃ CÓ trước khi vào môn: lấy từ cột "Phạm Vi ĐÃ HỌC" (allowed_scope)
+    của session đầu tiên và các lesson của nó. Các session sau chỉ liệt kê lại kiến thức đã dạy trong
+    chính môn nên không được tính là kiến thức nền.
+    """
+    if not sessions:
+        return set()
+    first = sessions[0]
+    texts = [str(first.get("allowed_scope", "") or "")]
+    texts += [str(l.get("allowed_scope", "") or "") for l in first.get("lessons", [])]
+    return resolve_concepts_in_text(" ".join(texts), ontology)
+
+
 # =============================================================================
 # 3. MISSING PREREQUISITES (KNOWLEDGE GAP) DETECTION
 # =============================================================================
@@ -150,6 +167,7 @@ def find_missing_prerequisites(
 
     # Step 2: Audit prerequisites for all introduced concepts
     violations: List[MissingPrerequisiteViolation] = []
+    prior_knowledge = resolve_prior_knowledge(sessions, ontology)
 
     for cid in sorted(all_curriculum_concepts):
         concept = ontology.get_concept(cid)
@@ -158,7 +176,7 @@ def find_missing_prerequisites(
 
         s_id = first_introduced_session.get(cid, "")
         for prereq_id in concept.prerequisites:
-            if prereq_id not in all_curriculum_concepts:
+            if prereq_id not in all_curriculum_concepts and prereq_id not in prior_knowledge:
                 prereq_concept = ontology.get_concept(prereq_id)
                 prereq_name = prereq_concept.canonical_name_vi if prereq_concept else prereq_id
                 
@@ -213,6 +231,7 @@ def find_inverted_prerequisite_orders(
                 concept_first_session_id[cid] = s_id
 
     inverted_violations: List[Dict[str, Any]] = []
+    prior_knowledge = resolve_prior_knowledge(sessions, ontology)
 
     for cid, s_idx in concept_first_session_idx.items():
         concept = ontology.get_concept(cid)
@@ -220,7 +239,7 @@ def find_inverted_prerequisite_orders(
             continue
 
         for prereq_id in concept.prerequisites:
-            if prereq_id in concept_first_session_idx:
+            if prereq_id in concept_first_session_idx and prereq_id not in prior_knowledge:
                 prereq_idx = concept_first_session_idx[prereq_id]
                 if prereq_idx > s_idx:
                     # Inverted order!
