@@ -217,3 +217,19 @@ def test_co_import_pm_va_handler(tmp_path, wb_path, monkeypatch):
     from cli.commands.import_pm_cmd import handle_import_pm
     handle_import_pm(SimpleNamespace(pm_config=str(cfgp), output_pm_name="X"))
     assert (tmp_path / "output" / "pms" / "Môn_Demo" / "X.xlsx").exists()
+
+
+def test_prior_knowledge_uu_tien_hon_background(tmp_path, wb_path):
+    """`prior_knowledge` (nếu có) là kiến thức nền cho cột ĐÃ HỌC; `background` chỉ là mô tả người học."""
+    profile = {"background": "Sinh viên năm hai học lực trung bình", "prior_knowledge": "Đã biết Python cơ bản"}
+    x, _ = imp.import_ks26_pm(wb_path, COURSE, profile, "Python", str(tmp_path / "o"), "P")
+    from cli.curriculum_parser import parse_all_sessions
+    first = parse_all_sessions(x)[0]["lessons"][0]["allowed_scope"]
+    assert "Đã biết Python cơ bản" in first
+    assert "học lực trung bình" not in first
+
+
+def test_khong_co_prior_knowledge_dung_background(tmp_path, wb_path):
+    x, _ = imp.import_ks26_pm(wb_path, COURSE, {"background": PRIOR}, "Python", str(tmp_path / "o"), "P")
+    from cli.curriculum_parser import parse_all_sessions
+    assert PRIOR in parse_all_sessions(x)[0]["lessons"][0]["allowed_scope"]

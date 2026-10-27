@@ -320,7 +320,9 @@ def import_ks26_pm(excel_path: str, course_id: str, student_profile: Dict[str, A
     wb = openpyxl.load_workbook(excel_path, data_only=True)
     sessions = parse_module_sheet(find_module_sheet(wb, course_id))
     reductions = read_reduction_tracking(wb, course_id)
-    fill_scopes(sessions, (student_profile or {}).get("background", ""), reductions)
+    profile = student_profile or {}
+    # "prior_knowledge" là kiến thức nền cho cột ĐÃ HỌC; "background" chỉ là mô tả người học nên chỉ dùng khi thiếu.
+    fill_scopes(sessions, profile.get("prior_knowledge") or profile.get("background", ""), reductions)
 
     for msg in check_budget(sessions, info.get("hours") or {}):
         print(msg)
