@@ -4,6 +4,10 @@ Classroom Lecture Visual UI Reviewer Agent
 ===========================================
 Tác nhân tự động chụp ảnh màn hình (Playwright Headless Browser), kiểm tra lỗi vỡ layout,
 tràn màn hình, lỗi JavaScript console và thẩm định chất lượng trực quan hóa của Bài giảng trên lớp (Visualizer).
+
+CHỈ DÀNH CHO NGƯỜI VẬN HÀNH: không bước nào của workflow tự động gọi `review_lecture_ui`. Chạy tay khi cần thẩm định
+một bản Visualizer; slides.html của bài giảng trên lớp được nghiệm thu bằng cổng harness `slide_html`.
+Danh sách style cấm, ngưỡng cỡ chữ và kiểm chữ IN HOA lấy từ skills/slide_html (check_slides_html.py).
 """
 
 import os
@@ -14,6 +18,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import threading
 
+from core.harness.text_rules import EMOJI_RE, find_all_caps
 from core.llm import call_llm_with_images
 
 # Configuration
@@ -28,8 +33,20 @@ VISION_SEMAPHORE = threading.Semaphore(2)
 # lỗi hay gặp nhất là nội dung tràn DỌC, mà kiểm tràn ngang ở 1680px không thấy.
 FIT_VIEWPORTS = [(1366, 768), (1536, 864), (1920, 1080)]
 FIT_TOLERANCE_PX = 2
-BANNED_STYLE_TOKENS = ("backdrop-filter", "linear-gradient", "radial-gradient", "animate-pulse", "animate-bounce")
-EMOJI_PATTERN = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B05\u2B06\u2B07\u21A9\uFE0F]")
+EMOJI_PATTERN = EMOJI_RE  # ngu\u1ED3n duy nh\u1EA5t: core/harness/text_rules.py
+_TAILWIND_PX_RE = re.compile(r"text-\[(\d+(?:\.\d+)?)px\]")
+_CSS_PX_RE = re.compile(r"font-size\s*:\s*(\d+(?:\.\d+)?)px", re.I)
+
+
+def _slide_html_script():
+    """Script ki\u1EC3m t\u0129nh c\u1EE7a skill slide_html: ngu\u1ED3n chung c\u1EE7a style b\u1ECB c\u1EA5m, ng\u01B0\u1EE1ng c\u1EE1 ch\u1EEF, ALL CAPS."""
+    from core.harness.gates._skill_loader import load_skill_script
+
+    return load_skill_script("slide_html", "check_slides_html")
+
+
+def banned_style_tokens() -> tuple:
+    return tuple(_slide_html_script().BANNED_STYLE)
 
 _DECK_PROBE_JS = "() => document.querySelectorAll('.slide').length >= 3 && typeof go === 'function'"
 _SLIDE_COUNT_JS = "() => document.querySelectorAll('.slide').length"
@@ -86,8 +103,8 @@ Your task is to analyze the screenshot(s) of an Interactive Classroom Lecture Da
 Rikkei Education Visualizer Standards (10 Core Checkpoints):
 1. CONTAINER & LAYOUT INTEGRITY: Max-width up to 1680px, properly centered. No clipped cards, no ugly horizontal page body overflow.
 2. SIDEBAR TOC: Vertical sidebar on the left aligned under the logo, clearly readable links with numeric prefix (e.g. "1. ...", "2. ..."), subtle active state highlight.
-3. THEORY & GOTCHA CARDS: Left column (xl:col-span-4) contains clean flat light cards (white background, slate border, no blur, no gradient) with key bullets and a common-mistakes callout box.
-4. SIMULATOR DASHBOARD: Right column (xl:col-span-8) has intuitive controller inputs (dropdowns, number inputs), a dark syntax-highlighted code block, and a real-time trace/evaluation box.
+3. THEORY & GOTCHA CARDS: Left column (xl:col-span-5) contains clean flat light cards (white background, slate border, no blur, no gradient) with key bullets and a common-mistakes callout box.
+4. SIMULATOR DASHBOARD: Right column (xl:col-span-7) has intuitive controller inputs (dropdowns, number inputs), a dark syntax-highlighted code block, and a real-time trace/evaluation box.
 5. NO RAW SYNTAX LEAKS: Absolutely NO unrendered template tags (e.g., '{{ ... }}', 'undefined', 'NaN', '[object Object]').
 6. CONTRAST & TYPOGRAPHY: Dark text on light backgrounds (Inter / Montserrat), green/cyan on dark code boxes (JetBrains Mono).
 7. RESPONSIVENESS & PADDING: Generous breathing room, rounded corners (rounded-2xl / rounded-3xl), plain slate borders; no blur, gradient or pulsing animation.
@@ -255,9 +272,11 @@ class ClassroomLectureUIReviewerAgent:
 
     @staticmethod
     def static_style_findings(html_content: str) -> List[str]:
-        """Quét tĩnh các dấu hiệu bị cấm: kính mờ, gradient, hoạt ảnh nhấp nháy, emoji, liên kết `href="#"`."""
+        """Quét tĩnh các dấu hiệu bị cấm: kính mờ, gradient, hoạt ảnh nhấp nháy (danh sách của skill slide_html), emoji,
+        liên kết `href="#"`, chữ IN HOA (kể cả CSS uppercase) và cỡ chữ nhỏ hơn ngưỡng của skill."""
+        script = _slide_html_script()
         findings: List[str] = []
-        for token in BANNED_STYLE_TOKENS:
+        for token in banned_style_tokens():
             if token in html_content:
                 findings.append(f"có `{token}` (kính mờ, gradient hoặc hoạt ảnh nhấp nháy)")
         if re.search(r'href=["\']#["\']', html_content):
@@ -266,6 +285,14 @@ class ClassroomLectureUIReviewerAgent:
         visible = re.sub(r"<[^>]+>", " ", visible)
         if EMOJI_PATTERN.search(visible):
             findings.append("có emoji hoặc ký tự biểu tượng trong nội dung")
+        caps = find_all_caps(visible)
+        css_upper = len(re.findall(r"text-transform\s*:\s*uppercase|[\s\"']uppercase[\s\"']", html_content))
+        if caps or css_upper:
+            findings.append(f"có chữ IN HOA hiển thị ({len(caps)} cụm, {css_upper} chỗ uppercase); nhãn viết hoa chữ đầu câu")
+        floor = script.MIN_FONT_ERROR_PX
+        small = sorted({float(m) for m in (*_TAILWIND_PX_RE.findall(html_content), *_CSS_PX_RE.findall(html_content)) if float(m) < floor})
+        if small:
+            findings.append(f"có cỡ chữ nhỏ hơn {floor}px: " + ", ".join(f"{s:g}px" for s in small))
         return findings
 
     def review_lecture_ui(

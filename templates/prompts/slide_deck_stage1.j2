@@ -15,6 +15,12 @@ You receive raw lesson content and must extract the key knowledge components req
 **{{ lesson.title }}**
 {{ lesson.content }}
 {% endfor %}
+{% if allowed_scope or forbidden_scope %}
+
+## Knowledge scope
+{% if allowed_scope %}- ALLOWED (already taught or in the current lesson): {{ allowed_scope }}
+{% endif %}{% if forbidden_scope %}- FORBIDDEN (taught later — never extract or mention it): {{ forbidden_scope }}
+{% endif %}{% endif %}
 {% if domain_context %}
 
 ## Business Domain Context (Skill 2 §8 — ground problem statements in this scenario)
@@ -69,5 +75,6 @@ naturally with the lesson content; never force it where it doesn't apply.
 3. code_example.snippet: actual code from lesson, correctly indented.
 4. trace_table.exists=true only if lesson explicitly traces code execution step by step.
 5. All Vietnamese fields must use full diacritics (co dau chuan).
-6. agenda_items must use "1. ...", "2. ..." numbering.
-7. Output ONLY the JSON object.
+6. agenda_items must use "1. ...", "2. ..." numbering and follow the agenda and objectives limits in the skill rules below.
+7. code_example.snippet must respect the code limits in the skill rules below (cut to the essential lines of the lesson code, never rewrite it).
+8. Output ONLY the JSON object.

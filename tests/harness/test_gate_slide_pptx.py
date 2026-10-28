@@ -23,7 +23,7 @@ def make_deck(path, n=2, size_pt=18):
         run = tb.text_frame.paragraphs[0].add_run()
         run.text = f"Nội dung slide {i + 1}"
         run.font.size = Pt(size_pt)
-        s.notes_slide.notes_text_frame.text = "Ghi chú giảng"
+        s.notes_slide.notes_text_frame.text = "Mở đầu bằng một câu hỏi cho lớp. Giải thích ý chính của slide. Cho một ví dụ đời thường. [~2 phút]"
     prs.save(str(path))
 
 

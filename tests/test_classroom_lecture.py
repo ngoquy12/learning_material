@@ -4,7 +4,7 @@ tests/test_classroom_lecture.py -> Classroom Lecture HTML Deck Tests.
 
 import os
 import pytest
-from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
+from agents.classroom_lecture_generator_agent import MissingSlideOutlineError, classroom_lecture_generator_agent
 
 
 
@@ -44,23 +44,22 @@ def test_classroom_lecture_generator_html_basic(tmp_path):
         }
     ]
 
-    html = classroom_lecture_generator_agent.generate_lecture(
-        session_id="Session 01",
-        session_title="Tổng quan Git và Cấu trúc Repository",
-        session_dir_path=str(session_dir),
-        tech_stack="Git VCS CLI",
-        previous_lessons_text="BÀI HỌC 01: Cài đặt và cấu hình Git",
-        lessons_data=mock_lessons_data
-    )
+    # Không có outline_bai_giang.md: bản dashboard chỉ được ghi vào Visualizer/index.html, không bao giờ thành slides.html.
+    with pytest.raises(MissingSlideOutlineError):
+        classroom_lecture_generator_agent.generate_lecture(
+            session_id="Session 01",
+            session_title="Tổng quan Git và Cấu trúc Repository",
+            session_dir_path=str(session_dir),
+            tech_stack="Git VCS CLI",
+            previous_lessons_text="BÀI HỌC 01: Cài đặt và cấu hình Git",
+            lessons_data=mock_lessons_data
+        )
 
-    assert isinstance(html, str)
+    html = (session_dir / "Visualizer" / "index.html").read_text(encoding="utf-8")
     assert len(html) > 3000
     assert "glass-card" in html or "slides-container" in html
     assert "Cài đặt và cấu hình Git" in html
-    
-    out_file = session_dir / "Bài giảng trên lớp" / "slides.html"
-    assert out_file.exists()
-    assert out_file.stat().st_size > 3000
+    assert not (session_dir / "Bài giảng trên lớp" / "slides.html").exists()
 
 
 def test_slide_creator_multi_lesson_agenda(tmp_path):
@@ -74,14 +73,16 @@ def test_slide_creator_multi_lesson_agenda(tmp_path):
         {"lesson_id": "Lesson 03", "lesson_title": "Kiểm tra lịch sử Git Log và Restore phiên bản", "scenes": []},
     ]
 
-    html = classroom_lecture_generator_agent.generate_lecture(
-        session_id="Session 02",
-        session_title="Session 02: Cấu trúc kho chứa và Lệnh Git CLI cơ bản",
-        session_dir_path=str(session_dir),
-        tech_stack="Git VCS CLI Terminal",
-        previous_lessons_text="",
-        lessons_data=mock_lessons_data
-    )
+    with pytest.raises(MissingSlideOutlineError):
+        classroom_lecture_generator_agent.generate_lecture(
+            session_id="Session 02",
+            session_title="Session 02: Cấu trúc kho chứa và Lệnh Git CLI cơ bản",
+            session_dir_path=str(session_dir),
+            tech_stack="Git VCS CLI Terminal",
+            previous_lessons_text="",
+            lessons_data=mock_lessons_data
+        )
+    html = (session_dir / "Visualizer" / "index.html").read_text(encoding="utf-8")
 
     # Verify nav items contain all 3 multi-lesson items
     assert "Cấu trúc thư mục" in html

@@ -34,6 +34,8 @@ Session title, course name, session number, the finished `reading.md`/`reading.h
 
 Do not run the project pipeline `main.py` to make slides when working as an IDE agent; this skill replaces it.
 
+In the project pipeline (`agents/creators/slide_deck_creator.py`) the same rules run automatically: the block below is appended to the stage 1 and stage 2 prompts, stage 2 output is linted with `deck_lint.py` and regenerated with the concrete errors (up to 3 attempts), and the built deck is judged by the `slide_pptx` gate of `core.harness`.
+
 ## 3. Mandatory deck structure (14 to 18 slides)
 
 | Position | type | Notes |
@@ -47,17 +49,51 @@ Do not run the project pipeline `main.py` to make slides when working as an IDE 
 | n-1 | `summary_2col` | key rules only |
 | n | `closing` | |
 
+The target is 14-18 slides. The linter treats a count outside 12-20 as an error and a count outside 14-18 as a warning; decks generated before this rule (12-13 slides) are accepted but should be regenerated when the lesson has room for more content.
+
 Choose the type by the nature of the content: process or branching → `flowchart`; stages over time → `timeline`; A versus B → `comparison_2col`; state changing step by step → `code_trace_table`; one code example with explanation → `code_right_card`; four parallel concepts → `grid2x2`. Do not repeat the same type for every slide.
 
-## 4. Writing rules
+## 4. Rules for the model (loaded into the pipeline prompts)
 
-- **Headings.** `h1` = part number and name, with `— n/m` when a part spans several slides (`"4. Kết nối mysql2 — 1/2"`), under 60 characters. `h2` = ONE full declarative sentence that states what the learner must take away (the assertion), under 100 characters, unique in the whole deck. A topic label ("Khái niệm và đặc điểm") is wrong as h2.
-- **Density.** At most 4-5 items per slide, short phrases rather than sentences (about 30 words at most per item). The explanation belongs in `notes`, not on the slide.
-- **Notes.** 3-5 sentences on every slide: transition, key point to say aloud, a real-life analogy, a question for the class; end with the time, `[~N phút]`. Do not repeat the slide text.
-- **Active learning.** After every 3 content slides, insert one `interactive` slide (`predict_outcome`, `find_the_bug` or `quick_quiz`). The answer goes in the `answer` field; the builder puts it in the notes and never prints it on the slide.
-- **One running example.** Reuse the business scenario and data of the readings throughout the deck.
-- **Code.** At most 12 lines and about 45 characters per line, taken from the readings and correct as written. Identifiers in English; keep comments short.
-- **Language.** Accented Vietnamese. No emoji, no square-bracket tags such as `[NOTE]`, no ALL CAPS, no phrases that point at other materials ("trong slide trước", "theo bài đọc"). Banned words: nhé, bẫy lập trình, thần thánh, bí kíp, tất tần tật, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời.
+Everything between the two markers is appended verbatim to the stage 1 and stage 2 prompts of the pipeline. Write each rule as a short command with a number; keep the rest of this file for people.
+
+<!-- PIPELINE-RULES:BEGIN -->
+Các giới hạn dưới đây được kiểm tự động bằng deck_lint.py; vượt giới hạn thì lần sinh bị trả lại kèm danh sách lỗi cụ thể và phải sinh lại.
+
+NỘI DUNG
+- Chỉ dùng nội dung của bài đọc trong dữ liệu đầu vào. Không bịa sự kiện, số liệu, mã nguồn hay ví dụ.
+- Chỉ dùng khái niệm đã dạy đến bài hiện tại (allowed_scope). Không đưa vào khái niệm thuộc forbidden_scope hay bài sau. Khi prompt có hai danh sách này thì đó là ranh giới cứng.
+- Dùng MỘT ví dụ xuyên suốt: lặp lại kịch bản và dữ liệu của bài đọc ở mọi slide; không đổi bối cảnh giữa chừng.
+
+CẤU TRÚC
+- Tổng 14-18 slide. Thứ tự cố định: cover, agenda, objectives, các slide nội dung, glossary_table (chỉ khi có từ 6 thuật ngữ mới trở lên), exercises, summary_2col, closing.
+- agenda: tối đa 7 mục, đánh số "1.", "2.".
+- objectives: 4-5 mục tiêu, mỗi mục bắt đầu bằng một động từ đo được (Giải thích được, Viết được, Phân biệt được, Tính được). Không dùng mã CLO.
+- Cứ sau 3 slide nội dung phải có một slide interactive (predict_outcome, find_the_bug hoặc quick_quiz). Không để 4 slide nội dung liên tiếp thiếu slide interactive. quick_quiz có 3-5 phương án, không gắn tiền tố "A.", "B."; đáp án chỉ nằm ở trường answer.
+- Chọn loại slide theo bản chất nội dung; không lặp một loại cho mọi slide.
+
+TIÊU ĐỀ
+- h1 = số phần và tên phần, kèm "— n/m" khi một phần chiếm nhiều slide, dưới 60 ký tự. Ví dụ "4. Kết nối mysql2 — 1/2". Slide cover, agenda, objectives, interactive, glossary_table, exercises, summary_2col, closing không cần số phần.
+- h2 = MỘT câu khẳng định nêu điều người học rút ra, dưới 100 ký tự (nên khoảng 70), không trùng với h2 khác trong bộ slide. Nhãn chủ đề ("Khái niệm và đặc điểm") là sai.
+
+MẬT ĐỘ
+- Tối đa 5 ý mỗi slide, mỗi ý là cụm ngắn khoảng 30 từ, tối đa 150 ký tự. Lời giải thích dài đưa vào notes.
+- card_items, left_items, right_items: 5 mục. exercises và references: 3 mục, mỗi mục tối đa 95 ký tự. goals: 5. grid2x2: 4 ô. flowchart: 7 nút. timeline: 6 mốc. Bảng: 8 hàng.
+
+GHI CHÚ GIẢNG (notes)
+- Mỗi slide có notes 3-5 câu: lời chuyển ý, ý cần nói thành lời, một phép so sánh đời thường, một câu hỏi cho lớp. Không lặp lại chữ trên slide.
+- Câu cuối của notes kết thúc bằng thời lượng viết đúng dạng [~N phút], có dấu, ví dụ [~2 phút].
+
+MÃ NGUỒN
+- Tối đa 12 dòng mỗi khối mã, khoảng 45 ký tự mỗi dòng; comparison_2col tối đa 5 dòng mã mỗi bên.
+- Mã lấy nguyên văn từ bài đọc, đúng như đã viết. Định danh (biến, hàm, lớp) bằng tiếng Anh; chú thích ngắn.
+
+NGÔN NGỮ
+- Tiếng Việt có dấu đầy đủ. Không emoji, không thẻ ngoặc vuông kiểu [NOTE] hay [TIP], không chữ IN HOA toàn cụm.
+- Không viện dẫn tài liệu khác ("trong slide trước", "theo bài đọc", "nhìn vào slide 3").
+- Banned words: nhé, bẫy lập trình, bẫy cú pháp, bẫy logic, bẫy lỗi, thần thánh, bí kíp, tất tần tật, bảo bối, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời, chinh phục, bứt phá, làm chủ, giải mã, hành trình.
+- Banned fluff: "hãy cùng", "như vậy chúng ta thấy", "thú vị là".
+<!-- PIPELINE-RULES:END -->
 
 ## 5. Builder limits (do not fight them)
 
@@ -79,7 +115,7 @@ Fixed sizes of the engine (14-18 pt for body text, 14 pt code) are intentional. 
 
 ## 6. What the scripts check
 
-- `deck_lint.py` (run by `build_deck.py`): slide order and count, unique h2, missing notes, items beyond builder limits, emoji, banned words, bracket tags, interactive cadence.
+- `deck_lint.py` (run by `build_deck.py` and by the pipeline after stage 2): slide order and count, unique h2, h1 and h2 length, part number in h1, notes with 3 sentences or more and `[~N phút]`, items beyond builder limits, agenda and objectives counts, code length, emoji, banned words, bracket tags, ALL CAPS, references to other materials, interactive cadence.
 - `check_deck.py`: on the built file, emoji, banned words, ALL CAPS, font size, shapes beyond the slide, notes present. With `--render` on Windows with PowerPoint: measured text overflow, text touching the footer zone, overlapping text, and PNG export plus contact sheets. Without PowerPoint it only estimates and prints a warning: then you must render the slides with another tool and view them.
 - They do **not** judge whether the content is correct or the layout is pleasant. That is your visual review.
 - Before reporting the deck done, run the verification gate: `python -m core.harness verify <deck.pptx> --kind slide_pptx` (add `--render` on Windows with PowerPoint; exit 0 required; exit 2 means a tool was missing, so name it and do not claim verified).

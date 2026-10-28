@@ -24,7 +24,9 @@ from typing import Any, Dict, List
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from deck_lint import BANNED, BRACKET_TAG, EMOJI, lint_slides, load_slides  # noqa: E402
+from deck_lint import (  # noqa: E402
+    BANNED, BRACKET_TAG, EMOJI, MIN_NOTE_SENTENCES, TIMING_RE, _count_sentences, find_banned_words, lint_slides, load_slides,
+)
 
 EMU_PER_PT = 12700
 MIN_FONT_ERROR_PT = 10
@@ -37,6 +39,28 @@ CHROME_MIN_RATIO = 0.6
 
 
 DEFAULT_TEMPLATE = HERE.parents[2] / "templates" / "pptx" / "SLIDE TEMPLATE.pptx"
+
+
+def text_findings(text: str) -> List[str]:
+    """Emoji, từ cấm (gồm cụm sáo rỗng) và thẻ ngoặc vuông trong một đoạn văn bản; dùng chung nguồn với deck_lint."""
+    out: List[str] = []
+    if EMOJI.search(text):
+        out.append("có emoji")
+    out.extend(f"có từ bị cấm '{word}'" for word in find_banned_words(text))
+    if BRACKET_TAG.search(text):
+        out.append("có thẻ ngoặc vuông")
+    return out
+
+
+def notes_findings(notes: str) -> List[str]:
+    """Ghi chú giảng: văn bản sạch, 3 câu trở lên, kết bằng thời lượng [~N phút] (cùng ngưỡng với deck_lint)."""
+    out = [f"ghi chú giảng {m}" for m in text_findings(notes)]
+    if not TIMING_RE.search(notes):
+        out.append("ghi chú giảng phải kết thúc bằng thời lượng đúng dạng [~N phút] (có dấu)")
+    count = _count_sentences(TIMING_RE.sub("", notes))
+    if count < MIN_NOTE_SENTENCES:
+        out.append(f"ghi chú giảng chỉ có {count} câu; cần 3-5 câu")
+    return out
 
 
 @functools.lru_cache(maxsize=8)
@@ -94,10 +118,15 @@ def static_checks(pptx_path: Path, template_path: Any = None) -> Dict[str, Any]:
         chrome |= _template_texts(str(tpl.resolve()))
 
     for idx, slide in enumerate(prs.slides, 1):
-        notes_ok = slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip()
-        if not notes_ok:
+        notes_text = slide.notes_slide.notes_text_frame.text.strip() if slide.has_notes_slide else ""
+        if not notes_text:
             errors.append(f"slide {idx}: thiếu ghi chú giảng (notes)")
+        else:
+            errors.extend(f"slide {idx}: {m}" for m in notes_findings(notes_text))
         for shape in slide.shapes:
+            if shape.has_table:
+                cells = " ".join(c.text for row in shape.table.rows for c in row.cells)
+                errors.extend(f"slide {idx}: bảng {m}" for m in text_findings(cells))
             is_pic = shape.shape_type == MSO_SHAPE_TYPE.PICTURE
             is_ph = shape.is_placeholder
             if shape.left is not None and not is_pic and not is_ph:
@@ -112,10 +141,8 @@ def static_checks(pptx_path: Path, template_path: Any = None) -> Dict[str, Any]:
                 continue
             if EMOJI.search(text):
                 errors.append(f"slide {idx}: '{shape.name}' có emoji")
-            low = text.lower()
-            for word in BANNED:
-                if word in low:
-                    errors.append(f"slide {idx}: '{shape.name}' có từ bị cấm '{word}'")
+            for word in find_banned_words(text):
+                errors.append(f"slide {idx}: '{shape.name}' có từ bị cấm '{word}'")
             if BRACKET_TAG.search(text):
                 errors.append(f"slide {idx}: '{shape.name}' có thẻ ngoặc vuông")
             letters = re.sub(r"[^A-Za-zÀ-ỹ]", "", text)

@@ -30,6 +30,10 @@ from core.renderers.lecture import (
     generate_interactive_visualizer_html
 )
 
+class MissingSlideOutlineError(RuntimeError):
+    """Thiếu outline_bai_giang.md nên không dựng được slides.html (không dùng dashboard thay thế)."""
+
+
 class ClassroomLectureGeneratorAgent:
     """
     Classroom Lecture Generator Agent:
@@ -41,7 +45,7 @@ class ClassroomLectureGeneratorAgent:
     LOGO_URL = LOGO_URL
 
     def __init__(self):
-        pass
+        self.last_slides_gate = None
 
     def sanitize_slide_text(self, text: str) -> str:
         return sanitize_slide_text(text)
@@ -188,34 +192,66 @@ class ClassroomLectureGeneratorAgent:
         if not outline_md.exists():
             outline_md = session_dir / "outline_bai_giang.md"
 
-        if outline_md.exists():
-            from core.renderers.lecture.frame_deck_compiler import compile_outline_to_frame_html
-            compile_outline_to_frame_html(outline_md, out_html_file, module_name=tech_stack)
-            # Also sync to Slide bài giảng/slides.html if folder exists
-            slide_bg_dir = session_dir / "Slide bài giảng"
-            if slide_bg_dir.exists():
-                import shutil
-                shutil.copy(out_html_file, slide_bg_dir / "slides.html")
-            print(f"  [Success] Biên dịch Slide Bài Giảng từ outline: {out_html_file}")
-        else:
-            print(
-                "  ⚠️ [Bài giảng trên lớp] Chưa có outline_bai_giang.md (bước Slide bài giảng chưa chạy hoặc lỗi): "
-                "slides.html chỉ là bản dashboard Visualizer, KHÔNG phải bộ slide. Chạy lại phần slide rồi sinh lại bài giảng trên lớp."
-            )
-            with open(out_html_file, "w", encoding="utf-8") as f:
-                f.write(final_html)
-
         vis_file = visualizer_dir / "index.html"
         with open(vis_file, "w", encoding="utf-8") as f:
             f.write(final_html)
+        print(f"  [Success] Lưu Visualizer HTML: {vis_file}")
+
+        if not outline_md.exists():
+            # Không bao giờ ghi bản dashboard Visualizer thành slides.html: slides.html phải là bộ slide dựng từ outline.
+            message = (
+                "Chưa có outline_bai_giang.md (bước Slide bài giảng chưa chạy hoặc lỗi): không tạo slides.html vì bản dashboard "
+                "Visualizer KHÔNG phải bộ slide. Chạy lại phần slide rồi sinh lại bài giảng trên lớp."
+            )
+            print(f"  [Bài giảng trên lớp] LỖI: {message}")
+            raise MissingSlideOutlineError(message)
+
+        from core.renderers.lecture.frame_deck_compiler import compile_outline_to_frame_html
+        compile_outline_to_frame_html(outline_md, out_html_file, module_name=tech_stack)
+        # Also sync to Slide bài giảng/slides.html if folder exists
+        slide_bg_dir = session_dir / "Slide bài giảng"
+        if slide_bg_dir.exists():
+            import shutil
+            shutil.copy(out_html_file, slide_bg_dir / "slides.html")
+        print(f"  [Success] Biên dịch Slide Bài Giảng từ outline: {out_html_file}")
+        self.last_slides_gate = self.verify_slides_html(out_html_file)
 
         print(f"  [Success] Lưu Bài giảng trên lớp HTML ({len(parsed_lessons)} lessons): {out_html_file}")
-        print(f"  [Success] Lưu Visualizer HTML: {vis_file}")
         return final_html
+
+    def verify_slides_html(self, html_path: Path):
+        """Chạy cổng harness slide_html trên slides.html vừa dựng (tĩnh luôn chạy; đo bằng trình duyệt khi có Playwright).
+
+        Báo cáo được ghi cạnh bộ slide (`slide_html_report.md` và `.json`). Lỗi của cổng không bị che: in rõ và để lại báo cáo
+        cho giảng viên duyệt tay (bước dựng từ outline là tất định nên sinh lại không đổi kết quả).
+        """
+        import importlib.util
+        from datetime import datetime
+
+        from core.harness.findings import Report
+        from core.harness.gates.slide_html import check_slide_html
+        from core.harness.options import VerifyOptions
+
+        html_path = Path(html_path)
+        runtime = importlib.util.find_spec("playwright") is not None
+        result = check_slide_html(html_path, VerifyOptions(runtime=runtime))
+        report = Report(target=str(html_path), results=[result], started_at=datetime.now().isoformat(timespec="seconds"))
+        report_md = html_path.parent / "slide_html_report.md"
+        report_md.write_text(report.to_markdown(), encoding="utf-8")
+        (html_path.parent / "slide_html_report.json").write_text(report.to_json(), encoding="utf-8")
+        errors = [f.message for f in result.findings if f.severity == "error"]
+        if errors:
+            print(f"  [Cổng slide_html] CẦN DUYỆT TAY: {len(errors)} lỗi trong slides.html (báo cáo: {report_md}): " + "; ".join(errors[:5]))
+        elif result.skipped_reason:
+            print(f"  [Cổng slide_html] Chưa đo đầy đủ: {result.skipped_reason} (báo cáo: {report_md})")
+        else:
+            print(f"  [Cổng slide_html] Đạt (báo cáo: {report_md})")
+        return result
 
 classroom_lecture_generator_agent = ClassroomLectureGeneratorAgent()
 
 __all__ = [
+    "MissingSlideOutlineError",
     "ClassroomLectureGeneratorAgent",
     "classroom_lecture_generator_agent",
 ]
