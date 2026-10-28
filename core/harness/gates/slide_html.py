@@ -5,31 +5,18 @@ import re
 import time
 from pathlib import Path
 
-from core.code_style import find_non_english_identifiers_in_html
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.gates._skill_loader import load_skill_script
 from core.harness.options import VerifyOptions
 from core.harness.runners import ToolUnavailable
 from core.harness.runners import browser as browser_runner
-from core.harness.text_rules import find_banned_words, find_emoji
 
 GATE = "slide_html"
-_PLACEHOLDER_RE = re.compile(r"\{\{\s*[\w.\-]+\s*\}\}")
-_HREF_HASH_RE = re.compile(r"""href\s*=\s*["']#["']""")
 
 
 def _skill_module():
     return load_skill_script("slide_html", "check_slides_html")
-
-
-def _without(html: str, names: list[str]) -> str:
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(html, "html.parser")
-    for tag in soup.find_all(names):
-        tag.decompose()
-    return str(soup)
 
 
 def count_slides(html: str) -> int:
@@ -39,36 +26,9 @@ def count_slides(html: str) -> int:
     return len(BeautifulSoup(html, "html.parser").find_all(class_=lambda c: c is not None and "slide" in c.split()))
 
 
-def _visible_text(html: str) -> str:
-    text = re.sub(r"<script.*?</script>|<style.*?</style>", "", html, flags=re.S)
-    return re.sub(r"<[^>]+>", " ", text)
-
-
 def static_html_findings(html: str) -> list[Finding]:
-    out: list[Finding] = []
-
-    def err(msg: str) -> None:
-        out.append(Finding("error", GATE, msg))
-
-    if _PLACEHOLDER_RE.search(_without(html, ["pre", "code", "script"])):
-        err("Còn chỗ giữ chỗ {{...}} chưa thay")
-    if _HREF_HASH_RE.search(_without(html, ["pre", "code"])):
-        err('Có thẻ <a href="#">')
-    for token in _skill_module().BANNED_STYLE:
-        if token in html:
-            err(f"Có phong cách bị cấm '{token}' (kính mờ, gradient, hoạt ảnh nhấp nháy)")
-    visible = _visible_text(html)
-    if find_emoji(visible):
-        err("Có emoji hoặc ký tự biểu tượng trong nội dung")
-    for word in find_banned_words(visible):
-        err(f"Có từ bị cấm '{word}'")
-    bad_names = find_non_english_identifiers_in_html(html, any_pre=True)
-    if bad_names:
-        err(
-            "Mã nguồn trong slide đặt tên biến/hàm bằng tiếng Việt: " + ", ".join(f"`{n}`" for n in bad_names[:12])
-            + ". Định danh phải bằng tiếng Anh đúng quy ước ngôn ngữ."
-        )
-    return out
+    """Kiểm tĩnh: dùng đúng hàm `static_errors` của skills/slide_html/scripts/check_slides_html.py (một nguồn)."""
+    return [Finding("error", GATE, msg) for msg in _skill_module().static_errors(html)]
 
 
 def _runtime(path: Path, result: GateResult) -> None:
@@ -84,6 +44,12 @@ def _runtime(path: Path, result: GateResult) -> None:
     result.detail["runtime"] = {"slides": m.get("slides", 0),
                                 "overflow": len(m.get("slide_overflow", [])),
                                 "console_errors": len(m.get("console_errors", []))}
+    min_font = _skill_module().MIN_FONT_ERROR_PX
+    small = {k: v for k, v in (m.get("font_sizes") or {}).items() if float(k) < min_font}
+    if small:
+        result.findings.append(Finding(
+            "error", GATE,
+            f"Chữ nhỏ hơn {min_font}px: " + ", ".join(f"{k}px x{v}" for k, v in sorted(small.items(), key=lambda kv: float(kv[0])))))
     if not m.get("has_go", True):
         result.findings.append(Finding("error", GATE, "Không có hàm go(i) để chuyển slide"))
     for o in m.get("slide_overflow", []):
@@ -122,6 +88,9 @@ def check_slide_html(path: Path, opts: VerifyOptions) -> GateResult:
         else:
             result.findings += static_html_findings(html)
             result.detail["slides"] = count_slides(html)
+            count_warning = _skill_module().slide_count_warning(result.detail["slides"])
+            if count_warning:
+                result.findings.append(Finding("warning", GATE, count_warning))
             if opts.runtime:
                 _runtime(path, result)
     result.duration_s = time.perf_counter() - start

@@ -46,13 +46,22 @@ def test_mau_bai_tap_none_trung_tinh(non_code, level):
     assert NEUTRAL_PHRASE in out
 
 
-def test_mau_slide_none_trung_tinh():
-    out = render_prompt("slide_deck_creator.j2", dict(
-        chosen_domain="NONE", tech_stack="Python", course_name="C", course_code="CC",
-        session_title="S", lessons=[{"title": "a", "content": "b"}]))
-    _assert_clean(out)
-    assert NEUTRAL_PHRASE in out
-    assert "Domain nghiệp vụ thống nhất" not in out
+def test_mau_slide_stage1_none_khong_nhac_domain():
+    from agents.creators.slide_deck_creator import SlideDeckCreatorAgent
+
+    class Capture:
+        prompts = []
+
+        def complete(self, prompt):
+            self.prompts.append(prompt)
+            return "{}"
+
+    llm = Capture()
+    SlideDeckCreatorAgent(llm_client=llm)._stage1_content_intake(
+        session_title="S", course_name="C", session_number="1", tech_stack="Python",
+        lessons=[{"title": "a", "content": "b"}], domain_context=None)
+    _assert_clean(llm.prompts[0])
+    assert "Business Domain Context" not in llm.prompts[0]
 
 
 @pytest.mark.parametrize("non_code", [True, False])

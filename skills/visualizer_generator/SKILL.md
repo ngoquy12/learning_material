@@ -35,15 +35,15 @@ Depending on lesson content, select 1 of the following archetypes for the `Canva
 
 ## 3. Output Schema (JSON Format)
 
-The Agent MUST generate a JSON data payload containing 6 core components to embed into HTML templates:
+The Agent MUST generate a JSON data payload containing 7 core components to embed into HTML templates. Operator-only: no step of the automatic workflow calls this generator today.
 
 ```json
 {
-  "canvas_title": "Icon + Visualizer Title (e.g. 🔄 Trực quan hóa Vòng lặp For)",
+  "canvas_title": "Visualizer title in sentence case, no emoji (e.g. Trực quan hóa vòng lặp for)",
   "legend_html": "Color legend items (e.g. <div class='legend-item'>...</div>)",
   "stats_html": "3 realtime stat cards (e.g. Iteration count, Time elapsed, Temp variables)",
   "code_tracker_html": "Sample code snippet wrapped in <span class='code-line' id='line-X'>...</span>",
-  "input_label": "Title for input field (e.g. TỰ NHẬP MẢNG DỮ LIỆU)",
+  "input_label": "Title for input field (sentence case, e.g. Tự nhập mảng dữ liệu)",
   "input_default": "Default input value",
   "engine_js": "Self-contained ES6 JavaScript (Class InteractiveVisualizerEngine)"
 }
@@ -78,6 +78,8 @@ The JavaScript engine MUST be self-contained and adhere to a State Machine model
      }
    }
    ```
+   The prompt `templates/prompts/visualizer_creator.j2` also requires the control methods `start`, `pause`, `reset`, `setSpeed`, `applyCustomData` and `log`; implement them on the same class.
+   No emoji and no ALL CAPS labels in the generated HTML or log text.
 2. **Pre-computed State Array:** The entire execution process MUST be pre-computed and stored in `this.steps`. Each `step` object contains the complete UI state for that frame (e.g. pointer position, variable values, active code line ID, log message).
 3. **No External Dependencies:** Use Vanilla JS and direct DOM manipulation ONLY. FORBIDDEN to use React/Vue. Use Template Literals for dynamic HTML generation inside `render()`.
 4. **Dynamic CSS Variables:** Reuse project CSS tokens: `var(--primary)`, `var(--bg-panel)`, `var(--text-main)`, `var(--color-idle)`, `var(--color-done)`.

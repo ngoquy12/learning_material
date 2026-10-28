@@ -20,7 +20,7 @@ if _REPO is not None and str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 try:
     from core.harness.text_rules import (  # noqa: E402
-        BANNED_WORDS as BANNED, BRACKET_TAG_RE as BRACKET_TAG, EMOJI_RE as EMOJI,
+        BANNED_WORDS as BANNED, BRACKET_TAG_RE as BRACKET_TAG, EMOJI_RE as EMOJI, find_all_caps, find_banned_words,
     )
 except ImportError as _exc:
     raise SystemExit(f"Không nạp được core.harness ({_exc}): chạy script bên trong kho dự án.")
@@ -32,6 +32,27 @@ TYPES = {
 }
 NEEDS_H2 = TYPES - {"cover", "agenda", "objectives", "closing"}
 CONTENT_TYPES = TYPES - {"cover", "agenda", "objectives", "closing", "glossary_table", "summary_2col", "exercises"}
+# Slide nội dung có số phần trong h1 ("4. Kết nối mysql2 — 1/2"); interactive không cần.
+NUMBERED_H1_TYPES = CONTENT_TYPES - {"interactive"}
+
+# Số slide: lệch khỏi khoảng khuyến nghị là cảnh báo, lệch khỏi khoảng chấp nhận là lỗi.
+RECOMMENDED_SLIDES = (14, 18)
+ACCEPTED_SLIDES = (12, 20)
+MAX_AGENDA_ITEMS = 7
+OBJECTIVES_RANGE = (4, 5)
+MIN_NOTE_SENTENCES = 3
+MAX_H1_CHARS = 60
+MAX_H2_CHARS = 100
+MAX_CODE_LINES = 12
+CODE_LINE_WARN_CHARS = 45
+# Chữ trong ô mã không tính vào kiểm IN HOA (hằng số MAX_RETRY_COUNT là hợp lệ).
+CODE_FIELDS = {"code_snippet", "left_code", "right_code", "example"}
+TIMING_RE = re.compile(r"\[~\d+ phút\]")
+# Viện dẫn tài liệu khác: slide phải tự đứng được. Danh sách này chỉ dùng cho slide; nếu nhóm khác cần
+# thì chuyển sang core/harness/text_rules.py.
+REFERENCE_PHRASES = ("trong slide trước", "ở slide trước", "slide trước đó", "theo bài đọc", "như bài đọc",
+                     "trong bài đọc", "nhìn vào slide", "xem slide")
+CLO_RE = re.compile(r"\bCLO\s*\d+", re.I)
 
 
 # (số mục tối đa, số ký tự tối đa mỗi mục) mà bộ dựng giữ lại; vượt là bị cắt.
@@ -58,6 +79,11 @@ def _item_text(item: Any) -> str:
     return item.get("text", "") if isinstance(item, dict) else str(item)
 
 
+def _count_sentences(text: str) -> int:
+    """Số câu: tách theo dấu kết câu theo sau là khoảng trắng hoặc hết chuỗi (không tách 'express.json')."""
+    return len([p for p in re.split(r"(?<=[.!?…])\s+", text.strip()) if re.search(r"\w", p)])
+
+
 def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
     errors: List[str] = []
     warnings: List[str] = []
@@ -69,10 +95,10 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
     def warn(i, msg):
         warnings.append(f"slide {i + 1}: {msg}")
 
-    if n < 10 or n > 22:
-        errors.append(f"tổng số slide {n} ngoài khoảng 10-22")
-    elif n < 14 or n > 18:
-        warnings.append(f"tổng số slide {n} ngoài khoảng khuyến nghị 14-18")
+    if n < ACCEPTED_SLIDES[0] or n > ACCEPTED_SLIDES[1]:
+        errors.append(f"tổng số slide {n} ngoài khoảng {ACCEPTED_SLIDES[0]}-{ACCEPTED_SLIDES[1]}")
+    elif n < RECOMMENDED_SLIDES[0] or n > RECOMMENDED_SLIDES[1]:
+        warnings.append(f"tổng số slide {n} ngoài khoảng khuyến nghị {RECOMMENDED_SLIDES[0]}-{RECOMMENDED_SLIDES[1]}")
 
     types = [s.get("type", "") for s in slides]
     if types[:3] != ["cover", "agenda", "objectives"]:
@@ -97,18 +123,29 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
         text_all = " ".join(_walk_strings({k: v for k, v in s.items() if k != "notes"}))
         if EMOJI.search(text_all + " " + str(s.get("notes", ""))):
             err(i, "có emoji hoặc ký tự biểu tượng")
-        low = (text_all + " " + str(s.get("notes", ""))).lower()
-        for word in BANNED:
-            if word in low:
-                err(i, f"có từ bị cấm '{word}'")
+        full_text = text_all + " " + str(s.get("notes", ""))
+        for word in find_banned_words(full_text):
+            err(i, f"có từ bị cấm '{word}'")
         if BRACKET_TAG.search(text_all):
             err(i, "có thẻ ngoặc vuông kiểu [NOTE]")
+        low = full_text.lower()
+        for phrase in REFERENCE_PHRASES:
+            if phrase in low:
+                err(i, f"viện dẫn tài liệu khác ('{phrase}'); slide phải tự đứng được")
+        prose = " ".join(_walk_strings({k: v for k, v in s.items() if k not in ("notes", "speaker_notes") and k not in CODE_FIELDS}))
+        caps = find_all_caps(prose)
+        if caps:
+            err(i, f"có chữ IN HOA toàn cụm ('{caps[0]}'); viết hoa chữ đầu câu")
 
         notes = str(s.get("notes", s.get("speaker_notes", ""))).strip()
         if not notes:
             err(i, "thiếu notes (ghi chú giảng)")
-        elif "[~" not in notes:
-            warn(i, "notes chưa có thời lượng dạng [~N phút]")
+        else:
+            if not TIMING_RE.search(notes):
+                err(i, "notes phải kết thúc bằng thời lượng đúng dạng [~N phút] (có dấu, ví dụ [~2 phút])")
+            sentences = _count_sentences(TIMING_RE.sub("", notes))
+            if sentences < MIN_NOTE_SENTENCES:
+                err(i, f"notes chỉ có {sentences} câu; cần 3-5 câu (chuyển ý, ý cần nói, ví dụ đời thường, câu hỏi cho lớp)")
 
         h1, h2 = str(s.get("h1", "")), str(s.get("h2", ""))
         if t in NEEDS_H2:
@@ -121,10 +158,12 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
                 seen_h2[key] = i
                 if len(h2.split()) < 5:
                     warn(i, "h2 quá ngắn, chưa là mệnh đề khẳng định")
-                if len(h2) > 100:
-                    warn(i, f"h2 dài {len(h2)} ký tự (khuyến nghị dưới 100)")
-        if len(h1) > 60:
-            warn(i, f"h1 dài {len(h1)} ký tự (khuyến nghị dưới 60)")
+                if len(h2) > MAX_H2_CHARS:
+                    err(i, f"h2 dài {len(h2)} ký tự (tối đa {MAX_H2_CHARS}); rút thành một câu khẳng định ngắn hơn")
+        if len(h1) > MAX_H1_CHARS:
+            err(i, f"h1 dài {len(h1)} ký tự (tối đa {MAX_H1_CHARS})")
+        if t in NUMBERED_H1_TYPES and not re.match(r"^\s*\d+\.\s+\S", h1):
+            err(i, f"h1 '{h1}' thiếu số phần ở đầu (ví dụ '4. Kết nối mysql2 — 1/2')")
         m = re.search(r"(\d+)\s*/\s*(\d+)\s*$", h1)
         if m and int(m.group(1)) > int(m.group(2)):
             err(i, f"h1 đánh số {m.group(1)}/{m.group(2)} sai")
@@ -138,10 +177,15 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
                 if len(_item_text(item)) > max_chars:
                     err(i, f"mục trong {field} dài {len(_item_text(item))} ký tự, bộ dựng cắt ở {max_chars}")
 
-        if t == "agenda" and len(s.get("items", [])) > 7:
-            warn(i, "agenda quá 7 mục, có thể tràn khung")
-        if t == "objectives" and len(s.get("goals", [])) > 5:
-            err(i, "objectives chỉ giữ 5 mục tiêu")
+        if t == "agenda" and len(s.get("items", [])) > MAX_AGENDA_ITEMS:
+            err(i, f"agenda có {len(s.get('items', []))} mục, tối đa {MAX_AGENDA_ITEMS}")
+        if t == "objectives":
+            goals = s.get("goals", [])
+            low_n, high_n = OBJECTIVES_RANGE
+            if not low_n <= len(goals) <= high_n:
+                err(i, f"objectives có {len(goals)} mục tiêu; cần {low_n}-{high_n}, mỗi mục bắt đầu bằng động từ đo được")
+            if any(CLO_RE.search(_item_text(g)) for g in goals):
+                err(i, "objectives không dùng mã CLO; viết mục tiêu bằng động từ đo được")
         if t == "grid2x2" and len(s.get("items", [])) > 4:
             err(i, "grid2x2 chỉ giữ 4 ô")
         if t == "flowchart" and len(s.get("nodes", [])) > 7:
@@ -153,8 +197,12 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
                 if len(str(s.get(side, "")).strip().splitlines()) > 5:
                     err(i, f"{side} quá 5 dòng, bộ dựng chỉ giữ 5 dòng đầu")
         for field in ("code_snippet",):
-            if len(str(s.get(field, "")).strip().splitlines()) > 12:
-                err(i, f"{field} quá 12 dòng, sẽ tràn khối mã")
+            code_lines = str(s.get(field, "")).strip().splitlines()
+            if len(code_lines) > MAX_CODE_LINES:
+                err(i, f"{field} quá {MAX_CODE_LINES} dòng, sẽ tràn khối mã")
+            wide = max((len(line.rstrip()) for line in code_lines), default=0)
+            if wide > CODE_LINE_WARN_CHARS:
+                warn(i, f"{field} có dòng dài {wide} ký tự (khoảng {CODE_LINE_WARN_CHARS} là vừa khối mã)")
         if t in ("code_trace_table", "glossary_table"):
             rows = s.get("table_rows" if t == "code_trace_table" else "rows", [])
             if len(rows) > 8:
@@ -186,7 +234,7 @@ def lint_slides(slides: List[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
         elif t in CONTENT_TYPES:
             since_interactive += 1
             if since_interactive >= 4:
-                warn(i, "đã 4 slide nội dung liên tiếp chưa có slide interactive")
+                err(i, "đã 4 slide nội dung liên tiếp chưa có slide interactive; cứ sau 3 slide nội dung chèn một slide interactive")
                 since_interactive = 0
 
     return errors, warnings

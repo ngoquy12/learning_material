@@ -21,6 +21,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from core.renderers.pptx.deck_engine import build_deck
 from core.sanitizers.json_recoverer import robust_json_parse
 from core.llm import call_llm
+from core.skills import with_pipeline_rules
 from core.domain_knowledge import get_domain_blueprint, is_neutral_domain
 from agents.reviewers.slide_deck_reviewer import review_session_slide_deck
 
@@ -50,7 +51,8 @@ class SlideDeckCreatorAgent:
     ):
         self.llm = llm_client or DefaultLLMClient()
         self.code_style_issues: List[str] = []
-        
+        self.deck_lint_issues: List[str] = []
+
         if prompts_dir is None:
             base_dir = Path(__file__).resolve().parent.parent.parent
             prompts_dir = base_dir / "templates" / "prompts"
@@ -76,6 +78,8 @@ class SlideDeckCreatorAgent:
         lessons: List[Dict[str, str]],
         output_path: Union[str, Path],
         domain_context: Optional[Dict] = None,
+        allowed_scope: str = "",
+        forbidden_scope: str = "",
         **extra_context,
     ) -> Path:
         """
@@ -106,6 +110,8 @@ class SlideDeckCreatorAgent:
             tech_stack=tech_stack,
             lessons=lessons,
             domain_context=domain_context,
+            allowed_scope=allowed_scope,
+            forbidden_scope=forbidden_scope,
         )
         logger.info("[SlideDeckCreator] Stage 1 complete. knowledge_parts=%d", len(intake.get("knowledge_parts", [])))
 
@@ -116,6 +122,8 @@ class SlideDeckCreatorAgent:
             session_number=session_number,
             tech_stack=tech_stack,
             session_title=session_title,
+            allowed_scope=allowed_scope,
+            forbidden_scope=forbidden_scope,
         )
         logger.info("[SlideDeckCreator] Stage 2 complete. slides=%d", len(slides_data))
 
@@ -131,24 +139,28 @@ class SlideDeckCreatorAgent:
         outline_md_path = output_path.parent / "outline_bai_giang.md"
         self._write_outline_markdown(slides_data, outline_md_path, session_title)
 
-        # Stage 4: Review — validate the generated deck against Create_Slide quality standard
-        logger.info("[SlideDeckCreator] Stage 4 — Review...")
+        # Stage 4: nghiệm thu bằng cổng harness slide_pptx (thẩm quyền duy nhất); lỗi còn sót ở vòng sinh bị ghi nhận, không xuất bản im lặng
+        logger.info("[SlideDeckCreator] Stage 4 — Cổng slide_pptx...")
         review_result = review_session_slide_deck(
             slide_deck_dir=output_path.parent,
             session_title=session_title,
         )
-        if self.code_style_issues:
+        leftover = list(self.deck_lint_issues) + list(self.code_style_issues)
+        if leftover:
             review_result = dict(review_result)
             review_result["status"] = "REJECTED"
-            review_result["errors"] = list(review_result.get("errors") or []) + self.code_style_issues
+            review_result["errors"] = list(review_result.get("errors") or []) + leftover
+            review_result["feedback"] = (
+                f"Hết {self.MAX_STAGE2_ATTEMPTS} lượt sinh vẫn còn {len(leftover)} lỗi ở dữ liệu slide; cần duyệt tay trước khi dùng."
+            )
         self._write_review_report(review_result, output_path.parent / "slide_deck_review_report.md")
         if review_result.get("status") != "PASSED":
             logger.warning(
-                "[SlideDeckCreator] Review REJECTED (score=%s): %s",
-                review_result.get("score"), review_result.get("errors"),
+                "[SlideDeckCreator] Cổng slide_pptx: %s: %s",
+                review_result.get("status"), review_result.get("errors"),
             )
         else:
-            logger.info("[SlideDeckCreator] Review PASSED (score=%s).", review_result.get("score"))
+            logger.info("[SlideDeckCreator] Cổng slide_pptx đạt.")
 
         return pptx_path, review_result
 
@@ -164,6 +176,8 @@ class SlideDeckCreatorAgent:
         tech_stack: str,
         lessons: List[Dict[str, str]],
         domain_context: Optional[Dict] = None,
+        allowed_scope: str = "",
+        forbidden_scope: str = "",
     ) -> Dict:
         template = self._jinja.get_template("slide_deck_stage1.j2")
         prompt_text = template.render(
@@ -173,7 +187,11 @@ class SlideDeckCreatorAgent:
             tech_stack=tech_stack,
             domain_context=domain_context,
             lessons=lessons,
+            allowed_scope=allowed_scope,
+            forbidden_scope=forbidden_scope,
         )
+        # Hai mẫu này dùng môi trường jinja riêng (không qua render_prompt) nên tự nạp khối quy tắc của skill.
+        prompt_text = with_pipeline_rules(prompt_text, "slide_deck")
         from core.code_style import code_style_prompt_block
         style_block = code_style_prompt_block(tech_stack)
         if style_block:
@@ -191,13 +209,18 @@ class SlideDeckCreatorAgent:
         session_number: str,
         tech_stack: str = "",
         feedback: str = "",
+        allowed_scope: str = "",
+        forbidden_scope: str = "",
     ) -> List[Dict]:
         template = self._jinja.get_template("slide_deck_stage2.j2")
         intake_json = json.dumps(intake, ensure_ascii=False, indent=2)
         prompt_text = template.render(
             intake_json=intake_json,
             session_number=session_number,
+            allowed_scope=allowed_scope,
+            forbidden_scope=forbidden_scope,
         )
+        prompt_text = with_pipeline_rules(prompt_text, "slide_deck")
         from core.code_style import code_style_prompt_block
         style_block = code_style_prompt_block(tech_stack) if tech_stack else ""
         if style_block:
@@ -219,7 +242,8 @@ class SlideDeckCreatorAgent:
 
         return slides
 
-    MAX_CODE_STYLE_RETRIES = 2
+    MAX_STAGE2_ATTEMPTS = 3  # số lượt sinh tối đa (cùng giới hạn với vòng sinh lại bài tập)
+    MAX_CODE_STYLE_RETRIES = MAX_STAGE2_ATTEMPTS - 1
 
     def _outline_text(self, slides_data: List[Dict], session_title: str) -> str:
         import tempfile
@@ -228,22 +252,56 @@ class SlideDeckCreatorAgent:
             self._write_outline_markdown(slides_data, path, session_title)
             return path.read_text(encoding="utf-8")
 
-    def _stage2_with_code_style(self, intake: Dict, session_number: str, tech_stack: str, session_title: str) -> List[Dict]:
-        """Stage 2 kèm kiểm chuẩn mã nguồn: code trong slide đặt tên tiếng Việt thì sinh lại kèm phản hồi cụ thể."""
+    def _lint_slides(self, slides: List[Dict]) -> List[str]:
+        """Ghi slides.json tạm rồi chạy deck_lint.lint_slides của skill slide_deck; trả về các LỖI (cảnh báo bỏ qua)."""
+        import tempfile
+        from core.harness.gates._skill_loader import load_skill_script
+
+        lint = load_skill_script("slide_deck", "deck_lint")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "slides.json"
+            path.write_text(json.dumps({"slides": slides}, ensure_ascii=False, indent=2), encoding="utf-8")
+            errors, _warnings = lint.lint_slides(lint.load_slides(path))
+        return list(errors)
+
+    def _stage2_with_code_style(
+        self,
+        intake: Dict,
+        session_number: str,
+        tech_stack: str,
+        session_title: str,
+        allowed_scope: str = "",
+        forbidden_scope: str = "",
+    ) -> List[Dict]:
+        """Stage 2 kèm kiểm: chuẩn mã nguồn (định danh tiếng Anh) và deck_lint của skill slide_deck.
+
+        Có lỗi thì sinh lại kèm danh sách lỗi cụ thể, tối đa MAX_STAGE2_ATTEMPTS lượt. Hết lượt vẫn lỗi thì trả bản cuối
+        và ghi lỗi vào `code_style_issues` / `deck_lint_issues` để bước nghiệm thu đánh dấu cần duyệt tay.
+        """
         from core.code_style import find_code_style_issues
 
         feedback = ""
         slides: List[Dict] = []
         self.code_style_issues = []
-        for attempt in range(self.MAX_CODE_STYLE_RETRIES + 1):
-            slides = self._stage2_slide_architecture(intake=intake, session_number=session_number, tech_stack=tech_stack, feedback=feedback)
-            issues = find_code_style_issues(self._outline_text(slides, session_title)) if tech_stack else []
-            if not issues:
-                self.code_style_issues = []
+        self.deck_lint_issues = []
+        for attempt in range(self.MAX_STAGE2_ATTEMPTS):
+            slides = self._stage2_slide_architecture(
+                intake=intake, session_number=session_number, tech_stack=tech_stack, feedback=feedback,
+                allowed_scope=allowed_scope, forbidden_scope=forbidden_scope,
+            )
+            style_issues = find_code_style_issues(self._outline_text(slides, session_title)) if tech_stack else []
+            lint_issues = self._lint_slides(slides)
+            self.code_style_issues, self.deck_lint_issues = style_issues, lint_issues
+            if not style_issues and not lint_issues:
                 return slides
-            self.code_style_issues = issues
-            feedback = "=== LỖI CHUẨN MÃ NGUỒN Ở LẦN SINH TRƯỚC (PHẢI SỬA) ===" + chr(10) + chr(10).join(issues)
-            logger.warning("[SlideDeckCreator] Code slide sai chuẩn (lần %d): %s", attempt + 1, issues)
+            parts = []
+            if style_issues:
+                parts.append("=== LỖI CHUẨN MÃ NGUỒN Ở LẦN SINH TRƯỚC (PHẢI SỬA) ===" + chr(10) + chr(10).join(style_issues))
+            if lint_issues:
+                parts.append("=== LỖI KIỂM TRA SLIDE Ở LẦN SINH TRƯỚC (PHẢI SỬA, GIỮ NGUYÊN PHẦN ĐÃ ĐÚNG) ===" + chr(10)
+                             + chr(10).join(f"- {m}" for m in lint_issues))
+            feedback = (chr(10) * 2).join(parts)
+            logger.warning("[SlideDeckCreator] Stage 2 chưa đạt (lần %d): mã=%s, lint=%s", attempt + 1, style_issues, lint_issues)
         return slides
 
     # ─────────────────────────────────────────────────────────────────────
@@ -396,22 +454,21 @@ class SlideDeckCreatorAgent:
 
     def _write_review_report(self, review_result: Dict, report_path: Path):
         lines = [
-            "# 🎞️ Báo cáo Duyệt Slide Bài Giảng (SLIDE DECK REVIEW)",
+            "# Báo cáo cổng slide_pptx (slide bài giảng)",
             "",
             f"**Trạng thái:** `{review_result.get('status', 'UNKNOWN')}`",
-            f"**Điểm:** {review_result.get('score', 0)}/100",
             f"**Tổng số slide:** {review_result.get('total_slides', 0)}",
             "",
         ]
         errors = review_result.get("errors", [])
         warnings = review_result.get("warnings", [])
         if errors:
-            lines.append("## ❌ Lỗi")
+            lines.append("## Lỗi")
             for e in errors:
                 lines.append(f"- {e}")
             lines.append("")
         if warnings:
-            lines.append("## ⚠️ Cảnh báo")
+            lines.append("## Cảnh báo")
             for w in warnings:
                 lines.append(f"- {w}")
             lines.append("")
@@ -427,7 +484,11 @@ class SlideDeckCreatorAgent:
         return robust_json_parse(raw)
 
 
-def extract_text_from_html(html_content: str, max_chars: int = 10000) -> str:
+# Một bài đọc ~15 phút dài khoảng 6.000-12.000 ký tự chữ; 10.000 ký tự từng cắt mất phần cuối của bài dài.
+LESSON_MAX_CHARS = 40000
+
+
+def extract_text_from_html(html_content: str, max_chars: int = LESSON_MAX_CHARS) -> str:
     """Helper to extract clean plain text from lesson HTML reading."""
     soup = BeautifulSoup(html_content, "html.parser")
     for s in soup(["script", "style", "nav", "footer"]):
@@ -438,6 +499,23 @@ def extract_text_from_html(html_content: str, max_chars: int = 10000) -> str:
     if len(full_text) > max_chars:
         return full_text[:max_chars] + "\n...[truncated]..."
     return full_text
+
+
+READING_DIR_NAMES = ("Bài đọc", "Bai doc")
+
+
+def read_lesson_reading(lesson_dir: Union[str, Path]) -> str:
+    """Văn bản bài đọc của một lesson: reading.html (ưu tiên) hoặc reading.md trong thư mục `Bài đọc`; rỗng nếu không có."""
+    lesson_dir = Path(lesson_dir)
+    for name in READING_DIR_NAMES:
+        folder = lesson_dir / name
+        html_file, md_file = folder / "reading.html", folder / "reading.md"
+        if html_file.exists():
+            return extract_text_from_html(html_file.read_text(encoding="utf-8"))
+        if md_file.exists():
+            text = md_file.read_text(encoding="utf-8").strip()
+            return text[:LESSON_MAX_CHARS] + ("\n...[truncated]..." if len(text) > LESSON_MAX_CHARS else "")
+    return ""
 
 
 def generate_session_slide_deck(
@@ -472,13 +550,11 @@ def generate_session_slide_deck(
         s_path = Path(session_dir)
         for item in sorted(s_path.iterdir()):
             if item.is_dir() and item.name.startswith("Lesson"):
-                reading_file = item / "Bài đọc" / "reading.html"
-                if reading_file.exists():
-                    html_text = reading_file.read_text(encoding="utf-8")
-                    extracted = extract_text_from_html(html_text)
+                content = read_lesson_reading(item)
+                if content:
                     lessons_data.append({
                         "title": item.name,
-                        "content": extracted
+                        "content": content
                     })
 
     if not lessons_data:
@@ -500,6 +576,8 @@ def generate_session_slide_deck(
         lessons=lessons_data,
         output_path=output_pptx,
         domain_context=domain_context,
+        allowed_scope=str(kwargs.get("allowed_scope") or ""),
+        forbidden_scope=str(kwargs.get("forbidden_scope") or ""),
     )
 
     outline_path = target_dir / "outline_bai_giang.md"
