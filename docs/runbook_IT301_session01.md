@@ -6,8 +6,8 @@ Mục tiêu: sinh đủ tài nguyên Session 01 bằng pipeline của dự án (
 
 - PM của agent: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx` (26 session, dựng từ PM thô KS26 bằng `--import-pm`).
 - Session 01 = 4 lesson lý thuyết: L01 Giới thiệu môn học và vai trò của thuật toán (bài ĐỊNH HƯỚNG, không code), L02 Đếm số bước và ký hiệu Big-O, L03 Nhận diện độ phức tạp thời gian từ code, L04 Độ phức tạp không gian.
-- Lesson 01: có một bản thử (bài đọc 2.674 từ, vượt giới hạn 2.000; quiz đạt). Cần chạy lại với ngân sách số từ theo mục.
-- Lesson 02-04 và các tài nguyên cấp session (bài giảng trên lớp, bài tập về nhà, quiz đầu/cuối giờ): chưa sinh. Các tệp rỗng/giữ chỗ trong thư mục Lesson 02-04 là bình thường.
+- Giai đoạn A và B đã chạy trên Antigravity: Lesson 01-04 đều có bài đọc và quiz lesson đạt cổng của THỜI ĐIỂM ĐÓ. Sau đó pipeline được thống nhất với skill (cổng bài đọc, quiz, slide, bài tập, bài thực hành siết chặt hơn: từ cấm mở rộng như "làm chủ", quiz không được trỏ về bài đọc, bài đọc phải có liên kết tham khảo ở Mục 5...). Vì vậy hãy chạy mục "Kiểm lại 4 lesson" ngay dưới đây TRƯỚC khi sinh tài nguyên cấp session.
+- Các tài nguyên cấp session hiện có trong output (bài giảng trên lớp, bài tập, quiz session, `practical_lab.*` cũ trong thư mục lesson) là bản cũ, sai chuẩn mới; Giai đoạn C/D/E/F sinh lại. Bài thực hành giờ là MỘT `lab_guide.md` cho cả buổi (thư mục `Bài thực hành` cấp buổi), không còn `practical_lab.*` theo lesson.
 - Đặc tả theo dõi: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml`.
 
 ## 1. Điều kiện trước khi chạy
@@ -33,6 +33,14 @@ $PM = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_
 $S1 = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/Session 01 - Tổng quan CTDL va GT và Phân tích độ phức tạp"
 $SPEC = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml"
 ```
+
+### Kiểm lại 4 lesson (bắt buộc, vài phút, không gọi model)
+
+```powershell
+foreach ($n in 1..4) { python -m core.harness verify (Get-ChildItem "$S1" -Directory | Where-Object { $_.Name -like "Lesson 0$n*" }).FullName }
+```
+
+Mỗi lesson phải `pass` ở cả `reading` và `quiz_lesson`. Lesson nào `fail`: ghi tên lesson và thông báo lỗi, rồi sinh lại CHỈ lesson đó bằng lệnh của Giai đoạn A (đổi số `--lesson`). Cả bốn lesson đều có thể phải sinh lại: bài đọc Lesson 01 từng có từ cấm "làm chủ", và phản hồi quiz các lesson từng có chỗ trỏ "Mục N" của bài đọc.
 
 ### Giai đoạn A: Lesson 01 (chạy lại, khoảng 30 phút)
 
@@ -62,13 +70,13 @@ Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư m
 
 ### Giai đoạn C: toàn bộ tài nguyên cấp session (lâu nhất)
 
-Chạy khi Giai đoạn A và B đã đạt. Đây là lệnh gộp của Giai đoạn D (bài giảng trên lớp + slide) và Giai đoạn E (bài tập, quiz session). KHÔNG dùng `--force`: `--force` sinh lại cả bốn lesson vừa đạt; không có nó pipeline dùng lại các lesson đã lưu trạng thái `PUBLISHED`.
+Chạy khi Giai đoạn A và B đã đạt. Đây là lệnh gộp của Giai đoạn D (bài giảng trên lớp + slide), E (bài tập, quiz session) và F (bài thực hành). KHÔNG dùng `--force`: `--force` sinh lại cả bốn lesson vừa đạt; không có nó pipeline dùng lại các lesson đã lưu trạng thái `PUBLISHED`.
 
 ```powershell
-python main.py --pm $PM --session "Session 01" --parts homework,quiz,slide --tech-stack "python/core" --domain none --approve-pm
+python main.py --pm $PM --session "Session 01" --parts practical_lab,homework,quiz,slide --tech-stack "python/core" --domain none --approve-pm
 ```
 
-Sinh: bộ bài tập (15 + 1, mỗi bài 1-15 là gói có starter, đáp án mẫu, hướng dẫn), quiz session (buổi đầu chỉ có bộ cuối giờ), slide bài giảng và bài giảng trên lớp. Chạy xong, thực hiện các lệnh kiểm của Giai đoạn D và E (mỗi giai đoạn có mục "Kiểm"), rồi cập nhật đặc tả ở dưới. Nếu chỉ cần sinh lại một nhóm, dùng Giai đoạn D hoặc E thay vì C.
+Sinh: bài thực hành (`lab_guide.md` cho cả buổi), bộ bài tập (15 + 1, mỗi bài 1-15 là gói có starter, đáp án mẫu, hướng dẫn), quiz session (buổi đầu chỉ có bộ cuối giờ), slide bài giảng và bài giảng trên lớp. Chạy xong, thực hiện các lệnh kiểm của Giai đoạn D, E và F (mỗi giai đoạn có mục "Kiểm"), rồi cập nhật đặc tả ở dưới. Nếu chỉ cần sinh lại một nhóm, dùng Giai đoạn D, E hoặc F thay vì C.
 
 Sau cùng, cập nhật đặc tả để thấy thêm các tài nguyên cấp session và xem toàn cảnh:
 
@@ -97,7 +105,7 @@ Get-Content "$S1/Slide bài giảng/slide_deck_review_report.md"
 
 Đạt khi: `slide_html` pass (không tràn khung ở 1366x768, 1920x1080, 1280x720, không còn tên biến tiếng Việt, 15-20 slide) và báo cáo `slide_deck_review_report.md` không ghi `REJECTED`. Exit 2 nghĩa là thiếu Playwright/Chrome: nêu tên công cụ thiếu, không coi là đã kiểm.
 
-### Giai đoạn E: sinh lại Bài tập (15 + 1 + 1) và Quiz session theo chuẩn Claude
+### Giai đoạn E: sinh lại Bài tập (15 + 1) và Quiz session theo chuẩn Claude
 
 Điều kiện: Giai đoạn A và B đã xong (bài tập và quiz bám bài đọc đã duyệt). Môn IT-301 là Python nên mỗi bài 1-15 là một gói đầy đủ: `de_bai_bai_tap.md` (đúng 5 tiêu đề `###`), `tieu_chi_cham_diem_ai.md`, `starter/` có test, đáp án mẫu và hướng dẫn giảng viên nằm ở `Bài tập/tai_lieu_giang_vien/`. Bài 16 (tổng hợp trên lớp) chỉ cần đề và tiêu chí chấm. Session 01 là buổi lý thuyết đầu tiên nên Quiz session chỉ có bộ cuối giờ (md + xlsx).
 
@@ -116,6 +124,25 @@ Get-Content "$S1/Bài tập/tai_lieu_giang_vien/can_duyet_tay.md" -ErrorAction S
 ```
 
 Đạt khi: 16 thư mục bài tập đều pass (bài 1-15 có starter, đáp án mẫu, hướng dẫn; bài 16 có đề và tiêu chí), quiz session pass với đúng một bộ cuối giờ, và không có `can_duyet_tay.md` (hoặc có thì báo người duyệt, không tự sửa). Exit 2 là thiếu công cụ (ví dụ pytest): nêu tên công cụ thiếu, không coi là đã kiểm.
+
+### Giai đoạn F: chỉ sinh lại Bài thực hành (`lab_guide.md`)
+
+Điều kiện: Giai đoạn A và B đã đạt (lab bám các bài đọc đã xong để tên hàm, dữ liệu, thông báo khớp bài đọc).
+
+```powershell
+python main.py --pm $PM --session "Session 01" --parts practical_lab --tech-stack "python/core" --domain none --approve-pm
+```
+
+Không dùng `--force`. Bước này đứng sau bài giảng trên lớp và trước quiz session; kết quả là `Bài thực hành/lab_guide.md` cấp buổi (3-6 Lab, tổng thời lượng do mã tính, có `## Tổng kết` và `## Rubric`). Sinh theo từng phần và chỉ sinh lại phần lỗi, tối đa 3 lần; hết lượt thì giữ bản nháp kèm `can_duyet_tay.md`. Chưa có bước chạy thật mã của lab để đối chiếu "Kết quả mong đợi": người duyệt cần chạy thử tay các Lab.
+
+Kiểm:
+
+```powershell
+python -m core.harness verify "$S1/Bài thực hành" --kind lab
+Get-Content "$S1/Bài thực hành/can_duyet_tay.md" -ErrorAction SilentlyContinue
+```
+
+Đạt khi cổng `lab` pass (mọi mục `## Lab N - ... (K phút)` có "Kết quả mong đợi", có `## Tổng kết` và `## Rubric`) và không có `can_duyet_tay.md`.
 
 ## 3. Theo dõi tiến độ
 
@@ -181,3 +208,14 @@ Sau khi chạy: chạy các lệnh kiểm trong Giai đoạn E, rồi báo cáo 
 
 Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push.
 ```
+
+## 9. Prompt dán vào Antigravity: kiểm lại 4 lesson, rồi sinh toàn bộ tài nguyên cấp session
+
+```text
+Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Trước khi làm, chạy `git log --oneline -3` và báo cho tôi hai commit trên cùng (để biết bạn đang ở bản mã mới nhất). Nhiệm vụ: sinh tài nguyên cấp session của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md.
+
+Bước 1: làm mục 1 (kiểm tra điều kiện) và biến dùng chung ở mục 2. Bước 2: chạy đúng mục "Kiểm lại 4 lesson". Nếu lesson nào fail, DỪNG, báo cho tôi tên lesson và nguyên văn thông báo lỗi, chờ tôi trả lời (tôi sẽ cho biết có sinh lại lesson đó bằng lệnh Giai đoạn A hay không). Nếu cả 4 lesson pass, làm Bước 3: chạy lệnh của Giai đoạn C (không --force). Bước 4: chạy các lệnh kiểm trong mục "Kiểm" của Giai đoạn D, E và F, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail từng cổng, số thư mục bài tập pass, nội dung các tệp can_duyet_tay.md nếu có, nội dung slide_deck_review_report.md, đường dẫn thư mục kết quả).
+
+Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa. Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push.
+```
+
