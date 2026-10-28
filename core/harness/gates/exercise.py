@@ -18,6 +18,7 @@ from core.harness.options import VerifyOptions
 from core.harness import runners
 from core.harness.runners import RunnerError, ToolUnavailable
 from core.harness.runners import browser as browser_runner
+from core.harness.runners import pytest_runner
 from core.harness.runners import vitest as vitest_runner
 from core.harness.runners.mysql_sandbox import MySQLSandbox
 from core.harness.text_rules import find_banned_words, find_emoji
@@ -26,6 +27,7 @@ GATE = "exercise"
 BRIEF, CRITERIA, STARTER = "de_bai_bai_tap.md", "tieu_chi_cham_diem_ai.md", "starter"
 H3_COUNT = 5
 WORD_MIN, WORD_MAX = 350, 700
+LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (16, 17) là bài đặc biệt chỉ có đề và tiêu chí
 _H3_RE = re.compile(r"^###\s+\S")
 _WORD_RE = re.compile(r"\S+")
 
@@ -35,6 +37,11 @@ def exercise_number(path: Path) -> int:
     if not m:
         raise ValueError(f"Tên thư mục bài tập không bắt đầu bằng số: {Path(path).name}")
     return int(m.group(1))
+
+
+def is_special(n: int) -> bool:
+    """Bài 16 (tổng hợp trên lớp) và 17 (mindmap): chỉ cần đề và tiêu chí, không starter/đáp án/hướng dẫn."""
+    return n > LAST_REGULAR
 
 
 def teacher_dir(path: Path) -> Path:
@@ -74,12 +81,16 @@ def _static_findings(path: Path, result: GateResult) -> None:
     def err(msg: str, loc: str = "") -> None:
         result.findings.append(Finding("error", GATE, msg, loc))
 
+    def warn(msg: str, loc: str = "") -> None:
+        result.findings.append(Finding("warning", GATE, msg, loc))
+
     try:
         n = exercise_number(path)
     except ValueError as exc:
         err(str(exc))
         return
     result.detail["exercise"] = n
+    special = is_special(n)
     brief = path / BRIEF
     if not brief.is_file():
         err(f"Thiếu tệp {BRIEF}", str(path))
@@ -94,16 +105,19 @@ def _static_findings(path: Path, result: GateResult) -> None:
             result.detail["word_count"] = words
             result.detail["h3_count"] = h3
             if h3 != H3_COUNT:
-                err(f"{BRIEF} cần đúng {H3_COUNT} tiêu đề `### `, hiện có {h3}", BRIEF)
+                (warn if special else err)(f"{BRIEF} cần đúng {H3_COUNT} tiêu đề `### `, hiện có {h3}", BRIEF)
             if not WORD_MIN <= words <= WORD_MAX:
-                result.findings.append(Finding(
-                    "warning", GATE, f"{BRIEF}: số từ {words} ngoài khoảng {WORD_MIN}-{WORD_MAX}", BRIEF))
+                warn(f"{BRIEF}: số từ {words} ngoài khoảng {WORD_MIN}-{WORD_MAX}", BRIEF)
+            if special and not text.strip():
+                err(f"{BRIEF} rỗng", BRIEF)
             for w in find_banned_words(prose):
                 err(f"{BRIEF}: chứa từ cấm `{w}`", BRIEF)
             if find_emoji(prose):
                 err(f"{BRIEF}: chứa emoji", BRIEF)
     if not (path / CRITERIA).is_file():
         err(f"Thiếu tệp {CRITERIA}", str(path))
+    if special:
+        return
     if not _nonempty_dir(path / STARTER):
         err(f"Thiếu thư mục {STARTER}/ hoặc thư mục rỗng", str(path))
     sol = solution_dir(path)
@@ -133,13 +147,19 @@ def _tests_html(proj: Path) -> Path | None:
     return None
 
 
+def _has_pytest_tests(proj: Path) -> bool:
+    return any((proj / "tests").glob("test_*.py")) or any(proj.glob("test_*.py"))
+
+
 def select_runner(proj: Path) -> str | None:
-    """"vitest" | "browser" | None theo nội dung thư mục dự án."""
+    """"vitest" | "browser" | "pytest" | None theo nội dung thư mục dự án."""
     pkg = _package(proj)
     if pkg and any("vitest" in (pkg.get(sec) or {}) for sec in ("dependencies", "devDependencies")):
         return "vitest"
     if _tests_html(proj):
         return "browser"
+    if _has_pytest_tests(proj):
+        return "pytest"
     return None
 
 
@@ -167,6 +187,8 @@ def run_project(proj: Path, db: dict | None = None) -> dict:
         out = vitest_runner.run_vitest(proj, ws, env=db_env(db) if db else None)
     elif runner == "browser":
         out = browser_runner.run_tests_html(_tests_html(proj))
+    elif runner == "pytest":
+        out = pytest_runner.run_pytest(proj)
     else:
         raise RunnerError(NO_RUNNER)
     out["runner"] = runner
@@ -198,6 +220,8 @@ def _judge(label: str, is_solution: bool, r: dict, result: GateResult, loc: str)
 
 def _runtime_findings(path: Path, result: GateResult) -> None:
     try:
+        if is_special(exercise_number(path)):
+            return
         sol = solution_dir(path)
     except ValueError:
         return

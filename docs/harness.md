@@ -55,6 +55,7 @@ Chỉ cần khi dùng `--runtime` hoặc `--render`. Thiếu công cụ thì c�
 | --- | --- | --- |
 | Playwright (Python) và Chromium hoặc Chrome cài sẵn | `slide_html --runtime`, chạy `tests.html` của bài tập | `pip install playwright` rồi `python -m playwright install chromium`; hoặc cài Google Chrome |
 | Node.js và npm | Vitest cho bài tập `--runtime` | Cài Node.js LTS. Lần chạy đầu cần mạng để `npm install`; kết quả lưu ở `storage/harness_cache/node_ws` |
+| `pytest` trong chính Python chạy harness | Bài tập Python `--runtime` | `pip install pytest`. Thiếu pytest thì cổng báo bỏ qua (mã 2) |
 | MySQL Server 8 (`mysqld`) | Bài tập có cơ sở dữ liệu `--runtime` | Cài MySQL Server 8. Harness dựng một phiên bản tạm trên cổng trống, không bao giờ dùng cổng 3306, không tạo người dùng, xóa sau khi chạy |
 | PowerPoint (Windows) | `slide_pptx --render` | Cài Microsoft PowerPoint |
 
@@ -138,6 +139,13 @@ Mục này là ảnh chụp tại ngày ghi ở tiêu đề, không tự cập n
 
 - Các khóa NodeJS và ReactJS đã duyệt đạt kiểm chứng tĩnh.
 - Bài tập có số từ ngoài khoảng 350-700 chỉ bị cảnh báo, không làm hỏng.
+
+## Cổng bài tập: bộ chạy và bài đặc biệt
+
+- Bộ chạy `--runtime` chọn theo nội dung thư mục dự án, không theo tên môn, theo thứ tự: `vitest` (có `package.json` khai báo vitest), `browser` (có `tests.html` cùng `harness.js`), `pytest` (có `tests/test_*.py` hoặc `test_*.py` ở gốc).
+- Bộ chạy `pytest` chép dự án sang thư mục tạm (bỏ `__pycache__`, `.pytest_cache`, `.git`, `.venv`, `node_modules`), chạy `python -m pytest` với thư mục làm việc là bản chép để mô-đun ở gốc import được bằng tên thường, đọc báo cáo JUnit rồi xóa thư mục tạm; quá 120 giây là lỗi. Tệp test không nạp được (lỗi import) tính là lỗi tệp (`suite_errors`), không tính là test. Test bị bỏ qua (skip) không tính là đạt.
+- Luật đánh giá không đổi theo bộ chạy: đáp án mẫu phải đạt 100% test, starter phải còn test chưa đạt.
+- Bài đặc biệt (số thứ tự lớn hơn 15: bài 16 tổng hợp trên lớp, bài 17 hệ thống kiến thức bằng mindmap) chỉ cần `de_bai_bai_tap.md` (không rỗng) và `tieu_chi_cham_diem_ai.md`; không cần `starter/`, đáp án mẫu, hướng dẫn giảng viên. Với các bài này số tiêu đề `### ` khác 5 và số từ ngoài 350-700 chỉ là cảnh báo; từ cấm và emoji vẫn là lỗi. Bước `--runtime` bỏ qua im lặng (không có lý do bỏ qua, không có phát hiện). Bài 1 đến 15 giữ nguyên luật cũ.
 - Khóa cũ dùng định dạng quiz json không đạt cổng quiz; cần đổi sang định dạng hiện hành.
 
 ## Xử lý sự cố
