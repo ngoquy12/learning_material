@@ -52,8 +52,10 @@ python -m core.harness verify "$S1/Lesson 01 - Giới thiệu môn học và vai
 
 ### Giai đoạn B: Lesson 02, 03, 04 (khoảng 30 phút mỗi lesson)
 
+Bản Lesson 02-04 và tài nguyên cấp session hiện có đặt tên biến bằng tiếng Việt (sai chuẩn mã nguồn mới), nên Giai đoạn B và C chạy với `--force` để sinh lại. Chỉ ảnh hưởng thư mục của môn IT-301.
+
 ```powershell
-python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz --tech-stack "python/core" --domain none --approve-pm
+python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz --tech-stack "python/core" --domain none --force --approve-pm
 ```
 
 Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư mục Lesson). Cả ba đều phải: bài đọc trong 1.500-2.000 từ, quiz lesson 5 câu `pass`. Lesson 02-04 là bài lập trình nên bài đọc cần có mô phỏng và code; Lesson 01 thì không.
@@ -63,7 +65,7 @@ Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư m
 Chạy khi Giai đoạn A và B đã đạt:
 
 ```powershell
-python main.py --pm $PM --session "Session 01" --tech-stack "python/core" --domain none --approve-pm
+python main.py --pm $PM --session "Session 01" --tech-stack "python/core" --domain none --force --approve-pm
 ```
 
 Giai đoạn này sinh: bài giảng trên lớp, mindmap session, bộ bài tập về nhà, quiz đầu giờ và cuối giờ (mỗi bộ 45 câu). Nó đi qua cả bốn lesson trước khi sinh phần cấp session; pipeline dùng lại kết quả đã có khi có thể (log có dòng "Reusing"), còn lesson nào bị sinh lại thì thời gian chạy dài hơn: ghi lại và báo người duyệt, đừng dừng giữa chừng.
