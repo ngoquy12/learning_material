@@ -81,6 +81,11 @@ def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_k
         return None
 
 
+def needs_entrance_quiz(previous_theory_topics: List[str]) -> bool:
+    """Bộ đầu giờ kiểm tra bài cũ: buổi lý thuyết đầu tiên của môn (chưa có bài trước) không có bộ này."""
+    return bool(previous_theory_topics)
+
+
 def execute_course_workflow(args):
     """Executes the full course material generation workflow across sessions and lessons."""
     excel_path = args.pm
@@ -925,7 +930,7 @@ def execute_course_workflow(args):
             exit_path = quizz_session_dir / f"{session_num_str}._Quizz_Cuoi_Gio_{sanitized_slide_title}.xlsx"
             
             from core.quiz_engine import generate_entrance_quiz, generate_exit_quiz
-            from core.quiz_excel import export_quiz_to_excel
+            from core.quiz_excel import export_quiz_to_excel, write_session_quiz_markdown
             
             current_topic = session_title_str
             s_idx = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
@@ -975,15 +980,22 @@ def execute_course_workflow(args):
                 if quiz_locked:
                     entrance_qs = exit_qs = None
                 else:
-                    entrance_qs = generate_entrance_quiz(
-                        session_id=session_id,
-                        current_topic=current_topic,
-                        previous_topic=previous_topic,
-                        previous_topics_context=previous_topics_context_str,
-                        tech_stack=tech_stack,
-                        forbidden_scope=forbidden_scope_str,
-                        allowed_scope=allowed_scope_str
-                    )
+                    entrance_qs = None
+                    if needs_entrance_quiz(previous_topics_context_list):
+                        entrance_qs = generate_entrance_quiz(
+                            session_id=session_id,
+                            current_topic=current_topic,
+                            previous_topic=previous_topic,
+                            previous_topics_context=previous_topics_context_str,
+                            tech_stack=tech_stack,
+                            forbidden_scope=forbidden_scope_str,
+                            allowed_scope=allowed_scope_str
+                        )
+                    else:
+                        print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
+                        for stale in list(quizz_session_dir.glob("*Dau_Gio*")) + [quizz_session_dir / "quizz_dau_gio.md"]:
+                            if stale.is_file():
+                                stale.unlink()
                     exit_qs = generate_exit_quiz(
                         session_id=session_id,
                         current_topic=current_topic,
@@ -992,8 +1004,11 @@ def execute_course_workflow(args):
                         allowed_scope=allowed_scope_str
                     )
             
-                    export_quiz_to_excel(entrance_qs, str(entrance_path))
+                    if entrance_qs is not None:
+                        export_quiz_to_excel(entrance_qs, str(entrance_path))
+                        write_session_quiz_markdown(entrance_qs, str(quizz_session_dir / "quizz_dau_gio.md"), f"Quizz đầu giờ: {session_title_str}")
                     export_quiz_to_excel(exit_qs, str(exit_path))
+                    write_session_quiz_markdown(exit_qs, str(quizz_session_dir / "quizz_cuoi_gio.md"), f"Quizz cuối giờ: {session_title_str}")
             except Exception as quiz_err:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
                 print(f"  [Session Quiz Error] {session_id}: {quiz_err}")

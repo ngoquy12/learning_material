@@ -228,3 +228,34 @@ def write_lesson_quiz_markdown(questions: List[Dict[str, Any]], file_path: str, 
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def write_session_quiz_markdown(questions: List[Dict[str, Any]], file_path: str, title: str) -> None:
+    """
+    Ghi tệp md của bộ quiz session (13 cột xlsx của export_quiz_to_excel) theo định dạng cổng quiz_session đọc:
+    nhóm `## Nhóm: <category>`, `### Câu N`, phương án `A. ..`, `**Đáp án đúng:**` và lời giải từng phương án `- A: ..`.
+    Gọi SAU export_quiz_to_excel để md và xlsx lấy cùng một thứ tự câu và đáp án.
+    """
+    lines = [f"# {title}".rstrip(), "", f"Bộ ngân hàng {len(questions)} câu trắc nghiệm, mỗi câu 4 phương án.", ""]
+    group = None
+    for n, q in enumerate(questions, 1):
+        category = str(q.get("category") or "").strip()
+        if category and category != group:
+            group = category
+            lines += [f"## Nhóm: {category}", ""]
+        lines += [f"### Câu {n}", _clean_md_field(q.get("question_content")), ""]
+        answers = [" ".join(_clean_md_field(q.get(f"answer_{i}")).split()) for i in range(1, 5)]
+        for letter, text in zip("ABCD", answers):
+            lines.append(f"{letter}. {text}")
+        correct = q.get("isCorrect", 1)
+        try:
+            correct_index = max(1, min(4, int(correct)))
+        except (TypeError, ValueError):
+            correct_index = 1
+        lines += ["", f"**Đáp án đúng:** {'ABCD'[correct_index - 1]}", ""]
+        for i, letter in enumerate("ABCD", 1):
+            lines.append(f"- {letter}: " + " ".join(_clean_md_field(q.get(f"explanation_answer_{i}")).split()))
+        lines += ["", "---", ""]
+    path = Path(file_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines), encoding="utf-8")
