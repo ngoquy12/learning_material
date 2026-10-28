@@ -200,10 +200,8 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
         st_answers[idx] = q.get("correct_idx", 0)
         st_explanations[idx] = q.get("explanation", "")
 
-    # References
-    references = json_payload.get("reference_links") or [
-        {"title": f"Tài liệu chính thức {tech_stack.capitalize()}", "url": "https://docs.python.org/3/"}
-    ]
+    # References: chỉ liên kết do mô hình cung cấp; không bịa URL dự phòng (validator đòi liên kết thật ở Mục 5).
+    references = json_payload.get("reference_links") or []
 
     context = {
         "lesson_title": lesson_title,

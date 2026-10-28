@@ -6,61 +6,21 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from core.harness.gates._skill_loader import load_skill_script
 from core.harness.findings import Finding, GateResult
 from core.harness.options import VerifyOptions
+from core.reading_budget import section_budget_warnings
+from core.validators.reading_checks import extra_checks, has_section3_simulator  # noqa: F401 (re-export)
 
 GATE = "reading"
 WORD_MIN, WORD_MAX = 1500, 2000
-SECTION_24_PREFIX = "Bài đọc thiếu Section 2.4"
 
-_SIM_HEADING_RE = re.compile(r"mô phỏng tương tác", re.IGNORECASE)
-_SIM_CLASS_RE = re.compile(r"(?:^|[\s_-])sim(?:$|[\s_-])", re.IGNORECASE)
 _LANG_RE = re.compile(r"\blanguage-([A-Za-z0-9_+#-]+)")
-
-
-def _skill_module():
-    return load_skill_script("reading_generator", "check_reading")
 
 
 def infer_tech_stack(html: str) -> str:
     """Lớp `language-<x>` xuất hiện nhiều nhất; chuỗi rỗng nếu không có mã."""
     counts = Counter(m.lower() for m in _LANG_RE.findall(html))
     return counts.most_common(1)[0][0] if counts else ""
-
-
-def _in_code(tag) -> bool:
-    return tag.find_parent(["pre", "code"]) is not None
-
-
-def _has_control(node) -> bool:
-    """Có nút/ô nhập/hộp chọn nằm ngoài khối mã (loại nút sao chép trong <pre>)."""
-    return any(not _in_code(c) for c in node.find_all(["button", "input", "select"]))
-
-
-def has_section3_simulator(html: str) -> bool:
-    """Biến thể mô phỏng ở cuối Mục 3: khối mang dấu hiệu `sim` (lớp/id) hoặc tiêu đề "Mô phỏng tương tác",
-    và điều khiển nằm BÊN TRONG khối đó (với tiêu đề: trong các phần tử đứng sau nó đến tiêu đề kế tiếp)."""
-    from bs4 import BeautifulSoup
-
-    sec = BeautifulSoup(html, "html.parser").find(id="section-3")
-    if sec is None:
-        return False
-    for tag in sec.find_all(True):
-        if tag.name in ("pre", "code") or _in_code(tag):
-            continue
-        ident = " ".join(tag.get("class", [])) + " " + str(tag.get("id", ""))
-        if _SIM_CLASS_RE.search(ident) and _has_control(tag):
-            return True
-    for h in sec.find_all(["h2", "h3", "h4"]):
-        if not _SIM_HEADING_RE.search(h.get_text(" ", strip=True)):
-            continue
-        for sib in h.find_next_siblings():
-            if sib.name in ("h2", "h3", "h4"):
-                break
-            if (sib.name in ("button", "input", "select") and not _in_code(sib)) or _has_control(sib):
-                return True
-    return False
 
 
 def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
@@ -87,12 +47,14 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
         "is_orientation": False,
         "enforce_word_budget": True,
         "enforce_code_style": True,
+        # Kiểm bổ sung chạy ở dưới để gắn đúng mức độ; không để validator báo thêm một lần nữa.
+        "enforce_extra_checks": False,
     }
     _, validator_errors = validate_reading_material(html, metadata)
-    sim = has_section3_simulator(html)
+    # Mô phỏng 2.4 không bắt buộc với môn không code và với biến thể mô phỏng ở cuối Mục 3:
+    # visual_linter đã dùng cùng quy tắc nên không còn lỗi nào cần hạ mức ở đây.
     for msg in validator_errors:
-        severity = "warning" if (sim and msg.startswith(SECTION_24_PREFIX)) else "error"
-        result.findings.append(Finding(severity, GATE, msg))
+        result.findings.append(Finding("error", GATE, msg))
 
     words = count_visible_words(html)
     result.detail["word_count"] = words
@@ -100,8 +62,9 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
     if not budget_reported and not WORD_MIN <= words <= WORD_MAX:
         result.findings.append(Finding("warning", GATE, f"số từ {words} ngoài khoảng 1.500-2.000"))
 
-    errors, warnings = _skill_module().extra_checks(html)
+    errors, warnings = extra_checks(html)
     result.findings += [Finding("error", GATE, m) for m in errors]
     result.findings += [Finding("warning", GATE, m) for m in warnings]
+    result.findings += [Finding("warning", GATE, m) for m in section_budget_warnings(html)]
     result.duration_s = time.perf_counter() - start
     return result

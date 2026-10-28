@@ -1,8 +1,11 @@
 ---
 name: session_reading_compiler
-description: Synchronize master session reading hub (reading_all.html) with modern light theme, Rikkei Education branding, redundant header stripping, and opacity-based iframe positioning for crisp Mermaid rendering. Target output language is 100% Accented Vietnamese.
+status: ARCHIVED (operator-only)
+description: ARCHIVED, operator-only reference, not used by the pipeline. Synchronize master session reading hub (reading_all.html) with modern light theme, Rikkei Education branding, redundant header stripping, and opacity-based iframe positioning for crisp Mermaid rendering. Target output language is 100% Accented Vietnamese.
 
 ---
+
+> **ARCHIVED, operator-only.** The pipeline no longer builds `reading_all.html`: `compile_session_html` in `core/session_compilers.py` is disabled and the template `templates/session_reading_hub.html.jinja2` does not exist. This file stays only as a record of the former hub design (light theme, branding, iframe positioning) in case the hub is restored. No prompt, validator or gate loads it, and it has no `PIPELINE-RULES` block.
 
 # Session Reading Compiler Skill — Rikkei Education Standards
 

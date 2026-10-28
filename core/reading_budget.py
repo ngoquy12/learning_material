@@ -24,6 +24,9 @@ READING_CONTEXT_CHARS: int = 20000
 # giới hạn từng mục cụ thể buộc nó cắt đúng chỗ. Tỷ lệ cho 5 mục của bài đọc, tổng = 1.0.
 SECTION_WORD_SHARES: tuple = (0.12, 0.36, 0.26, 0.14, 0.12)
 
+# Một mục vượt giới hạn quá ngần này (120%) mới bị cảnh báo; tổng số từ mới là điều kiện nghiệm thu.
+SECTION_BUDGET_TOLERANCE: float = 1.2
+
 # Phần tự kiểm tra (mục 5): mỗi câu hỏi + 4 phương án + giải thích không quá khoảng ngần này từ.
 SELF_TEST_QUESTION_WORD_LIMIT: int = 60
 
@@ -65,3 +68,13 @@ def measure_section_words(html: str) -> dict:
             tag.extract()
         counts[int(m.group(1))] = len(sec.get_text(separator=" ").split())
     return counts
+
+
+def section_budget_warnings(html: str, word_max: int = READING_WORD_MAX) -> list:
+    """Cảnh báo (không phải lỗi) cho từng mục vượt giới hạn của nó quá SECTION_BUDGET_TOLERANCE lần."""
+    budgets = section_word_budgets(word_max)
+    out = []
+    for k, n in sorted(measure_section_words(html).items()):
+        if k in budgets and n > budgets[k] * SECTION_BUDGET_TOLERANCE:
+            out.append(f"Mục {k}: {n} từ, vượt giới hạn {budgets[k]} từ của mục này")
+    return out

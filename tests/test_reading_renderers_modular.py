@@ -97,9 +97,10 @@ class TestReadingRenderersModular(unittest.TestCase):
         self.assertIn("hiệu quả", clean_text)
         self.assertNotIn("vô cùng", clean_text)
 
-        refs = sanitize_references([], "python")
-        self.assertGreater(len(refs), 0)
-        self.assertIn("docs.python.org", refs[0]["url"])
+        # Không bịa URL dự phòng: thiếu liên kết thật thì để rỗng, validator bắt sinh lại.
+        self.assertEqual(sanitize_references([], "python"), [])
+        refs = sanitize_references([{"title": "", "url": "https://example.org/x"}, {"title": "bad", "url": "ftp://x"}], "python")
+        self.assertEqual(refs, [{"title": "https://example.org/x", "url": "https://example.org/x"}])
 
         cls_res = classify_reading_type("Tổng quan lộ trình môn học", "Giới thiệu roadmap khóa học")
         self.assertEqual(cls_res["type"], "ORIENTATION_LESSON")

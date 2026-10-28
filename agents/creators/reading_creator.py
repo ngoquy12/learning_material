@@ -42,7 +42,6 @@ from core.renderers.reading import (
     convert_code_to_live_sandbox,
     generate_fallback_visualizer_steps,
     build_domain_adaptive_visualizer,
-    CANONICAL_DOC_LINKS,
     validate_scope_boundary,
     sanitize_llm_json_text,
     sanitize_references,
@@ -54,6 +53,11 @@ from core.renderers.reading import (
     extract_2tier_toc,
     classify_reading_type
 )
+
+# Tiêu đề mặc định TỔNG QUÁT (không mang tên bài): dùng làm giá trị mẫu trong prompt và khi mô hình không trả tiêu đề.
+DEFAULT_SECTION1_TITLE = "Đặt vấn đề thực tế"
+DEFAULT_SECTION2_TITLE = "Cú pháp và cơ chế hoạt động"
+
 
 def robust_parse_llm_json(raw: str) -> dict:
     """
@@ -271,8 +275,8 @@ def generate_reading_html(
     static_code = is_non_code or is_orientation
 
     system_prompt = render_prompt("prompts/reading_master_prompt.j2", {
-        "section1_title": f"Tại sao cần học {lesson_title}?",
-        "section2_title": "Kiến thức và cú pháp cơ bản",
+        "section1_title": DEFAULT_SECTION1_TITLE,
+        "section2_title": DEFAULT_SECTION2_TITLE,
         "tech_stack": tech_stack,
         "image_skill": image_skill,
         "allowed_scope": allowed_scope,
@@ -338,7 +342,7 @@ This course is 100% NON-CODING (Theory, Process, Modeling, Methodology).
 ABSOLUTELY FORBIDDEN to include ANY programming code (NO Python, NO JavaScript, NO C/Java, NO `def `, NO `print()`, NO code demo functions).
 Section 2 MUST use Mermaid flowcharts, SVG diagrams, and parameter tables under each sub-heading (2.1, 2.2, 2.3).
 Section 3 MUST present 3 progressive business workflows / scenarios with Mermaid flowcharts, Gherkin specs, or specification cards (NO executable Python code!).
-Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / callouts), NOT Python code!
+Section 4 mistakes MUST be procedural mistakes versus best practices (tables / callouts), NOT code!
 "interactive_visualizer" MUST be {"is_applicable": false}.''' if is_non_code else '''1. Section 2 MUST contain 3 full sub-sections (2.1, 2.2, 2.3) detailing syntax variants and mechanisms. Each sub-section adds exactly ONE increment of complexity on top of the previous one (2.1 simplest, 2.3 most advanced) — do not re-introduce the full domain scenario from scratch in every sub-section.
 2. Section 3 MUST contain 3 progressive examples (3.1 Minimal syntax — genuinely minimal, 1-2 lines, no branching; 3.2 Business logic — adds ONE new layer only; 3.3 Enterprise scenario — the only sub-section allowed full enterprise complexity). Never invert this difficulty order.
 3. STRICT KNOWLEDGE SCOPE: 100% of code examples and explanations MUST ONLY use concepts from Allowed Knowledge Scope.'''}
@@ -365,8 +369,8 @@ Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / c
         print(f"  [Reading Creator Warning] All JSON parse tiers failed: {e}. Using minimal fallback.")
         data = {}
 
-    section1_title = strip_ai_cliches_from_title((data.get("section1_title") or f"Tại sao cần học {lesson_title}?").strip())
-    section2_title = strip_ai_cliches_from_title((data.get("section2_title") or f"Kiến thức và cú pháp cơ bản").strip())
+    section1_title = strip_ai_cliches_from_title((data.get("section1_title") or DEFAULT_SECTION1_TITLE).strip())
+    section2_title = strip_ai_cliches_from_title((data.get("section2_title") or DEFAULT_SECTION2_TITLE).strip())
 
     # Apply Diagram & Syntax Guards
     prob_html = clean_stray_chars(guard_mermaid_syntax(ensure_html(data.get("problem_html") or data.get("problem_text", ""))))
@@ -570,7 +574,6 @@ __all__ = [
     "convert_code_to_live_sandbox",
     "generate_fallback_visualizer_steps",
     "build_domain_adaptive_visualizer",
-    "CANONICAL_DOC_LINKS",
     "validate_scope_boundary",
     "sanitize_llm_json_text",
     "sanitize_references",

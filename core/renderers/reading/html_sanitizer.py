@@ -5,43 +5,11 @@ HTML sanitizers, typography cleaners, reference validators, and deep-link genera
 
 import re
 from typing import Dict, Any, List
+from core.harness.text_rules import BANNED_WORDS
 from core.renderers.reading.markdown_parser import slugify_id, convert_markdown_to_html, convert_inline_markdown
 
-CANONICAL_DOC_LINKS = {
-    "python": [
-        {"title": "Trang chủ Tài liệu Chính thức Python 3", "url": "https://docs.python.org/3/"},
-        {"title": "Hướng dẫn Cú pháp và Kiểu dữ liệu Python (MDN)", "url": "https://developer.mozilla.org/en-US/docs/Glossary/Python"}
-    ],
-    "javascript": [
-        {"title": "Tài liệu Lập trình JavaScript (MDN Web Docs)", "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript"}
-    ],
-    "sql": [
-        {"title": "Hướng dẫn Cú pháp SQL Chuẩn (W3Schools)", "url": "https://www.w3schools.com/sql/"}
-    ],
-    "c": [
-        {"title": "Tài liệu Ngôn ngữ Lập trình C (cppreference)", "url": "https://en.cppreference.com/w/c"}
-    ],
-    "cpp": [
-        {"title": "Tài liệu Ngôn ngữ C++ (cppreference)", "url": "https://en.cppreference.com/w/cpp"}
-    ],
-    "java": [
-        {"title": "Tài liệu Ngôn ngữ Java (Oracle)", "url": "https://docs.oracle.com/en/java/"}
-    ]
-}
-
-# Consolidates the small ad-hoc replace-list already used by clean_stray_chars() below with
-# the fuller FORBIDDEN_AI_CLICHES list that already existed in core/evals/benchmark.py — that
-# list was only ever wired into an OFFLINE scoring tool, never into the live generation
-# pipeline, so titles/content kept leaking cliché AI phrasing with nothing actually enforcing
-# it end-to-end. Extended with the specific words flagged as still-missing (chinh phục, bứt
-# phá, làm chủ, giải mã, hành trình + English equivalents).
-FORBIDDEN_AI_CLICHES = [
-    "bẫy lập trình", "bẫy lỗi", "bẫy cú pháp", "gotcha", "anti-pattern",
-    "khám phá", "tìm hiểu ngay", "bí kíp", "tất tần tật", "thần thánh",
-    "tuyệt vời", "bậc nhất", "vô cùng", "viên ngọc",
-    "chinh phục", "bứt phá", "làm chủ", "giải mã", "hành trình",
-    "unlock", "master", "journey", "secrets", "unleash",
-]
+# Từ cấm trong tiêu đề mục: dùng đúng danh sách duy nhất của core/harness/text_rules.py (không giữ bản riêng).
+FORBIDDEN_AI_CLICHES = list(BANNED_WORDS)
 
 
 def strip_ai_cliches_from_title(title: str) -> str:
@@ -84,8 +52,9 @@ def sanitize_llm_json_text(raw_text: str) -> str:
     return re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]', '', raw_text)
 
 def sanitize_references(refs: List[Dict[str, str]], tech_stack: str) -> List[Dict[str, str]]:
-    """Sanitize reference links, replacing hallucinated or empty URLs with canonical official docs."""
-    valid_refs = []
+    """Chỉ giữ liên kết tham khảo có URL http(s) do mô hình cung cấp. KHÔNG bịa URL dự phòng theo công nghệ:
+    không còn liên kết nào thì trả danh sách rỗng và validator (Mục 5 thiếu tài liệu tham khảo) bắt sinh lại."""
+    valid_refs: List[Dict[str, str]] = []
     if isinstance(refs, list):
         for r in refs:
             if isinstance(r, dict):
@@ -93,15 +62,6 @@ def sanitize_references(refs: List[Dict[str, str]], tech_stack: str) -> List[Dic
                 title = (r.get("title") or "").strip()
                 if url.startswith("http://") or url.startswith("https://"):
                     valid_refs.append({"title": title or url, "url": url})
-
-    if not valid_refs:
-        if not tech_stack or not str(tech_stack).strip():
-            raise ValueError("❌ [LỖI THIẾU TECHNOLOGY STACK] sanitize_references: 'tech_stack' bị trống.")
-        tech_key = str(tech_stack).lower().strip()
-        for k, links in CANONICAL_DOC_LINKS.items():
-            if k in tech_key:
-                return links
-        return [{"title": f"Tài liệu chính thức {tech_stack}", "url": f"https://www.google.com/search?q={tech_stack}+official+documentation"}]
     return valid_refs
 
 def sanitize_html_tags_and_italics(html_str: str) -> str:

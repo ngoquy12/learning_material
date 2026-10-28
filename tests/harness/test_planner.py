@@ -73,7 +73,7 @@ def test_missing_session_on_disk(tmp_path):
     shutil.rmtree(course / "Session 09 - Y")
     t = _by_id(build_tasks(spec, course))["s03/l01/reading"]
     assert t.target is None
-    assert t.target_hint == "Session 09 - Y/Lesson 01 - Z/Bai doc/reading.html"
+    assert t.target_hint == "Session 09 - Y/Lesson 01 - Z/Bài đọc/reading.html"
 
 
 def test_exercise_folder_match(tmp_path):

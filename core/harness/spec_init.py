@@ -37,8 +37,8 @@ def _title(folder: str) -> str:
 
 def _lesson_resources(lesson: Path) -> list[str]:
     present = {
-        "reading": _has(lesson, "Bai doc"),
-        "reading_questions": _has(lesson, "Cau hoi bai doc"),
+        "reading": _has(lesson, "Bài đọc"),
+        "reading_questions": _has(lesson, "Câu hỏi bài đọc"),
         "quiz_lesson": _has(lesson, "Quizz lesson"),
     }
     return [r for r in LESSON_RESOURCES if present[r]]

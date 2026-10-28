@@ -36,18 +36,16 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
 
     errors: List[str] = []
 
-    # 1. Anti-AI Cliché Vocabulary Inspection (AGENTS.md Rule 4 & 10)
-    banned_ai_words = [
-        "bẫy lập trình", "mẹo lập trình", "bí kíp", "tất tần tật", 
-        "bảo bối", "bật mí", "vi diệu", "vô cùng", "bậc nhất", "tuyệt vời"
-    ]
-    content_lower = content.lower()
-    for word in banned_ai_words:
-        if word in content_lower:
-            errors.append(
-                f"Phát hiện từ cấm AI sáo rỗng '{word}' trong bài đọc. "
-                "Vui lòng thay bằng thuật ngữ kỹ thuật chuyên nghiệp (Các lỗi thường gặp, Lưu ý thực tế, Kinh nghiệm xử lý)."
-            )
+    # 1. Từ cấm sáo rỗng: danh sách duy nhất ở core/harness/text_rules.py, kiểm trên VĂN BẢN HIỂN THỊ
+    #    (id, class, tên biến và chú thích HTML của mẫu trang chứa các từ như "gotcha" nhưng người học không thấy).
+    from core.harness.text_rules import find_banned_words
+    from core.validators.reading_validator import visible_text
+
+    for word in find_banned_words(visible_text(content)):
+        errors.append(
+            f"Phát hiện từ cấm AI sáo rỗng '{word}' trong bài đọc. "
+            "Vui lòng thay bằng thuật ngữ kỹ thuật chuyên nghiệp (Lỗi thường gặp, Lưu ý thực tế, Kinh nghiệm xử lý)."
+        )
 
     # 2. Section 4 & Section 5 Clean Title Standard (AGENTS.md Directive)
     if "section-4" in content:
@@ -175,7 +173,17 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
 
     # 8. Section 2.4 Step-by-Step Execution Visualizer Verification
     is_orientation_page = bool(metadata and metadata.get("is_orientation"))
-    if "section-2" in content and not is_orientation_page:
+    # Cùng quy tắc với cổng harness: môn không code và trang có khối mô phỏng ở cuối Mục 3 không bị đòi Mục 2.4.
+    from core.course_nature import is_non_code_subject
+    from core.validators.reading_checks import has_section3_simulator
+
+    meta = metadata or {}
+    skip_24 = is_orientation_page or is_non_code_subject(
+        tech_stack=str(meta.get("tech_stack") or ""),
+        course_name=str(meta.get("course_name") or ""),
+        lesson_title=str(meta.get("lesson_title") or ""),
+    ) or has_section3_simulator(content)
+    if "section-2" in content and not skip_24:
         has_viz_24 = bool(re.search(r'sec-2-4|mô phỏng cơ chế vận hành|step-by-step execution visualizer|viz-line-|mech-line-', content, re.IGNORECASE))
         if not has_viz_24:
             errors.append("Bài đọc thiếu Section 2.4: Trình mô phỏng cơ chế vận hành từng bước (Step-by-Step Execution Visualizer). Bắt buộc phải có Section 2.4 cho các bài đọc kỹ thuật.")
