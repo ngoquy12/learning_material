@@ -4,6 +4,7 @@ from core.retry_feedback import retry_feedback_block
 from core.memory_context import memory_prompt_block
 from core.state import AgentState
 from core.llm import call_llm
+from core.renderers.reading_renderer import load_code_editor_indent_js
 from agents.creators.common_utils import get_lesson_content, log_agent_tokens
 
 def format_lab_to_markdown(lab_data: dict) -> str:
@@ -130,6 +131,7 @@ def format_lab_to_html(lab_data: dict, tech_stack: str = "") -> str:
     is_design = is_design_subject(tech_stack=tech_stack, lesson_title=raw_title)
     is_non_code = is_design or is_non_code_subject(tech_stack=tech_stack, lesson_title=raw_title)
     is_python_stack = "python" in stack_clean and not is_non_code
+    code_editor_indent_js = load_code_editor_indent_js()
 
     if is_design:
         lang_class = "mermaid" if any(k in ref_code for k in ["flowchart", "sequenceDiagram", "classDiagram", "stateDiagram"]) else "markdown"
@@ -303,6 +305,9 @@ def format_lab_to_html(lab_data: dict, tech_stack: str = "") -> str:
           output.innerText = "▶ Kiểm tra cú pháp mã nguồn {lang_class}: Đã ghi nhận mã nguồn thực hành!";
         }}
       }}
+    </script>
+    <script>
+{code_editor_indent_js}
     </script>'''}
   </body>
 </html>"""

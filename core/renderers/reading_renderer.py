@@ -16,6 +16,10 @@ import jinja2
 TEMPLATES_HTML_DIR = Path(__file__).resolve().parent.parent.parent / "templates" / "html"
 TEMPLATES_ROOT_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 
+def load_code_editor_indent_js() -> str:
+    """Ma JS thut le (Tab/Enter/Backspace) dung chung cho trinh soan code trong trang (templates/html/code_editor_indent.js)."""
+    return (TEMPLATES_HTML_DIR / "code_editor_indent.js").read_text(encoding="utf-8")
+
 class ReadingTemplateRenderer:
     """Master Jinja2 Renderer for Reading Materials."""
 
@@ -26,6 +30,7 @@ class ReadingTemplateRenderer:
             trim_blocks=True,
             lstrip_blocks=True
         )
+        self.env.globals["code_editor_indent_js"] = load_code_editor_indent_js()
 
     def render(self, context: Dict[str, Any]) -> str:
         template = self.env.get_template("reading_master.html.j2")
