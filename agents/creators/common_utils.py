@@ -243,6 +243,25 @@ def generate_offline_master_content(session_id: str, lesson_id: str, lesson_titl
         }
     }
 
+def build_lessons_learned_prompt(tech_stack: str, scope: str = "all", limit: int = 10) -> str:
+    """Kinh nghiệm phòng lỗi cho prompt tạo nội dung.
+
+    Nguồn chính là kho tuyển chọn của skill lessons_learned, chỉ phần chung và các mục khớp `tech_stack`
+    (core/lessons_learned_loader.py). Quy tắc học được lúc chạy (kho SQLite KMA) được nối thêm khi có;
+    KMA lỗi thì bỏ qua, không còn nhánh dự phòng nạp nguyên SKILL.md.
+    """
+    from core.lessons_learned_loader import load_lessons_learned
+
+    curated = load_lessons_learned(tech_stack)
+    learned = ""
+    try:
+        from agents.knowledge_memory_agent import get_relevant_memories_for_creator
+        learned = get_relevant_memories_for_creator(tech_stack=tech_stack, scope=scope, limit=limit)
+    except Exception as err:
+        print(f"  [Memory Warning] Không đọc được kho kinh nghiệm SQLite: {err}")
+    return "\n".join(part for part in (curated, learned) if part)
+
+
 def get_lesson_content(session_id: str, lesson_id: str, lesson_title: str, lesson_details: str, expected_output: str, attempt_num: int, core_ssot: Dict[str, Any] = None, feedback: str = "", state: AgentState = None) -> Dict[str, Any]:
     if state is not None and "master_content" in state and attempt_num == 1 and not feedback:
         print(f"  [Creator Agent] Reusing cached master_content for {session_id} {lesson_id} (Token Cost Saved!).")
@@ -265,27 +284,7 @@ def get_lesson_content(session_id: str, lesson_id: str, lesson_title: str, lesso
     )
     print(f"  [Smart Reading Router] Classified '{lesson_title}' -> Type: {reading_type_info['type']} ({reading_type_info['name']})")
     
-    lessons_learned_prompt = ""
-    try:
-        from agents.knowledge_memory_agent import get_relevant_memories_for_creator
-        scope_hint = "all"
-        lessons_learned_prompt = get_relevant_memories_for_creator(
-            tech_stack=tech_stack,
-            scope=scope_hint,
-            limit=10
-        )
-    except Exception:
-        try:
-            from core.skills import load_skill_content
-            lessons_learned = load_skill_content("lessons_learned")
-        except Exception:
-            lessons_learned = ""
-        if lessons_learned:
-            lessons_learned_prompt = (
-                "\n--- BÀI HỌC KINH NGHIỆM PHÒNG CHỐNG LỖI TỪ CÁC BÀI TRƯỚC (Lessons Learned) ---\n"
-                "Hãy đọc kỹ các bài học này để không lặp lại sai lầm tương tự:\n"
-                f"{lessons_learned}\n"
-            )
+    lessons_learned_prompt = build_lessons_learned_prompt(tech_stack)
 
     core_ssot = state.get("core_ssot", {}) if state else {}
     forbidden_scope = core_ssot.get("forbidden_scope", "") if isinstance(core_ssot, dict) else ""

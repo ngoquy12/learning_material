@@ -1,5 +1,7 @@
 # Project Rules - Rikkei Education Learning Material Standards
 
+Đây là bản chuẩn DUY NHẤT của AGENTS.md (`goi_ky_nang_hoc_lieu/chuan/AGENTS.md` chỉ là con trỏ tới tệp này). Tệp chỉ dành cho agent vận hành (Claude Code, Antigravity): pipeline KHÔNG nạp nó vào prompt. Quy tắc cho model nằm trong khối `PIPELINE-RULES` của từng `skills/*/SKILL.md`; từ cấm, emoji, thẻ ngoặc vuông ở `core/harness/text_rules.py`; định danh, fence, thụt lề ở `core/code_style.py`. Khi tệp này lệch với skill hoặc mã thì skill và mã thắng, và tệp này phải được sửa theo.
+
 ## Bắt đầu mỗi cuộc trò chuyện
 
 1. Đọc `docs/PROJECT_STATE.md` trước tiên để nắm hiện trạng. Không phân tích lại toàn bộ dự án.
@@ -31,20 +33,20 @@
 3. **Problem-First**: cấm mở đầu bằng định nghĩa trừu tượng. Trình tự: tình huống thực tế, nỗi đau nghiệp vụ, hạn chế cách cũ, rồi mới khái niệm mới.
 4. **Giàu hình ảnh**: bắt buộc có sơ đồ Mermaid, ảnh 16:9, visualizer khi phù hợp; không chỉ có chữ.
    - Mermaid dùng đúng 5 hình: Bắt đầu/Kết thúc `([...])`; Vào/Ra `[/.../]`; Quyết định `{"..."}`; Xử lý `["..."]`; Mũi tên `-->` hoặc `-->|Đúng|`/`-->|Sai|`. Cấm dùng hình bình hành cho hành động/tính toán.
-   - Ảnh: vector phẳng 2D, tối giản, bảng màu doanh nghiệp (navy `#0f172a`, xám slate, xanh lục nhạt). Không chèn banner tiêu đề trong ảnh (tiêu đề thuộc `<h2>` và chú thích "Hình 1.1"). Nhãn trong ảnh 100% tiếng Việt có dấu, không trộn thuật ngữ Anh (biểu thức mã giữ nguyên cú pháp). Bố cục 3 lớp (ngữ cảnh, biến đổi dữ liệu, kết quả); cấm 3D, neon, cyberpunk.
+   - Ảnh: vector phẳng 2D, tối giản, bảng màu doanh nghiệp (navy `#0f172a`, xám slate, xanh lục nhạt). Không chèn banner tiêu đề trong ảnh (tiêu đề thuộc `<h2>` và chú thích "Hình 1.1"). Nhãn trong ảnh 100% tiếng Việt có dấu, thuật ngữ kỹ thuật chuẩn (`API`, `SQL`) và biểu thức mã giữ nguyên tiếng Anh, còn lại tiếng Việt. Bố cục 3 lớp (ngữ cảnh, biến đổi dữ liệu, kết quả); cấm 3D, neon, cyberpunk.
 5. **Câu hỏi theo tình huống**: không hỏi học thuộc; 100% câu hỏi nhắm vào tình huống nghiệp vụ, ứng dụng thực tế.
 6. **Câu hỏi bài đọc chống tìm tắt** (`reading_questions.md`, self_test): kiểm tra người học thật sự đã đọc. Cấm câu hỏi giáo khoa chung ("Git là gì?"). Mỗi câu gắn với dữ liệu, mã, con số, trình tự, lỗi hoặc tham số tình huống riêng của chính bài đó, để tìm kiếm hay AI chung không trả lời được.
 7. **Tự kiểm tra nhúng 1 trang** cuối bài đọc, một nút kiểm tra.
-8. **Video**: AI tạo kịch bản (khung 5 lớp cảnh), mã, sơ đồ 2D, tài nguyên demo; giảng viên thật quay hình, live coding, giải thích.
+8. **Video**: AI tạo kịch bản theo khung 3 phần (Mở đầu, Nội dung chính, Kết luận; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại), mã, sơ đồ 2D, tài nguyên demo; giảng viên thật quay hình, live coding, giải thích. Chuẩn đầy đủ ở mục 6.
 9. **Chất lượng như người viết**: rõ, đủ, trực quan, thực tế, có chuẩn đầu ra đo lường được (động từ Bloom đo lường được, không "hiểu", "ghi nhớ").
-    - Cấm "bẫy", "gotcha", "anti-pattern". Dùng "Lỗi thường gặp", "Sai sót phổ biến", "Ngoại lệ cần lưu ý".
-    - Cấm "khám phá", "tìm hiểu ngay", "bí kíp", "tất tần tật", "thần thánh", "tuyệt vời", "bậc nhất", "vô cùng", "viên ngọc", "triệt để".
+    - Từ cấm và cụm sáo rỗng: danh sách duy nhất ở `core/harness/text_rules.py` (validator, cổng, script và khối quy tắc của skill cùng đọc từ đó); không chép tay danh sách vào tệp khác. Dùng "Lỗi thường gặp", "Sai sót phổ biến", "Ngoại lệ cần lưu ý".
+    - Tránh so sánh nhất khoa trương ("bậc nhất", "vô cùng", "triệt để").
 10. **Chỉ Light Mode**: khung chứa, thẻ mã, callout, sidebar dùng nền sáng, tương phản cao (`bg-white`, `bg-slate-50`, `border-slate-200`, `text-slate-900`/`700`). Cấm panel nền tối hoặc đen trong bài đọc. Nền pastel dùng chữ tối, không `text-white`.
 11. **Ranh giới kiến thức**: chỉ dùng kiến thức đã dạy đến bài hiện tại (bài đọc, mã, bài tập, quiz). Cấm nhắc khái niệm/lệnh chưa học, kể cả trong tên biến và comment. Bài mở đầu/tổng quan/khái niệm: cấm chuỗi lệnh thực thi thuộc bài sau (`git init`, `docker run`, `try-except`, `class`...); tập trung lý do, bài toán tổng quát, infographic, sơ đồ, bảng so sánh. Reviewer phải từ chối nội dung vi phạm.
 12. **Tiêu đề bài sạch**: `<h1>` chỉ là tên chủ đề, cấm tiền tố `Lesson 01 -`, `Bài 01 -`.
 13. **Thứ tự cú pháp**: khi giới thiệu cú pháp, đặt thẻ Cú pháp (Syntax Card) trước, ngay sau là danh sách giải thích từng thành phần; từ khóa/placeholder đặt trong `<code>` in đậm.
 14. **Hình theo bản chất bài**: bài khái niệm/tổng quan/kiến trúc (không có mã hay lệnh chạy được): ẨN hẳn Step-Tracker, dùng minh họa 2D, sơ đồ, thẻ so sánh. Bài thực thi/thuật toán: nhúng visualizer chạy từng bước (Play/Pause/Step, tô sáng dòng). Mục 3: môn lập trình dùng Live Code Sandbox (nút Chạy, console); môn công cụ/CLI/quy trình dùng khối lệnh tĩnh `<pre><code class="language-bash">`, thẻ so sánh luồng lệnh hoặc thẻ cấu hình.
-15. **Một kịch bản thực tế duy nhất**: mỗi bài thiết lập đúng MỘT kịch bản nghiệp vụ ở Mục 1; 100% mã, sandbox, thẻ cú pháp và visualizer ở Mục 2 và 3 mở rộng đúng kịch bản đó, giữ tên biến và logic nhất quán. Cấm đổi sang đề tài rời rạc giữa các ví dụ.
+15. **Một kịch bản thực tế duy nhất**: mỗi bài thiết lập đúng MỘT kịch bản nghiệp vụ ở Mục 1, theo chế độ `--domain` của pipeline (mã miền ép sẵn, tự chọn theo buổi, hoặc `none` khi không gắn miền); không hardcode tên miền hay tên môn; 100% mã, sandbox, thẻ cú pháp và visualizer ở Mục 2 và 3 mở rộng đúng kịch bản đó, giữ tên biến và logic nhất quán. Cấm đổi sang đề tài rời rạc giữa các ví dụ.
 
 ## 1. Bài đọc (`reading.html`) - nguồn sự thật của khóa học
 
@@ -55,8 +57,8 @@
 - Trước MỖI sandbox chạy mã (Mục 2, 3) có khung yêu cầu `p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4` nêu bài toán ("Yêu cầu bài toán thực hành: ...").
 - Đánh số `<h3>` theo mục cha (2.1, 2.2; 3.1, 3.2, 3.3; 4.1, 4.2), cấm đánh số độc lập 1., 2., 3.
 - Visualizer từng bước (theo nguyên tắc 14) rộng 100%: `w-full my-8 rounded-2xl overflow-hidden shadow-xl`; có Play/Pause, Bước trước, Bước sau, Reset; chọn tốc độ (1.5s, 1.0s, 0.5s); tô sáng dòng đang chạy; vùng trạng thái biến/bộ nhớ; vùng console đầu ra (nền sáng theo nguyên tắc 11).
-- Phong cách: câu, gạch đầu dòng, câu hỏi, giải thích và tiêu đề con kết thúc bằng dấu chấm. Chữ nghiêng chỉ cho chú thích dưới ảnh/sơ đồ. Cấm viết HOA toàn bộ trên tiêu đề, nút, nhãn (dùng Sentence Case hoặc Title Case). Cấm emoji dạng chữ; dùng biểu tượng SVG/Phosphor hoặc nhãn `[NOTE]`, `[TIP]`, `[WARNING]`.
-- Mã: đúng cú pháp, quy ước đặt tên, thụt lề của ngôn ngữ; nhãn khối mã đúng (`python`, `javascript`, `html`, `css`, `bash`, `sql`...).
+- Phong cách: câu, gạch đầu dòng, câu hỏi, giải thích và tiêu đề con kết thúc bằng dấu chấm. Chữ nghiêng chỉ cho chú thích dưới ảnh/sơ đồ. Cấm viết HOA toàn bộ trên tiêu đề, nút, nhãn (dùng Sentence Case hoặc Title Case). Cấm emoji dạng chữ; dùng biểu tượng SVG/Phosphor hoặc nhãn chữ `Lưu ý:`, `Mẹo:`, `Cảnh báo:`. Cấm thẻ ngoặc vuông viết hoa kiểu `[NOTE]`, `[TIP]`, `[WARNING]` (`core/harness/text_rules.py`).
+- Mã: đúng cú pháp; định danh (biến, hàm, lớp) bằng tiếng Anh theo quy ước ngôn ngữ; thụt lề theo `core/code_style.py` (JavaScript, TypeScript, HTML, CSS: 2 khoảng trắng; Python, C, Java, SQL: 4); nhãn khối mã đúng (`python`, `javascript`, `html`, `css`, `bash`, `sql`...).
 
 ## 2. Bài tập (bộ chuẩn 15 bài, thêm 1 bài tổng hợp)
 
@@ -92,7 +94,7 @@ Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và qu
 
 ## 6. Kịch bản video
 
-- Chỉ sản xuất kịch bản (`Video/SCRIPT.md`), không dựng hay render video. Chuẩn đầy đủ: `skills/video_script_generator/SKILL.md` (3 phần Mở đầu, Nội dung chính, Kết luận; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại).
+- Chỉ sản xuất kịch bản (`Video/SCRIPT.md`), không dựng hay render video. Chuẩn đầy đủ: khối `PIPELINE-RULES` của `skills/video_script_generator/SKILL.md` (3 phần Mở đầu, Nội dung chính, Kết luận; câu mở và câu kết nguyên văn; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại; lý tưởng 3-7 phút, tối đa 10 phút). Bộ kiểm: `core/validators/video_script_validator.py`, chạy trong `core/graph.py`; không đạt sau 3 lần sinh thì trạng thái là chờ duyệt tay.
 - Lời thoại là câu nói tự nhiên đầy đủ (ngữ cảnh, khái niệm, ví dụ, tóm tắt); phần hình ảnh chỉ mô tả ngắn gọn từ khóa, thẻ mã, sơ đồ.
 - Cấm nói số slide ("Nhìn vào slide 3"); tránh so sánh nhất khoa trương ("nhất", "vô cùng", "triệt để").
 

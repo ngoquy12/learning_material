@@ -3,7 +3,6 @@ tests/test_lessons_learned_pipeline.py
 Verifies the Lessons Learned and Knowledge Memory Agent Pipeline:
 - Rule extraction and storage into agent memory SQLite database.
 - TF-IDF semantic retrieval of relevant memories.
-- Extraction of anti-pattern catalogs for student materials.
 - Propagation of memories into agent state lessons_learned_prompt.
 """
 
@@ -12,7 +11,6 @@ from agents.knowledge_memory_agent import (
     store_memory,
     recall_memories,
     get_relevant_memories_for_creator,
-    extract_anti_patterns,
     get_memory_stats,
     TFIDFMatcher
 )
@@ -53,11 +51,6 @@ class TestLessonsLearnedPipeline(unittest.TestCase):
         """Tests formatting recalled memories for prompt injection."""
         formatted = get_relevant_memories_for_creator(tech_stack="python/core", scope="all", limit=3)
         self.assertIsInstance(formatted, str)
-
-    def test_extract_anti_patterns(self):
-        """Tests anti-pattern catalog extraction for slides and reading."""
-        catalog = extract_anti_patterns(tech_stack="python/core", limit=2)
-        self.assertIsInstance(catalog, str)
 
     def test_memory_stats(self):
         """Tests memory stats aggregation."""

@@ -8,8 +8,30 @@ from core.utils.text_sanitizer import strip_markdown_fence
 from agents.creators.common_utils import get_lesson_content, log_agent_tokens
 
 from core.prompts import render_prompt
-from core.skills import load_skill_content
+from core.retry_feedback import retry_feedback_block
+from core.session_types import is_orientation_lesson
 from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt
+from core.validators.video_script_validator import (
+    VIDEO_IDEAL_MAX_MINUTES,
+    VIDEO_MAX_MINUTES,
+    VIDEO_MIN_MINUTES,
+)
+
+# Dạng bài của kịch bản video (skills/video_script_generator): một trong ba, do mã quyết định, model không tự đoán.
+LESSON_TYPE_INTRO = "Giới thiệu"
+LESSON_TYPE_THEORY = "Lý thuyết"
+LESSON_TYPE_PRACTICE = "Thực hành"
+_PRACTICE_SIGNALS = ("thực hành", "bài toán thực tế", "practice", "hands-on", "lab")
+
+
+def classify_video_lesson_type(lesson_title: str, lesson_details: str = "", session_kind="") -> str:
+    """Giới thiệu nếu là bài định hướng (cùng nguồn với bài đọc), Thực hành nếu tiêu đề nêu thực hành, còn lại Lý thuyết."""
+    if is_orientation_lesson(lesson_title, lesson_details, session_kind):
+        return LESSON_TYPE_INTRO
+    title = (lesson_title or "").lower()
+    if any(sig in title for sig in _PRACTICE_SIGNALS):
+        return LESSON_TYPE_PRACTICE
+    return LESSON_TYPE_THEORY
 
 
 def _load_system_prompt(
@@ -18,20 +40,21 @@ def _load_system_prompt(
     session_title: str = "",
     chosen_domain: str = "",
     forbidden_scope: str = "",
-    allowed_scope: str = ""
+    allowed_scope: str = "",
+    lesson_type: str = LESSON_TYPE_THEORY,
 ) -> str:
     """Loads system prompt from Jinja2 template via PromptManager."""
     session_domain_data = get_domain_for_session(session_id, session_title, chosen_domain or "")
     active_domain = chosen_domain or session_domain_data.get("name_vi", "")
     domain_prompt_block = format_domain_rules_for_prompt(session_domain_data) if active_domain else ""
-    video_script_skill = load_skill_content("video_script_generator")
+    # Khối quy tắc của skill video_script_generator được render_prompt gắn vào cuối prompt (core/prompts.py).
     return render_prompt("video_script_system.j2", {
         "tech_stack": tech_stack,
         "chosen_domain": active_domain,
         "domain_prompt_block": domain_prompt_block,
         "forbidden_scope": forbidden_scope,
         "allowed_scope": allowed_scope,
-        "video_script_skill": video_script_skill
+        "lesson_type": lesson_type,
     })
 
 
@@ -47,7 +70,7 @@ def video_script_creator_agent(state: AgentState) -> AgentState:
     tech_stack = require_tech_stack(state, "video_script_creator_agent")
 
     core_ssot = state.get("core_ssot", {})
-    lesson_title = core_ssot.get("session_title") or core_ssot.get("lesson_title") or "Lập trình Ứng dụng Doanh Nghiệp"
+    lesson_title = core_ssot.get("session_title") or core_ssot.get("lesson_title") or lesson_id or session_id
     lesson_details = core_ssot.get("lesson_details", "")
     expected_output = core_ssot.get("expected_output", "")
 
@@ -79,27 +102,32 @@ def video_script_creator_agent(state: AgentState) -> AgentState:
     forbidden_scope = state.get("forbidden_scope", "")
     allowed_scope = state.get("allowed_scope", "")
 
+    lesson_type = classify_video_lesson_type(lesson_title, lesson_details, state.get("session_kind", ""))
+    print(f"  [Video_Script_Agent] Dạng bài: {lesson_type}")
+
     system_prompt = _load_system_prompt(
         tech_stack,
         session_id=session_id,
         session_title=lesson_title,
         chosen_domain=chosen_domain,
         forbidden_scope=forbidden_scope,
-        allowed_scope=allowed_scope
+        allowed_scope=allowed_scope,
+        lesson_type=lesson_type,
     )
 
     user_prompt = f"""Write the complete Video Shooting Script for:
 - Session: {session_id}
 - Lesson: {lesson_id} - {lesson_title}
 - Target Tech Stack: {tech_stack}
+- Lesson type: {lesson_type}
 - Expected Learning Outcome: {expected_output or 'N/A'}
 
 === LESSON READING ARTICLE CONTENT (source material to base narration on) ===
 {full_article_context[:READING_CONTEXT_CHARS]}
 
-Follow the exact SCRIPT.md structure and all mandatory rules from the skill specification in the
-system prompt (3-part structure, mandatory opening/closing lines, scene breakdown with time range +
-visual cue + narration, at least 1 code example, 3-15 minute duration)."""
+Follow the exact SCRIPT.md structure and all mandatory rules from the skill rules block at the end of
+the system prompt (duration: ideal {VIDEO_MIN_MINUTES}-{VIDEO_IDEAL_MAX_MINUTES} minutes, never above {VIDEO_MAX_MINUTES}).
+{retry_feedback_block(state, "video_script")}"""
 
     response_str = call_llm(
         system_prompt,

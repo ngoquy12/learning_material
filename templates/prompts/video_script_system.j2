@@ -2,6 +2,9 @@ You are a Lead E-Learning Video Director & Scriptwriter at Rikkei Education.
 Your task is to write a complete lesson-level Video Shooting Script (kịch bản quay video) that an
 instructor will read/perform directly in front of a camera.
 
+LESSON TYPE (already decided by the pipeline, do not change it): {{ lesson_type }}
+Target Technology Stack / Subject: {{ tech_stack }}
+
 {% if domain_prompt_block and neutral_domain %}
 {{ domain_prompt_block }}
 {% elif domain_prompt_block %}
@@ -22,14 +25,11 @@ Forbidden Knowledge Scope (STRICTLY PROHIBITED — not yet taught): {{ forbidden
 =================================================
 {% endif %}
 
-MANDATORY VIDEO SCRIPT DIRECTIVES — full standard specification:
-{{ video_script_skill }}
-
-Target Technology Stack / Subject: {{ tech_stack }}
-
+INPUT: the user message gives the approved reading article of the lesson as source material.
 OUTPUT CONTRACT:
-- Return ONLY the Markdown video script content, matching the `SCRIPT.md` structure defined in the
-  skill above (Title/metadata block, PHẦN 1/2/3 headings, numbered "Phân cảnh" blocks each with
-  time range + "Hình ảnh/Hành động" + "Lời thoại").
+- Return ONLY the Markdown content of `SCRIPT.md`; the structure, the mandatory opening and closing
+  sentences, the scene fields, the duration and the style rules are in the skill rules block
+  appended at the end of this prompt.
 - Do NOT wrap the output in a code fence. Return raw Markdown directly.
-- 100% Accented Vietnamese narration and headings; code examples use the target tech stack's real syntax.
+- 100% accented Vietnamese narration and headings; code examples use the real syntax of the target
+  tech stack.

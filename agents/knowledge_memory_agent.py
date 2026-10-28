@@ -345,16 +345,16 @@ def format_memories_for_prompt(memories: List[Dict[str, Any]]) -> str:
         return ""
 
     lines = [
-        "## 📚 KINH NGHIỆM TỪ CÁC LẦN CHẠY TRƯỚC (Phải tuân thủ nghiêm ngặt):",
+        "## KINH NGHIỆM TỪ CÁC LẦN CHẠY TRƯỚC (Phải tuân thủ nghiêm ngặt):",
         ""
     ]
     for i, m in enumerate(memories, 1):
-        sev_icon = "🔴" if m["severity"] == "CRITICAL" else ("🟡" if m["severity"] == "MAJOR" else "⚪")
-        lines.append(f"{sev_icon} [{m['error_category']}] {m['rule_text']}")
+        sev_label = "Nghiêm trọng" if m["severity"] == "CRITICAL" else ("Quan trọng" if m["severity"] == "MAJOR" else "Lưu ý")
+        lines.append(f"- {sev_label} ({m['error_category']}): {m['rule_text']}")
         if m.get("example_bad"):
-            lines.append(f"   ❌ ĐỪNG: {m['example_bad'][:100]}")
+            lines.append(f"  Sai: {m['example_bad'][:100]}")
         if m.get("example_good"):
-            lines.append(f"   ✅ NÊN: {m['example_good'][:100]}")
+            lines.append(f"  Đúng: {m['example_good'][:100]}")
     lines.append("")
 
     return "\n".join(lines)
@@ -516,29 +516,3 @@ def get_memory_stats() -> Dict[str, Any]:
         }
     finally:
         conn.close()
-
-
-def extract_anti_patterns(tech_stack: str = "*", limit: int = 3) -> str:
-    """
-    Trích xuất danh sách các bẫy lỗi lập trình thường gặp (Anti-Pattern Catalog) từ KMA 
-    để tự động chèn vào Slide/Bài đọc HTML cho học viên.
-    """
-    memories = recall_memories(tech_stack=tech_stack, scope="all", limit=limit)
-    if not memories:
-        return ""
-        
-    lines = ["### ⚠️ Các cạm bẫy lập trình thường gặp & Cách khắc phục:"]
-    for idx, mem in enumerate(memories, start=1):
-        rule = mem.get("rule_text", "")
-        bad = mem.get("example_bad", "")
-        good = mem.get("example_good", "")
-        
-        entry = f"{idx}. **Lỗi thường gặp:** {rule}"
-        if bad:
-            entry += f"\n   - ❌ **Cách làm sai:** `{bad}`"
-        if good:
-            entry += f"\n   - ✅ **Cách sửa đúng:** `{good}`"
-        lines.append(entry)
-        
-    return "\n".join(lines)
-

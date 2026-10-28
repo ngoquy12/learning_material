@@ -440,6 +440,19 @@ def pipeline_reading_questions_production(state: AgentState) -> AgentState:
     return state
 
 
+def _video_feedback(issues: list) -> str:
+    return chr(10).join(f"- {issue}" for issue in issues)
+
+
+def _video_warning(state: AgentState, issues: list) -> str:
+    where = f"{state.get('session_id', 'Session')} - {state.get('lesson_id', 'Lesson')}"
+    return (
+        chr(10) + f"[CẢNH BÁO] Kịch bản video ở {where} chưa đạt sau 3 lần sinh:" + chr(10)
+        + _video_feedback(issues) + chr(10)
+        + f"Bản nháp được ghi ra đĩa nhưng trạng thái là {ArtifactStatus.PENDING_HUMAN_REVIEW.value}: CẦN DUYỆT TAY."
+    )
+
+
 @component
 def pipeline_video_script_production(state: AgentState) -> AgentState:
     """Soạn kịch bản quay video (video script) cấp Lesson ra file Markdown riêng biệt"""
@@ -456,8 +469,38 @@ def pipeline_video_script_production(state: AgentState) -> AgentState:
 
     # Import inside function to avoid circular imports
     from agents.creator_agents import video_script_creator_agent
-    state = video_script_creator_agent(state)
-    state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.APPROVED
+    from core.state import require_tech_stack
+    from core.validators.video_script_validator import validate_video_script
+
+    # Sinh -> kiểm (khung 3 phần, câu mở/kết, thời lượng, từ cấm, chuẩn mã) -> trả lỗi cụ thể cho model,
+    # tối đa 3 lần. Hết lượt vẫn lỗi thì KHÔNG duyệt: bản nháp nằm trên đĩa, trạng thái cần duyệt tay.
+    tech_stack = require_tech_stack(state, "pipeline_video_script_production")
+    issues: list = []
+    generated = False
+    for attempt in range(3):
+        try:
+            state = video_script_creator_agent(state)
+        except GenerationError as err:
+            state.setdefault("review_logs", []).append({"source": "Video_Script_Agent", "feedback": str(err)})
+            set_retry_feedback(state, "video_script", str(err))
+            continue
+        generated = True
+        issues = validate_video_script(state.get("video_script_markdown", ""), tech_stack)
+        if not issues:
+            state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.APPROVED
+            clear_retry_feedback(state, "video_script")
+            break
+        feedback = _video_feedback(issues)
+        state.setdefault("review_logs", []).append({"source": "Video_Script_Validator", "feedback": feedback})
+        set_retry_feedback(state, "video_script", feedback)
+        if attempt < 2:
+            print(f"  [Video Script] Chưa đạt ({len(issues)} lỗi) - đang sinh lại kịch bản video...")
+    else:
+        if generated:
+            print(_video_warning(state, issues))
+            state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.PENDING_HUMAN_REVIEW
+        else:
+            state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.FAILED
     write_state_artifacts_to_disk(state)
     save_state_checkpoint(state)
     return state
