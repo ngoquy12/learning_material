@@ -97,6 +97,26 @@ Get-Content "$S1/Slide bài giảng/slide_deck_review_report.md"
 
 Đạt khi: `slide_html` pass (không tràn khung ở 1366x768, 1920x1080, 1280x720, không còn tên biến tiếng Việt, 15-20 slide) và báo cáo `slide_deck_review_report.md` không ghi `REJECTED`. Exit 2 nghĩa là thiếu Playwright/Chrome: nêu tên công cụ thiếu, không coi là đã kiểm.
 
+### Giai đoạn E: sinh lại Bài tập (15 + 1 + 1) và Quiz session theo chuẩn Claude
+
+Điều kiện: Giai đoạn A và B đã xong (bài tập và quiz bám bài đọc đã duyệt). Môn IT-301 là Python nên mỗi bài 1-15 là một gói đầy đủ: `de_bai_bai_tap.md` (đúng 5 tiêu đề `###`), `tieu_chi_cham_diem_ai.md`, `starter/` có test, đáp án mẫu và hướng dẫn giảng viên nằm ở `Bài tập/tai_lieu_giang_vien/`. Bài 16 (tổng hợp trên lớp) và bài 17 (mindmap) chỉ cần đề và tiêu chí chấm. Session 01 là buổi lý thuyết đầu tiên nên Quiz session chỉ có bộ cuối giờ (md + xlsx).
+
+```powershell
+python main.py --pm $PM --session "Session 01" --parts homework,quiz --tech-stack "python/core" --domain none --approve-pm
+```
+
+Không dùng `--force`. Lệnh gọi Gemini tối đa khoảng 45 lần cho bài tập (mỗi bài thử tối đa 3 lần) cộng quiz session; ghi lại thời gian. Mỗi gói được nghiệm thu bằng cổng thật trước khi xuất bản: đáp án mẫu phải đạt 100% test, starter còn test chưa đạt. Bài nào hết 3 lần vẫn chưa đạt được giữ lại và ghi vào `Bài tập/tai_lieu_giang_vien/can_duyet_tay.md`.
+
+Kiểm (cả hai lệnh phải đạt; `--runtime` chạy pytest thật):
+
+```powershell
+python -m core.harness verify "$S1/Bài tập" --kind exercise --runtime
+python -m core.harness verify "$S1/Quizz session" --kind quiz_session
+Get-Content "$S1/Bài tập/tai_lieu_giang_vien/can_duyet_tay.md" -ErrorAction SilentlyContinue
+```
+
+Đạt khi: 17 thư mục bài tập đều pass (bài 1-15 có starter, đáp án mẫu, hướng dẫn; bài 16-17 có đề và tiêu chí), quiz session pass với đúng một bộ cuối giờ, và không có `can_duyet_tay.md` (hoặc có thì báo người duyệt, không tự sửa). Exit 2 là thiếu công cụ (ví dụ pytest): nêu tên công cụ thiếu, không coi là đã kiểm.
+
 ## 3. Theo dõi tiến độ
 
 ```powershell
@@ -146,6 +166,18 @@ Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Edu
 Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn D. Chỉ chạy lệnh trong Giai đoạn D; không thêm --force, không chạy Giai đoạn A, B, C. Trước khi chạy, mở output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I và xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
 
 Sau khi chạy: chạy hai lệnh kiểm trong Giai đoạn D, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail của slide_html, số slide, nội dung slide_deck_review_report.md, đường dẫn thư mục kết quả). Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa.
+
+Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push.
+```
+
+## 8. Prompt dán vào Antigravity: sinh lại Bài tập và Quiz session
+
+```text
+Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài tập (15 bài + bài tổng hợp trên lớp + bài mindmap) và Quiz session của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn E".
+
+Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn E. Chỉ chạy lệnh trong Giai đoạn E; không thêm --force, không chạy Giai đoạn A, B, C, D. Trước khi chạy, xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
+
+Sau khi chạy: chạy các lệnh kiểm trong Giai đoạn E, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail từng cổng, số thư mục bài tập pass, nội dung can_duyet_tay.md nếu có, đường dẫn thư mục kết quả). Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa.
 
 Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push.
 ```
