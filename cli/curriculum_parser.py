@@ -285,6 +285,12 @@ def lesson_matches(lesson_id: str, wanted: set) -> bool:
     return bool(nums) and int(nums[-1]) in wanted
 
 
+def run_session_level_assets(wanted_lessons: set) -> bool:
+    """Chạy thử một vài lesson (`--lesson`) thì KHÔNG sinh tài nguyên cấp session (bài giảng, mindmap, bài tập
+    về nhà, quiz đầu/cuối giờ): chúng tổng hợp từ cả session nên chỉ có nghĩa khi chạy đủ các lesson."""
+    return not wanted_lessons
+
+
 def get_context_curriculum(sessions: list, current_session_id: str) -> list:
     """
     To prevent LLM context window overflow, this function returns a truncated version

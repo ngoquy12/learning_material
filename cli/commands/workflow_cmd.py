@@ -18,6 +18,7 @@ from cli.curriculum_parser import (
     parse_all_sessions,
     parse_lesson_filter,
     lesson_matches,
+    run_session_level_assets,
     detect_tech_stack_from_curriculum,
     get_context_curriculum,
     initialize_skeleton_structure,
@@ -717,7 +718,7 @@ def execute_course_workflow(args):
                         })
 
             # Automatically generate Session-Level Assets (Session Slides, Session Mindmap & Session Homework Exercises)
-            if args.approve_pm and not (is_project_or_hackathon or is_practice):
+            if args.approve_pm and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):
                 session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
                 session_dir.mkdir(parents=True, exist_ok=True)
                 
@@ -903,7 +904,7 @@ def execute_course_workflow(args):
                 print(f"❌ Error processing {session_id}: {e}")
 
         # Quizzes Dau Gio / Cuoi Gio
-        if "quiz" in requested_parts:
+        if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons):
             print(f"  ---> Generating Session-Level Quizzes (Entrance & Exit) for {session_id}...")
             slide_title = session["lessons"][0]["title"] if session["lessons"] else session_title
             

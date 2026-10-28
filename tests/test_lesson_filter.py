@@ -31,3 +31,11 @@ def test_co_lesson_trong_parser_cli():
     import inspect
     src = inspect.getsource(a)
     assert '"--lesson"' in src
+
+
+def test_chay_thu_lesson_khong_sinh_tai_nguyen_cap_session():
+    from cli.curriculum_parser import run_session_level_assets
+    assert run_session_level_assets(parse_lesson_filter("1")) is False
+    assert run_session_level_assets(parse_lesson_filter("2,3")) is False
+    assert run_session_level_assets(parse_lesson_filter("")) is True
+    assert run_session_level_assets(set()) is True
