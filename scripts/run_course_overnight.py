@@ -1,0 +1,308 @@
+"""Chạy toàn bộ tài nguyên một môn theo chính sách của docs/runbook_IT301_full_course.md, không cần agent LLM điều phối.
+
+    python scripts/run_course_overnight.py --pm "<PM.xlsx>" --course-dir "output/pms/<môn>" [--first 1] [--last 26]
+                                           [--no-runtime] [--restart]
+
+Với mỗi session (theo thứ tự): chạy lệnh `main.py` đúng loại (lý thuyết có `--parts`, buổi khác không), kiểm bằng cổng
+`core.harness`, sinh lại ĐÚNG lesson rớt cổng cấp lesson một lần (`--lesson K --force`), ghi nhật ký `run_log_<môn>.md`.
+Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
+sinh tệp nào. Chạy lại cùng lệnh sẽ bỏ qua các session đã hoàn tất (trạng thái ở storage/run_state_<môn>.json).
+Giữ máy không ngủ trong lúc chạy (SetThreadExecutionState). Cuối cùng gọi scripts/review_course.py.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+REPO = Path(__file__).resolve().parent.parent
+PROXY_URL = "http://127.0.0.1:8045/v1/models"
+LESSON_KINDS = ("reading", "reading_questions", "quiz_lesson")
+THEORY_PARTS = "html,quiz,practical_lab,homework,slide"
+
+
+@dataclass
+class Config:
+    pm: str
+    course_dir: str
+    python: str = sys.executable
+    tech_stack: str = "python/core"
+    domain: str = "none"
+    first: int = 1
+    last: int = 26
+    crash_limit: int = 5
+    proxy_wait_s: int = 3600
+    proxy_poll_s: int = 300
+    main_timeout_s: int = 28800
+    regen_timeout_s: int = 10800
+    runtime_checks: bool = True
+    skip: set = field(default_factory=set)
+
+
+def _base(cfg: Config, n: int) -> List[str]:
+    return [cfg.python, "main.py", "--pm", cfg.pm, "--session", f"Session {n:02d}"]
+
+
+def _tail(cfg: Config) -> List[str]:
+    return ["--tech-stack", cfg.tech_stack, "--domain", cfg.domain, "--approve-pm"]
+
+
+def build_main_command(cfg: Config, n: int, kind: str) -> List[str]:
+    cmd = _base(cfg, n)
+    if kind == "theory":
+        cmd += ["--parts", THEORY_PARTS]
+    return cmd + _tail(cfg)
+
+
+def build_regen_command(cfg: Config, n: int, lesson: int) -> List[str]:
+    return _base(cfg, n) + ["--lesson", str(lesson), "--parts", "html,quiz", "--force"] + _tail(cfg)[:-1] + ["--approve-pm"]
+
+
+def classify(session: dict) -> str:
+    return "theory" if str(session.get("session_type", "")).strip().lower() == "lý thuyết" and session.get("lessons") else "other"
+
+
+def failing_lessons(results: Sequence[dict]) -> List[int]:
+    numbers = set()
+    for r in results:
+        if r.get("kind") in LESSON_KINDS and any(f.get("severity") == "error" for f in r.get("findings", [])):
+            m = re.search(r"Lesson\s*0*(\d+)", str(r.get("path", "")), re.I)
+            if m:
+                numbers.add(int(m.group(1)))
+    return sorted(numbers)
+
+
+def find_session_dir(course_dir: str, n: int) -> Optional[Path]:
+    root = Path(course_dir)
+    if not root.is_dir():
+        return None
+    for p in sorted(root.iterdir()):
+        if p.is_dir() and re.match(rf"^Session\s*0*{n}(\D|$)", p.name):
+            return p
+    return None
+
+
+class CrashCounter:
+    def __init__(self, limit: int):
+        self.limit, self.streak = limit, 0
+
+    def record(self, crashed: bool) -> bool:
+        self.streak = self.streak + 1 if crashed else 0
+        return self.streak >= self.limit
+
+
+def _wait_for_proxy(cfg: Config, io) -> bool:
+    if io.proxy_ok():
+        return True
+    waited = 0
+    while waited < cfg.proxy_wait_s:
+        io.sleep(cfg.proxy_poll_s)
+        waited += cfg.proxy_poll_s
+        if io.proxy_ok():
+            return True
+    return False
+
+
+def _status(results: Sequence[dict]) -> str:
+    kinds: Dict[str, List[bool]] = {}
+    for r in results:
+        if r.get("kind") == "unknown":
+            continue
+        bad = (not r.get("skipped_reason")) and any(f.get("severity") == "error" for f in r.get("findings", []))
+        kinds.setdefault(r.get("kind", "?"), []).append(bad)
+    if not kinds:
+        return "chưa có cổng"
+    return ", ".join(f"{k}={'fail' if any(v) else 'pass'}" for k, v in sorted(kinds.items()))
+
+
+def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
+    summary: dict = {"sessions": [], "stopped": None}
+    crashes = CrashCounter(cfg.crash_limit)
+    for session in sessions:
+        sid = session["session_id"]
+        n = int(re.search(r"(\d+)", sid).group(1))
+        if not cfg.first <= n <= cfg.last or n in cfg.skip:
+            continue
+        kind = classify(session)
+        sdir = find_session_dir(cfg.course_dir, n)
+        started = datetime.now()
+        if not _wait_for_proxy(cfg, io):
+            summary["stopped"] = f"Proxy Gemini mất quá {cfg.proxy_wait_s // 60} phút trước {sid}"
+            io.write_log(f"| {sid} | {kind} | dừng | {summary['stopped']} |")
+            break
+        regens: List[int] = []
+        if kind == "theory" and sdir is not None:  # lesson đã có nội dung từ lần chạy trước: kiểm trước khi sinh tài nguyên cấp buổi
+            for ldir in sorted(p for p in sdir.iterdir() if p.is_dir() and p.name.startswith("Lesson")):
+                reading = ldir / "Bài đọc" / "reading.html"
+                if reading.is_file() and reading.stat().st_size > 500:
+                    for k in failing_lessons(io.verify(ldir, False)):
+                        if k not in regens:
+                            io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
+                            regens.append(k)
+        rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
+        crashed = rc != 0 and not produced
+        note = "BLOCKER" if io.log_contains(f"{sid}_main", "BLOCKER") else ""
+        status = "không kiểm được"
+        sdir = find_session_dir(cfg.course_dir, n)
+        if kind == "theory" and sdir is not None and not crashed:
+            for k in failing_lessons(io.verify(sdir, False)):
+                if k not in regens:
+                    io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
+                    regens.append(k)
+            status = _status(io.verify(sdir, cfg.runtime_checks))
+        elif kind == "other":
+            status = "đã sinh (chưa có cổng)" if produced else "không sinh được tệp nào"
+        elapsed = int((datetime.now() - started).total_seconds() // 60)
+        row = {"session": sid, "kind": kind, "returncode": rc, "regens": regens, "status": status, "minutes": elapsed, "note": note}
+        summary["sessions"].append(row)
+        io.write_log(f"| {sid} | {kind} | rc={rc} | sinh lại lesson: {regens or '-'} | {status} | {elapsed} phút | {note} |")
+        io.session_done(n, row)
+        if crashes.record(crashed):
+            summary["stopped"] = f"{cfg.crash_limit} session liên tiếp chết bằng lỗi chương trình và không sinh tệp nào (dừng sau {sid})"
+            io.write_log(f"| dừng | {summary['stopped']} |")
+            break
+    return summary
+
+
+class RealIO:
+    def __init__(self, cfg: Config, course_name: str):
+        self.cfg = cfg
+        self.log_dir = REPO / "storage" / "run_logs"
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.run_log = Path(cfg.course_dir) / f"run_log_{course_name}.md"
+        self.state_path = REPO / "storage" / f"run_state_{course_name}.json"
+        self.state = self._load_state()
+        self._logs: Dict[str, Path] = {}
+        if not self.run_log.exists():
+            self.run_log.write_text("# Nhật ký chạy toàn môn\n\n| Session | Loại | Mã thoát | Sinh lại lesson | Trạng thái cổng | Thời gian | Ghi chú |\n|---|---|---|---|---|---|---|\n", encoding="utf-8")
+
+    def _load_state(self) -> dict:
+        try:
+            return json.loads(self.state_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"done": {}}
+
+    def completed(self) -> set:
+        return {int(k) for k in self.state.get("done", {})}
+
+    def session_done(self, n: int, row: dict) -> None:
+        if row["returncode"] == 0 or row["status"] not in ("không kiểm được", "không sinh được tệp nào"):
+            self.state.setdefault("done", {})[str(n)] = {"at": datetime.now().isoformat(timespec="seconds"), "status": row["status"]}
+            self.state_path.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def proxy_ok(self) -> bool:
+        try:
+            with urllib.request.urlopen(PROXY_URL, timeout=10) as resp:
+                return resp.status == 200
+        except Exception:
+            return False
+
+    def sleep(self, seconds: int) -> None:
+        time.sleep(seconds)
+
+    def _newest(self, root: Optional[Path]) -> float:
+        if root is None or not root.exists():
+            return 0.0
+        newest = 0.0
+        for p in root.rglob("*"):
+            try:
+                newest = max(newest, p.stat().st_mtime)
+            except OSError:
+                pass
+        return newest
+
+    def run(self, cmd: List[str], label: str, timeout: int) -> Tuple[int, bool]:
+        log = self.log_dir / f"{label}_{datetime.now():%Y%m%d_%H%M%S}.log"
+        self._logs[label] = log
+        m = re.search(r"Session (\d+)", label)
+        sdir = find_session_dir(self.cfg.course_dir, int(m.group(1))) if m else None
+        before = self._newest(sdir if sdir else Path(self.cfg.course_dir))
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("$ " + " ".join(cmd) + "\n\n")
+            fh.flush()
+            try:
+                rc = subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, cwd=REPO, env=env, timeout=timeout).returncode
+            except subprocess.TimeoutExpired:
+                fh.write(f"\n[điều phối] quá thời gian {timeout}s\n")
+                rc = 124
+        sdir = find_session_dir(self.cfg.course_dir, int(m.group(1))) if m else None
+        after = self._newest(sdir if sdir else Path(self.cfg.course_dir))
+        return rc, after > before
+
+    def verify(self, directory, runtime: bool) -> List[dict]:
+        cmd = [self.cfg.python, "-m", "core.harness", "verify", str(directory), "--json"] + (["--runtime"] if runtime else [])
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", cwd=REPO, timeout=3600,
+                                  env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+            data = json.loads(proc.stdout)
+        except (subprocess.TimeoutExpired, ValueError):
+            return []
+        return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def write_log(self, line: str) -> None:
+        with open(self.run_log, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def log_contains(self, label: str, needle: str) -> bool:
+        path = self._logs.get(label)
+        try:
+            return bool(path) and needle in path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+
+
+def _keep_awake() -> None:
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pm", required=True)
+    parser.add_argument("--course-dir", required=True)
+    parser.add_argument("--first", type=int, default=1)
+    parser.add_argument("--last", type=int, default=26)
+    parser.add_argument("--no-runtime", action="store_true", help="bỏ --runtime khi kiểm (nhanh hơn, bớt đáng tin)")
+    parser.add_argument("--restart", action="store_true", help="bỏ qua trạng thái cũ, chạy lại mọi session trong khoảng")
+    args = parser.parse_args(argv)
+
+    sys.path.insert(0, str(REPO))
+    from cli.curriculum_parser import parse_all_sessions
+
+    cfg = Config(pm=args.pm, course_dir=args.course_dir, first=args.first, last=args.last, runtime_checks=not args.no_runtime)
+    course_name = re.sub(r"\W+", "_", Path(args.course_dir).name)[:30]
+    io = RealIO(cfg, course_name)
+    cfg.skip = set() if args.restart else io.completed()
+    sessions = parse_all_sessions(args.pm)
+    _keep_awake()
+    io.write_log(f"\nBắt đầu {datetime.now():%Y-%m-%d %H:%M}; commit: " + subprocess.run(["git", "log", "--oneline", "-1"], capture_output=True, text=True, cwd=REPO).stdout.strip())
+    summary = run_course(cfg, sessions, io)
+    if summary["stopped"]:
+        io.write_log(f"\nDỪNG: {summary['stopped']}")
+    subprocess.run([cfg.python, "scripts/review_course.py", args.course_dir] + ([] if args.no_runtime else ["--runtime"]),
+                   cwd=REPO, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    report = Path(args.course_dir) / "bao_cao_cuoi_IT301.md"
+    lines = ["# Báo cáo cuối chạy toàn môn", "", f"Kết thúc {datetime.now():%Y-%m-%d %H:%M}.", ""]
+    if summary["stopped"]:
+        lines += [f"Dừng sớm: {summary['stopped']}", ""]
+    lines += ["| Session | Loại | Mã thoát | Sinh lại lesson | Trạng thái cổng | Phút | Ghi chú |", "|---|---|---|---|---|---|---|"]
+    for r in summary["sessions"]:
+        lines.append(f"| {r['session']} | {r['kind']} | {r['returncode']} | {r['regens'] or '-'} | {r['status']} | {r['minutes']} | {r['note']} |")
+    lines += ["", f"Chi tiết cổng: {Path(args.course_dir) / 'review_toan_mon.md'}", f"Nhật ký: {io.run_log}", f"Log từng lệnh: {io.log_dir}"]
+    report.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return 0 if not summary["stopped"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
