@@ -1,3 +1,4 @@
+import json
 import openpyxl
 import os
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
@@ -5,16 +6,32 @@ from openpyxl.utils import get_column_letter
 from pathlib import Path
 from typing import List, Dict, Any
 
-from core.validators.quiz_validator import validate_and_shuffle_quiz
+from core.harness.quiz_rules import needs_review_path
+
+
+def _write_needs_review_marker(questions: List[Dict[str, Any]], xlsx_path: str) -> None:
+    """Bộ có câu còn vi phạm sau 3 lần thử (quiz_engine đánh dấu `needs_review`) thì ghi tệp cạnh xlsx để cổng và giảng viên thấy."""
+    marker = needs_review_path(xlsx_path)
+    flagged = [q for q in questions if q.get("needs_review")]
+    if not flagged:
+        if marker.exists():
+            marker.unlink()
+        return
+    reasons: List[str] = []
+    for q in flagged:
+        reasons += [r for r in q.get("review_reasons", []) if r not in reasons]
+    payload = {"needs_review": True, "questions": [q.get("STT") for q in flagged], "reasons": reasons}
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[Quiz Excel] Bộ quiz CẦN DUYỆT TAY ({len(flagged)} câu còn vi phạm): {marker}")
+
 
 def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
     """
-    Exports a list of quiz questions to a standardized E-learning Excel format.
-    Validates and shuffles option positions before exporting to ensure balanced answer keys.
+    Exports a list of quiz questions to a standardized E-learning Excel format (sheet `Quiz Bank`, 13 columns).
+    Vị trí đáp án đúng đã được cân bằng ở quiz_engine (balance_session_answers); ở đây chỉ ghi tệp.
+    Câu nào mang cờ `needs_review` thì ghi thêm tệp `<tên xlsx>.needs_review.json` cạnh xlsx.
     """
-    is_valid, errs = validate_and_shuffle_quiz(questions)
-    processed_qs = questions
-        
     wb = openpyxl.Workbook()
     ws = wb.active
     if ws is None:
@@ -86,12 +103,15 @@ def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
     if os.name == 'nt' and not abs_path.startswith('\\\\?\\'):
         abs_path = '\\\\?\\' + abs_path
     os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+    saved_path = file_path
     try:
         wb.save(abs_path)
     except PermissionError:
         alt_path = abs_path.replace('.xlsx', '_new.xlsx')
         wb.save(alt_path)
+        saved_path = alt_path[4:] if alt_path.startswith('\\\\?\\') else alt_path
         print(f"[Quiz Excel Warning] File locked by external process. Saved to: {alt_path}")
+    _write_needs_review_marker(questions, saved_path)
 
 # Chuẩn import quiz lesson của LMS (tệp mẫu quiz_import_template.xlsx): một câu một hàng,
 # 16 cột đúng thứ tự dưới đây. Cổng core/harness/gates/quiz.py kiểm tra đúng tên sheet và hàng tiêu đề này.
@@ -240,9 +260,12 @@ def write_session_quiz_markdown(questions: List[Dict[str, Any]], file_path: str,
     group = None
     for n, q in enumerate(questions, 1):
         category = str(q.get("category") or "").strip()
-        if category and category != group:
-            group = category
-            lines += [f"## Nhóm: {category}", ""]
+        bloom = str(q.get("bloom") or "").strip()
+        key = (category, bloom, q.get("difficulty") if bloom else None)
+        if category and key != group:
+            group = key
+            title_extra = f" - {bloom} (độ khó {q.get('difficulty')})" if bloom else ""
+            lines += [f"## Nhóm: {category}{title_extra}", ""]
         lines += [f"### Câu {n}", _clean_md_field(q.get("question_content")), ""]
         answers = [" ".join(_clean_md_field(q.get(f"answer_{i}")).split()) for i in range(1, 5)]
         for letter, text in zip("ABCD", answers):

@@ -99,91 +99,6 @@ def normalize_quiz_markdown_code_formatting(quiz_items: List[Dict[str, Any]], la
         processed.append(new_item)
     return processed
 
-def generate_fallback_5_question_quiz(lesson_title: str, tech_stack: str) -> List[Dict[str, Any]]:
-    """
-    Tạo bộ 5 câu hỏi trắc nghiệm dự phòng (Domain-Agnostic Fallback) 
-    tuân thủ đúng 100% Ma trận 5 câu theo chuẩn RE_Tiêu chuẩn quizz.pdf và định dạng Markdown Code.
-    """
-    clean_stack = tech_stack.split('/')[0] if '/' in tech_stack else tech_stack
-    lang_tag = extract_lang_tag(tech_stack)
-    return [
-        {
-            "stt": 1,
-            "question_type": "SYNTAX",
-            "question": f"Khi triển khai {lesson_title} trong dự án `{clean_stack}`, cú pháp khai báo nào sau đây đúng quy chuẩn và đảm bảo chương trình biên dịch/thực thi không báo lỗi?",
-            "options": [
-                f"Khai báo cú pháp chuẩn theo quy ước đặt tên của `{clean_stack}`",
-                f"Sử dụng từ khóa thuộc phiên bản đã bị loại bỏ (Deprecated)",
-                f"Bỏ qua việc khởi tạo giá trị ban đầu cho các tham số bắt buộc",
-                f"Đặt tên biến bằng ký tự đặc biệt không được ngôn ngữ hỗ trợ"
-            ],
-            "correct_option_index": 0,
-            "explanation": f"Cú pháp khai báo trong `{clean_stack}` bắt buộc tuân thủ đúng quy ước đặt tên và các thành phần khởi tạo của ngôn ngữ.",
-            "instant_feedback": f"Chưa chính xác! Bạn hãy xem lại Mục 2.1 trong bài đọc để nắm vững cú pháp chuẩn của `{clean_stack}`.",
-            "time_limit_sec": 30
-        },
-        {
-            "stt": 2,
-            "question_type": "EXECUTION_FLOW",
-            "question": f"Trong cơ chế vận hành của {lesson_title}, luồng thực thi của hệ thống sẽ xử lý như thế nào khi gặp điều kiện rẽ nhánh trả về `False`?",
-            "options": [
-                "Bỏ qua khối lệnh phụ thuộc và tiếp tục thực thi các câu lệnh kế tiếp",
-                "Dừng toàn bộ hệ thống và thoát chương trình lập tức",
-                "Lặp lại khối lệnh vô tận cho đến khi bộ nhớ RAM bị tràn",
-                "Tự động sửa đổi giá trị dữ liệu đầu vào cho phù hợp"
-            ],
-            "correct_option_index": 0,
-            "explanation": "Khi điều kiện không thỏa mãn (`False`), luồng điều khiển sẽ bỏ qua khối lệnh được bảo vệ và tiếp tục luồng chạy tuần tự tiếp theo.",
-            "instant_feedback": "Chưa chính xác! Bạn hãy xem lại Mục 2.2 trong bài đọc để hiểu rõ hơn về luồng thực thi điều kiện.",
-            "time_limit_sec": 30
-        },
-        {
-            "stt": 3,
-            "question_type": "CODE_TRACE",
-            "question": f"Cho đoạn mã nguồn minh họa {lesson_title} trong `{clean_stack}`:\n\n```{lang_tag}\n# Đoạn mã nguồn minh họa luồng xử lý\nresult = process_data(input_val=100)\nprint(result)\n```\n\nKết quả giá trị đầu ra nhận được là bao nhiêu khi dữ liệu đầu vào hợp lệ?",
-            "options": [
-                "Giá trị được tính toán chính xác theo đúng nhánh rẽ được kích hoạt",
-                "Giá trị mặc định ban đầu do biến không được cập nhật",
-                "Báo lỗi Runtime Exception do truy cập biến chưa khởi tạo",
-                "Trả về giá trị `None`/`null` do logic rẽ nhánh bị thiếu"
-            ],
-            "correct_option_index": 0,
-            "explanation": "Với dữ liệu đầu vào hợp lệ, chương trình sẽ kích hoạt đúng nhánh điều kiện tương ứng và trả về giá trị tính toán chuẩn xác.",
-            "instant_feedback": "Chưa chính xác! Bạn hãy xem lại ví dụ mẫu mã nguồn trong Mục 3.1 của bài đọc để trace giá trị biến.",
-            "time_limit_sec": 30
-        },
-        {
-            "stt": 4,
-            "question_type": "COMPARISON",
-            "question": f"Điểm khác biệt lớn nhất về tính ứng dụng giữa cấu trúc rẽ nhánh cơ bản và cấu trúc lồng nhau trong {lesson_title} là gì?",
-            "options": [
-                "Cấu trúc lồng nhau cho phép kiểm tra thêm các điều kiện phụ thuộc khi điều kiện cha thỏa mãn",
-                "Cấu trúc rẽ nhánh cơ bản thực thi nhanh hơn gấp 10 lần cấu trúc lồng nhau",
-                "Cấu trúc lồng nhau chỉ dùng được cho kiểu dữ liệu chuỗi text",
-                "Cấu trúc rẽ nhánh cơ bản không cho phép sử dụng các toán tử so sánh"
-            ],
-            "correct_option_index": 0,
-            "explanation": "Cấu trúc rẽ nhánh lồng nhau được thiết kế để phân cấp các điều kiện phụ thuộc (nested logic), giúp xử lý các quy tắc nghiệp vụ phức tạp.",
-            "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 2.3 trong bài đọc để phân biệt cấu trúc rẽ nhánh cơ bản và lồng nhau.",
-            "time_limit_sec": 30
-        },
-        {
-            "stt": 5,
-            "question_type": "TRAP_PREDICTION",
-            "question": f"Giả sử lập trình viên viết điều kiện trong {lesson_title} nhưng quên không cập nhật biến đếm hoặc biến điều kiện trong thân khối lệnh. Lỗi thường gặp (Common Pitfall) nào sẽ xảy ra?",
-            "options": [
-                "Chương trình rơi vào lỗi lặp vô tận (Infinite Loop) hoặc kết quả bị treo",
-                "Ngôn ngữ tự động bổ sung câu lệnh cập nhật biến ở background",
-                "Chương trình tự động bỏ qua khối lệnh và hoàn tất thực thi ngay",
-                "Hệ thống sẽ tự động chuyển đổi sang cấu trúc điều khiển khác"
-            ],
-            "correct_option_index": 0,
-            "explanation": "Nếu biến tham gia điều kiện không thay đổi giá trị trong thân khối lệnh, biểu thức điều kiện luôn giữ nguyên giá trị dẫn đến lặp vô tận hoặc treo hệ thống.",
-            "instant_feedback": "Chưa chính xác! Bạn hãy xem lại Mục 4 trong bài đọc để nhận biết các lỗi thường gặp phổ biến.",
-            "time_limit_sec": 30
-        }
-    ]
-
 def quiz_agent(state: AgentState) -> AgentState:
     """
     Quiz Agent (Tuân thủ chuẩn RE_Tiêu chuẩn quizz.pdf & Định dạng Code Markdown):
@@ -193,7 +108,7 @@ def quiz_agent(state: AgentState) -> AgentState:
     - STT 3 (CODE_TRACE): Đoạn mã mẫu (Trace với ```{lang_tag} và `inline_code`)
     - STT 4 (COMPARISON): Phân biệt / So sánh
     - STT 5 (TRAP_PREDICTION): Dự đoán kết quả có bẫy
-    Bổ sung instant_feedback (định hướng vị trí xem lại khi sai) & time_limit_sec (30s).
+    Bổ sung instant_feedback (khái niệm cần ôn và hiểu lầm thường gặp, không nêu mục hay nguồn) & time_limit_sec (30s).
     """
     session_id = state.get("session_id", "Session 01")
     lesson_id = state.get("lesson_id", "")
@@ -218,7 +133,7 @@ def quiz_agent(state: AgentState) -> AgentState:
         article_context = f"""Kịch bản thực tế thống nhất: {json.dumps(blueprint.get('real_world_scenario', {}), ensure_ascii=False)}
 Các khái niệm cốt lõi: {json.dumps(blueprint.get('key_concepts', []), ensure_ascii=False)}
 Các ví dụ thực tế lũy tiến: {json.dumps(blueprint.get('progressive_examples', []), ensure_ascii=False)}
-Lỗi thường gặp và Anti-patterns: {json.dumps(blueprint.get('gotchas_and_errors', []), ensure_ascii=False)}
+Lỗi thường gặp: {json.dumps(blueprint.get('gotchas_and_errors', []), ensure_ascii=False)}
 """
         content = state.get("lesson_content") or {}
     else:
@@ -281,59 +196,20 @@ Reading Article Context (Extract real scenarios and diagrams/specs from this tex
 {article_context[:READING_CONTEXT_CHARS]}
 {retry_feedback_block(state, 'quiz')}{memory_prompt_block(state)}
 
-OUTPUT JSON SCHEMA (Array of EXACTLY 5 objects):
+OUTPUT JSON SCHEMA (Array of EXACTLY 5 objects, one per question_type in STT order: SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION):
 [
   {{
     "stt": 1,
     "question_type": "SYNTAX",
-    "question": "Câu 1: Scenario-based syntax question with `inline_code`...",
-    "options": ["Phương án A...", "Phương án B...", "Phương án C...", "Phương án D..."],
-    "correct_option_index": 0,
-    "explanation": "Giải thích ngắn gọn...",
-    "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 2.1...",
-    "time_limit_sec": 30
-  }},
-  {{
-    "stt": 2,
-    "question_type": "EXECUTION_FLOW",
-    "question": "Câu 2: Execution flow question...",
-    "options": ["Phương án A...", "Phương án B...", "Phương án C...", "Phương án D..."],
-    "correct_option_index": 1,
-    "explanation": "Giải thích luồng chạy...",
-    "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 2.2...",
-    "time_limit_sec": 30
-  }},
-  {{
-    "stt": 3,
-    "question_type": "CODE_TRACE",
-    "question": "Cho đoạn code:\\n\\n```{lang_tag}\\n# Code snippet\\n```\\n\\nTrace output...",
-    "options": ["Phương án A...", "Phương án B...", "Phương án C...", "Phương án D..."],
-    "correct_option_index": 2,
-    "explanation": "Giải thích giá trị...",
-    "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 3.1...",
-    "time_limit_sec": 30
-  }},
-  {{
-    "stt": 4,
-    "question_type": "COMPARISON",
-    "question": "Compare 2 structures...",
-    "options": ["Phương án A...", "Phương án B...", "Phương án C...", "Phương án D..."],
-    "correct_option_index": 3,
-    "explanation": "Giải thích khác biệt...",
-    "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 2.3...",
-    "time_limit_sec": 30
-  }},
-  {{
-    "stt": 5,
-    "question_type": "TRAP_PREDICTION",
-    "question": "Detect trap/infinite loop...",
-    "options": ["Phương án A...", "Phương án B...", "Phương án C...", "Phương án D..."],
-    "correct_option_index": 0,
-    "explanation": "Giải thích bẫy...",
-    "instant_feedback": "Chưa chính xác! Bạn hãy tham khảo lại Mục 4...",
+    "question": "Scenario-based question text; multi-line code goes in a fenced block tagged ```{lang_tag}",
+    "options": ["Option text", "Option text", "Option text", "Option text"],
+    "correct_option_index": "<integer 0-3: the index of the correct option in `options`>",
+    "explanation": "Why the correct option is right, in terms of the concept (never cite option letters)",
+    "instant_feedback": "Chưa chính xác! <the concept to review and the misconception that leads to the wrong pick>",
     "time_limit_sec": 30
   }}
 ]
+Place the correct option at any index; the system rebalances positions after generation, so keep `correct_option_index` consistent with `options`.
 """
 
     response_str = call_llm(
@@ -358,6 +234,18 @@ OUTPUT JSON SCHEMA (Array of EXACTLY 5 objects):
 
     # Post-process quiz_data to normalize Markdown code blocks with dynamic lang_tag
     quiz_data = normalize_quiz_markdown_code_formatting(quiz_data, lang_tag)
+
+    # Cùng bộ quy tắc với cổng quiz_lesson: lỗi cụ thể được trả lại cho model ở lần sinh kế tiếp (vòng lặp của graph).
+    from core.validators.quiz_validator import validate_quiz_json
+
+    is_valid, quiz_errors = validate_quiz_json(quiz_data, require_feedback=True)
+    if not is_valid:
+        raise GenerationError("Quiz_Agent: bộ 5 câu vi phạm quy tắc quiz, sửa các lỗi sau:\n" + "\n".join(f"- {e}" for e in quiz_errors[:15]))
+
+    # Dàn đều vị trí đáp án đúng sau khi sinh (mô hình hay đặt đáp án ở vài vị trí cố định).
+    from core.quiz_engine import balance_lesson_answers
+
+    quiz_data = balance_lesson_answers(quiz_data)
 
     state["quiz_json"] = quiz_data
     log_agent_tokens("Quiz_Agent", state, json.dumps(quiz_data, ensure_ascii=False))

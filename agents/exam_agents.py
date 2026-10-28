@@ -18,7 +18,6 @@ from core.utils.llm_parser import extract_json_from_response
 from agents.project_agents import (
     _build_domain_prompt_block,
     parse_xml_robust,
-    sanitize_vietnamese_filename,
     generate_and_link_srs_diagram,
 )
 

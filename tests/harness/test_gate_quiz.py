@@ -55,13 +55,18 @@ def lesson_xlsx(path: Path, rows=5, answers=(1, 2, 3, 4, 1), headers=None):
     wb.save(path)
 
 
-def session_xlsx(path: Path, rows=45, headers=None, shift=0):
+def session_xlsx(path: Path, rows=45, headers=None, shift=0, kind="cuoi_gio"):
+    """`kind` chọn ma trận độ khó/nhóm đúng chuẩn quizz_session (cuoi_gio hoặc dau_gio)."""
+    from core.harness.quiz_rules import ENTRANCE_PLAN, EXIT_PLAN, plan_sequence
+
+    plan = plan_sequence(ENTRANCE_PLAN if kind == "dau_gio" else EXIT_PLAN)
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Quiz Bank"
     ws.append(headers or SESSION_HEADERS)
     for i in range(1, rows + 1):
-        ws.append([i, f"q{i}", "a", "ea", "b", "eb", "c", "ec", "d", "ed", (i + shift) % 4 + 1, 6, "BÀI MỚI"])
+        diff, cat = plan[i - 1] if i <= len(plan) else (6, "BÀI MỚI")
+        ws.append([i, f"q{i}", "a", "ea", "b", "eb", "c", "ec", "d", "ed", (i + shift) % 4 + 1, diff, cat])
     wb.save(path)
 
 
@@ -195,7 +200,7 @@ def _two_sets(tmp_path, extra=None) -> Path:
     d.mkdir(parents=True)
     for tok in ("dau_gio", "cuoi_gio"):
         (d / f"quizz_{tok}.md").write_text(session_md(), encoding="utf-8")
-        session_xlsx(d / f"Session01._Quizz_{tok.title()}_X.xlsx")
+        session_xlsx(d / f"Session01._Quizz_{tok.title()}_X.xlsx", kind=tok)
     for name, content in (extra or {}).items():
         (d / name).write_text(content, encoding="utf-8")
     return d
