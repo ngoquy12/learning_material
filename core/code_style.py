@@ -125,10 +125,11 @@ def find_non_english_identifiers(code: str) -> List[str]:
 _NON_CODE_LANGS = {"text", "txt", "plain", "plaintext", "mermaid", "bash", "shell", "sh", "console", "markdown", "md"}
 
 
-def find_non_english_identifiers_in_html(page: str) -> List[str]:
+def find_non_english_identifiers_in_html(page: str, any_pre: bool = False) -> List[str]:
     """Như find_non_english_identifiers nhưng chỉ đọc khối mã (<code class="language-...">) của trang HTML.
 
     Bỏ <script>, <style> và các khung kết quả in ra (không gắn language-) vì đó là lời văn, không phải mã.
+    `any_pre=True` (trang slide: khối mã là <pre> trần trong .codecard) coi mọi <pre> là mã.
     """
     from bs4 import BeautifulSoup
 
@@ -136,6 +137,8 @@ def find_non_english_identifiers_in_html(page: str) -> List[str]:
     for tag in soup(["script", "style"]):
         tag.decompose()
     blocks = []
+    if any_pre:
+        return find_non_english_identifiers("\n".join(pre.get_text() for pre in soup.find_all("pre")))
     for code in soup.select("pre code"):
         langs = [c[len("language-"):] for c in code.get("class", []) if c.startswith("language-")]
         if langs and langs[0].lower() not in _NON_CODE_LANGS:

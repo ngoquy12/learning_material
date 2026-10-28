@@ -5,6 +5,7 @@ import re
 import time
 from pathlib import Path
 
+from core.code_style import find_non_english_identifiers_in_html
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.gates._skill_loader import load_skill_script
@@ -61,6 +62,12 @@ def static_html_findings(html: str) -> list[Finding]:
         err("Có emoji hoặc ký tự biểu tượng trong nội dung")
     for word in find_banned_words(visible):
         err(f"Có từ bị cấm '{word}'")
+    bad_names = find_non_english_identifiers_in_html(html, any_pre=True)
+    if bad_names:
+        err(
+            "Mã nguồn trong slide đặt tên biến/hàm bằng tiếng Việt: " + ", ".join(f"`{n}`" for n in bad_names[:12])
+            + ". Định danh phải bằng tiếng Anh đúng quy ước ngôn ngữ."
+        )
     return out
 
 

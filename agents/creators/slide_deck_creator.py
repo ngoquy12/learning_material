@@ -49,6 +49,7 @@ class SlideDeckCreatorAgent:
         template_pptx_path: Optional[Union[str, Path]] = None,
     ):
         self.llm = llm_client or DefaultLLMClient()
+        self.code_style_issues: List[str] = []
         
         if prompts_dir is None:
             base_dir = Path(__file__).resolve().parent.parent.parent
@@ -110,9 +111,11 @@ class SlideDeckCreatorAgent:
 
         # Stage 2: Slide Architecture
         logger.info("[SlideDeckCreator] Stage 2 — Slide Architecture...")
-        slides_data: List[Dict] = self._stage2_slide_architecture(
+        slides_data: List[Dict] = self._stage2_with_code_style(
             intake=intake,
             session_number=session_number,
+            tech_stack=tech_stack,
+            session_title=session_title,
         )
         logger.info("[SlideDeckCreator] Stage 2 complete. slides=%d", len(slides_data))
 
@@ -134,6 +137,10 @@ class SlideDeckCreatorAgent:
             slide_deck_dir=output_path.parent,
             session_title=session_title,
         )
+        if self.code_style_issues:
+            review_result = dict(review_result)
+            review_result["status"] = "REJECTED"
+            review_result["errors"] = list(review_result.get("errors") or []) + self.code_style_issues
         self._write_review_report(review_result, output_path.parent / "slide_deck_review_report.md")
         if review_result.get("status") != "PASSED":
             logger.warning(
@@ -182,6 +189,8 @@ class SlideDeckCreatorAgent:
         self,
         intake: Dict,
         session_number: str,
+        tech_stack: str = "",
+        feedback: str = "",
     ) -> List[Dict]:
         template = self._jinja.get_template("slide_deck_stage2.j2")
         intake_json = json.dumps(intake, ensure_ascii=False, indent=2)
@@ -189,6 +198,12 @@ class SlideDeckCreatorAgent:
             intake_json=intake_json,
             session_number=session_number,
         )
+        from core.code_style import code_style_prompt_block
+        style_block = code_style_prompt_block(tech_stack) if tech_stack else ""
+        if style_block:
+            prompt_text = prompt_text + chr(10) * 2 + style_block + chr(10)
+        if feedback:
+            prompt_text = prompt_text + chr(10) * 2 + feedback + chr(10)
         raw = self.llm.complete(prompt_text)
         parsed = self._parse_json(raw, stage="Stage2-SlideArchitecture")
 
@@ -202,6 +217,33 @@ class SlideDeckCreatorAgent:
         if not slides:
             raise ValueError("[SlideDeckCreator] Stage 2 returned 0 slides.")
 
+        return slides
+
+    MAX_CODE_STYLE_RETRIES = 2
+
+    def _outline_text(self, slides_data: List[Dict], session_title: str) -> str:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "outline.md"
+            self._write_outline_markdown(slides_data, path, session_title)
+            return path.read_text(encoding="utf-8")
+
+    def _stage2_with_code_style(self, intake: Dict, session_number: str, tech_stack: str, session_title: str) -> List[Dict]:
+        """Stage 2 kèm kiểm chuẩn mã nguồn: code trong slide đặt tên tiếng Việt thì sinh lại kèm phản hồi cụ thể."""
+        from core.code_style import find_code_style_issues
+
+        feedback = ""
+        slides: List[Dict] = []
+        self.code_style_issues = []
+        for attempt in range(self.MAX_CODE_STYLE_RETRIES + 1):
+            slides = self._stage2_slide_architecture(intake=intake, session_number=session_number, tech_stack=tech_stack, feedback=feedback)
+            issues = find_code_style_issues(self._outline_text(slides, session_title)) if tech_stack else []
+            if not issues:
+                self.code_style_issues = []
+                return slides
+            self.code_style_issues = issues
+            feedback = "=== LỖI CHUẨN MÃ NGUỒN Ở LẦN SINH TRƯỚC (PHẢI SỬA) ===" + chr(10) + chr(10).join(issues)
+            logger.warning("[SlideDeckCreator] Code slide sai chuẩn (lần %d): %s", attempt + 1, issues)
         return slides
 
     # ─────────────────────────────────────────────────────────────────────

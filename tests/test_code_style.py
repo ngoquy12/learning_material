@@ -225,3 +225,21 @@ def test_the_dong_fence_gan_nhan_bi_bao_va_van_doc_duoc_ma():
     issues = find_code_style_issues(md)
     assert any("thẻ đóng" in m.lower() for m in issues)
     assert any("nhan_he_so_diem" in m for m in issues)
+
+
+def test_html_slide_doc_pre_khong_nhan_ngon_ngu_khi_bat_any_pre():
+    from core.code_style import find_non_english_identifiers_in_html
+
+    page = '<div class="codecard"><pre>def tinh_tong(danh_sach):\n    return 0</pre></div>'
+    assert find_non_english_identifiers_in_html(page) == []
+    assert find_non_english_identifiers_in_html(page, any_pre=True) == ["tinh_tong", "danh_sach"]
+
+
+def test_cong_slide_html_bao_dinh_danh_tieng_viet(tmp_path):
+    from core.harness.gates.slide_html import static_html_findings
+
+    page = '<section class="slide"><div class="codecard"><pre>def tinh_tong(danh_sach):\n    return 0</pre></div></section>'
+    messages = [f.message for f in static_html_findings(page)]
+    assert any("tiếng Việt" in m and "tinh_tong" in m for m in messages)
+    ok = '<section class="slide"><div class="codecard"><pre>def total(items):\n    return 0</pre></div></section>'
+    assert not any("tiếng Việt" in f.message for f in static_html_findings(ok))

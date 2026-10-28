@@ -78,6 +78,25 @@ python -m core.harness status $SPEC
 python -m core.harness verify $S1
 ```
 
+### Giai đoạn D: chỉ sinh lại Bài giảng trên lớp (slides.html)
+
+Điều kiện: Giai đoạn A và B đã xong và đạt (slide dựng từ bài đọc đã duyệt; bài đọc cũ còn tên biến tiếng Việt sẽ kéo slide sai theo). Không dùng `--force` ở giai đoạn này: `--force` sinh lại cả bài học.
+
+```powershell
+python main.py --pm $PM --session "Session 01" --parts slide --tech-stack "python/core" --domain none --approve-pm
+```
+
+`--parts slide` bỏ qua bài tập, mindmap, quiz; bài học đã có checkpoint được dùng lại. Lệnh chạy hai bước theo thứ tự: (1) Slide bài giảng: sinh `.pptx` và `outline_bai_giang.md`, code trong outline phải đặt tên bằng tiếng Anh, sai thì tự sinh lại tối đa 2 lần; (2) Bài giảng trên lớp: dựng `slides.html` từ outline trên khung `skills/slide_html/reference/slides_frame.html`. Log mong đợi: dòng `[Frame Deck Compiler] Đã dựng N slide trên khung slides_frame.html`. Nếu thấy cảnh báo `slides.html chỉ là bản dashboard Visualizer` nghĩa là bước (1) lỗi: báo người duyệt, không tự sửa.
+
+Kiểm (cả hai lệnh phải đạt):
+
+```powershell
+python -m core.harness verify "$S1/Bài giảng trên lớp" --runtime
+Get-Content "$S1/Slide bài giảng/slide_deck_review_report.md"
+```
+
+Đạt khi: `slide_html` pass (không tràn khung ở 1366x768, 1920x1080, 1280x720, không còn tên biến tiếng Việt, 15-20 slide) và báo cáo `slide_deck_review_report.md` không ghi `REJECTED`. Exit 2 nghĩa là thiếu Playwright/Chrome: nêu tên công cụ thiếu, không coi là đã kiểm.
+
 ## 3. Theo dõi tiến độ
 
 ```powershell
@@ -117,4 +136,16 @@ Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Edu
 Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push. Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn log, không tự sửa.
 
 Bắt đầu bằng mục 1 (kiểm tra điều kiện) rồi Giai đoạn A.
+```
+
+## 7. Prompt dán vào Antigravity: chỉ chạy lại Bài giảng trên lớp
+
+```text
+Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài giảng trên lớp (slides.html) của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn D".
+
+Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn D. Chỉ chạy lệnh trong Giai đoạn D; không thêm --force, không chạy Giai đoạn A, B, C. Trước khi chạy, mở output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I và xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
+
+Sau khi chạy: chạy hai lệnh kiểm trong Giai đoạn D, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail của slide_html, số slide, nội dung slide_deck_review_report.md, đường dẫn thư mục kết quả). Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa.
+
+Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push.
 ```
