@@ -105,7 +105,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
         <div class="my-auto max-w-4xl py-6">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rikkei-red text-sm font-bold mb-6">
             <i class="ph-bold ph-sparkle"></i>
-            <span>{tag_str}: Bài giảng lý thuyết & Thực chiến</span>
+            <span>{tag_str}: Bài giảng lý thuyết và thực hành</span>
           </div>
           <h1 class="slide-h1 text-[44px] leading-tight mb-6">
             {clean_t}
@@ -266,7 +266,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
             border2 = "border-t-4 border-t-indigo-600 bg-indigo-50/20"
             icon2 = '<i class="ph-bold ph-brain text-indigo-600 mt-1 shrink-0"></i>'
             
-            footer_note = "💡 <strong>Mối quan hệ tương hỗ:</strong> UI là bề nổi thị giác thu hút khách hàng; UX là trải nghiệm tiện dụng giữ chân người dùng lâu dài."
+            footer_note = "<strong>Mối quan hệ tương hỗ:</strong> UI là bề nổi thị giác thu hút khách hàng; UX là trải nghiệm tiện dụng giữ chân người dùng lâu dài."
             
             mini_card_col1 = """
             <div class="mt-3 p-3 bg-white border border-sky-200 rounded-xl flex items-center justify-between shadow-xs">
@@ -307,7 +307,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
             border2 = "border-t-4 border-t-emerald-600 bg-emerald-50/20"
             icon2 = '<i class="ph-bold ph-check-circle text-emerald-600 mt-1 shrink-0"></i>'
             
-            footer_note = "💡 <strong>Nguyên tắc vàng:</strong> Designer không phải là người dùng. Mọi quyết định thiết kế phải xuất phát từ dữ liệu hành vi thực tế."
+            footer_note = "<strong>Nguyên tắc vàng:</strong> Designer không phải là người dùng. Mọi quyết định thiết kế phải xuất phát từ dữ liệu hành vi thực tế."
 
         elif is_frame_vs_group:
             badge1 = "CONTAINER ĐỘC LẬP (FRAME)"
@@ -320,7 +320,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
             border2 = "border-t-4 border-t-amber-500 bg-amber-50/20"
             icon2 = '<i class="ph-bold ph-squares-four text-amber-600 mt-1 shrink-0"></i>'
             
-            footer_note = "💡 <strong>Figma Standard:</strong> Ưu tiên tuyệt đối việc sử dụng Frame để thiết lập Auto Layout và Responsive Constraints."
+            footer_note = "<strong>Figma Standard:</strong> Ưu tiên tuyệt đối việc sử dụng Frame để thiết lập Auto Layout và Responsive Constraints."
 
         else:
             badge1 = "KHÍA CẠNH 1"
@@ -333,7 +333,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
             border2 = "border-t-4 border-t-indigo-600 bg-indigo-50/20"
             icon2 = '<i class="ph-bold ph-check-circle text-indigo-600 mt-1 shrink-0"></i>'
             
-            footer_note = "💡 So sánh đối chiếu trực quan giúp định hình tư duy thiết kế đa chiều và chính xác."
+            footer_note = "So sánh đối chiếu trực quan giúp định hình tư duy thiết kế đa chiều và chính xác."
 
         c1_items = "".join([f'<li class="flex items-start gap-2.5">{icon1}<span>{b}</span></li>' for b in col1_bullets])
         c2_items = "".join([f'<li class="flex items-start gap-2.5">{icon2}<span>{b}</span></li>' for b in col2_bullets])
@@ -693,7 +693,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
                 <p class="text-xs text-slate-600 mt-2 leading-relaxed">Đặc tả này được sử dụng trực tiếp trong quy trình thiết kế và phát triển tính năng.</p>
               </div>
               <div class="p-2 bg-emerald-50 rounded text-emerald-800 text-xs font-semibold">
-                ✓ Tiêu chuẩn áp dụng vào hệ thống thực tế
+                Tiêu chuẩn áp dụng vào hệ thống thực tế
               </div>
             </div>"""
 

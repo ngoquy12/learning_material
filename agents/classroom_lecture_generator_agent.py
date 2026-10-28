@@ -198,6 +198,10 @@ class ClassroomLectureGeneratorAgent:
                 shutil.copy(out_html_file, slide_bg_dir / "slides.html")
             print(f"  [Success] Biên dịch Slide Bài Giảng từ outline: {out_html_file}")
         else:
+            print(
+                "  ⚠️ [Bài giảng trên lớp] Chưa có outline_bai_giang.md (bước Slide bài giảng chưa chạy hoặc lỗi): "
+                "slides.html chỉ là bản dashboard Visualizer, KHÔNG phải bộ slide. Chạy lại phần slide rồi sinh lại bài giảng trên lớp."
+            )
             with open(out_html_file, "w", encoding="utf-8") as f:
                 f.write(final_html)
 
