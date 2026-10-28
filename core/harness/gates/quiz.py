@@ -12,6 +12,7 @@ với tệp đã duyệt. Md session không có `**Giải thích:**`: lời gi�
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, replace
@@ -21,6 +22,15 @@ from core.code_style import find_code_style_issues
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
+from core.harness.quiz_rules import (
+    ENTRANCE_PLAN,
+    EXIT_PLAN,
+    answer_position_issue,
+    find_forbidden_options,
+    find_referral_phrases,
+    needs_review_path,
+    plan_sequence,
+)
 from core.harness.registry import normalize_name
 
 LESSON_QUESTIONS, SESSION_QUESTIONS = 5, 45
@@ -41,6 +51,7 @@ SESSION_HEADERS = (
 _Q_RE = re.compile(r"^###\s+Câu\s+(\d+)\s*(?:\((.+?)\))?\s*$")  # nhãn (TAG) bắt buộc ở bộ lesson, tùy chọn ở session
 _OPT_RE = re.compile(r"^([A-D])\.\s+\S")
 _ANS_RE = re.compile(r"\*\*Đáp án đúng:\*\*\s*([A-D])\b")
+_FEEDBACK_RE = re.compile(r"\*\*Phản hồi khi chọn sai:\*\*(.*?)(?=\n---|\Z)", re.S)
 _FENCE = "```"
 
 
@@ -52,6 +63,8 @@ class QuizQuestion:
     answer: str
     has_explanation: bool
     has_feedback: bool
+    stem: str = ""  # đề bài, phương án, giải thích (không gồm phản hồi khi chọn sai)
+    feedback: str = ""  # nội dung `**Phản hồi khi chọn sai:**`
 
 
 def parse_quiz_md(text: str) -> list[QuizQuestion]:
@@ -79,9 +92,12 @@ def parse_quiz_md(text: str) -> list[QuizQuestion]:
                 options[m.group(1)] = line[2:].strip()
         body = "\n".join(lines)
         am = _ANS_RE.search(body)
+        fm = _FEEDBACK_RE.search(body)
+        stem = _FEEDBACK_RE.sub("", body) if fm else body
         questions.append(QuizQuestion(
             number, tag, options, am.group(1) if am else "",
             "**Giải thích:**" in body, "**Phản hồi khi chọn sai:**" in body,
+            stem=stem, feedback=fm.group(1).strip() if fm else "",
         ))
     return questions
 
@@ -199,6 +215,42 @@ def _check_md(questions: list[QuizQuestion], expected: int, gate: str, result: G
                 err(f"{label}: thiếu `**Giải thích:**`")
             if not q.has_feedback:
                 err(f"{label}: thiếu `**Phản hồi khi chọn sai:**`")
+        for phrase in find_referral_phrases(q.stem):
+            err(f"{label}: viện dẫn nguồn '{phrase}' (đề bài, phương án và lời giải phải đứng độc lập, không trỏ tới slide, video, bài đọc hay số mục)")
+        for phrase in find_referral_phrases(q.feedback):
+            err(f"{label}: phản hồi khi chọn sai viện dẫn nguồn '{phrase}'; chỉ nêu khái niệm cần ôn và hiểu lầm thường gặp")
+        for opt in find_forbidden_options(list(q.options.values())):
+            err(f"{label}: phương án chung chung bị cấm: '{opt}'")
+
+
+def _check_distribution(questions: list[QuizQuestion], gate: str, result: GateResult, md_name: str, lesson: bool) -> None:
+    """Phân bố vị trí đáp án đúng: cảnh báo ở quiz lesson (5 câu), lỗi ở bộ 45 câu session."""
+    issue = answer_position_issue([q.answer for q in questions])
+    if issue:
+        result.findings.append(Finding("warning" if lesson else "error", gate, issue, md_name))
+
+
+def _check_matrix(rows: list[tuple], headers: tuple, set_label: str, gate: str, result: GateResult, xlsx_name: str) -> None:
+    """Ma trận độ khó và nhóm của bộ session phải đúng ma trận đầu giờ hoặc cuối giờ của skill quizz_session."""
+    di, ci = headers.index("difficulty"), headers.index("category")
+
+    def norm(row: tuple) -> tuple[int, str]:
+        try:
+            diff = int(str(row[di]).strip())
+        except (IndexError, TypeError, ValueError):
+            diff = -1
+        return diff, str(row[ci] if ci < len(row) else "").strip().upper()
+
+    actual = [norm(r) for r in rows]
+    plans = {"dau_gio": ENTRANCE_PLAN, "cuoi_gio": EXIT_PLAN}
+    candidates = [plans[set_label]] if set_label in plans else list(plans.values())
+    expected = [[(d, c.upper()) for d, c in plan_sequence(plan)] for plan in candidates]
+    if actual in expected:
+        return
+    where = " hoặc ".join(
+        ", ".join(f"{n} câu độ khó {d} nhóm {c}" for n, d, c, _ in plan) for plan in candidates)
+    result.findings.append(Finding(
+        "error", gate, f"Ma trận độ khó/nhóm (cột difficulty, category) không đúng chuẩn quizz_session ({where})", xlsx_name))
 
 
 def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result: GateResult,
@@ -216,6 +268,7 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
             result.findings.append(Finding("error", gate, f"Không đọc được md: {exc}", md.name))
         else:
             _check_md(questions, expected_n, gate, result, md.name, lesson)
+            _check_distribution(questions, gate, result, md.name, lesson)
             for issue in find_code_style_issues(md_text):
                 result.findings.append(Finding("error", gate, issue, md.name))
     if xlsx is not None:
@@ -231,6 +284,9 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
             if md is not None and len(data) != len(questions):
                 result.findings.append(Finding(
                     "error", gate, f"Số hàng dữ liệu xlsx ({len(data)}) khác số câu md ({len(questions)})", xlsx.name))
+            if not lesson and len(data) == expected_n:
+                set_kind = label or _set_token(xlsx.name) or (_set_token(md.name) if md is not None else "")
+                _check_matrix(data, headers, set_kind, gate, result, xlsx.name)
             col = headers.index("isCorrect")
             for row, q in zip(data, questions):
                 shown = row[col] if col < len(row) else None
@@ -240,6 +296,16 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
                         "error", gate,
                         f"Câu {q.number}: đáp án xlsx `isCorrect`={shown!r} ({got or 'không hợp lệ'}) "
                         f"khác đáp án md ({q.answer or 'thiếu'})", xlsx.name))
+        marker = needs_review_path(xlsx)
+        if marker.is_file():
+            try:
+                reasons = json.loads(marker.read_text(encoding="utf-8")).get("reasons", [])
+            except (OSError, ValueError, AttributeError):
+                reasons = []
+            detail = "; ".join(str(r) for r in reasons[:3]) or "không đọc được lý do"
+            result.findings.append(Finding(
+                "warning", gate,
+                f"Bộ quiz còn câu vi phạm sau 3 lần sinh, cần giảng viên duyệt tay ({marker.name}): {detail}", xlsx.name))
     if pre:
         result.findings[start:] = [replace(f, message=pre + f.message) for f in result.findings[start:]]
     return len(questions)

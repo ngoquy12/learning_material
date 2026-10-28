@@ -1,106 +1,98 @@
 # core/validators/quiz_validator.py
 """
-Quiz & Assessment Linter & Validator
-Strictly enforces the 9 Mandatory Principles of E-Learning Quiz Design and System Rules.
+Quiz Linter & Validator.
+
+Kiểm một danh sách câu hỏi trước khi ghi ra tệp: cấu trúc, cụm viện dẫn (kể cả `instant_feedback`),
+phương án chung chung, từ cấm, tham chiếu chữ cái phương án và chuẩn mã nguồn. Danh sách cụm/phương án nằm ở
+core/harness/quiz_rules.py, từ cấm ở core/harness/text_rules.py; ở đây không giữ danh sách riêng.
+
+Hiểu cả hai dạng khóa: quiz lesson (`question`, `options`, `explanation`, `instant_feedback`) và quiz session
+(`question_content`, `answer_1..4`, `explanation_answer_1..4`).
 """
 import re
-import json
-from typing import List, Dict, Tuple, Any, Union
+from typing import Any, Dict, List, Tuple, Union
+
+from core.harness.quiz_rules import find_forbidden_options, find_option_letter_refs, find_referral_phrases
+from core.harness.text_rules import find_banned_words
 from core.validators.master_validator import register_validator
 
-BANNED_AI_BUZZWORDS = [
-    r"\bbẫy\b", r"\bbẫy\s+lỗi\b", r"\bbẫy\s+lập\s+trình\b", r"\bbẫy\s+cú\s+pháp\b", r"\bbẫy\s+logic\b",
-    r"\bgotcha\b", r"\banti-pattern\b", r"\bkhám\s+phá\b", r"\bbí\s+kíp\b", r"\bthần\s+thánh\b"
-]
+_BAD_CLOSING_FENCE = re.compile(r"```[a-z]*[\s\S]+?```[a-z]+")
 
-CONTEXT_REFERENCING_PHRASES = [
-    r"ở\s+slide", r"trong\s+slide", r"slide\s+bài\s+giảng", r"trong\s+bài\s+giảng",
-    r"theo\s+bài\s+giảng", r"theo\s+video", r"trong\s+video", r"từ\s+lời\s+giảng\s+viên",
-    r"theo\s+lời\s+giảng\s+viên", r"trong\s+bài\s+đọc", r"bài\s+đọc\s+có\s+đề\s+cập",
-    r"theo\s+phần", r"từ\s+một\s+nguồn\s+nào\s+đó"
-]
 
-FORBIDDEN_GENERIC_OPTIONS = [
-    r"tất\s+cả\s+đều\s+đúng", r"tất\s+cả\s+đều\s+sai",
-    r"cả\s+[a-d]\s+và\s+[a-d]\s+đều\s+đúng", r"cả\s+[a-d]\s+và\s+[a-d]\s+đều\s+sai"
-]
+def _normalize(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Đưa một câu về dạng chung; `session` cho biết câu thuộc bộ quiz session."""
+    session = "question_content" in item or "answer_1" in item
+    if session:
+        options = [str(item.get(f"answer_{i}") or "") for i in range(1, 5)]
+        explanations = [str(item.get(f"explanation_answer_{i}") or "") for i in range(1, 5)]
+        return {"session": True, "question": str(item.get("question_content") or item.get("question") or ""),
+                "options": options, "explanations": explanations, "feedback": None}
+    options = item.get("options") or []
+    return {"session": False, "question": str(item.get("question") or ""),
+            "options": [str(o) for o in options], "explanations": [str(item.get("explanation") or "")],
+            "feedback": item.get("instant_feedback")}
 
-def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict[str, Any] = None) -> Tuple[bool, List[str]]:
-    """
-    Validates quiz JSON structure and quality.
-    """
-    errors = []
-    
+
+def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict[str, Any] = None,
+                       require_feedback: bool = False) -> Tuple[bool, List[str]]:
+    """`require_feedback=True` (quiz lesson do agent sinh) bắt buộc có `instant_feedback`; mặc định chỉ bắt khi có khóa mà rỗng.
+
+    Kiểm cấu trúc và chất lượng từng câu; mỗi lỗi bắt đầu bằng "Câu N" để trả lại cho model sửa."""
+    errors: List[str] = []
+    from core.code_style import find_code_style_issues
+
     for i, item in enumerate(quiz_data, 1):
-        question = item.get("question", "")
-        options = item.get("options", [])
-        explanation = item.get("explanation", "")
-        
-        full_text = f"{question} {' '.join(options)} {explanation}"
-        
-        # Check 1: Banned AI Buzzwords
-        for pat in BANNED_AI_BUZZWORDS:
-            if re.search(pat, full_text, re.IGNORECASE):
-                errors.append(f"Câu {i}: Vi phạm Luật #10 - Tồn tại từ lóng AI bị cấm: '{re.search(pat, full_text, re.IGNORECASE).group(0)}'")
-                
-        # Check 2: Context Referencing
-        for pat in CONTEXT_REFERENCING_PHRASES:
-            if re.search(pat, full_text, re.IGNORECASE):
-                errors.append(f"Câu {i}: Vi phạm Luật #4.1 #4 - Tồn tại cụm từ tham chiếu ngữ cảnh: '{re.search(pat, full_text, re.IGNORECASE).group(0)}'")
-                
-        # Check 3: Forbidden Generic Options
-        for opt_idx, opt in enumerate(options):
-            for pat in FORBIDDEN_GENERIC_OPTIONS:
-                if re.search(pat, opt, re.IGNORECASE):
-                    errors.append(f"Câu {i} - Đáp án {opt_idx+1}: Vi phạm Luật #4.1 #5 - Tồn tại phương án sáo rỗng bị cấm: '{opt}'")
-                    
-        # Check 4: Markdown Fence Syntax Errors (Incorrect closing fence ```python instead of ```)
-        if re.search(r"```[a-z]*[\s\S]+?```[a-z]+", question) or any(re.search(r"```[a-z]*[\s\S]+?```[a-z]+", opt) for opt in options):
-            errors.append(f"Câu {i}: Vi phạm Cú pháp - Thẻ đóng code block bị lỗi nhầm thành ```python thay vì ```")
+        if not isinstance(item, dict):
+            errors.append(f"Câu {i}: không phải đối tượng JSON")
+            continue
+        q = _normalize(item)
+        question, options, explanations, feedback = q["question"], q["options"], q["explanations"], q["feedback"]
 
-        # Check 4b: chuẩn mã nguồn (định danh tiếng Anh, nhãn fence đúng ngôn ngữ)
-        from core.code_style import find_code_style_issues
-        style_issues = []
-        for field in [question, *options, explanation]:
-            style_issues += [m for m in find_code_style_issues(str(field)) if m not in style_issues]
+        if len(options) != 4 or any(not o.strip() for o in options):
+            errors.append(f"Câu {i}: cần đúng 4 phương án không rỗng, hiện có {len([o for o in options if o.strip()])}")
+        if not q["session"]:
+            idx = item.get("correct_option_index")
+            if isinstance(idx, bool) or not isinstance(idx, int) or not 0 <= idx <= 3:
+                errors.append(f"Câu {i}: correct_option_index phải là số nguyên 0-3")
+
+        stem_text = " ".join([question, *options, *explanations])
+        for word in find_banned_words(stem_text + " " + str(feedback or "")):
+            errors.append(f"Câu {i}: dùng từ/cụm bị cấm '{word}'")
+        for phrase in find_referral_phrases(stem_text):
+            errors.append(f"Câu {i}: viện dẫn nguồn '{phrase}' (câu hỏi, phương án và lời giải phải đứng độc lập)")
+        for opt in find_forbidden_options(options):
+            errors.append(f"Câu {i}: phương án chung chung bị cấm: '{opt}'")
+        for ref in find_option_letter_refs(" ".join([*explanations, str(feedback or "")])):
+            errors.append(f"Câu {i}: lời giải/phản hồi nêu chữ cái phương án ('{ref}'); phương án bị xáo vị trí sau khi sinh, hãy nêu nội dung phương án")
+
+        if not q["session"]:
+            if (feedback is None and not require_feedback) :
+                pass
+            elif feedback is None or not str(feedback).strip():
+                errors.append(f"Câu {i}: thiếu `instant_feedback` (phản hồi khi chọn sai nêu khái niệm cần ôn và hiểu lầm thường gặp)")
+            else:
+                for phrase in find_referral_phrases(str(feedback)):
+                    errors.append(
+                        f"Câu {i}: phản hồi khi chọn sai (`instant_feedback`) viện dẫn nguồn '{phrase}'; "
+                        "chỉ nêu khái niệm cần ôn và hiểu lầm thường gặp, không nêu mục hay bài đọc")
+
+        if _BAD_CLOSING_FENCE.search(question) or any(_BAD_CLOSING_FENCE.search(o) for o in options):
+            errors.append(f"Câu {i}: thẻ đóng khối mã bị gắn nhãn ngôn ngữ (```python); thẻ đóng phải là ``` trơn")
+
+        style_issues: List[str] = []
+        for field in [question, *options, *explanations]:
+            style_issues += [m for m in find_code_style_issues(field) if m not in style_issues]
         for issue in style_issues:
             errors.append(f"Câu {i}: {issue}")
-
-        # Check 5: Instant Feedback Quality Check for E-Learning
-        instant_fb = item.get("instant_feedback")
-        if instant_fb is not None and not str(instant_fb).strip():
-            errors.append(f"Câu {i}: Vi phạm Quy chuẩn Quiz E-Learning - Trường instant_feedback bị để rỗng")
 
     return len(errors) == 0, errors
 
 
 @register_validator("QUIZ")
-def validate_and_shuffle_quiz(quiz_data: Union[List[Dict[str, Any]], Dict[str, Any]], lesson_scope_rules: Dict[str, Any] = None) -> Tuple[bool, List[str]]:
-    """
-    Master Quiz Validator entrypoint.
-    """
+def validate_quiz(quiz_data: Union[List[Dict[str, Any]], Dict[str, Any]], lesson_scope_rules: Dict[str, Any] = None) -> Tuple[bool, List[str]]:
+    """Điểm vào của Master Validator cho tài nguyên QUIZ."""
     if isinstance(quiz_data, dict):
         quiz_data = quiz_data.get("questions") or quiz_data.get("lesson_quiz") or quiz_data.get("quiz") or []
     if not isinstance(quiz_data, list):
         return False, ["Dữ liệu Quiz không đúng định dạng (yêu cầu danh sách câu hỏi)."]
     return validate_quiz_json(quiz_data, lesson_scope_rules)
-
-
-def validate_reading_questions_md(md_content: str) -> Tuple[bool, List[str]]:
-    """
-    Validates reading comprehension questions markdown text.
-    """
-    errors = []
-    
-    # Check 1: Banned AI Buzzwords
-    for pat in BANNED_AI_BUZZWORDS:
-        if re.search(pat, md_content, re.IGNORECASE):
-            errors.append(f"Reading Questions MD: Vi phạm Luật #10 - Tồn tại từ lóng AI bị cấm: '{re.search(pat, md_content, re.IGNORECASE).group(0)}'")
-            
-    # Check 2: Context Referencing
-    for pat in CONTEXT_REFERENCING_PHRASES:
-        matches = re.findall(pat, md_content, re.IGNORECASE)
-        for match in set(matches):
-            errors.append(f"Reading Questions MD: Vi phạm Luật #4.1 #4 - Tồn tại cụm từ tham chiếu ngữ cảnh: '{match}'")
-
-    return len(errors) == 0, errors

@@ -3,7 +3,10 @@ from pathlib import Path
 
 from core.harness.gates.quiz import check_quiz_session
 from core.harness.options import VerifyOptions
+from core.harness.quiz_rules import EXIT_PLAN, plan_sequence
 from core.quiz_excel import export_quiz_to_excel, write_session_quiz_markdown
+
+EXIT_DIFFICULTY = [d for d, _ in plan_sequence(EXIT_PLAN)]
 
 
 def make_questions(n: int = 45):
@@ -15,7 +18,7 @@ def make_questions(n: int = 45):
             "answer_2": "Số phần tử", "explanation_answer_2": "Sai vì len mới đếm phần tử.",
             "answer_3": "Phần tử lớn nhất", "explanation_answer_3": "Sai vì max mới lấy lớn nhất.",
             "answer_4": "Danh sách rỗng", "explanation_answer_4": "Sai vì hàm trả về một số.",
-            "isCorrect": (i % 4) + 1, "difficulty": 4 if i <= 18 else 6, "category": "BÀI MỚI",
+            "isCorrect": (i % 4) + 1, "difficulty": EXIT_DIFFICULTY[i - 1], "category": "BÀI MỚI",
         })
     return qs
 
