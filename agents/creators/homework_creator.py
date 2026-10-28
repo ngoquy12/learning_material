@@ -102,6 +102,8 @@ def slugify_vietnamese(text: str, max_words: int = 6) -> str:
 
 def extract_exercise_slug(de_bai_content: str, fallback_domain: str = "bai_tap") -> str:
     """Extracts a descriptive slug from exercise title or context."""
+    if (fallback_domain or "").strip().upper() == "NONE":
+        fallback_domain = "bai_tap"  # --domain none: mã domain trung tính không được lọt vào tên thư mục
     if not de_bai_content:
         return slugify_vietnamese(fallback_domain, max_words=4)
     # 1. Try finding centered H2 title
