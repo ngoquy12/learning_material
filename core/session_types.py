@@ -5,7 +5,7 @@ Standardized Session Types & Deliverables Schema for Elearning Agent Framework.
 Supported Session Types & Deliverables:
 1. THEORY (Session Lý Thuyết):
    - Per-Lesson: Interactive Reading HTML, Slide HTML, Lesson Labs (3-5 exercises)
-   - Per-Session: Entry Quiz, Session Comprehensive Practice (5 large exercises), Session Quiz Excel (.xlsx), Session Homework, reading_all.html, session_slides.html, Video Script (kịch bản quay video)
+   - Per-Session: Entry Quiz, Session Comprehensive Practice (5 large exercises), Session Quiz Excel (.xlsx), Session Homework, Video Script (kịch bản quay video)
 2. PRACTICE (Session Thực Hành):
    - Practice Labs (Basic -> Advanced), Homework, Data Tasks
 3. MINI_PROJECT (Session Mini Project):
@@ -81,9 +81,7 @@ SESSION_DELIVERABLES: Dict[SessionType, List[str]] = {
         "4. Quiz trắc nghiệm cho từng Lesson (Đúng 5 câu / Lesson)",
         "5. Bài kiểm tra trắc nghiệm đầu giờ (Entry Quiz / Đúng 45 câu Excel .xlsx)",
         "6. Bài kiểm tra trắc nghiệm cuối giờ (Exit Quiz / Đúng 45 câu Excel .xlsx)",
-        "7. Bài tập về nhà Session (5 bài tập phân 5 cấp độ + 1 bài tập tổng hợp)",
-        "8. File gộp bài đọc Session (reading_all.html)",
-        "9. File gộp Slide Session (session_slides.html)"
+        "7. Bài tập về nhà Session (5 bài tập phân 5 cấp độ + 1 bài tập tổng hợp)"
     ],
     SessionType.PRACTICE: [
         "1. Bộ bài tập thực hành phân cấp (Phân loại Nhận biết -> Vận dụng cao)",

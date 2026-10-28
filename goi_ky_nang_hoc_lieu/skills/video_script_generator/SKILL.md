@@ -1,175 +1,98 @@
 ---
 name: video_script_generator
-description: Generate a complete Lesson-Level Video Shooting Script (kịch bản quay video) combining teleprompter narration with scene-by-scene visual/camera cues, exported as Markdown (SCRIPT.md) inside the 'Video' folder. Target output language is 100% Accented Vietnamese.
+description: Generate a complete lesson-level video shooting script (kịch bản quay video) that combines teleprompter narration with scene-by-scene visual cues, exported as Markdown (Video/SCRIPT.md). The model rules live in the PIPELINE-RULES block and are loaded into the prompt; the rest of this file is the operator process. Target output language is 100% accented Vietnamese.
 ---
 
-# Video Script Generator Skill — Rikkei Education Standards
+# Video Script Generator Skill — Rikkei Education
 
-## 0. Nguồn tổng hợp
+Skill này có hai phần. Khối `PIPELINE-RULES` (mục 3) là quy tắc dành cho model: pipeline nạp đúng khối đó vào prompt của `templates/prompts/video_script_system.j2` và kiểm kết quả bằng `core/validators/video_script_validator.py`. Phần còn lại (mục 1, 2, 4, 5) là quy trình cho người vận hành, không đưa vào prompt.
 
-Skill này hợp nhất 3 nguồn tham khảo thành 1 chuẩn duy nhất, đầy đủ nhất:
+## 1. Nguồn và mục đích
 
-1. **Chuẩn nội dung/kỹ thuật chính thức** (`resources/TIÊU CHUẨN XÂY DỰNG HỆ THỐNG VIDEO.pdf`) —
-   quyết định cấu trúc 3 phần bắt buộc, độ dài, phân loại theo dạng bài học.
-2. **Prompt "action mode"** (kịch bản dạng bảng VISUAL/SCRIPT) từ hệ thống tham chiếu
-   `backend-nestjs` — quyết định việc mỗi phân cảnh phải tách rõ "hiển thị gì" và "nói gì".
-3. **Prompt "narration mode"** (kịch bản lời thoại thuần) từ cùng hệ thống tham chiếu — quyết định
-   câu mở đầu/kết thúc thương hiệu bắt buộc, quy tắc chuyển đoạn tự nhiên, yêu cầu ví dụ code trong
-   lời giảng.
+- Kịch bản video là bản thiết kế để giảng viên quay trực tiếp trước camera; không phải bài đọc, không phải slide. Pipeline chỉ sản xuất kịch bản, không dựng video.
+- Chuẩn hợp nhất 3 nguồn: chuẩn kỹ thuật chính thức về video (cấu trúc 3 phần, độ dài, phân loại theo dạng bài), kịch bản dạng bảng hình ảnh/lời thoại (mỗi phân cảnh tách rõ "hiển thị gì" và "nói gì"), và kịch bản lời thoại thuần (câu mở và câu kết cố định, chuyển đoạn tự nhiên, ví dụ mã trong lời giảng).
+- Đầu vào pipeline cung cấp cho model: bài đọc đã duyệt của lesson (cắt tối đa `READING_CONTEXT_CHARS` ký tự, `core/reading_budget.py`), `tech_stack`, dạng bài (`LESSON TYPE`, do `classify_video_lesson_type` xác định), `chosen_domain` và phạm vi kiến thức khi có.
 
-Khác với 2 nguồn tham khảo (vốn tách rời 2 chế độ, chọn 1 trong 2), skill này **hợp nhất cả hai
-thành MỘT định dạng duy nhất, đầy đủ nhất**: mỗi phân cảnh vừa có lời thoại giảng viên (narration)
-vừa có chú thích hình ảnh/hành động đi kèm (visual cue) — giảng viên vừa biết nói gì, vừa biết làm
-gì trên màn hình tại đúng thời điểm đó, không cần chọn giữa 2 định dạng rời rạc.
+## 2. Cách pipeline kiểm và sinh lại
 
----
+1. `agents/creators/video_script_creator.py` sinh kịch bản. Dạng bài (Giới thiệu, Lý thuyết hoặc Thực hành) được xác định bằng mã từ tiêu đề, chi tiết lesson và loại buổi rồi đưa vào prompt; model không tự đoán.
+2. `core/graph.py` gọi `validate_video_script` (khung 3 phần, câu mở và câu kết nguyên văn, trường phân cảnh, thời lượng, từ cấm, emoji, thẻ ngoặc vuông viết hoa, quy chiếu nguồn trung gian, nhãn fence và định danh mã theo `core/code_style.py`).
+3. Có lỗi: lỗi cụ thể được trả lại cho model qua `retry_feedback`, sinh lại tối đa 3 lần.
+4. Hết lượt vẫn lỗi: bản nháp vẫn được ghi ra đĩa nhưng trạng thái là `Pending Human Review`, không phải `Approved`; báo cáo cuối lượt chạy liệt kê lại để người vận hành sửa tay.
 
-## 1. Tổng quan & Định hướng sư phạm
+Thời lượng: một quy tắc duy nhất ở mọi nơi (khối quy tắc, checklist, prompt, bộ kiểm): lý tưởng 3-7 phút, tối đa 10 phút. Con số 10 lấy từ đo 32 kịch bản thật (5:15 đến 9:30, không bản nào vượt 10 phút); 7 phút là mục tiêu thiết kế. Bộ kiểm từ chối bản dưới 3 phút hoặc trên 10 phút. Pipeline sinh một kịch bản cho mỗi lesson nên không có cơ chế chia nhiều video; lesson dài thì cắt ý phụ, giữ một vấn đề chính.
 
-Kịch bản video là bản thiết kế chi tiết để giảng viên **quay trực tiếp trước camera** — không phải
-bài đọc, không phải slide. Video là kênh sư phạm dùng **văn phong đối thoại (conversational tone)**,
-KHÔNG lặp lại nguyên văn slide hay bài đọc.
+## 3. Quy tắc dành cho model (nạp vào prompt)
 
-- **100% linh động theo `tech_stack`/`chosen_domain`** truyền vào — TUYỆT ĐỐI không hard-code cú
-  pháp/ví dụ của bất kỳ ngôn ngữ/công nghệ cụ thể nào trong skill này; mọi ví dụ dưới đây chỉ mang
-  tính minh họa định dạng.
-- Toàn bộ ví dụ nghiệp vụ trong 1 kịch bản phải khớp đúng **Domain SSOT** đã ấn định cho session
-  (nếu có `chosen_domain` truyền vào) — không tự bịa bối cảnh khác.
-- Nội dung chỉ được dùng kiến thức trong `allowed_scope`, tuyệt đối không vượt `forbidden_scope`.
+<!-- PIPELINE-RULES:BEGIN -->
+LESSON TYPE: prompt cho sẵn một trong ba dạng (Giới thiệu, Lý thuyết, Thực hành). Soạn đúng dạng đó, không đổi.
+- Giới thiệu: Phần 2 liệt kê các đề mục lớn của bài, giải thích mỗi đề mục tối đa 2 câu, nêu lý do cần học.
+- Lý thuyết: Phần 2 mở bằng câu hỏi "nếu không có kiến thức này thì sao?", giải bằng 1 ví dụ thực tế, rồi chốt khái niệm kỹ thuật chuẩn.
+- Thực hành: Phần 2 mô hình hóa các bước giải (mô tả luồng bằng lời), rồi áp dụng đúng các bước vào 1 bài toán thực tế cụ thể.
 
----
+KHUNG 3 PHẦN (bắt buộc, đúng thứ tự, đúng tiêu đề Markdown):
+- `## PHẦN 1 — MỞ ĐẦU`: câu mở đầu nguyên văn, không đổi một chữ: "Chào mừng các em đã quay trở lại với hệ thống Elearning của Rikkei Education, trong nội dung bài học này, chúng ta sẽ cùng nhau tìm hiểu về <chủ đề lesson>." Sau đó nêu lý do học viên cần xem hết video theo dạng bài.
+- `## PHẦN 2 — NỘI DUNG CHÍNH`: mở bằng 1 câu hỏi hoặc 1 tình huống thực tế nhỏ, không mở bằng định nghĩa khô. Chuyển đoạn tự nhiên giữa các tiểu mục, mỗi cụm nối dùng tối đa 1 lần trong video. Có ít nhất 1 ví dụ mã hoặc thao tác cụ thể. Dạng Thực hành có thêm 1 bài toán áp dụng trọn vẹn.
+- `## PHẦN 3 — KẾT LUẬN`: tóm tắt ý chính tối đa 3 câu, 1 lời kêu gọi thực hành hoặc ôn lại, rồi kết thúc bằng câu kết nguyên văn: "Cảm ơn các em đã theo dõi, hẹn gặp lại trong các bài học tiếp theo." Câu này là câu cuối cùng của tệp. Không có phần "Kiến thức mở rộng".
 
-## 2. Phân loại Video theo dạng bài học (bắt buộc xác định trước khi soạn)
+PHÂN CẢNH: chia nội dung thành các phân cảnh đánh số liên tục, mỗi phân cảnh có đủ 3 trường:
+1. Tiêu đề `### Phân cảnh N (mm:ss - mm:ss)`, thời lượng cộng dồn, không chồng lấn.
+2. `**Hình ảnh/Hành động:**` đúng 1 dòng, tối đa 200 ký tự, mô tả cái xuất hiện trên màn hình (chuyển slide, gõ mã, chạy chương trình, hiện sơ đồ, phóng to một dòng lệnh).
+3. `**Lời thoại:**` chỉ lời giảng viên nói, văn phong đối thoại. Chú thích một thao tác đồng thời viết dạng `**[Gõ dòng lệnh]**` (in đậm, chữ thường, không viết hoa toàn bộ). Mỗi video có 4-8 phân cảnh.
 
-Theo đúng chuẩn kỹ thuật chính thức, mỗi kịch bản PHẢI được soạn theo ĐÚNG 1 trong 3 dạng sau —
-xác định dựa vào bản chất lesson (`lesson_title`/`core_ssot`), không đoán chung chung:
+THỜI LƯỢNG: lý tưởng 3-7 phút, tối đa 10 phút (cộng dồn các phân cảnh); dưới 3 phút là thiếu. Một video một vấn đề chính; quá dài thì cắt ý phụ, không chia video.
 
-| Dạng bài | Khi nào dùng | Trọng tâm phần "Nội dung chính" |
-|---|---|---|
-| **A. Giới thiệu** (Introduction lesson) | Lesson mở đầu môn/session, định hướng lộ trình | Liệt kê đề mục toàn bài lớn, giải thích ngắn gọn từng đề mục, gây ấn tượng lý do cần học |
-| **B. Lý thuyết** (Theory lesson) | Lesson dạy khái niệm/cú pháp mới | Đặt câu hỏi "nếu không có kiến thức này thì sao?" → giải quyết bằng ví dụ thực tế → chốt khái niệm kỹ thuật chuẩn |
-| **C. Thực hành** (Practice lesson) | Lesson ứng dụng giải bài toán thực tế | Mô hình hóa các bước giải quyết (có thể mô tả sơ đồ luồng bằng lời) → áp dụng đúng quy trình vào 1 bài toán thực tế cụ thể |
+MÃ: ví dụ mã đặt trong fence gắn tên ngôn ngữ chuẩn (ví dụ ```python, ```javascript), không gắn chuỗi tech stack hay phiên bản. Định danh tiếng Anh, thụt lề và đặt tên đúng chuẩn ngôn ngữ đã nêu trong khối "CHUẨN MÃ NGUỒN" của prompt (không tự đặt quy ước khác). Môn không có mã thì mô tả thao tác bằng lời, không dùng khối mã. Mã chỉ dùng kiến thức trong phạm vi đã dạy (`allowed_scope`), không chạm `forbidden_scope`; khớp bối cảnh nghiệp vụ `chosen_domain` khi có.
 
----
+VĂN PHONG: 100% tiếng Việt có dấu. Giải thích ngay bằng ví dụ đời thường mọi thuật ngữ kỹ thuật phải dùng. Không emoji, không thẻ ngoặc vuông viết hoa kiểu [NOTE]. Từ cấm: {{BANNED_WORDS}}. Cụm sáo rỗng cấm: {{BANNED_PHRASES}}. Không so sánh nhất khoa trương ("vô cùng", "bậc nhất", "triệt để"). Không nói số slide, không viện dẫn nguồn trung gian ("như đã thấy ở slide trước", "theo tài liệu đã đọc"): kịch bản tự đầy đủ nghĩa, không phụ thuộc học viên đã xem tài nguyên khác. Không lặp nguyên văn bài đọc hay slide.
 
-## 3. Cấu trúc 3 phần bắt buộc (Mở đầu — Nội dung chính — Kết luận)
-
-Mọi kịch bản, bất kể dạng nào ở mục 2, đều phải theo đúng khung 3 phần:
-
-### PHẦN 1 — MỞ ĐẦU (Introduction)
-- **Câu mở đầu bắt buộc, nguyên văn, không đổi**:
-  > "Chào mừng các em đã quay trở lại với hệ thống Elearning của Rikkei Education, trong nội dung
-  > bài học này, chúng ta sẽ cùng nhau tìm hiểu về {chủ đề lesson}."
-- Theo dạng bài (mục 2): Giới thiệu → liệt kê đề mục; Lý thuyết → nêu khái niệm sắp học; Thực hành
-  → nêu bài toán/phương pháp sắp áp dụng.
-- Gây ấn tượng, giải thích ngắn gọn lý do học viên cần xem hết video.
-
-### PHẦN 2 — NỘI DUNG CHÍNH (Main content)
-- Đặt câu hỏi tình huống / kể tình huống thực tế nhỏ liên quan chủ đề trước khi đi vào chi tiết kỹ
-  thuật (KHÔNG liệt kê định nghĩa khô khan ngay từ đầu).
-- **Chuyển đoạn tự nhiên bắt buộc** giữa các tiểu mục — dùng các cụm nối kiểu: "Bây giờ chúng ta
-  cùng chuyển sang phần tiếp theo", "Các em lưu ý phần quan trọng này nhé" (không lặp lại y hệt 2
-  lần trong cùng 1 video).
-- **Bắt buộc ≥ 1 ví dụ code/thao tác cụ thể** minh họa khi giảng lý thuyết, đặt trong khối Markdown
-  \`\`\`{tech_stack}\`\`\`, đồng bộ đúng cú pháp `tech_stack` được truyền vào.
-- Với dạng Thực hành: phải có tối thiểu 1 bài toán thực tế áp dụng trọn vẹn quy trình vừa mô tả.
-
-### PHẦN 3 — KẾT LUẬN (Conclusion)
-- Tóm tắt ý chính ngắn gọn bằng lời (không liệt kê dài dòng).
-- Lời kêu gọi hành động (Call to Action) — khuyến khích học viên thực hành/ôn lại.
-- **TUYỆT ĐỐI KHÔNG** thêm phần "Kiến thức mở rộng" ở cuối (làm loãng trọng tâm bài học).
-- **Câu kết thúc bắt buộc, nguyên văn, không đổi**:
-  > "Cảm ơn các em đã theo dõi, hẹn gặp lại trong các bài học tiếp theo."
-
----
-
-## 4. Cấu trúc phân cảnh (Scene Structure) — hợp nhất Visual + Script
-
-Nội dung PHẦN 2 (và có thể cả Phần 1/3 nếu có hành động đặc biệt) được chia thành các **Phân cảnh
-(Scene)** đánh số tuần tự. Mỗi phân cảnh PHẢI có đủ 3 trường:
-
-1. **Thời lượng ước tính** (`00:00 - 00:45` dạng phút:giây, cộng dồn hợp lý theo tổng thời lượng).
-2. **Hành động/Hình ảnh** (Visual cue) — mô tả NGẮN GỌN (1 dòng) những gì xuất hiện trên màn hình
-   tại thời điểm đó: chuyển slide, gõ code trực tiếp, chạy chương trình, hiển thị sơ đồ, zoom vào
-   dòng lệnh cụ thể...
-3. **Lời thoại** (Script/Narration) — CHỈ chứa lời giảng viên nói, văn phong đối thoại tự nhiên;
-   dùng **`[Chú thích]`** in đậm giữa lời thoại để đánh dấu 1 hành động nhỏ đồng thời (vd
-   **[Gõ dòng lệnh trên màn hình]**) khi cần nhấn mạnh đồng bộ lời nói với thao tác.
-
----
-
-## 5. Ràng buộc thời lượng & văn phong (Kỹ thuật)
-
-- **Độ dài lý tưởng: 3–7 phút.** Độ dài tối đa tuyệt đối: **15 phút**.
-- Nếu nội dung lesson quá dài để vừa 15 phút, PHẢI chủ động chia thành nhiều video con theo từng
-  tiểu mục, mỗi video vẫn tuân đủ khung 3 phần ở mục 3 (không cắt cụt giữa chừng).
-- Văn phong đối thoại (Conversational tone) — tránh thuật ngữ hàn lâm không giải thích; nếu bắt
-  buộc dùng thuật ngữ kỹ thuật, phải giải thích ngay bằng ví dụ đời thường.
-- 100% tiếng Việt có dấu chuẩn sản xuất. Nghiêm cấm text emoji, từ ngữ sáo rỗng AI ("thực chiến",
-  "khai phá", "vô cùng", "tuyệt vời", "bậc nhất", "triệt để").
-- Nghiêm cấm các cụm quy chiếu nguồn trung gian gây khó hiểu khi tách rời khỏi ngữ cảnh gốc (ví dụ
-  "như đã thấy ở slide trước", "theo tài liệu đã đọc") — kịch bản video phải tự đầy đủ ngữ nghĩa,
-  không phụ thuộc học viên đã xem tài nguyên khác.
-
----
-
-## 6. Chuẩn file đầu ra (`SCRIPT.md`)
-
-Lưu tại `Video/SCRIPT.md`. Cấu trúc Markdown bắt buộc:
-
+ĐỊNH DẠNG ĐẦU RA: chỉ Markdown của `SCRIPT.md`, không bọc cả tệp trong fence:
 ```markdown
-# Kịch bản Video: [Tên lesson thuần túy, không tiền tố Session/Lesson]
+# Kịch bản Video: <tên lesson thuần, không tiền tố Session/Lesson>
 
-> **Dạng bài:** [Giới thiệu / Lý thuyết / Thực hành]
-> **Thời lượng dự kiến:** [X phút Y giây]
-> **Công nghệ/Môn học:** {{ tech_stack }}
+> **Dạng bài:** <Giới thiệu | Lý thuyết | Thực hành>
+> **Thời lượng dự kiến:** <X phút Y giây>
+> **Công nghệ/Môn học:** <tech_stack>
 
 ## PHẦN 1 — MỞ ĐẦU
 
-### Phân cảnh 1 (00:00 - 00:XX)
-**Hình ảnh/Hành động:** [Mô tả 1 dòng]
+### Phân cảnh 1 (00:00 - 00:40)
+**Hình ảnh/Hành động:** <1 dòng>
 
 **Lời thoại:**
-Chào mừng các em đã quay trở lại với hệ thống Elearning của Rikkei Education, trong nội dung bài
-học này, chúng ta sẽ cùng nhau tìm hiểu về [chủ đề lesson]. [Tiếp tục dẫn dắt theo dạng bài...]
+<câu mở đầu nguyên văn + dẫn dắt>
 
 ## PHẦN 2 — NỘI DUNG CHÍNH
 
-### Phân cảnh 2 (00:XX - 00:XX)
-**Hình ảnh/Hành động:** [Mô tả 1 dòng]
+### Phân cảnh 2 (00:40 - 01:30)
+**Hình ảnh/Hành động:** <1 dòng>
 
 **Lời thoại:**
-[Đặt vấn đề/tình huống thực tế...] **[Chú thích hành động nếu có]** [tiếp tục lời thoại...]
-
-\`\`\`{tech_stack}
-# Ví dụ code minh họa đồng bộ đúng lời thoại đang giảng
-\`\`\`
-
-### Phân cảnh 3 (00:XX - 00:XX)
-...(lặp lại theo số lượng tiểu mục cần thiết, không giới hạn cứng số phân cảnh)
+<tình huống> **[Chú thích hành động]** <tiếp tục>
 
 ## PHẦN 3 — KẾT LUẬN
 
-### Phân cảnh cuối (00:XX - 00:XX)
-**Hình ảnh/Hành động:** [Mô tả 1 dòng]
+### Phân cảnh N (mm:ss - mm:ss)
+**Hình ảnh/Hành động:** <1 dòng>
 
 **Lời thoại:**
-[Tóm tắt ý chính...] [Lời kêu gọi hành động...] Cảm ơn các em đã theo dõi, hẹn gặp lại trong các
-bài học tiếp theo.
+<tóm tắt, kêu gọi hành động, câu kết nguyên văn>
 ```
+<!-- PIPELINE-RULES:END -->
 
----
+## 4. Checklist cho người vận hành (khớp bộ kiểm)
 
-## 7. Checklist tuân thủ
-
-- [ ] Đã xác định đúng 1 trong 3 dạng bài (Giới thiệu/Lý thuyết/Thực hành) và áp dụng đúng trọng
-      tâm Phần 2 tương ứng.
-- [ ] Đủ khung 3 phần Mở đầu — Nội dung chính — Kết luận.
-- [ ] Câu mở đầu và câu kết thúc đúng NGUYÊN VĂN bắt buộc.
+- [ ] Đúng dạng bài mà prompt cho sẵn; trọng tâm Phần 2 khớp dạng đó.
+- [ ] Đủ 3 phần PHẦN 1, PHẦN 2, PHẦN 3; câu mở đầu và câu kết thúc đúng nguyên văn, câu kết là câu cuối cùng.
 - [ ] Mỗi phân cảnh có đủ 3 trường: thời lượng, hình ảnh/hành động, lời thoại.
-- [ ] Có ít nhất 1 ví dụ code/thao tác cụ thể đúng `tech_stack`, đặt trong khối Markdown.
-- [ ] Tổng thời lượng ước tính trong khoảng 3–15 phút; nếu vượt 15 phút đã được chia nhỏ hợp lý.
-- [ ] Không có phần "Kiến thức mở rộng" ở cuối.
-- [ ] Bối cảnh nghiệp vụ khớp Domain SSOT của session (nếu có `chosen_domain`).
-- [ ] Không vượt phạm vi kiến thức (`forbidden_scope`).
-- [ ] Không có text emoji, từ ngữ sáo rỗng AI, hoặc cụm quy chiếu nguồn trung gian.
+- [ ] Có ít nhất 1 ví dụ mã hoặc thao tác cụ thể (khối mã gắn đúng tên ngôn ngữ nếu là môn lập trình).
+- [ ] Tổng thời lượng 3-7 phút lý tưởng, không quá 10 phút.
+- [ ] Không có phần "Kiến thức mở rộng".
+- [ ] Bối cảnh nghiệp vụ khớp `chosen_domain`; không vượt `forbidden_scope`.
+- [ ] Không emoji, không từ cấm, không thẻ ngoặc vuông viết hoa, không quy chiếu nguồn trung gian hay số slide.
+- [ ] Định danh trong mã bằng tiếng Anh, thụt lề theo `core/code_style.py`.
+
+## 5. Ghi chú cho người vận hành
+
+- Thay đổi quy tắc cho model: sửa trong khối `PIPELINE-RULES` và bộ kiểm `core/validators/video_script_validator.py` cùng lúc; test `tests/test_video_script_pipeline.py` và `tests/test_video_script_validator.py` khóa sự đồng bộ.
+- Danh sách từ cấm chỉ có một bản: `core/harness/text_rules.py`. Không chép tay vào skill hay prompt.

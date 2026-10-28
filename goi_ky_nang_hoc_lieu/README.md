@@ -9,7 +9,7 @@ goi_ky_nang_hoc_lieu/
 ├── README.md                  tệp này: danh mục, thứ tự làm việc, cách dùng
 ├── skills/                    19 skill, mỗi skill một thư mục có SKILL.md (`slide_deck` và `slide_html` có thêm `scripts/` và `reference/`)
 ├── chuan/                     chuẩn chung: AGENTS.md, quy_chuan_chi_tiet.md, TIEU_CHUAN_BAI_DOC.md, HUONG_DAN_SU_DUNG.md
-├── mau/                       mẫu giao diện: reading.html, slide_template.html, SLIDE TEMPLATE.pptx, các mẫu .j2, PM_Template_Standard.xlsx
+├── mau/                       mẫu giao diện: reading.html, SLIDE TEMPLATE.pptx, các mẫu .j2, PM_Template_Standard.xlsx
 └── vi_du_dac_ta_mon/          đặc tả và brief mẫu của hai môn đã làm (ReactJS, NodeJS) để bắt đầu một môn mới
 ```
 
@@ -34,7 +34,7 @@ goi_ky_nang_hoc_lieu/
 | `quizz_session` | Quiz cấp buổi 45 câu | `Quizz session/quizz_cuoi_gio.md` và xlsx 13 cột | Bố cục 18 + 15 + 12 câu, độ khó 6, 10, 11; phủ mọi lesson của buổi, không lặp câu quiz lesson |
 | `exercise_generator` | Bộ bài tập lập trình có chấm tự động | `Bai tap/<N>_<cap_do>_<ten>/` gồm đề, rubric, starter, tài liệu giảng viên, đáp án mẫu | Đề 5 mục, rubric 100 + Bonus 10, "cổng kiểm chứng trước khi giao" (đáp án 100% test, starter chạy được nhưng đỏ, nhiều lời giải sai đều đỏ) |
 | `session_inclass_exercise_generator` | Bài tập tổng hợp tại lớp 30 phút | tệp bài tập cấp buổi | Một tình huống nghiệp vụ gộp mọi lesson, nêu rõ Input/Output, không lộ lời giải |
-| `session_reading_compiler` | Trang tổng hợp bài đọc cả buổi | `reading_all.html` | Giao diện sáng, thương hiệu Rikkei, nhúng từng bài đọc |
+| `session_reading_compiler` | (lưu trữ, không dùng trong pipeline) | trang tổng hợp bài đọc cả buổi, không còn được sinh | Chỉ còn là ghi chép thiết kế cũ cho người vận hành |
 | `classroom_lecture_generator` | Bài giảng trên lớp tương tác | `Bai giang tren lop/slides.html` | Bố cục hai cột (lý thuyết ngắn, mô phỏng và mã chạy trực tiếp), một bối cảnh nghiệp vụ, không dùng kiến thức chưa học |
 | `lecture_ui_reviewer` | Thẩm định giao diện bài giảng | báo cáo kiểm tra | Chụp màn hình bằng Playwright, phát hiện tràn khung, lỗi console, rò rỉ mẫu, đánh giá bằng mười tiêu chí |
 | `slide_deck` | Slide PowerPoint của buổi | `Slide bai giang/slide.pptx` | Agent chỉ viết `slides.json`; bộ dựng của dự án áp template Rikkei; `build_deck.py` kiểm dữ liệu rồi dựng, `check_deck.py --render` đo chữ tràn thật và xuất ảnh để xem; 14-18 slide, tiêu đề mệnh đề khẳng định, ghi chú giảng |
@@ -74,5 +74,5 @@ Trong pipeline của dự án, tài nguyên cấp bài (`html`, `quiz`, `practic
 - Dùng với agent trong IDE: đưa cho agent đường dẫn `skills/<tên>/SKILL.md` của loại học liệu cần làm cùng `chuan/AGENTS.md` và đặc tả môn; yêu cầu agent đọc skill trước khi viết.
 - Dùng trong dự án: các skill này đã nằm sẵn ở `skills/` của kho mã; gói chỉ là bản gom để đọc và chia sẻ.
 - Script kiểm tra trong gói (`check_reading.py`, `check_slides_html.py`, `check_deck.py`, `deck_lint.py`) nay cần `core/harness` của kho dự án: chỉ chạy được khi gói nằm trong kho (hoặc kho có trên `sys.path`).
-- Cập nhật gói: sao chép lại `skills/`, `.agents/AGENTS.md`, `docs/quy_chuan_chi_tiet.md`, `docs/TIEU_CHUAN_BAI_DOC.md`, `docs/HUONG_DAN_SU_DUNG.md` và `templates/` sau mỗi lần chuẩn thay đổi, rồi cập nhật dòng commit ở đầu tệp này.
+- Cập nhật gói: chạy `python scripts/sync_skill_package.py` ở gốc repo (chép `skills/`, `.agents/AGENTS.md` đè lên `chuan/AGENTS.md`, ba tài liệu chuẩn trong `docs/` và các mẫu trong `templates/html/`; xóa tệp thừa). `python scripts/sync_skill_package.py --check` chỉ so sánh, và `tests/test_skill_package_sync.py` thất bại khi gói lệch nguồn. Sau đó cập nhật dòng commit ở đầu tệp này.
 - Ghi chú về `vi_du_dac_ta_mon/`: là bản mẫu, chứa đường dẫn tuyệt đối của máy đã dựng hai môn (ReactJS, NodeJS). Khi dùng cho môn mới, đổi đường dẫn và nội dung theo môn.

@@ -9,7 +9,26 @@ from core.utils.text_sanitizer import extract_and_parse_json, strip_markdown_fen
 from agents.creators.common_utils import get_lesson_content, get_lesson_dir, log_agent_tokens
 
 from core.prompts import render_prompt
+from core.harness.reading_questions_rules import (
+    QUESTION_COUNT,
+    needs_review_path,
+    validate_reading_questions_md,
+)
 from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt
+
+
+def _load_reading_html(state: AgentState) -> str:
+    """HTML của reading.html thật: `state["html_content"]` nếu có, không thì tệp `Bài đọc/reading.html` trên đĩa."""
+    html_content = state.get("html_content", "")
+    if not html_content:
+        try:
+            lesson_dir = get_lesson_dir(state)
+            reading_file = lesson_dir / "Bài đọc" / "reading.html"
+            if reading_file.exists():
+                html_content = reading_file.read_text(encoding="utf-8")
+        except Exception:
+            html_content = ""
+    return html_content or ""
 
 
 def _extract_real_reading_content(state: AgentState) -> tuple:
@@ -20,15 +39,7 @@ def _extract_real_reading_content(state: AgentState) -> tuple:
     Ưu tiên `state["html_content"]` (nếu đã sinh trong cùng lượt chạy tuần tự), fallback đọc file
     `Bài đọc/reading.html` trên đĩa (đã tồn tại từ lần chạy trước). Trả về (plain_text, code_snippets).
     """
-    html_content = state.get("html_content", "")
-    if not html_content:
-        try:
-            lesson_dir = get_lesson_dir(state)
-            reading_file = lesson_dir / "Bài đọc" / "reading.html"
-            if reading_file.exists():
-                html_content = reading_file.read_text(encoding="utf-8")
-        except Exception:
-            html_content = ""
+    html_content = _load_reading_html(state)
 
     if not html_content:
         return "", []
@@ -117,7 +128,9 @@ def format_reading_questions_to_markdown(data, tech_stack: str = "") -> str:
     return "\n".join(md_lines).strip()
 
 READING_QUESTIONS_MAX_ATTEMPTS = 3
-READING_QUESTIONS_COUNT = 3
+READING_QUESTIONS_COUNT = QUESTION_COUNT
+# Số lỗi tối đa gửi lại cho mô hình ở mỗi lần thử (đủ để sửa một lượt, không làm loãng lời nhắc).
+MAX_FEEDBACK_ISSUES = 10
 
 
 def _check_questions_payload(data) -> str:
@@ -132,6 +145,29 @@ def _check_questions_payload(data) -> str:
         if not isinstance(q, dict) or not str(q.get("question") or "").strip() or not str(q.get("explanation") or "").strip():
             return f"Câu {i} thiếu `question` hoặc `explanation`."
     return ""
+
+
+def _sync_needs_review_marker(state: AgentState, issues: list) -> None:
+    """Còn lỗi: ghi `reading_questions.needs_review.json` cạnh reading_questions.md; hết lỗi: xóa tệp đánh dấu cũ.
+
+    Cùng cơ chế với quiz (`<tên>.needs_review.json`); cổng reading_questions đọc tệp này và báo cảnh báo.
+    Không ghi được thì chỉ in cảnh báo, cờ vẫn nằm trong `state["reading_questions_needs_review"]`.
+    """
+    try:
+        lesson_dir = get_lesson_dir(state)
+        if not lesson_dir.is_dir():  # bài đọc chưa nằm trên đĩa thì chưa có chỗ đặt tệp đánh dấu
+            return
+        marker = needs_review_path(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md")
+        if not issues:
+            marker.unlink(missing_ok=True)
+            return
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(
+            json.dumps({"needs_review": True, "reasons": [str(m) for m in issues]}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except Exception as exc:  # noqa: BLE001 - không để lỗi ghi tệp đánh dấu làm mất bộ câu hỏi vừa sinh
+        print(f"  [Reading_Questions_Agent] Không ghi được tệp đánh dấu cần duyệt tay: {exc}")
 
 
 def reading_questions_creator_agent(state: AgentState) -> AgentState:
@@ -245,12 +281,21 @@ markdown code span/block — KHÔNG có field "code_snippet" hay "title" riêng,
 Mỗi phần tử trong schema trên chỉ mô tả vai trò của câu hỏi; hãy thay bằng nội dung thật lấy từ bài đọc.
 """
 
-    # Sinh -> kiểm -> trả lỗi cụ thể cho mô hình -> thử lại tối đa 3 lần. Hết lượt thì báo lỗi rõ ràng,
-    # không có bộ câu hỏi dự phòng dựng sẵn (xem skill reading_questions_generator).
+    # Sinh -> kiểm bằng chính cổng reading_questions của harness -> trả TOÀN BỘ lỗi cụ thể cho mô hình -> thử lại
+    # tối đa 3 lần. Hết lượt vẫn lỗi thì giữ bản cuối, ghi tệp đánh dấu cần duyệt tay (không xuất bản im lặng);
+    # chưa từng có JSON dùng được thì báo lỗi, không có bộ câu hỏi dự phòng dựng sẵn (xem skill).
+    reading_html = _load_reading_html(state)
     reading_data = None
-    problem = ""
+    rq_md = ""
+    issues: list = []
     for _attempt in range(READING_QUESTIONS_MAX_ATTEMPTS):
-        prompt = user_prompt if not problem else f"{user_prompt}\nLỗi của lần sinh trước, hãy sửa: {problem}\n"
+        prompt = user_prompt
+        if issues:
+            shown = issues[:MAX_FEEDBACK_ISSUES]
+            prompt = (
+                f"{user_prompt}\nLỗi của lần sinh trước, hãy sửa hết rồi trả lại đủ {READING_QUESTIONS_COUNT} câu:\n"
+                + "\n".join(f"- {m}" for m in shown) + "\n"
+            )
         response_str = call_llm(
             system_prompt,
             prompt,
@@ -263,17 +308,26 @@ Mỗi phần tử trong schema trên chỉ mô tả vai trò của câu hỏi; h
         if isinstance(data, list):
             data = {"code_snippet": "", "questions": data}
         problem = _check_questions_payload(data)
-        if not problem:
-            reading_data = data
+        if problem:
+            issues = [problem]
+            continue
+        reading_data = data
+        rq_md = format_reading_questions_to_markdown(data, tech_stack)
+        issues, _warnings = validate_reading_questions_md(rq_md, reading_html or None)
+        if not issues:
             break
     if reading_data is None:
         raise RuntimeError(
-            f"Không sinh được câu hỏi bài đọc cho {session_id} - {lesson_id} sau {READING_QUESTIONS_MAX_ATTEMPTS} lần: {problem} "
+            f"Không sinh được câu hỏi bài đọc cho {session_id} - {lesson_id} sau {READING_QUESTIONS_MAX_ATTEMPTS} lần: {issues[0]} "
             "Không dùng bộ câu hỏi dự phòng dựng sẵn; hãy chạy lại bước câu hỏi bài đọc."
         )
 
-    rq_md = format_reading_questions_to_markdown(reading_data, tech_stack)
+    _sync_needs_review_marker(state, issues)
+    if issues:
+        print(f"  [Reading_Questions_Agent] Còn {len(issues)} lỗi sau {READING_QUESTIONS_MAX_ATTEMPTS} lần sinh; "
+              "đánh dấu cần giảng viên duyệt tay.")
     state["reading_questions_json"] = reading_data
     state["reading_questions_markdown"] = rq_md
+    state["reading_questions_needs_review"] = list(issues)
     log_agent_tokens("Reading_Questions_Agent", state, rq_md)
     return state

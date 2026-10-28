@@ -39,7 +39,6 @@ AGENT_TIER_REGISTRY: Dict[str, str] = {
     "practice_validator": TIER_1_FAST,
     "project_validator": TIER_1_FAST,
     "syntax_linter": TIER_1_FAST,
-    "session_compiler_validator": TIER_1_FAST,
     "html_ux_reviewer": TIER_1_FAST,
     
     # Tier 3: High Context & Complex Code (gemini-3.8-flash-high / gemini-3.1-pro)

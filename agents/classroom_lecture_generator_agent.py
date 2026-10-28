@@ -11,7 +11,6 @@ from typing import Dict, Any, List, Optional
 
 from core.renderers.lecture import (
     LOGO_URL,
-    sanitize_slide_text,
     clean_title_string,
     extract_concise_topic_name,
     get_icon_for_topic,
@@ -20,9 +19,6 @@ from core.renderers.lecture import (
     find_pm_syllabus,
     infer_scope_boundary_rules,
     extract_knowledge_from_lesson_folder,
-    extract_session_summary_bullets,
-    render_scene_content_html,
-    generate_session_deck_html,
     clean_and_parse_llm_json,
     generate_section_with_llm,
     build_generic_multi_subject_section,
@@ -47,20 +43,8 @@ class ClassroomLectureGeneratorAgent:
     def __init__(self):
         self.last_slides_gate = None
 
-    def sanitize_slide_text(self, text: str) -> str:
-        return sanitize_slide_text(text)
-
     def clean_title_string(self, text: str) -> str:
         return clean_title_string(text)
-
-    def extract_session_summary_bullets(self, lessons_data: List[Dict[str, Any]], core_ssot: Optional[Dict[str, Any]] = None) -> List[str]:
-        return extract_session_summary_bullets(lessons_data, core_ssot)
-
-    def _render_scene_content_html(self, scene: Dict[str, Any], clean_stitle: str, is_cli_or_tooling: bool = False) -> str:
-        return render_scene_content_html(scene, clean_stitle, is_cli_or_tooling)
-
-    def generate_session_deck_html(self, session_title: str, module_name: str, lessons_data: List[Dict[str, Any]], core_ssot: Optional[Dict[str, Any]] = None) -> str:
-        return generate_session_deck_html(session_title, module_name, lessons_data, core_ssot)
 
     def _get_icon_for_topic(self, topic: str, tech_stack: str = "") -> str:
         return get_icon_for_topic(topic, tech_stack)

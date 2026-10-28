@@ -159,7 +159,7 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
                     base + ["Bài đọc", "reading.html"], None,
                     base + ["Bài đọc", "reading.html"], [], li, lesson)
             if "reading_questions" in res:
-                add(si, "reading_questions", None, "reading_questions_generator",
+                add(si, "reading_questions", "reading_questions", "reading_questions_generator",
                     f"{lid}/reading_questions",
                     base + ["Câu hỏi bài đọc", "reading_questions.md"], None,
                     base + ["Câu hỏi bài đọc", "reading_questions.md"], deps, li, lesson)

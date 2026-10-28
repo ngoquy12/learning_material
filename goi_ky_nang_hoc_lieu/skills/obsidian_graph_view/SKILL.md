@@ -5,6 +5,8 @@ description: Establish cross-linked Markdown note structure (WikiLinks) compatib
 
 # Obsidian Graph View Generator Skill — Rikkei Education Standards
 
+> **Operator-only (tài liệu cho người vận hành).** Skill này KHÔNG được nạp vào prompt của pipeline. Vault Obsidian do mã tất định `core/obsidian_knowledge_linker.py` sinh (cờ `--obsidian`), không dùng LLM. Vault dành cho người vận hành xem sơ đồ liên kết, không phải học liệu của học viên, nên ký hiệu backlink bằng biểu tượng dưới đây là ngoại lệ có chủ ý so với quy tắc cấm emoji của học liệu. Mã còn sinh thêm trường `session:`, các loại `prerequisite-map` và `concept-map`, tệp `graph.json` và canvas; danh sách dưới đây là phần tối thiểu bắt buộc.
+
 ## 1. Objective & Architecture Vision
 When managing large academic curricula, visualizing relationships between Sessions, Lessons, and core learning materials (Readings, Slides, Quizzes, Video Scripts) is essential.
 

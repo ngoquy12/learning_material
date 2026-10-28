@@ -5,6 +5,8 @@ description: Generate self-contained, high-impact interactive HTML Visualization
 
 # Effective HTML Business & Framework Visualizer Skill — Rikkei Education Standards
 
+> **Operator-only (tài liệu cho người vận hành).** Skill này KHÔNG được nạp vào prompt của pipeline và hiện chưa có bộ sinh nào dùng nó; `determine_visualization_strategy` chỉ trả tên skill để ghi log. Dùng khi một người vận hành tự dựng trang trực quan cho môn kinh doanh hoặc phi-IT. Mọi quy tắc chung của dự án vẫn áp dụng cho sản phẩm tạo từ skill này: chỉ Light Mode, tiêu đề dạng Sentence Case (không viết hoa toàn bộ), không emoji (xem `.agents/AGENTS.md` và `core/harness/text_rules.py`).
+
 Adapted and standardized from the **[plannotator/effective-html](https://github.com/plannotator/effective-html)** architecture, this skill specializes in generating interactive learning materials for **Business Administration, Economics, Marketing, Finance, HR Management & Non-IT courses**.
 
 ---
@@ -25,9 +27,9 @@ Generated HTML documents MUST adhere to the 5 core principles of `effective-html
 3. **Interactive Canvas Pan & Zoom**:
    - Supports 1:1 drag-to-pan in SVG canvas space and mouse wheel zooming.
    - Includes Zoom Control Panel (`[ - ] 100% [ + ] [ Reset ]`).
-4. **Self-Contained Dark/Light Theme System**:
-   - Built-in CSS variables on `:root` and `html.dark`.
-   - Light/Dark mode switcher with `localStorage` persistence.
+4. **Self-Contained Light Theme**:
+   - Built-in CSS variables on `:root`; Light Mode only (no `html.dark`, no theme switcher, no dark panels).
+   - Dark Mode is not allowed in learning materials.
 5. **Plan & Strategy Matrix Mode (`html-plan`)**:
    - Below the visual diagram is a strategic analysis table, action checklists, and decision matrices (e.g. SWOT/TOWS, Porter's 5 Forces, Business Model Canvas).
 
@@ -37,7 +39,7 @@ Generated HTML documents MUST adhere to the 5 core principles of `effective-html
 
 ```
 +───────────────────────────────────────────────────────────────────────────────────────────────+
-| [Header] BUSINESS ADMINISTRATION PROGRAM • CORE LESSON      | [☀/🌙 Theme Toggle]  [Reset Zoom] |
+| [Header] Business administration program - core lesson                           | [Reset Zoom]       |
 +───────────────────────────────────────────────────────────────────────────────────────────────+
 | [INTERACTIVE FRAMEWORK STAGE - PAN/ZOOM SVG CANVAS]                                           |
 |                                                                                               |
@@ -50,7 +52,7 @@ Generated HTML documents MUST adhere to the 5 core principles of `effective-html
 |      [ Target Customer ]               [ Competitive Edge ]              [ Revenue Dashboard ]|
 +───────────────────────────────────────────────────────────────────────────────────────────────+
 | [DISMISSIBLE DETAIL DRAWER - INTERACTIVE CARD PANEL]                                  [× Close]|
-| • Selected Node Title: COMPETITIVE STRATEGY PLANNING                                          |
+| • Selected Node Title: Competitive strategy planning                                          |
 | • Definition: Brand positioning & Core Unique Selling Proposition (USP)...                    |
 | • Key KPIs: Market Share %, CAC, LTV...                                                       |
 | • Case Study: How Apple applies product differentiation...                                    |
@@ -71,7 +73,7 @@ Generated HTML documents MUST adhere to the 5 core principles of `effective-html
    - Professional Palette:
      * Primary (`--primary`): Navy / Deep Slate (`#1E293B` / `#38BDF8`).
      * Accent (`--accent`): Warm Rust / Gold (`#D97757` / `#F59E0B`).
-     * Background (`--bg-body`): Clean Sand (`#FAF9F5`) for Light Mode, Deep Obsidian (`#0B0F19`) for Dark Mode.
+     * Background (`--bg-body`): Clean Sand (`#FAF9F5`), Light Mode only.
 
 2. **SVG Graphics & Interactive Events**:
    - All SVG elements wrapped inside `<g id="svg-content">`.

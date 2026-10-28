@@ -1,0 +1,93 @@
+"""Vòng sinh câu hỏi bài đọc: sinh -> cổng reading_questions -> trả lỗi cụ thể -> tối đa 3 lần -> cờ duyệt tay."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from agents.creators import reading_questions_creator as rqc
+from core.harness.reading_questions_rules import needs_review_path
+
+HTML = """<article><pre><code class="language-python" data-original="total = 0
+for price in prices:
+    total += price
+print(total)">total = 0</code></pre></article>"""
+
+
+def _q(question: str, *hints: str) -> dict:
+    return {"question": question, "explanation": "\n".join(hints)}
+
+
+GOOD = {"questions": [
+    _q("Trong đoạn mã trích từ bài đọc: `total += price` - dòng này làm gì?", "- Cộng giá vào tổng.", "- Tổng tăng sau mỗi vòng."),
+    _q("Vẫn với đoạn mã trên, nếu `total` bắt đầu từ 10 thì in ra bao nhiêu?", "- Kết quả lớn hơn 10 đơn vị.", "- Phép cộng giữ nguyên."),
+    _q("Nếu `prices` rỗng thì `print(total)` in ra gì và cần sửa gì?", "- In ra 0.", "- Không cần sửa, chỉ cần kiểm tra dữ liệu."),
+]}
+BAD = {"questions": [
+    _q("Trong đoạn mã trích từ bài đọc: `while queue:` - dòng này làm gì?", "- Lặp trên hàng đợi.", "- Dừng khi rỗng."),
+    GOOD["questions"][1], GOOD["questions"][2],
+]}
+
+
+@pytest.fixture
+def lesson_dir(tmp_path, monkeypatch):
+    d = tmp_path / "lesson"
+    d.mkdir()
+    monkeypatch.setattr(rqc, "get_lesson_dir", lambda state: d)
+    monkeypatch.setattr(rqc, "log_agent_tokens", lambda *a, **k: None)
+    return d
+
+
+def _state():
+    return {"session_id": "S", "lesson_id": "L", "tech_stack": "python", "html_content": HTML,
+            "core_ssot": {"session_title": "T"}}
+
+
+def _script(monkeypatch, replies):
+    prompts = []
+
+    def fake(system, prompt, **kw):
+        prompts.append(prompt)
+        return json.dumps(replies[min(len(prompts), len(replies)) - 1], ensure_ascii=False)
+
+    monkeypatch.setattr(rqc, "call_llm", fake)
+    return prompts
+
+
+def test_pass_first_time_no_marker(lesson_dir, monkeypatch):
+    marker = needs_review_path(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md")
+    marker.parent.mkdir()
+    marker.write_text("{}", encoding="utf-8")  # tệp cũ phải bị xóa khi lần này đạt
+    prompts = _script(monkeypatch, [GOOD])
+    state = rqc.reading_questions_creator_agent(_state())
+    assert len(prompts) == 1 and state["reading_questions_needs_review"] == []
+    assert not marker.exists()
+    assert state["reading_questions_markdown"].count("### Câu ") == 3
+
+
+def test_retry_gets_concrete_errors_then_passes(lesson_dir, monkeypatch):
+    prompts = _script(monkeypatch, [BAD, GOOD])
+    state = rqc.reading_questions_creator_agent(_state())
+    assert len(prompts) == 2
+    assert "while queue:" in prompts[1] and "không có trong reading.html" in prompts[1]
+    assert state["reading_questions_needs_review"] == []
+
+
+def test_three_failures_flag_needs_review_and_keep_last(lesson_dir, monkeypatch):
+    prompts = _script(monkeypatch, [BAD])
+    state = rqc.reading_questions_creator_agent(_state())
+    assert len(prompts) == rqc.READING_QUESTIONS_MAX_ATTEMPTS
+    assert state["reading_questions_needs_review"]
+    assert "while queue:" in state["reading_questions_markdown"]
+    marker = lesson_dir / "Câu hỏi bài đọc" / "reading_questions.needs_review.json"
+    assert json.loads(marker.read_text(encoding="utf-8"))["needs_review"] is True
+
+
+def test_feedback_lists_all_errors_not_only_the_first(lesson_dir, monkeypatch):
+    many = {"questions": [
+        _q("(Mức Thông hiểu) Câu không trích gì, theo slide", "- Không có dấu chấm"),
+    ] * 3}
+    prompts = _script(monkeypatch, [many, GOOD])
+    rqc.reading_questions_creator_agent(_state())
+    feedback = prompts[1].split("Lỗi của lần sinh trước", 1)[1]
+    assert feedback.count("\n- ") >= 4

@@ -181,6 +181,26 @@ git commit -m "thêm màn hình đặt phòng"
 
 ---
 
+## 3A. VERIFICATION GATE (operator procedure)
+
+The acceptance authority is the harness gate `reading_questions` (`core/harness/gates/reading_questions.py`, rules in `core/harness/reading_questions_rules.py`). The pipeline calls the same rules inside its generate-check-retry loop (up to 3 attempts, all concrete errors returned to the model). To check a lesson by hand:
+
+```text
+python -m core.harness verify "<Lesson folder>/Câu hỏi bài đọc/reading_questions.md"
+```
+
+The gate needs the lesson's `Bài đọc/reading.html` (the old unaccented folder names `Bai doc` and `Cau hoi bai doc` are also found). It reports an error when:
+
+- the file title is not `# Bộ câu hỏi kiểm tra bài đọc (...)`, or there are not exactly 3 headings `### Câu 1:` to `### Câu 3:`;
+- a question has no `> **Gợi ý trả lời & Định hướng đáp án:**` block, or the hint does not have 2-4 lines starting with `- ` and ending with a period;
+- a question carries a level label such as "(Mức ...)" or "(Xung hướng ...)";
+- a question quotes no code, command or data line from the reading; question 1 must quote text that occurs in `reading.html` (compared after removing all whitespace and unifying quote marks, so indentation and line wrapping do not matter), and questions 2 and 3 need at least one quoted fragment that does occur there;
+- the text has a banned word, an emoji, a `[NOTE]`-style tag or an ALL CAPS run; code uses non-English identifiers (checked with `core/code_style.py`); or a question points to another material (slide, video, lecture, lab, exercise, quiz, an earlier or later lesson).
+
+When the loop ends with errors left, the file is still written and a marker `reading_questions.needs_review.json` is placed beside it; the gate reports it as a warning until the questions are fixed and regenerated.
+
+---
+
 ## 4. LESSON FOLDER STRUCTURE LOCATION
 
 ```text

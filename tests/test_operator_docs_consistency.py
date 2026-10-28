@@ -38,7 +38,9 @@ def test_effective_biz_theo_light_mode_va_khong_emoji():
 def test_agents_md_mot_ban_chuan_va_theo_skill_va_ma():
     canonical = read(".agents/AGENTS.md")
     pointer = read("goi_ky_nang_hoc_lieu/chuan/AGENTS.md")
-    assert len(pointer.strip().splitlines()) == 1 and ".agents/AGENTS.md" in pointer
+    # Bản trong gói là con trỏ một dòng, hoặc (sau scripts/sync_skill_package.py) bản chép y hệt bản chuẩn.
+    is_pointer = len(pointer.strip().splitlines()) == 1 and ".agents/AGENTS.md" in pointer
+    assert is_pointer or pointer.replace("\r\n", "\n") == canonical.replace("\r\n", "\n")
     assert "5 lớp cảnh" not in canonical
     assert "khung 3 phần" in canonical
     assert "nhãn `[NOTE]`" not in canonical

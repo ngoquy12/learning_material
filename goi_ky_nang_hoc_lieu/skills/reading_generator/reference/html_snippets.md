@@ -43,7 +43,7 @@ Reminders of the component structure, in the light style of the approved frame. 
 </div>
 ```
 
-## 4. Executable sandbox (only where an engine exists, see R11)
+## 4. Executable sandbox (only where an engine exists, see the sandbox note in SKILL.md)
 
 ```html
 {requirement box from section 1 above}

@@ -7,6 +7,8 @@ description: Visual and layout reviewer for in-class lecture pages. Reviews the 
 
 Automated visual and structural review for **`Visualizer/index.html`** (scrolling dashboard) and **`Bai giang tren lop/slides.html`** (slide deck). The implementation is `agents/lecture_ui_reviewer_agent.py`; the generators are `classroom_lecture_generator` (dashboard) and `slide_html` (slides, which has its own stricter checker `skills/slide_html/scripts/check_slides_html.py`).
 
+**Operator-only skill.** No step of the automatic workflow calls `review_lecture_ui`; run it by hand when you want a second opinion on a dashboard. Acceptance of `slides.html` in the pipeline is the `slide_html` gate of `core.harness` (static checks plus `--runtime` measurement), not this reviewer. The forbidden-style list, the minimum font size and the ALL CAPS rule are read from `skills/slide_html/scripts/check_slides_html.py`, so the reviewer and the gate cannot disagree.
+
 ---
 
 ## 1. Checks and what each one measures
@@ -20,7 +22,7 @@ Deterministic checks run first, then a vision model reviews a screenshot. A dete
 | Raw template leak | Searches for `{{ name }}` and `{% tag` | Critical (-25), blocks approval |
 | Horizontal overflow | `scrollWidth > innerWidth` at 1680x1050, then at 1366x768, 1536x864, 1920x1080 | Major (-15) |
 | **Slide vertical fit** | Deck mode: the page has at least 3 `.slide` blocks and a `go(i)` function. Activates each slide, compares `scrollHeight` with `clientHeight`, in the default state and after clicking each `.pane-tabs` button, at the three laptop and projector resolutions (tolerance 2 px) | Critical (-25), blocks approval |
-| **Forbidden styles** | Static scan: `backdrop-filter`, `linear-gradient`, `radial-gradient`, `animate-pulse`, `animate-bounce`, `href="#"`, emoji in visible text | Major (-10 each, at most -20) |
+| **Forbidden styles** | Static scan: every token of `BANNED_STYLE` in `check_slides_html.py` (`backdrop-filter`, `linear-gradient`, `radial-gradient`, `glass-card`, `gradient-text`, `animate-pulse`, `animate-bounce`, `blur(`, `neon`), `href="#"`, emoji in visible text, ALL CAPS text or `uppercase` styles, font sizes below the minimum of that script (16 px) | Major (-10 each, at most -20) |
 | Layout not measurable | No browser available | Minor issue `Không đo được bố cục`; the result must not be read as "fits" |
 | Vision review | Model scores the screenshot against the criteria below | Score is the minimum of the deterministic and the vision score |
 
@@ -29,7 +31,7 @@ Approval needs a score of at least 90, no script runtime error, no template leak
 Notes:
 - The browser is the Playwright Chromium, or the Chrome installed on the machine when Playwright's browsers were not downloaded.
 - In deck mode only the active slide is visible, so the screenshot shows one slide; the per-slide measurement is what covers the whole deck.
-- For slides, run `check_slides_html.py` as well: it also checks font size, button behavior and ALL CAPS.
+- For slides, run `check_slides_html.py` (or the `slide_html` gate) as well: it also clicks the buttons of each slide and measures the rendered font sizes, which this reviewer only estimates from the source.
 
 ---
 
@@ -39,8 +41,8 @@ Notes:
 |---|---|---|---|
 | 1 | **Khung chứa và bố cục** | Critical (-25) | Chiều rộng tối đa 1680px, căn giữa, không vỡ layout, không tràn ngang. |
 | 2 | **Menu mục lục bên trái** | Major (-15) | Cố định khi cuộn, đồng bộ tiêu đề với section, có active highlight. |
-| 3 | **Thẻ lý thuyết phẳng** | Major (-15) | Thẻ nền trắng, viền slate (lớp `glass-card` chỉ là tên cũ), chữ tối trên nền sáng, danh sách rõ ràng. Không kính mờ, không gradient. |
-| 4 | **Bộ mô phỏng tương tác** | Major (-20) | Điều khiển input đầy đủ, code box tối có highlight cú pháp, trace hiển thị theo thời gian thực. |
+| 3 | **Thẻ lý thuyết phẳng** | Major (-15) | Cột trái 5/12 (`xl:col-span-5`). Thẻ nền trắng, viền slate (lớp `glass-card` chỉ là tên cũ), chữ tối trên nền sáng, danh sách rõ ràng. Không kính mờ, không gradient. |
+| 4 | **Bộ mô phỏng tương tác** | Major (-20) | Cột phải 7/12 (`xl:col-span-7`). Điều khiển input đầy đủ, code box tối có highlight cú pháp, trace hiển thị theo thời gian thực. |
 | 5 | **Không rò rỉ ký tự raw** | Critical (-25) | Không còn `{{`, `}}`, `undefined`, `NaN`, `[object Object]`. |
 | 6 | **Độ tương phản và font chữ** | Critical (-25) | Inter, Montserrat, JetBrains Mono. Cấm chữ xám mờ khó đọc, nhất là trên nền tối. |
 | 7 | **Tính trực quan** | Major (-15) | Có sơ đồ hoặc đánh dấu bước đang chạy (`pulse-active` nay là viền tĩnh). Phạt hoạt ảnh nhấp nháy, kính mờ và gradient. |

@@ -6,67 +6,8 @@ Text sanitization, title normalization, and icon mapping utilities for Classroom
 import re
 from typing import Tuple
 
-def sanitize_slide_text(text: str) -> str:
-    """
-    Enforces pedagogical language rules:
-    1. Forbids AI/academic buzzwords ('thách thức kỹ thuật', 'phân tích thực tế', etc.)
-    2. Strips hyperbolic words ('nhất', 'quá', 'vô cùng', 'tuyệt vời', 'bậc nhất', 'triệt để', 'khám phá', 'khai phá')
-    3. Enforces Sentence Case (capitalizes first letter & proper technical terms, lowercase rest).
-    """
-    if not text:
-        return ""
+LOGO_URL = "https://rikkei.edu.vn/wp-content/uploads/2025/09/Logo.png"
 
-    buzzwords_map = [
-        (r"bối cảnh thực tế\s*&\s*thách thức kỹ thuật", "Bối cảnh dự án & vấn đề cần giải quyết"),
-        (r"trực quan hóa luồng kiến trúc\s*&\s*thao tác cốt lõi", "Sơ đồ kiến trúc & quy trình vận hành"),
-        (r"quy chuẩn thực thi chuẩn\s*vs\s*anti-pattern", "Lỗi thường gặp & cách xử lý chuẩn"),
-        (r"thách thức\s*&\s*bối cảnh thực tế", "Vấn đề thực tế"),
-        (r"giải pháp hiện đại chuẩn doanh nghiệp", "Giải pháp áp dụng thực tế"),
-        (r"thách thức kỹ thuật", "vấn đề kỹ thuật"),
-        (r"bối cảnh\s*&\s*phân tích thực tế", "Bối cảnh & phân tích dự án"),
-        (r"chuẩn hóa quy trình kỹ thuật\s*&\s*tự động hóa vận hành doanh nghiệp", "Quy trình vận hành & tự động hóa hệ thống"),
-        (r"kiến trúc cốt lõi", "Kiến trúc hệ thống"),
-        (r"khai phá", "Tìm hiểu"),
-        (r"khám phá", "Tìm hiểu"),
-    ]
-
-    for pattern, replacement in buzzwords_map:
-        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
-
-    hyperboles = [
-        r"\bnhất\b", r"\bquá\b", r"\bvô cùng\b", r"\btuyệt vời\b", r"\bbậc nhất\b", r"\btriệt để\b",
-    ]
-    for pattern in hyperboles:
-        text = re.sub(pattern, "", text, flags=re.IGNORECASE)
-
-    text = re.sub(r"\s+", " ", text).strip()
-
-    proper_tech_terms = {
-        "Git", "VCS", "CLI", "Python", "JS", "JavaScript", "TypeScript", "Java", "SQL", "HTML", "CSS",
-        "Docker", "Linux", "Windows", "MacOS", "VS", "Code", "WASM", "Pyodide", "API", "REST", "JSON",
-        "Anti-Pattern", "Best", "Practice", "Conventional", "Commits", "CI/CD", "RAM", "CPU", "Bento", "Rikkei",
-        "Staging", "Area", "Commit", "Log", "Tree", "Working", "Restore", "Branch", "Merge", "Pull", "Push", "Rebase"
-    }
-
-    words = text.split()
-    if len(words) > 1:
-        title_cased_words = sum(1 for w in words if w[0].isupper() and w not in proper_tech_terms)
-        if title_cased_words >= len(words) * 0.4:
-            res_words = []
-            for idx, w in enumerate(words):
-                clean_w = re.sub(r"[^\w\-\/]", "", w)
-                if idx == 0:
-                    res_words.append(w[0].upper() + w[1:].lower())
-                elif clean_w in proper_tech_terms or clean_w.isupper():
-                    res_words.append(w)
-                else:
-                    res_words.append(w.lower())
-            text = " ".join(res_words)
-
-    if text:
-        text = text[0].upper() + text[1:]
-
-    return text
 
 def clean_title_string(text: str) -> str:
     """Clean raw identifier/snake_case titles into synchronized formatted Vietnamese title strings."""
