@@ -146,7 +146,7 @@ def test_next_blocks_fields(tmp_path, capsys, fake_verify):
     assert reading["verify_command"].endswith("--kind reading")
     assert reading["target"].endswith("reading.html") and os.path.isabs(reading["target"])
     rq = blocks["s01/l02/reading_questions"]
-    assert rq["verify_command"] == "" and rq["verify_note"]
+    assert rq["verify_command"].endswith("--kind reading_questions")
     assert "s01/l01/quiz_lesson" not in blocks  # chờ reading của lesson 01
     ex = blocks["s01/exercise_1"] if "s01/exercise_1" in blocks else None
     assert ex is None  # chờ mọi reading của session 01

@@ -11,7 +11,7 @@ import unicodedata
 from pathlib import Path
 
 KINDS = (
-    "reading", "slide_pptx", "slide_html",
+    "reading", "reading_questions", "slide_pptx", "slide_html",
     "quiz_lesson", "quiz_session", "exercise", "lab",
 )
 
@@ -50,6 +50,8 @@ def detect_kind(path: Path) -> str | None:
     suffix = Path(name).suffix
     if parent == "bai doc" and suffix == ".html":
         return "reading"
+    if parent == "cau hoi bai doc" and name == "reading_questions.md":
+        return "reading_questions"
     if parent == "slide bai giang" and suffix == ".pptx":
         return "slide_pptx"
     if parent == "bai giang tren lop" and name == "slides.html":

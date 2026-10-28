@@ -35,7 +35,7 @@ def test_ids_and_waves(tmp_path):
         assert task.wave == (1 if tid.endswith("/reading") else 2)
     assert tasks["s01/quiz_session"].depends_on == ["s01/l01/reading", "s01/l02/reading"]
     assert tasks["s01/quiz_session"].skill == "quizz_session"
-    assert tasks["s01/l01/reading_questions"].gate is None
+    assert tasks["s01/l01/reading_questions"].gate == "reading_questions"
     assert tasks["s01/l01/reading"].gate == "reading"
     built = build_tasks(spec, course)
     assert built == sorted(built, key=lambda t: (t.wave, t.id))
