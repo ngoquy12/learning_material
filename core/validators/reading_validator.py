@@ -13,6 +13,8 @@ from core.reading_budget import (
     READING_TARGET_MINUTES,
     READING_WORD_MAX,
     READING_WORD_MIN,
+    measure_section_words,
+    section_word_budgets,
 )
 
 READING_WORD_TOLERANCE_HIGH = 1.2   # vượt trần tối đa 20% mới bị từ chối
@@ -45,17 +47,35 @@ def count_visible_words(html: str) -> int:
     return len(soup.get_text(separator=" ").split())
 
 
-def shrink_feedback(word_count: int) -> str:
+def shrink_feedback(word_count: int, html: str = "") -> str:
     """
     Phản hồi rút gọn có SỐ cụ thể. Bản cũ chỉ nói "hãy rút gọn" nên LLM cắt quá ít
     (lần chạy thật: 3133 -> 2597 -> 2772 từ, hết lượt thử vẫn vượt).
+
+    Nếu truyền `html` (bài đã biên dịch) và tách được các `<section id="section-N">`, thông
+    điệp nêu thêm số từ đo được của từng mục so với giới hạn và chỉ mục vượt nhiều nhất.
     """
     cut = max(word_count - READING_WORD_MAX, 0)
-    return (
+    msg = (
         f"Bài đọc quá dài (đang {word_count} từ, cần <= {READING_WORD_MAX} từ, cắt khoảng {cut} từ) "
         f"so với giới hạn {READING_TARGET_MINUTES} phút ({READING_WORD_MIN}-{READING_WORD_MAX} từ). "
         "Hãy bỏ ví dụ phụ và giải thích lặp lại, giữ 1 vấn đề chính."
     )
+    budgets = section_word_budgets()
+    measured = {k: v for k, v in measure_section_words(html).items() if k in budgets} if html else {}
+    if not measured:
+        return msg
+    detail = "; ".join(f"Mục {k}: {measured[k]}/{budgets[k]} từ" for k in sorted(measured))
+    worst = max(measured, key=lambda k: measured[k] - budgets[k])
+    over = measured[worst] - budgets[worst]
+    if over > 0:
+        msg += (
+            f" Số từ từng mục (đo được/giới hạn): {detail}. "
+            f"Mục {worst} vượt nhiều nhất ({measured[worst]} từ, vượt {over} từ): cắt mục này trước."
+        )
+    else:
+        msg += f" Số từ từng mục (đo được/giới hạn): {detail}."
+    return msg
 
 
 def validate_reading_json_payload(payload: Dict[str, Any]) -> Tuple[bool, List[str]]:
@@ -210,7 +230,7 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
         upper = int(READING_WORD_MAX * READING_WORD_TOLERANCE_HIGH)
         lower = int(READING_WORD_MIN * READING_WORD_TOLERANCE_LOW)
         if word_count > upper:
-            errors.append(shrink_feedback(word_count))
+            errors.append(shrink_feedback(word_count, content))
         elif word_count < lower:
             errors.append(
                 f"Bài đọc quá ngắn ({word_count} từ), thiếu chiều sâu so với mức {READING_WORD_MIN}-{READING_WORD_MAX} từ."

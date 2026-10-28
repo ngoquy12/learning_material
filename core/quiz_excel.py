@@ -140,8 +140,10 @@ def _lesson_import_row(q: Dict[str, Any]) -> List[Any]:
         options = options[:MAX_IMPORT_OPTIONS]
     correct = _correct_indexes(q)
     multiple = len(correct) > 1
-    points = q.get("points", 1)
-    points = points if isinstance(points, int) and not isinstance(points, bool) and points > 0 else 1
+    # Mặc định theo tệp mẫu LMS: câu một đáp án 1 điểm, câu nhiều đáp án 2 điểm.
+    default_points = 2 if multiple else 1
+    points = q.get("points", default_points)
+    points = points if isinstance(points, int) and not isinstance(points, bool) and points > 0 else default_points
     answers = options + [None] * (MAX_IMPORT_OPTIONS - len(options))
     return [
         q.get("question") or q.get("question_content") or "",
@@ -158,7 +160,7 @@ def export_lesson_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str)
     Xuất quiz lesson theo chuẩn import LMS (quiz_import_template.xlsx), sheet `Template Import Quiz`:
     16 cột `question_content, type, points, answer_1..answer_6, right_1..right_6, isCorrect`, một câu một hàng.
 
-    Câu một đáp án: type=SINGLE_CHOICE, points=1 (số nguyên), isCorrect là số thứ tự đáp án đúng dạng chuỗi
+    Câu một đáp án: type=SINGLE_CHOICE, points=1 (số nguyên; câu nhiều đáp án points=2), isCorrect là số thứ tự đáp án đúng dạng chuỗi
     ('1'..'6'). `correct_option_index` là list nhiều phần tử -> MULTIPLE_CHOICE, isCorrect dạng '1,3'.
     Đầu vào là các câu của quiz.json (`question`, `options`, `correct_option_index` 0-based, ...).
     """

@@ -55,6 +55,12 @@ CRITICAL DOMAIN CONSISTENCY MANDATE:
 - The student reads this lesson in {{ reading_minutes }} minutes. The WHOLE page (all sections, code and
   interactive parts) must total {{ word_min }}-{{ word_max }} words of visible text. Longer pages are rejected.
 - Focus on ONE main problem of the lesson. Cut side topics and repeated explanations instead of adding more.
+{% if section_budgets %}
+- PER-SECTION WORD LIMITS (hard): {% for k, n in section_budgets.items() %}Mục {{ k }} tối đa {{ n }} từ{{ "; " if not loop.last else "." }}{% endfor %}
+
+  Write short, never repeat an idea, one idea per sentence. Self-test (Mục 5): each question + 4 options +
+  explanation together must stay within about {{ self_test_word_limit or 60 }} từ.
+{% endif %}
 =================================================
 
 MANDATORY RULES & DIRECTIVES:

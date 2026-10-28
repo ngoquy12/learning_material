@@ -105,3 +105,16 @@ def test_artifact_writer_ghi_quiz_md_canh_quiz_json(tmp_path):
     assert (folder / "quiz.json").exists()
     result = check_quiz_lesson(folder, VerifyOptions())
     assert [f.message for f in result.findings if f.severity == "error"] == []
+
+
+def test_xlsx_cau_nhieu_dap_an_2_diem_cau_mot_dap_an_1_diem(tmp_path):
+    # Tệp mẫu LMS (quiz_import_template.xlsx) dùng points=2 cho MULTIPLE_CHOICE.
+    qs = [
+        {"question": "Một đáp án?", "options": ["a", "b", "c", "d"], "correct_option_index": 1},
+        {"question": "Nhiều đáp án?", "options": ["a", "b", "c", "d"], "correct_option_index": [0, 2]},
+    ]
+    out = tmp_path / "q.xlsx"
+    export_lesson_quiz_to_excel(qs, str(out))
+    _, rows = _rows(out)
+    assert rows[1][1] == "SINGLE_CHOICE" and rows[1][2] == 1
+    assert rows[2][1] == "MULTIPLE_CHOICE" and rows[2][2] == 2 and isinstance(rows[2][2], int)

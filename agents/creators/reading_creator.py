@@ -16,7 +16,14 @@ from core.skills import load_skill_content
 from core.prompts import render_prompt
 from core.renderers.reading_renderer import assemble_reading_html
 from core.artifact_status import ArtifactStatus
-from core.reading_budget import READING_TARGET_MINUTES, READING_WORD_MAX, READING_WORD_MIN
+from core.reading_budget import (
+    READING_TARGET_MINUTES,
+    READING_WORD_MAX,
+    READING_WORD_MIN,
+    SELF_TEST_QUESTION_WORD_LIMIT,
+    section_budget_instruction,
+    section_word_budgets,
+)
 from core.retry_feedback import retry_feedback_block
 from core.memory_context import memory_prompt_block
 
@@ -278,7 +285,12 @@ def generate_reading_html(
         "reading_minutes": READING_TARGET_MINUTES,
         "word_min": READING_WORD_MIN,
         "word_max": READING_WORD_MAX,
+        "section_budgets": section_word_budgets(),
+        "self_test_word_limit": SELF_TEST_QUESTION_WORD_LIMIT,
     })
+    # Giới hạn từng mục cũng nằm trong hợp đồng của prompt người dùng (cả nhánh định hướng,
+    # không-code và lập trình): chỉ nói tổng số từ thì LLM vẫn viết dài gấp rưỡi.
+    budget_instruction = section_budget_instruction()
 
     blueprint = state.get("lesson_blueprint")
     if blueprint and is_orientation:
@@ -331,7 +343,8 @@ Section 4 Gotchas MUST be procedural Anti-patterns vs Best Practices (tables / c
 2. Section 3 MUST contain 3 progressive examples (3.1 Minimal syntax — genuinely minimal, 1-2 lines, no branching; 3.2 Business logic — adds ONE new layer only; 3.3 Enterprise scenario — the only sub-section allowed full enterprise complexity). Never invert this difficulty order.
 3. STRICT KNOWLEDGE SCOPE: 100% of code examples and explanations MUST ONLY use concepts from Allowed Knowledge Scope.'''}
 4. Section 5 MUST contain exactly 3 interactive self-test MCQ questions under self_test_questions.
-5. Return ONLY raw pure JSON strictly adhering to the schema.
+5. {budget_instruction}
+6. Return ONLY raw pure JSON strictly adhering to the schema.
 {retry_feedback_block(state, 'html')}{memory_prompt_block(state)}"""
 
     llm_resp = call_llm(

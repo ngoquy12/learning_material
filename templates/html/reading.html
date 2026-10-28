@@ -360,7 +360,7 @@
       </aside>
 
       <!-- Problem 2.3: Mobile Floating TOC Button (lg:hidden) -->
-      <button
+      <button type="button"
         id="mobile-toc-toggle"
         onclick="toggleMobileToc()"
         class="lg:hidden fixed bottom-6 right-6 z-50 bg-rikkei-red text-white p-3.5 rounded-full shadow-xl hover:scale-105 transition-all flex items-center justify-center border border-white/20"
@@ -387,7 +387,7 @@
                 <i class="ph-bold ph-list-bullets text-rikkei-red"></i> MỤC LỤC
                 BÀI ĐỌC
               </h4>
-              <button
+              <button type="button"
                 onclick="toggleMobileToc()"
                 class="p-1 rounded text-slate-400 hover:text-slate-600"
               >
@@ -552,7 +552,7 @@
                     >Mã nguồn minh họa Python</span
                   >
                 </span>
-                <button
+                <button type="button"
                   onclick="
                     navigator.clipboard.writeText(
                       this.closest('.my-5').querySelector('code').innerText,
@@ -651,7 +651,7 @@
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec2-2',
@@ -664,7 +664,7 @@
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec2-2',
@@ -677,7 +677,7 @@
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec2-2', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
@@ -751,7 +751,7 @@ print(f"Phí giao hàng: {shipping_fee} VNĐ")</code></pre>
                     >Mã nguồn minh họa Python</span
                   >
                 </span>
-                <button
+                <button type="button"
                   onclick="
                     navigator.clipboard.writeText(
                       this.closest('.my-5').querySelector('code').innerText,
@@ -857,7 +857,7 @@ else:
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec2-4',
@@ -870,7 +870,7 @@ else:
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec2-4',
@@ -883,7 +883,7 @@ else:
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec2-4', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
@@ -964,7 +964,7 @@ print(f"Phí giao hàng áp dụng: {shipping_fee} VNĐ")</code></pre>
                     >Mã nguồn minh họa Python</span
                   >
                 </span>
-                <button
+                <button type="button"
                   onclick="
                     navigator.clipboard.writeText(
                       this.closest('.my-5').querySelector('code').innerText,
@@ -1095,7 +1095,7 @@ else:
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec2-6',
@@ -1108,7 +1108,7 @@ else:
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec2-6',
@@ -1121,7 +1121,7 @@ else:
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec2-6', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
@@ -1210,19 +1210,19 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                   </label>
                   <div class="flex items-center gap-1.5 text-xs">
                     <span class="text-slate-500">Mẫu nhanh:</span>
-                    <button
+                    <button type="button"
                       onclick="vizSetPreset(750000)"
                       class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all"
                     >
                       750k (5%)
                     </button>
-                    <button
+                    <button type="button"
                       onclick="vizSetPreset(2500000)"
                       class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all"
                     >
                       2.5Tr (20%)
                     </button>
-                    <button
+                    <button type="button"
                       onclick="vizSetPreset(300000)"
                       class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all"
                     >
@@ -1427,7 +1427,7 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                         <i class="ph-bold ph-terminal text-xs"></i> NHẬT KÝ THỰC
                         THI (CONSOLE LOG)
                       </span>
-                      <button
+                      <button type="button"
                         onclick="vizClearLog()"
                         class="hover:text-rose-400 text-slate-400 text-[11px] transition-colors flex items-center gap-1"
                       >
@@ -1454,19 +1454,19 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                   class="flex items-center gap-2 text-xs font-sans text-slate-600"
                 >
                   <span class="font-medium text-slate-500">Tốc độ:</span>
-                  <button
+                  <button type="button"
                     onclick="vizSetSpeed(1500, this)"
                     class="viz-speed-btn px-2 py-1 rounded bg-slate-200 font-semibold text-slate-800 transition-all"
                   >
                     1.5s
                   </button>
-                  <button
+                  <button type="button"
                     onclick="vizSetSpeed(1000, this)"
                     class="viz-speed-btn px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition-all"
                   >
                     1.0s
                   </button>
-                  <button
+                  <button type="button"
                     onclick="vizSetSpeed(500, this)"
                     class="viz-speed-btn px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition-all"
                   >
@@ -1475,28 +1475,28 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                  <button
+                  <button type="button"
                     id="viz-btn-prev"
                     onclick="vizStepPrev()"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1"
                   >
                     <i class="ph-bold ph-caret-left"></i> Lùi lại
                   </button>
-                  <button
+                  <button type="button"
                     id="viz-btn-next"
                     onclick="vizStepNext()"
                     class="px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all bg-[#be111c] hover:bg-red-700 text-white flex items-center gap-1"
                   >
                     <i class="ph-bold ph-caret-right"></i> Tiếp theo
                   </button>
-                  <button
+                  <button type="button"
                     id="viz-btn-auto"
                     onclick="vizAutoRun()"
                     class="px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1"
                   >
                     <i class="ph-bold ph-play"></i> Tự động chạy
                   </button>
-                  <button
+                  <button type="button"
                     id="viz-btn-reset"
                     onclick="vizReset()"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1"
@@ -1556,7 +1556,7 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec3-1',
@@ -1569,7 +1569,7 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec3-1',
@@ -1582,7 +1582,7 @@ print(f"Tỷ lệ giảm giá áp dụng: {int(discount_rate * 100)}%")</code></
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec3-1', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
@@ -1670,7 +1670,7 @@ print(f"Phí giao hàng: {shipping_fee} VNĐ")</code></pre>
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec3-2',
@@ -1683,7 +1683,7 @@ print(f"Phí giao hàng: {shipping_fee} VNĐ")</code></pre>
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec3-2',
@@ -1696,7 +1696,7 @@ print(f"Phí giao hàng: {shipping_fee} VNĐ")</code></pre>
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec3-2', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
@@ -1794,7 +1794,7 @@ print(f"Tổng tiền thanh toán: {total_checkout} VNĐ")</code></pre>
                 <div
                   class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white/90 backdrop-blur px-2 py-1 rounded-md border border-slate-200 shadow-sm"
                 >
-                  <button
+                  <button type="button"
                     onclick="
                       clearSandbox(
                         'code-sb-sec3-3',
@@ -1807,7 +1807,7 @@ print(f"Tổng tiền thanh toán: {total_checkout} VNĐ")</code></pre>
                   >
                     <i class="ph-bold ph-arrow-counter-clockwise text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="
                       runPythonCode(
                         'code-sb-sec3-3',
@@ -1820,7 +1820,7 @@ print(f"Tổng tiền thanh toán: {total_checkout} VNĐ")</code></pre>
                   >
                     <i class="ph-bold ph-play text-xs"></i>
                   </button>
-                  <button
+                  <button type="button"
                     onclick="copySandboxCode('code-sb-sec3-3', this)"
                     class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-rikkei-red transition-all"
                     title="Sao chép"
