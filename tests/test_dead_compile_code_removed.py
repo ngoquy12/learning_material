@@ -38,6 +38,8 @@ def test_no_source_file_references_dead_names():
                 continue
             if "__pycache__" in path.parts or "node_modules" in path.parts:
                 continue
+            if path.name == "sync_skill_package.py":  # liệt kê tệp mẫu cũ cần xóa khỏi gói
+                continue
             if "session_reading_compiler" in path.parts:  # skill lưu trữ, chỉ để tham khảo cho người vận hành
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
