@@ -19,6 +19,7 @@ TEMPLATES_PROMPT_DIR.mkdir(parents=True, exist_ok=True)
 CODE_PRODUCING_PROMPTS = frozenset({
     "reading_master_prompt.j2",
     "homework_creator.j2",
+    "exercise_package.j2",
     "practical_lab_creator.j2",
     "session_mindmap.j2",
     "classroom_lecture.j2",

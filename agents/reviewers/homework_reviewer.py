@@ -26,6 +26,15 @@ ALLOWED_SUBFOLDER_FILES: Set[str] = {
     "tieu_chi_cham_diem_ai.md"
 }
 
+# Thư mục không phải rác: `starter/` nằm trong thư mục bài (dự án mẫu cho sinh viên);
+# `tai_lieu_giang_vien/` ở gốc Bài tập (đáp án mẫu, hướng dẫn, can_duyet_tay.md); `images/` là ảnh minh họa.
+ALLOWED_SUBFOLDER_DIRS: Set[str] = {"starter"}
+ALLOWED_ROOT_DIRS: Set[str] = {"images", "tai_lieu_giang_vien"}
+
+
+def _is_exercise_subdir(d: Path) -> bool:
+    return d.is_dir() and d.name not in ALLOWED_ROOT_DIRS and not d.name.startswith(".")
+
 def cleanup_redundant_homework_assets(
     homework_dir: Union[str, Path],
     valid_folder_names: Optional[List[str]] = None
@@ -34,7 +43,8 @@ def cleanup_redundant_homework_assets(
     Rà soát và xóa sạch 100% các tệp tin và thư mục rác/dư thừa trong thư mục Bài tập:
     - Tại thư mục gốc: Chỉ giữ duy nhất file tổng hợp tieu_chi_danh_gia.md. Xóa sạch mọi file bài tập lẻ bai_tap_*.md.
     - Tại các thư mục con: Chỉ giữ đúng 17 thư mục bài tập chuẩn (1..15, 16, 17). Xóa mọi thư mục cũ hoặc thư mục rác.
-    - Bên trong từng thư mục con: Chỉ giữ đúng 2 files chuẩn (de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md). Xóa file alias trùng lặp (de_bai.md, tieu_chi.md), file rỗng/tạm.
+    - Bên trong từng thư mục con: Chỉ giữ đúng 2 files chuẩn (de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md) và thư mục starter/. Xóa file alias trùng lặp (de_bai.md, tieu_chi.md), file rỗng/tạm.
+    - Giữ thư mục tai_lieu_giang_vien/ ở gốc (đáp án mẫu, hướng dẫn giảng viên, can_duyet_tay.md).
     """
     hw_path = Path(homework_dir)
     if not hw_path.exists() or not hw_path.is_dir():
@@ -54,7 +64,7 @@ def cleanup_redundant_homework_assets(
                     pass
 
     # 2. Dọn dẹp các thư mục con rác/dư thừa
-    all_subdirs = [d for d in hw_path.iterdir() if d.is_dir() and d.name != "images" and not d.name.startswith(".")]
+    all_subdirs = [d for d in hw_path.iterdir() if _is_exercise_subdir(d)]
     
     # Xác định các thư mục hợp lệ (1..17)
     valid_folders_set = set(valid_folder_names) if valid_folder_names else set()
@@ -98,7 +108,7 @@ def cleanup_redundant_homework_assets(
                 pass
 
     # 3. Dọn dẹp bên trong từng thư mục con hợp lệ (chỉ giữ de_bai_bai_tap.md và tieu_chi_cham_diem_ai.md)
-    active_subdirs = [d for d in hw_path.iterdir() if d.is_dir() and d.name != "images" and not d.name.startswith(".")]
+    active_subdirs = [d for d in hw_path.iterdir() if _is_exercise_subdir(d)]
     for sub in active_subdirs:
         for sub_file in list(sub.iterdir()):
             if sub_file.is_file():
@@ -157,7 +167,7 @@ def review_session_homework(
         errors.append(f"Phát hiện file thừa không theo cấu trúc ở thư mục gốc (các bài tập phải nằm trong thư mục con tương ứng): {surplus_root_files}")
 
     # 3. Check subfolders (chính xác 17 subfolders)
-    subdirs = [d for d in hw_path.iterdir() if d.is_dir() and d.name != "images" and not d.name.startswith(".")]
+    subdirs = [d for d in hw_path.iterdir() if _is_exercise_subdir(d)]
     
     # Check for legacy non-descriptive folders (like bai_01)
     legacy_folders = [d.name for d in subdirs if re.match(r"^bai_\d+$", d.name)]
@@ -250,5 +260,7 @@ __all__ = [
     "cleanup_redundant_homework_assets",
     "HomeworkReviewerAgent",
     "ALLOWED_ROOT_FILES",
-    "ALLOWED_SUBFOLDER_FILES"
+    "ALLOWED_SUBFOLDER_FILES",
+    "ALLOWED_SUBFOLDER_DIRS",
+    "ALLOWED_ROOT_DIRS"
 ]

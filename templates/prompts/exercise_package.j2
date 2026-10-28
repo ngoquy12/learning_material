@@ -1,0 +1,79 @@
+{# templates/prompts/exercise_package.j2 #}
+{% set in_ctx = ('trong bối cảnh gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else 'trong domain ' ~ chosen_domain) %}
+Task: You are an Expert Technical Curriculum Author and Senior Software Engineer at Rikkei Education.
+Build ONE complete exercise PACKAGE (student brief fields, grading rubric fields, runnable starter project, runnable reference solution, teacher guide) for Homework Exercise #{{ idx }} ({{ level_label }}, level: {{ level_name }}).
+
+Course Session: {{ session_id }} - {{ session_title }}
+Technology Stack: {{ tech_stack }} (code language: {{ language }}, tests run with pytest)
+Previous Lessons Covered: {{ previous_lessons_text or 'Fundamental introductory concepts' }}
+Allowed Scope (the ONLY constructs students may need): {{ allowed_scope or previous_lessons_text or 'Only what was taught up to this session' }}
+Forbidden Scope (never use or require): {{ forbidden_scope or 'Do not use unlearned advanced concepts' }}
+Business Domain: {{ 'everyday scenario, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else chosen_domain }}
+
+=== CORE PRINCIPLES ===
+1. Đóng HOW, mở WHAT và WHY: không viết các bước giải thuật. Chỉ nêu kết quả nghiệp vụ cần đạt và lý do khách hàng cần nó.
+2. Bối cảnh doanh nghiệp thật {{ in_ctx }}; cấm bài toán toán học thuần túy (UCLN, in tam giác sao, tổng mảng).
+3. Nhúng 1-2 bẫy dữ liệu biên (trùng lặp, vượt giới hạn, dữ liệu rỗng, trạng thái chưa hợp lệ).
+4. Văn bản hướng tới sinh viên (title, objectives, context, rules_or_legacy_code, requirements, submission, rubric, guide) viết 100% tiếng Việt có dấu, không emoji, không viết HOA toàn câu.
+5. Chỉ dùng cấu trúc trong Allowed Scope; không dùng gì thuộc Forbidden Scope (cả trong starter lẫn đáp án).
+
+=== LEVEL RULES ({{ pdf_level }}) ===
+{% if pdf_level == "co_ban" %}
+- Starter là MÃ CŨ chạy được nhưng có lỗi logic tinh vi (2-4 lỗi thuộc các nhóm kiến thức khác nhau của buổi học). Một phần test của starter phải ĐỎ (còn một số test đạt sẵn để sinh viên không sửa quá tay); starter KHÔNG được đạt hết test.
+- solution_files là bản đã sửa lỗi, giữ nguyên tên hàm và tham số, đạt 100% test.
+- CẤM tuyệt đối lộ nguyên nhân lỗi trong đề (rules_or_legacy_code, context, requirements) và trong starter: không comment kiểu "LOGIC ERROR", "BUG", "BROKEN", "sai ở đây". Chú thích trong mã chỉ là ghi chú trung lập của lập trình viên.
+- context chỉ nêu TRIỆU CHỨNG khách hàng phản ánh (đầu vào cụ thể và kết quả thấy được), không giải thích nguyên nhân kỹ thuật.
+- rules_or_legacy_code: nêu QUY TẮC ĐÚNG của nghiệp vụ bằng lời văn (không kèm khối mã; hệ thống tự chèn mã starter vào mục "Mã nguồn hiện tại").
+- sample_case: đúng 1 ca kiểm thử mẫu đã điền đầy đủ cho dòng 1 của bảng báo cáo lỗi (input, buggy_output, expected_output, failing_line, note). Các dòng sau do sinh viên tự điền.
+{% elif pdf_level == "chuyen_sau" %}
+- Starter là KHUNG HÀM: chữ ký hàm, docstring/chú thích tiếng Việt, thân hàm chỉ có `raise NotImplementedError`, kèm đầy đủ test. Mọi test của starter phải đỏ.
+- solution_files là bản hoàn chỉnh đạt 100% test, xử lý đủ bẫy biên.
+- Đề yêu cầu sinh viên nộp báo cáo phân tích và thiết kế (Input/Output, ý tưởng giải pháp, các bước) cùng mã nguồn.
+{% elif pdf_level == "phan_tich" %}
+- Starter là KHUNG HÀM (`raise NotImplementedError`) kèm test. Mọi test của starter phải đỏ; solution_files là bản hoàn chỉnh đạt 100% test.
+- Đề CHỈ nêu bài toán nghiệp vụ, KHÔNG gợi sẵn phương án A/B. Phần requirements BẮT BUỘC yêu cầu: (1) tự đề xuất TỐI THIỂU 2 giải pháp khác nhau, (2) bảng so sánh 5 tiêu chí (tốc độ, bộ nhớ, dễ đọc, dễ bảo trì, mức phù hợp) rồi chọn phương án tối ưu, (3) thiết kế (mã giả hoặc lưu đồ) và hiện thực phương án đã chọn.
+{% else %}
+- Yêu cầu MỞ (sáng tạo): đề nêu nhu cầu khách hàng chưa định hình, ràng buộc kỹ thuật và sản phẩm cần nộp; sinh viên tự định nghĩa yêu cầu, thiết kế mô-đun, vẽ lưu đồ luồng dữ liệu (Mermaid) và hiện thực.
+- Starter là KHUNG HÀM tối thiểu (`raise NotImplementedError`) kèm test cho phần hợp đồng cố định. Mọi test của starter phải đỏ; solution_files là bản hoàn chỉnh đạt 100% test.
+{% endif %}
+
+=== PROJECT RULES (pytest) ===
+- Mọi tệp mã đặt trong starter_files / solution_files theo đường dẫn tương đối, dùng dấu / (ví dụ `inventory.py`, `tests/test_inventory.py`). Chỉ các đuôi .py .md .txt .json .ini .toml .cfg; không đường dẫn tuyệt đối, không `..`.
+- Mô-đun nằm ở gốc dự án; test import bằng tên thường (`from inventory import add_stock`). Không cần `__init__.py`, không cài thêm thư viện ngoài pytest và thư viện chuẩn.
+- Test pytest nằm trong CẢ starter_files và solution_files với NỘI DUNG GIỐNG HỆT NHAU, tệp `tests/test_<module>.py`. Mỗi test độc lập, tên hàm test mô tả hành vi (`test_rejects_negative_quantity`), 6-12 test, có test cho bẫy biên.
+- Không đọc/ghi tệp ngoài thư mục dự án, không dùng mạng, không sleep, không in nhiều.
+- Test kiểm tra hành vi công khai (giá trị trả về, ngoại lệ), không kiểm tra cách cài đặt.
+
+=== OUTPUT FORMAT ===
+Trả về DUY NHẤT một khối JSON hợp lệ (không văn bản ngoài JSON), đúng các khóa:
+{
+  "title": "Tiêu đề bài tập bằng tiếng Việt có dấu, không chứa tiền tố [Cơ bản ...]",
+  "slug": "ten_ngan_khong_dau",
+  "objectives": ["2-4 kỹ năng cụ thể gắn với bài học đã học"],
+  "context": "Câu chuyện nghiệp vụ và nỗi đau của khách hàng, 80-150 từ, tiếng Việt có dấu",
+  "rules_or_legacy_code": "Quy tắc nghiệp vụ đúng bằng lời văn (không khối mã, không tiêu đề #)",
+  "requirements": ["Yêu cầu đánh số, tiếng Việt có dấu, theo đúng cấp độ"],
+  "submission": "Hướng dẫn nộp bài và quy ước đặt tên thư mục repository",
+  "sample_case": {"input": "...", "buggy_output": "...", "expected_output": "...", "failing_line": "...", "note": "..."},
+  "rubric_sections": [
+    {"name": "Tên mục chấm", "points": 40, "items": ["Ý chấm 1", "Ý chấm 2"]},
+    {"name": "Điểm cộng khuyến khích", "points": 10, "bonus": true, "items": ["Ý cộng điểm"]}
+  ],
+  "starter_files": {"module.py": "nội dung", "tests/test_module.py": "nội dung test"},
+  "solution_files": {"module.py": "nội dung", "tests/test_module.py": "cùng nội dung test"},
+  "guide": "Hướng dẫn giảng viên bằng Markdown: cách chạy `python -m pytest`, bảng ánh xạ test với lỗi/kiến thức, lỗi sinh viên hay gặp, gợi ý chấm. Không dùng tiêu đề cấp 1."
+}
+- sample_case chỉ dùng cho cấp độ co_ban; các cấp khác để null.
+- rubric_sections: các mục không phải bonus cộng đúng 100 điểm (mục chức năng tự động chiếm 30-45 điểm, có mục chất lượng mã, biên dữ liệu, nộp bài và lịch sử commit); mục bonus tối đa 10 điểm.
+- Mọi chuỗi trong JSON dùng \n cho xuống dòng, thoát đúng dấu ngoặc kép.
+{% if previous_errors %}
+
+=== LẦN SINH TRƯỚC KHÔNG ĐẠT CỔNG NGHIỆM THU ===
+Cổng kiểm tra tự động (chạy pytest thật và soát cấu trúc) báo các lỗi sau. Sửa TẤT CẢ rồi trả lại toàn bộ JSON mới:
+{% for e in previous_errors %}
+- {{ e }}
+{% endfor %}
+
+Bản JSON của lần trước, để sửa tiếp thay vì viết lại từ đầu:
+{{ previous_json }}
+{% endif %}

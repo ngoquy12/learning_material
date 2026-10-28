@@ -148,6 +148,13 @@ Mục này là ảnh chụp tại ngày ghi ở tiêu đề, không tự cập n
 - Bài đặc biệt (số thứ tự lớn hơn 15: bài 16 tổng hợp trên lớp, bài 17 hệ thống kiến thức bằng mindmap) chỉ cần `de_bai_bai_tap.md` (không rỗng) và `tieu_chi_cham_diem_ai.md`; không cần `starter/`, đáp án mẫu, hướng dẫn giảng viên. Với các bài này số tiêu đề `### ` khác 5 và số từ ngoài 350-700 chỉ là cảnh báo; từ cấm và emoji vẫn là lỗi. Bước `--runtime` bỏ qua im lặng (không có lý do bỏ qua, không có phát hiện). Bài 1 đến 15 giữ nguyên luật cũ.
 - Khóa cũ dùng định dạng quiz json không đạt cổng quiz; cần đổi sang định dạng hiện hành.
 
+## Bộ sinh gói bài tập có vòng nghiệm thu
+
+- `agents/creators/exercise_package_creator.py` sinh bài 1-15 của môn có bộ chạy test (hiện: Python/pytest) thành một GÓI: đề, tiêu chí chấm, `starter/`, đáp án mẫu `tai_lieu_giang_vien/dap_an_mau/bai_<N>/` và `huong_dan_bai_<N>.md`. Model chỉ trả một khối JSON (prompt `templates/prompts/exercise_package.j2`); đề (đúng 5 tiêu đề `### `) và tiêu chí (tổng 100 điểm) được ghép tất định bằng `render_brief`, `render_criteria`. Môn ngôn ngữ khác hoặc môn không có mã vẫn dùng đường sinh đề + tiêu chí cũ (`UnsupportedStack`); bài 16, 17 không đổi.
+- Mỗi gói được ghi vào thư mục tạm rồi chạy chính cổng `exercise` với `--runtime` (pytest thật), cộng soát định danh tiếng Việt trong mọi tệp `.py` và chú thích lộ lỗi trong starter. Lỗi cụ thể (kể cả tên test hỏng) được trả lại cho model cùng bản JSON trước; tối đa 3 lần sinh.
+- Hết lượt mà còn lỗi: giữ bản cuối và ghi `Bài tập/tai_lieu_giang_vien/can_duyet_tay.md` liệt kê các bài chưa đạt cổng (và các bài chưa kiểm runtime vì máy thiếu pytest). Không có bài nào cần duyệt thì tệp này không tồn tại. Giảng viên đọc tệp này trước khi phát bài.
+- Bộ dọn của `homework_reviewer` giữ `starter/` trong thư mục bài và `tai_lieu_giang_vien/` ở gốc `Bài tập`, không coi là rác.
+
 ## Xử lý sự cố
 
 - Mã 2: đọc dòng "Bỏ qua" trong kết quả để biết công cụ thiếu, cài theo bảng trên rồi chạy lại.

@@ -29,6 +29,17 @@ from core.domain_knowledge import (
 from core.schemas.course_schemas import EnhancedHomeworkExerciseSchema
 from core.utils.schema_validator import validate_schema
 from core.course_nature import is_non_code_subject
+from agents.creators.exercise_package_creator import (
+    ExercisePackage,
+    TEACHER_DIR,
+    build_verified_package,
+    package_supported,
+    write_exercise_package,
+    write_manual_review_file,
+)
+
+# Bài 1..LAST_PACKAGE_EXERCISE là bài theo cấp độ; 16 và 17 là bài đặc biệt chỉ có đề và tiêu chí.
+LAST_PACKAGE_EXERCISE = 15
 
 # Bộ 15 tầng độ khó chuẩn cho 1 session, ánh xạ sang RE_Tiêu chuẩn bài tập.pdf §III.
 # Tách thành hằng số cấp module (thay vì khai báo inline trong hàm) để
@@ -897,6 +908,19 @@ def generate_session_homework_suite(
 
     def _gen_one(i: int):
         level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
+        if use_packages and i <= LAST_PACKAGE_EXERCISE:
+            res = _gen_package(i)
+            if res is not None:
+                return res
+            legacy = generate_homework_exercise(
+                session_id=session_id, session_title=session_title, tech_stack=tech_stack,
+                previous_lessons_text=previous_lessons_text, idx=i, level_name=level_name,
+                chosen_domain=domain, forbidden_scope=forbidden_scope, total_exercises=total_exercises,
+                pdf_level=pdf_level
+            )
+            legacy["package_issues"] = ["Không sinh được gói bài tập; dùng đề cũ chỉ có đề và tiêu chí, thiếu starter, đáp án mẫu và hướng dẫn giảng viên"]
+            legacy["package_warnings"] = []
+            return legacy
         return generate_homework_exercise(
             session_id=session_id,
             session_title=session_title,
@@ -909,6 +933,45 @@ def generate_session_homework_suite(
             total_exercises=total_exercises,
             pdf_level=pdf_level
         )
+
+    # Môn lập trình có bộ chạy test (hiện: Python/pytest): bài 1..15 là GÓI đầy đủ (đề, tiêu chí, starter,
+    # đáp án mẫu, hướng dẫn) đã qua cổng harness. Ngôn ngữ khác giữ nguyên đường sinh đề + tiêu chí cũ.
+    use_packages = package_supported(tech_stack, session_title)
+    packages: Dict[int, ExercisePackage] = {}
+
+    def _gen_package(i: int) -> Optional[Dict[str, Any]]:
+        level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
+
+        def _llm(system_prompt: str, user_prompt: str) -> str:
+            return call_llm(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                agent_name=f"Exercise_Package_Ex_{i}",
+                session_id=session_id
+            )
+
+        try:
+            pkg = build_verified_package(
+                session_id, session_title, tech_stack, previous_lessons_text, i, level_name, pdf_level,
+                forbidden_scope, chosen_domain=domain, llm=_llm
+            )
+        except Exception as e:
+            print(f"  ! Không sinh được gói bài tập {i}, dùng đề cũ: {e}")
+            return None
+        if not (pkg.brief_md and pkg.criteria_md and pkg.starter_files and pkg.solution_files):
+            print(f"  ! Gói bài tập {i} không dùng được ({'; '.join(pkg.issues[:2])}), dùng đề cũ")
+            return None
+        packages[i] = pkg
+        return {
+            "idx": i,
+            "level_name": level_name,
+            "chosen_domain": domain,
+            "de_bai_content": pkg.brief_md,
+            "tieu_chi_content": pkg.criteria_md,
+            "title": _exercise_title(i, domain, level_name),
+            "package_issues": list(pkg.issues),
+            "package_warnings": list(pkg.warnings),
+        }
 
     # Parallel generation of 15 homework exercises
     with ThreadPoolExecutor(max_workers=min(total_exercises, 8)) as executor:
@@ -964,6 +1027,7 @@ def generate_session_homework_suite(
         target_homework_dir.mkdir(parents=True, exist_ok=True)
 
         # 1. Cleanup previous exercise folders and empty stub files
+        shutil.rmtree(target_homework_dir / TEACHER_DIR, ignore_errors=True)
         for item in list(target_homework_dir.iterdir()):
             if item.is_dir() and (re.match(r"^bai_\d+$", item.name) or re.match(r"^\d+_", item.name)):
                 try:
@@ -978,14 +1042,34 @@ def generate_session_homework_suite(
 
         # 2. Export 15 tiered exercise subfolders with descriptive names
         valid_folder_names = []
+        review_items = []
         for ex in exercises_data:
             idx = ex["idx"]
             prefix = LEVEL_PREFIXES.get(idx, f"{idx}_bai_tap")
-            slug = extract_exercise_slug(ex["de_bai_content"], ex.get("chosen_domain", "bai_tap"))
+            pkg = packages.get(idx)
+            if pkg is not None:
+                slug = slugify_vietnamese(pkg.title, max_words=5)
+            else:
+                slug = extract_exercise_slug(ex["de_bai_content"], ex.get("chosen_domain", "bai_tap"))
             folder_name = f"{prefix}_{slug}"
             valid_folder_names.append(folder_name)
             ex_folder = target_homework_dir / folder_name
             ex_folder.mkdir(parents=True, exist_ok=True)
+
+            package_written = False
+            if pkg is not None:
+                try:
+                    write_exercise_package(pkg, target_homework_dir, folder_name)
+                    package_written = True
+                except Exception as e:
+                    ex["package_issues"] = list(ex.get("package_issues", [])) + [f"Không ghi được gói bài tập: {e}"]
+            if ex.get("package_issues") or ex.get("package_warnings"):
+                review_items.append({
+                    "idx": idx, "title": ex.get("title", ""), "folder": folder_name,
+                    "issues": ex.get("package_issues", []), "warnings": ex.get("package_warnings", []),
+                })
+            if package_written:
+                continue
 
             # Write standard student assignment file
             with open(ex_folder / "de_bai_bai_tap.md", "w", encoding="utf-8") as f:
@@ -994,6 +1078,9 @@ def generate_session_homework_suite(
             # Write standard grading rubric file
             with open(ex_folder / "tieu_chi_cham_diem_ai.md", "w", encoding="utf-8") as f:
                 f.write(ex["tieu_chi_content"])
+
+        if use_packages:
+            write_manual_review_file(target_homework_dir, review_items)
 
         # 3. Export folder 16: In-Class Synthesis Exercise
         rubric_16 = rubric_17 = ""
