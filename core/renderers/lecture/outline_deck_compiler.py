@@ -111,7 +111,7 @@ def render_slide_canvas(slide: Dict[str, Any], total_slides: int) -> str:
             {clean_t}
           </h1>
           <p class="text-xl text-slate-600 font-medium leading-relaxed max-w-3xl mb-8">
-            {subtitle or "Phát triển tư duy thiết kế lấy người dùng làm trung tâm, làm chủ các công cụ và nguyên lý tiêu chuẩn trong sản phẩm số hiện đại."}
+            {subtitle or "Phát triển tư duy thiết kế lấy người dùng làm trung tâm, nắm vững các công cụ và nguyên lý tiêu chuẩn trong sản phẩm số hiện đại."}
           </p>
 
           <div class="flex items-center gap-6 text-sm text-slate-500 font-semibold border-t border-slate-100 pt-6">

@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Dict, Any, Optional
 import jinja2
 
+from core.skills import load_pipeline_rules, rules_block
+
 # Base directories
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_PROMPT_DIR = BASE_DIR / "templates" / "prompts"
@@ -26,6 +28,19 @@ CODE_PRODUCING_PROMPTS = frozenset({
     "quiz_creator.j2",
     "reading_questions_system.j2",
 })
+
+
+# Prompt -> skill có khối PIPELINE-RULES được gắn vào cuối prompt (core/skills.py). Mỗi nhóm tài nguyên thêm
+# dòng của mình khi skill tương ứng đã có khối quy tắc; test chống lệch kiểm mọi skill trong bảng này.
+SKILL_RULES_FOR_PROMPT = {
+    "reading_master_prompt.j2": "reading_generator",
+    "reading_questions_system.j2": "reading_questions_generator",
+    "quiz_creator.j2": "quiz_generator",
+    "exercise_package.j2": "exercise_generator",
+    "homework_creator.j2": "exercise_generator",
+    "practical_lab_creator.j2": "lab_generator",
+    "video_script_system.j2": "video_script_generator",
+}
 
 
 class PromptManager:
@@ -97,6 +112,11 @@ class PromptManager:
             block = code_style_prompt_block(str(context["tech_stack"]))
             if block:
                 rendered = f"{rendered}\n\n{block}\n"
+        skill = SKILL_RULES_FOR_PROMPT.get(os.path.basename(template_name))
+        if skill:
+            rules = load_pipeline_rules(skill)
+            if rules:
+                rendered = f"{rendered}" + chr(10) * 2 + rules_block(skill, rules)
         return rendered
 
     def render_from_string(self, template_string: str, context: Optional[Dict[str, Any]] = None) -> str:

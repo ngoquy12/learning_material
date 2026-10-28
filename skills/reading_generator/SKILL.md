@@ -36,7 +36,7 @@ This is the technical standard for every reading. Component markup lives in `ref
 
 ### Language and style
 - **R13. Vietnamese.** Accented Vietnamese for all prose, labels, code comments and console strings. Code identifiers in English, following the language convention (`snake_case` for Python, C and SQL; `camelCase` for JavaScript and Java). Code card titles are descriptive Title Case, never ALL CAPS.
-- **R14. Plain engineering tone.** Banned words: nhé, bẫy lập trình, bẫy cú pháp, bẫy lỗi, thần thánh, bí kíp, tất tần tật, bảo bối, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời, chinh phục, bứt phá, làm chủ, giải mã, hành trình. Banned fluff: "hãy cùng", "như vậy chúng ta thấy", "thú vị là". Use "Lỗi thường gặp", "Lưu ý thực tế", "Mô hình sai cần tránh". An English term is followed by its Vietnamese gloss on first use.
+- **R14. Plain engineering tone.** Banned words: nhé, bẫy lập trình, bẫy cú pháp, bẫy logic, bẫy lỗi, thần thánh, bí kíp, tất tần tật, bảo bối, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời, chinh phục, bứt phá, làm chủ, giải mã, hành trình. Banned fluff: "hãy cùng", "như vậy chúng ta thấy", "thú vị là". Use "Lỗi thường gặp", "Lưu ý thực tế", "Mô hình sai cần tránh". An English term is followed by its Vietnamese gloss on first use.
 - **R15. Typography.** No emoji or pictograms; the only glyphs are Phosphor icons (`ph-bold ph-*`). No square-bracket tags such as `[NOTE]`. No ALL CAPS headings, buttons or badges. Italics only for captions under images or diagrams. The article `h1` is the clean topic, never "Lesson 01 -" or "Bài 01 -".
 
 ### Visual and technical
