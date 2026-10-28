@@ -21,15 +21,25 @@ from core.harness.runners import browser as browser_runner
 from core.harness.runners import pytest_runner
 from core.harness.runners import vitest as vitest_runner
 from core.harness.runners.mysql_sandbox import MySQLSandbox
-from core.harness.text_rules import find_banned_words, find_emoji
+from core.harness.text_rules import find_all_caps, find_banned_words, find_bracket_tags, find_emoji
 
 GATE = "exercise"
 BRIEF, CRITERIA, STARTER = "de_bai_bai_tap.md", "tieu_chi_cham_diem_ai.md", "starter"
 H3_COUNT = 5
-WORD_MIN, WORD_MAX = 350, 700
-LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (bài 16, tổng hợp trên lớp) là bài đặc biệt chỉ có đề và tiêu chí
+# Dải đo thực tế: đề Claude 737-1276 từ ngoài khối mã, đề CTDL 571-1360; mục tiêu sinh của pipeline là 500-1000 từ.
+# Ngoài dải chỉ là cảnh báo.
+WORD_MIN, WORD_MAX = 400, 1300
+LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (bài 16, tổng hợp trên lớp) là bài đặc biệt có bộ luật riêng
 _H3_RE = re.compile(r"^###\s+\S")
 _WORD_RE = re.compile(r"\S+")
+_H2_NUM_RE = re.compile(r"^##\s+(\d+)\.\s*(.*)$")
+_INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+# Bài 16: bốn mục `## n.` theo thứ tự; mỗi mục phải chứa một trong các cụm khóa (không phân biệt hoa thường).
+INCLASS_SECTIONS: tuple[tuple[str, ...], ...] = (
+    ("mục tiêu",), ("bối cảnh", "yêu cầu bài toán"), ("thực hiện", "quy định", "quy chuẩn"), ("checklist", "nghiệm thu"),
+)
+_POINTS_HEADING_RE = re.compile(r"^####\s+.*?(\d+(?:[.,]\d+)?)\s*điểm\W*$", re.IGNORECASE)
+_POINTS_ROW_RE = re.compile(r"\|\s*(\d+(?:[.,]\d+)?)\s*đ\s*\|")
 
 
 def exercise_number(path: Path) -> int:
@@ -77,6 +87,85 @@ def _nonempty_dir(p: Path) -> bool:
     return p.is_dir() and any(p.iterdir())
 
 
+def _prose_text_findings(rel: str, prose: str, err) -> None:
+    """Từ cấm, emoji, thẻ ngoặc vuông, chữ HOA: một bộ luật cho mọi văn bản gửi sinh viên (bài 1-15 và bài 16)."""
+    for w in find_banned_words(prose):
+        err(f"{rel}: chứa từ cấm `{w}`", rel)
+    if find_emoji(prose):
+        err(f"{rel}: chứa emoji", rel)
+    plain = _INLINE_CODE_RE.sub("", prose)
+    for tag in find_bracket_tags(plain):
+        err(f"{rel}: chứa thẻ ngoặc vuông `{tag}`; dùng nhãn thường như `Lưu ý:`", rel)
+    for caps in find_all_caps(plain):
+        err(f"{rel}: chứa cụm viết HOA toàn bộ `{caps[:40]}`; dùng chữ thường theo câu", rel)
+
+
+def _inclass_sections(prose: str) -> list[tuple[int, str]]:
+    return [(int(m.group(1)), m.group(2).strip()) for m in map(_H2_NUM_RE.match, prose.splitlines()) if m]
+
+
+def _check_inclass_sections(prose: str, err) -> None:
+    """Bài 16: đúng bốn mục `## n.` theo thứ tự 1-4, mỗi mục đúng tên chuẩn của skill session_inclass_exercise_generator."""
+    sections = _inclass_sections(prose)
+    numbers = [n for n, _ in sections]
+    if numbers != [1, 2, 3, 4]:
+        err(f"{BRIEF}: bài 16 cần đúng 4 mục `## 1.` đến `## 4.` theo thứ tự, hiện có {numbers or 'không mục nào'}", BRIEF)
+        return
+    for (n, title), keys in zip(sections, INCLASS_SECTIONS):
+        if not any(k in title.lower() for k in keys):
+            err(f"{BRIEF}: mục `## {n}.` của bài 16 phải có tên chứa một trong: {', '.join(keys)} (hiện là `{title}`)", BRIEF)
+
+
+def rubric_points(text: str) -> tuple[list[float], bool, bool]:
+    """(điểm các mục chính, có mục Bonus, đọc được điểm) của tiêu chí chấm; hiểu cả `####` mới lẫn bảng `| 30đ |` cũ."""
+    main: list[float] = []
+    bonus = False
+    in_fence = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        low = line.lower()
+        if line.startswith("####") and ("bonus" in low or "điểm cộng" in low):
+            bonus = True
+            continue
+        m = _POINTS_HEADING_RE.match(line)
+        if m:
+            main.append(float(m.group(1).replace(",", ".")))
+            continue
+        row = _POINTS_ROW_RE.search(line)
+        if row:
+            if "bonus" in line.lower() or "điểm cộng" in line.lower():
+                bonus = True
+            else:
+                main.append(float(row.group(1).replace(",", ".")))
+    return main, bonus, bool(main)
+
+
+def _criteria_findings(path: Path, err, warn) -> None:
+    crit = path / CRITERIA
+    if not crit.is_file():
+        err(f"Thiếu tệp {CRITERIA}", str(path))
+        return
+    try:
+        text = crit.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        err(f"Không đọc được {CRITERIA}: {exc}", CRITERIA)
+        return
+    _prose_text_findings(CRITERIA, _split_prose(text)[0], err)
+    main, has_bonus, readable = rubric_points(text)
+    if not readable:
+        warn(f"{CRITERIA}: không đọc được điểm của các mục (cần `#### ... — N điểm`)", CRITERIA)
+        return
+    total = sum(main)
+    if abs(total - 100) > 1e-6:
+        err(f"{CRITERIA}: các mục chính cộng {total:g} điểm, cần đúng 100 điểm (không tính Bonus)", CRITERIA)
+    if not has_bonus:
+        err(f"{CRITERIA}: thiếu mục Bonus (điểm cộng khuyến khích, tối đa 10 điểm ngoài 100)", CRITERIA)
+
+
 def _static_findings(path: Path, result: GateResult) -> None:
     def err(msg: str, loc: str = "") -> None:
         result.findings.append(Finding("error", GATE, msg, loc))
@@ -104,18 +193,19 @@ def _static_findings(path: Path, result: GateResult) -> None:
             words = len(_WORD_RE.findall(prose))
             result.detail["word_count"] = words
             result.detail["h3_count"] = h3
-            if h3 != H3_COUNT:
-                (warn if special else err)(f"{BRIEF} cần đúng {H3_COUNT} tiêu đề `### `, hiện có {h3}", BRIEF)
-            if not WORD_MIN <= words <= WORD_MAX:
-                warn(f"{BRIEF}: số từ {words} ngoài khoảng {WORD_MIN}-{WORD_MAX}", BRIEF)
-            if special and not text.strip():
-                err(f"{BRIEF} rỗng", BRIEF)
-            for w in find_banned_words(prose):
-                err(f"{BRIEF}: chứa từ cấm `{w}`", BRIEF)
-            if find_emoji(prose):
-                err(f"{BRIEF}: chứa emoji", BRIEF)
-    if not (path / CRITERIA).is_file():
-        err(f"Thiếu tệp {CRITERIA}", str(path))
+            if special:
+                # Bài 16 có bộ luật riêng: bốn mục `## n.`; không áp luật 5 tiêu đề `###` và dải từ của bài 1-15.
+                if not text.strip():
+                    err(f"{BRIEF} rỗng", BRIEF)
+                else:
+                    _check_inclass_sections(prose, err)
+            else:
+                if h3 != H3_COUNT:
+                    err(f"{BRIEF} cần đúng {H3_COUNT} tiêu đề `### `, hiện có {h3}", BRIEF)
+                if not WORD_MIN <= words <= WORD_MAX:
+                    warn(f"{BRIEF}: số từ {words} ngoài khoảng {WORD_MIN}-{WORD_MAX}", BRIEF)
+            _prose_text_findings(BRIEF, prose, err)
+    _criteria_findings(path, err, warn)
     if special:
         return
     if not _nonempty_dir(path / STARTER):

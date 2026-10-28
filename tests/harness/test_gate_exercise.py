@@ -95,8 +95,10 @@ def test_h3_in_fence_not_counted(tmp_path):
     assert r.status == "pass", r.findings
 
 
-def test_900_words_is_warning(tmp_path):
+def test_1500_words_is_warning_and_900_is_fine(tmp_path):
     r = check_exercise(make(tmp_path, text=de_bai(words=900)), OPTS)
+    assert r.status == "pass" and not any("số từ" in f.message for f in r.findings)  # 900 nằm trong dải mới 400-1300
+    r = check_exercise(make(tmp_path / "b", text=de_bai(words=1500)), OPTS)
     assert not errors(r)
     assert any(f.severity == "warning" and "từ" in f.message for f in r.findings)
 
@@ -162,31 +164,61 @@ def test_python_exercise_solution_not_100_is_error(tmp_path):
     assert any("Đáp án mẫu" in m for m in errors(check_exercise(ex, RUNTIME)))
 
 
+RUBRIC_OK = (
+    "### **Tiêu chí chấm điểm (AI / Mentor)**\n\n**Bài tập — Tổng điểm: 100 điểm**\n\n"
+    "#### **1. Hiện thực hóa logic — 50 điểm**\n- Đạt test.\n\n"
+    "#### **2. Dữ liệu biên — 30 điểm**\n- Chặn bẫy.\n\n"
+    "#### **3. Chất lượng mã — 10 điểm**\n- Đặt tên.\n\n"
+    "#### **4. Nộp bài — 10 điểm**\n- Đúng tên.\n\n"
+    "#### **Điểm cộng khuyến khích (Bonus) — 10 điểm**\n- Viết thêm test.\n"
+)
+
+INCLASS_OK = (
+    "# Bài tập tổng hợp trên lớp: Quản lý kho\n\n"
+    "## 1. Mục tiêu bài tập\n- Vận dụng kiến thức của buổi học.\n\n"
+    "## 2. Mô tả bối cảnh & Yêu cầu bài toán (Input / Output)\n- Kho nhận đơn liên tục.\n\n"
+    "### Bảng ví dụ minh họa Input/Output:\n| Case | Input | Output |\n| :--- | :--- | :--- |\n| 1 | a | b |\n\n"
+    "## 3. Các bước thực hiện & Quy định kỹ thuật\n- Thực thi trên Python.\n\n"
+    "## 4. Checklist đánh giá kết quả (Nghiệm thu)\n- [ ] Đúng kết quả.\n"
+)
+
+
 def special(tmp_path, n=16, text=None, criteria=True) -> Path:
     base = tmp_path / "Bai tap"
     ex = base / f"{n}_tong_hop_demo"
     ex.mkdir(parents=True)
-    (ex / "de_bai_bai_tap.md").write_text(text if text is not None else de_bai(h3=3), encoding="utf-8")
+    (ex / "de_bai_bai_tap.md").write_text(text if text is not None else INCLASS_OK, encoding="utf-8")
     if criteria:
-        (ex / "tieu_chi_cham_diem_ai.md").write_text("tiêu chí", encoding="utf-8")
+        (ex / "tieu_chi_cham_diem_ai.md").write_text(RUBRIC_OK, encoding="utf-8")
     return ex
 
 
-@pytest.mark.parametrize("n", [16, 17])
-def test_special_needs_only_brief_and_criteria(tmp_path, n):
-    r = check_exercise(special(tmp_path, n=n), OPTS)
-    assert not errors(r), r.findings
-    assert any(f.severity == "warning" and "###" in f.message for f in r.findings)
+def test_special_needs_only_brief_and_criteria(tmp_path):
+    r = check_exercise(special(tmp_path), OPTS)
+    assert r.status == "pass", r.findings
+    assert not [f for f in r.findings if f.severity == "warning"]  # không cảnh báo vô nghĩa về 5 `###` hay số từ
 
 
-def test_special_h3_and_words_are_warnings(tmp_path):
-    r = check_exercise(special(tmp_path, text=de_bai(h3=2, words=100)), OPTS)
-    assert not errors(r), r.findings
-    assert sum(1 for f in r.findings if f.severity == "warning") >= 2
+def test_special_does_not_apply_regular_h3_and_word_rules(tmp_path):
+    short = INCLASS_OK  # chỉ vài chục từ và có 1 tiêu đề `###`
+    r = check_exercise(special(tmp_path, text=short), OPTS)
+    assert r.status == "pass" and r.detail["h3_count"] == 1
+
+
+def test_special_requires_four_sections_in_order(tmp_path):
+    r = check_exercise(special(tmp_path, text=de_bai(h3=3)), OPTS)
+    assert any("4 mục" in m for m in errors(r))
+    swapped = INCLASS_OK.replace("## 3. Các bước", "## 5. Các bước")
+    assert any("4 mục" in m for m in errors(check_exercise(special(tmp_path / "x", text=swapped), OPTS)))
+
+
+def test_special_section_names_are_checked(tmp_path):
+    renamed = INCLASS_OK.replace("## 4. Checklist đánh giá kết quả (Nghiệm thu)", "## 4. Phụ lục")
+    assert any("mục `## 4.`" in m for m in errors(check_exercise(special(tmp_path, text=renamed), OPTS)))
 
 
 def test_special_banned_word_and_emoji_stay_errors(tmp_path):
-    r = check_exercise(special(tmp_path, text=de_bai(h3=3, extra="Tuyệt vời \U0001F600")), OPTS)
+    r = check_exercise(special(tmp_path, text=INCLASS_OK + "Tuyệt vời \U0001F600\n"), OPTS)
     assert len(errors(r)) >= 2
 
 
@@ -207,3 +239,63 @@ def test_fifteen_keeps_strict_rules(tmp_path):
     r = check_exercise(make(tmp_path, n=15, starter=False, solution=False, guide=False, text=de_bai(h3=3)), OPTS)
     msgs = " ".join(errors(r))
     assert "starter" in msgs and "dap_an_mau" in msgs and "huong_dan_bai_15.md" in msgs and "### " in msgs
+
+
+# ---- Luật văn bản chung: thẻ ngoặc vuông, chữ HOA ----
+
+def test_bracket_tag_and_all_caps_are_errors(tmp_path):
+    r = check_exercise(make(tmp_path, text=de_bai(extra="[NOTE] Lưu ý quan trọng")), OPTS)
+    assert any("[NOTE]" in m for m in errors(r))
+    r = check_exercise(make(tmp_path / "b", text=de_bai(extra="TUYỆT ĐỐI KHÔNG ĐƯỢC SỬA TỆP NÀY")), OPTS)
+    assert any("HOA" in m for m in errors(r))
+
+
+def test_inline_code_and_code_blocks_are_not_flagged_as_caps_or_tags(tmp_path):
+    extra = "Dùng `[A-Z]` và `SELECT FROM WHERE ORDER BY` trong truy vấn.\n\n```sql\nSELECT * FROM ORDERS WHERE STATUS = 1;\n```"
+    r = check_exercise(make(tmp_path, text=de_bai(extra=extra)), OPTS)
+    assert r.status == "pass", r.findings
+
+
+def test_regular_title_label_is_not_a_bracket_tag(tmp_path):
+    r = check_exercise(make(tmp_path, text=de_bai().replace("<center>Bài tập</center>", "<center>[Cơ bản 1] Sửa lỗi</center>")), OPTS)
+    assert r.status == "pass", r.findings
+
+
+# ---- Tiêu chí chấm: tổng 100 và có Bonus ----
+
+def test_rubric_total_100_with_bonus_passes(tmp_path):
+    ex = make(tmp_path)
+    (ex / "tieu_chi_cham_diem_ai.md").write_text(RUBRIC_OK, encoding="utf-8")
+    assert check_exercise(ex, OPTS).status == "pass"
+
+
+def test_rubric_total_not_100_is_error(tmp_path):
+    ex = make(tmp_path)
+    (ex / "tieu_chi_cham_diem_ai.md").write_text(RUBRIC_OK.replace("— 50 điểm", "— 60 điểm"), encoding="utf-8")
+    assert any("cộng 110" in m and "100" in m for m in errors(check_exercise(ex, OPTS)))
+
+
+def test_rubric_without_bonus_is_error(tmp_path):
+    ex = make(tmp_path)
+    no_bonus = RUBRIC_OK.split("#### **Điểm cộng")[0]
+    (ex / "tieu_chi_cham_diem_ai.md").write_text(no_bonus, encoding="utf-8")
+    assert any("Bonus" in m for m in errors(check_exercise(ex, OPTS)))
+
+
+def test_rubric_old_table_format_is_summed(tmp_path):
+    ex = make(tmp_path)
+    table = "| Tiêu chí | Điểm tối đa | Mô tả |\n| :--- | :--- | :--- |\n| A | 30đ | x |\n| B | 50đ | y |\n"
+    (ex / "tieu_chi_cham_diem_ai.md").write_text(table, encoding="utf-8")
+    msgs = errors(check_exercise(ex, OPTS))
+    assert any("cộng 80" in m for m in msgs)
+
+
+def test_rubric_banned_word_is_error(tmp_path):
+    ex = make(tmp_path)
+    (ex / "tieu_chi_cham_diem_ai.md").write_text(RUBRIC_OK + "\nTuyệt vời\n", encoding="utf-8")
+    assert any("từ cấm" in m for m in errors(check_exercise(ex, OPTS)))
+
+
+def test_rubric_unreadable_points_is_warning_only(tmp_path):
+    r = check_exercise(make(tmp_path), OPTS)  # tiêu chí "tiêu chí": không có điểm
+    assert r.status == "pass" and any(f.severity == "warning" and "điểm" in f.message for f in r.findings)

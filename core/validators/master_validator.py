@@ -51,7 +51,6 @@ def _ensure_validators_imported():
     try:
         import core.validators.reading_validator
         import core.validators.quiz_validator
-        import core.validators.practice_validator
         import core.validators.project_validator
     except ImportError as e:
         print(f"  [Validator Warning] Failed to import sub-validators: {e}")

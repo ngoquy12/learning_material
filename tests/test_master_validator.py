@@ -127,20 +127,6 @@ def test_validate_quiz_valid():
     assert is_valid is True, f"Quiz validation failed: {errors}"
 
 
-def test_validate_practice_exercise_valid():
-    practice = {
-        "title": "Bài tập 1: Sửa lỗi hàm tính VAT",
-        "steps": ["Bắt lỗi logic trong hàm vat_calc", "Sửa đổi công thức tính thuế"],
-        "checklist": ["[ ] Sửa xong hàm vat_calc", "[ ] Lập bộ testcase kiểm thử"],
-        "rubric": [
-            {"criterion": "Bắt đúng lỗi logic", "max_score": 50},
-            {"criterion": "Sửa mã nguồn chính xác", "max_score": 50}
-        ]
-    }
-    is_valid, errors = validate_resource("PRACTICE", practice)
-    assert is_valid is True, f"Practice validation failed: {errors}"
-
-
 def test_validate_project_spec_valid():
     project = {
         "title": "Mini Project: Hệ thống Quản lý Thư viện",

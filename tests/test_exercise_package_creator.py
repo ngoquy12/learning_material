@@ -151,7 +151,7 @@ def test_render_brief_has_exactly_five_h3_and_title():
     assert md.startswith("## <center>[Nâng cao 1] Giữ hàng cho đơn đặt trước</center>")
     assert h3_lines(md) == [
         "### **1. Mục tiêu**", "### **2. Bối cảnh & Vấn đề**", "### **3. Quy tắc nghiệp vụ**",
-        "### **4. Yêu cầu**", "### **5. Yêu cầu nộp bài**",
+        "### **4. Yêu cầu đầu ra**", "### **5. Yêu cầu nộp bài**",
     ]
     assert "1. Hiện thực hàm." in md and "2. Viết báo cáo." in md
 

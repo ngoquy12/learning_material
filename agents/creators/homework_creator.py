@@ -29,11 +29,17 @@ from core.domain_knowledge import (
 from core.schemas.course_schemas import EnhancedHomeworkExerciseSchema
 from core.utils.schema_validator import validate_schema
 from core.course_nature import is_non_code_subject
+from core.code_style import fence_language
+from core.skills import with_pipeline_rules
+from core.validators.code_scope_linter import collect_function_signatures, find_signature_drift
 from agents.creators.exercise_package_creator import (
     ExercisePackage,
     TEACHER_DIR,
     build_verified_package,
+    level_label,
     package_supported,
+    render_criteria,
+    shared_base_from_package,
     write_exercise_package,
     write_manual_review_file,
 )
@@ -121,16 +127,18 @@ def extract_exercise_slug(de_bai_content: str, fallback_domain: str = "bai_tap")
         return slugify_vietnamese(first_sentence, max_words=5)
     return slugify_vietnamese(fallback_domain, max_words=4)
 
+# Tiền tố thư mục bài: dạng của mẫu Claude `<N>_<cấp>_<k>_` (`1_co_ban_1_...`, `3_nang_cao_1_...`) và của spec
+# docs/specs/2026-10-28-pipeline-claude-standard.md. Cổng `exercise` và reviewer chỉ cần số đứng đầu (`^\d+_`).
 LEVEL_PREFIXES = {
-    1: "1_van_dung_co_ban_1",
-    2: "2_van_dung_co_ban_2",
-    3: "3_van_dung_co_ban_3",
-    4: "4_van_dung_co_ban_4",
-    5: "5_van_dung_co_ban_5",
-    6: "6_van_dung_co_ban_6",
-    7: "7_van_dung_nang_cao_1",
-    8: "8_van_dung_nang_cao_2",
-    9: "9_van_dung_nang_cao_3",
+    1: "1_co_ban_1",
+    2: "2_co_ban_2",
+    3: "3_co_ban_3",
+    4: "4_co_ban_4",
+    5: "5_co_ban_5",
+    6: "6_co_ban_6",
+    7: "7_nang_cao_1",
+    8: "8_nang_cao_2",
+    9: "9_nang_cao_3",
     10: "10_phan_tich_1",
     11: "11_phan_tich_2",
     12: "12_phan_tich_3",
@@ -139,6 +147,29 @@ LEVEL_PREFIXES = {
     15: "15_sang_tao_3",
     16: "16_tong_hop_demo_giang_vien_tren_lop"
 }
+
+# Số bài trong một nhóm phụ thuộc khi sinh bộ bài tập (khớp 3 bài mỗi tầng Bloom của SESSION_HOMEWORK_TIERS).
+GENERATION_GROUP_SIZE = 3
+CONTRACT_FILE = "HOP_DONG_CHUNG.md"
+INCLASS_SKILL = "session_inclass_exercise_generator"
+INCLASS_FOLDER = "16_tong_hop_demo_giang_vien_tren_lop"
+
+
+def generation_groups(total: int, group_size: int = GENERATION_GROUP_SIZE) -> List[List[int]]:
+    """Thứ tự sinh bộ bài tập: bài 1 một mình (bài mở đầu), rồi các nhóm phụ thuộc cùng cỡ `group_size`.
+
+    Các nhóm chạy song song, bài trong một nhóm chạy lần lượt để bài sau chép mã nền của bài trước.
+    Ví dụ 15 bài: [[1], [2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12], [13, 14, 15]].
+    """
+    if total < 1:
+        return []
+    groups: List[List[int]] = [[1]]
+    start = 2
+    while start <= total:
+        end = min(total, ((start - 1) // group_size + 1) * group_size)
+        groups.append(list(range(start, end + 1)))
+        start = end + 1
+    return groups
 
 def clean_markdown_formulas(text: str) -> str:
     """Removes broken or unnecessary formula characters in homework descriptions."""
@@ -181,30 +212,31 @@ def _exercise_title(idx: int, chosen_domain: str, level_name: str) -> str:
 
 
 def _fallback_de_bai(pdf_level: str, tech_stack: str, chosen_domain: str, idx: int, is_non_code: bool = False) -> str:
-    """Level-specific fallback đề bài, used only if the LLM response fails to parse."""
+    """Đề dự phòng theo cấp độ, đúng 5 tiêu đề `### ` (chuẩn skills/exercise_generator); dùng khi phản hồi của model không đọc được."""
     # --domain none: lời văn trung tính, không nhắc doanh nghiệp/hệ thống cụ thể.
     of_system = _domain_phrase(chosen_domain)
     in_system = of_system[0].upper() + of_system[1:]
+    lang = fence_language(tech_stack)
+    submit = ("Đẩy toàn bộ tài liệu Markdown (.md) lên GitHub repository theo cấu trúc chuẩn."
+              if is_non_code else "Đẩy toàn bộ mã nguồn lên GitHub repository theo cấu trúc chuẩn.")
+    no_code = " Không viết mã lập trình trong bài này." if is_non_code else ""
     if is_non_code:
         if pdf_level == "co_ban":
             return f"""### 1. Mục tiêu bài tập
 - Rèn kỹ năng đọc hiểu tài liệu đặc tả, phát hiện lỗi logic nghiệp vụ hoặc vi phạm quy chuẩn quy trình/UML.
 
-### 2. Bối cảnh nghiệp vụ
-{in_system}, quy tắc đúng của quy trình/tính năng #{idx} cần được tuân thủ nghiêm ngặt.
+### 2. Bối cảnh & Vấn đề
+{in_system}, quy tắc đúng của quy trình/tính năng #{idx} cần được tuân thủ nghiêm ngặt. Khách hàng hoặc nhóm phát triển đang phản ánh tài liệu đặc tả/sơ đồ quy trình bị sai lệch logic và mâu thuẫn yêu cầu.
 
-### 3. Vấn đề hiện tại
-Khách hàng hoặc nhóm phát triển đang phản ánh tài liệu đặc tả/sơ đồ quy trình bị sai lệch logic và mâu thuẫn yêu cầu.
-
-### 4. Hiện trường giả (Đặc tả nghiệp vụ / User Story / Sơ đồ bị lỗi)
+### 3. Tài liệu hiện tại
 Tài liệu đặc tả hiện có mô tả luồng nghiệp vụ với các tiêu chí Acceptance Criteria bị thiếu điều kiện biên, mâu thuẫn trạng thái hoặc sơ đồ luồng vẽ sai hướng điều kiện.
 
-### 5. Yêu cầu đầu ra
-1. Chỉ ra điểm sai/vi phạm cụ thể trong tài liệu đặc tả/sơ đồ hiện trường giả kèm phân tích nguyên nhân.
+### 4. Yêu cầu đầu ra
+1. Chỉ ra điểm sai/vi phạm cụ thể trong tài liệu đặc tả/sơ đồ hiện tại kèm phân tích nguyên nhân.
 2. Bản đặc tả tài liệu / sơ đồ luồng (Mermaid) đã được chuẩn hóa và sửa đúng 100%.
 
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ tài liệu Markdown (.md) lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
         if pdf_level == "chuyen_sau":
             return f"""### 1. Mục tiêu bài tập
@@ -213,92 +245,73 @@ Tài liệu đặc tả hiện có mô tả luồng nghiệp vụ với các ti�
 ### 2. Bối cảnh & Vấn đề
 {in_system}, khách hàng cần xây dựng tài liệu phân tích và đặc tả cho module/tính năng mới #{idx}.
 
-### 3. Yêu cầu nghiệp vụ
+### 3. Quy tắc nghiệp vụ
 - Các quy tắc hệ thống cần tuân thủ (vai trò Actor, điều kiện phân quyền, luồng phê duyệt...).
-
-### 4. Ràng buộc & Bẫy dữ liệu
 - 1-2 kịch bản dữ liệu dị biệt (dữ liệu xung đột, giao dịch treo, phiên đăng nhập hết hạn...).
 
-### 5. Yêu cầu đầu ra
-❖ Báo cáo phân tích và đặc tả giải pháp
+### 4. Yêu cầu đầu ra
 - Phân tích bài toán (Xác định Actor, Input, Output).
 - Bản đặc tả quy trình nghiệp vụ / User Stories kèm Acceptance Criteria (chuẩn INVEST / Gherkin) hoặc sơ đồ Activity/Sequence Diagram (Mermaid).
-- Bảng kiểm soát rủi ro và xử lý các kịch bản ngoại lệ đã nêu ở mục 4.
-- TUYỆT ĐỐI KHÔNG VIẾT CODE LẬP TRÌNH.
+- Bảng kiểm soát rủi ro và xử lý các kịch bản ngoại lệ đã nêu ở mục 3.{no_code}
 
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ tài liệu Markdown (.md) lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
         if pdf_level == "phan_tich":
             return f"""### 1. Mục tiêu bài tập
-- Nhìn nhận bài toán phân tích thiết kế dưới nhiều góc độ tiếp cận, đánh giá trade-off để ra quyết định tối ưu.
+- Nhìn nhận bài toán phân tích thiết kế dưới nhiều góc độ tiếp cận, đánh giá đánh đổi để ra quyết định tối ưu.
 
-### 2. Bối cảnh & Yêu cầu bài toán
+### 2. Bối cảnh & Vấn đề
 {in_system}, cần phân tích và đề xuất giải pháp kiến trúc/quy trình cho tính năng #{idx}.
 
 ### 3. Quy tắc nghiệp vụ
 - Các điều kiện quy trình, phân quyền, phân rã chức năng cần tuân thủ.
-
-### 4. Ràng buộc & Kịch bản dị biệt
 - Các kịch bản bất thường và rủi ro vận hành cần lường trước.
 
-### 5. Yêu cầu đầu ra
-❖ Phân tích & Đề xuất (Đa giải pháp)
-- Phân tích yêu cầu bài toán.
-- Tối thiểu 2 phương án/mô hình tiếp cận khác nhau.
+### 4. Yêu cầu đầu ra
+- Phân tích yêu cầu bài toán và đề xuất tối thiểu 2 phương án/mô hình tiếp cận khác nhau.
+- Bảng so sánh 5 tiêu chí (tốc độ, bộ nhớ, dễ đọc, dễ bảo trì, mức phù hợp), chọn 1 phương án tối ưu kèm luận cứ.
+- Sơ đồ quy trình/kiến trúc chi tiết (Mermaid/UML) và bản đặc tả xử lý kịch bản ngoại lệ.{no_code}
 
-❖ So sánh & Lựa chọn (Trade-off Matrix)
-- Bảng so sánh ưu/nhược điểm, chi phí, rủi ro, khả năng mở rộng.
-- Chốt 1 phương án tối ưu nhất kèm luận cứ xác đáng.
-
-❖ Thiết kế & Đặc tả giải pháp chọn
-- Sơ đồ quy trình/kiến trúc chi tiết (Mermaid/UML) và bản đặc tả nghiệp vụ xử lý kịch bản ngoại lệ. TUYỆT ĐỐI KHÔNG VIẾT CODE LẬP TRÌNH.
-
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ tài liệu Markdown (.md) lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
         # sang_tao
         return f"""### 1. Mục tiêu bài tập
 - Làm chủ toàn diện vòng đời phân tích, mô hình hóa và thiết kế giải pháp cho một phân hệ sản phẩm lớn.
 
-### 2. Vấn đề
+### 2. Bối cảnh & Vấn đề
 Một nhu cầu lớn của khách hàng {of_system} chưa được định hình chi tiết.
 
-### 3. Ràng buộc kỹ thuật & Nghiệp vụ
+### 3. Quy tắc nghiệp vụ
 - Giới hạn kiến trúc, chuẩn mực mô hình hóa (UML 2.5 / Agile Framework), quy định nhất quán dữ liệu.
 
 ### 4. Yêu cầu đầu ra
-❖ Thiết kế Kiến trúc & Mô hình hóa
 - Phân rã module, luồng dữ liệu, sơ đồ Use Case / DFD / Class / Activity Diagram chi tiết bằng Mermaid.
+- Bộ User Stories kèm Acceptance Criteria / DoD, xử lý toàn diện kịch bản lỗi.{no_code}
 
-❖ Bộ hồ sơ Đặc tả & Nghiệm thu
-- Hoàn thiện User Stories kèm Acceptance Criteria / DoD, xử lý toàn diện kịch bản lỗi. TUYỆT ĐỐI KHÔNG VIẾT CODE LẬP TRÌNH.
-
-### 5. Quy chuẩn nộp bài
-- Đẩy toàn bộ tài liệu Markdown (.md) lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
 
     if pdf_level == "co_ban":
         return f"""### 1. Mục tiêu bài tập
 - Rèn kỹ năng đọc hiểu mã nguồn, dò luồng (trace code) và phát hiện lỗ hổng logic nghiệp vụ.
 
-### 2. Bối cảnh nghiệp vụ
-{in_system}, quy tắc đúng của tính năng #{idx} cần được tuân thủ nghiêm ngặt.
+### 2. Bối cảnh & Vấn đề
+{in_system}, quy tắc đúng của tính năng #{idx} cần được tuân thủ nghiêm ngặt. Khách hàng đang phản ánh tính năng hoạt động sai kết quả trong một số trường hợp.
 
-### 3. Vấn đề hiện tại
-Khách hàng đang phản ánh tính năng hoạt động sai kết quả trong một số trường hợp.
-
-### 4. Hiện trường giả (Source code hiện có)
-```{tech_stack}
+### 3. Mã nguồn hiện tại
+```{lang}
 // Đoạn code chạy được (không lỗi cú pháp) nhưng sai logic hoặc thiếu điều kiện ràng buộc.
 ```
 
-### 5. Yêu cầu đầu ra
-1. Chỉ ra đoạn code sai bằng một test case cụ thể (input → kết quả sai hiện tại → kết quả đúng mong đợi).
+### 4. Yêu cầu đầu ra
+1. Chỉ ra đoạn code sai bằng một test case cụ thể (input, kết quả sai hiện tại, kết quả đúng mong đợi).
 2. Source code đã được sửa chuẩn.
 
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ mã nguồn lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
     if pdf_level == "chuyen_sau":
         return f"""### 1. Mục tiêu bài tập
@@ -307,152 +320,126 @@ Khách hàng đang phản ánh tính năng hoạt động sai kết quả trong 
 ### 2. Bối cảnh & Vấn đề
 {in_system}, khách hàng cần một module/tính năng mới #{idx}.
 
-### 3. Yêu cầu nghiệp vụ
+### 3. Quy tắc nghiệp vụ
 - Các quy tắc hệ thống cần tuân thủ (công thức tính toán, trường hợp tính phí/giảm giá...).
-
-### 4. Ràng buộc & Bẫy dữ liệu
 - 1-2 kịch bản dữ liệu dị biệt (dữ liệu rỗng, số âm, mất kết nối giữa chừng...).
 
-### 5. Yêu cầu đầu ra
-❖ Báo cáo phân tích và thiết kế giải pháp
-- Phân tích bài toán (Input/Output rõ ràng).
-- Đề xuất giải pháp (ý tưởng logic ngắn gọn).
-- Thiết kế các bước (lưu đồ hoặc gạch đầu dòng tuần tự).
+### 4. Yêu cầu đầu ra
+- Báo cáo phân tích và thiết kế giải pháp: Input/Output rõ ràng, ý tưởng logic ngắn gọn, các bước xử lý tuần tự.
+- Source code hoàn chỉnh khớp với thiết kế, có đoạn code cụ thể chặn/xử lý các bẫy dữ liệu đã nêu ở mục 3.
 
-❖ Triển khai và chống lỗi
-- Source code hoàn chỉnh, khớp với thiết kế.
-- Code cụ thể chặn/xử lý các bẫy dữ liệu đã nêu.
-
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ mã nguồn lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
     if pdf_level == "phan_tich":
         return f"""### 1. Mục tiêu bài tập
 - Nhìn nhận bài toán dưới nhiều góc độ kỹ thuật, biết đánh giá đánh đổi (trade-off).
 
-### 2. Bối cảnh & Yêu cầu bài toán
+### 2. Bối cảnh & Vấn đề
 {in_system}, cần triển khai tính năng #{idx} nằm trong phạm vi kiến thức đã học.
 
 ### 3. Quy tắc nghiệp vụ
 - Các điều kiện tính toán, phân loại hệ thống cần tuân thủ.
-
-### 4. Ràng buộc & Bẫy dữ liệu
 - Các kịch bản ngoại lệ sinh viên phải xử lý.
 
-### 5. Yêu cầu đầu ra
-❖ Phân tích & Đề xuất (Đa giải pháp)
-- Phân tích rõ Input/Output.
-- Tối thiểu 2 giải pháp khả thi.
+### 4. Yêu cầu đầu ra
+- Phân tích rõ Input/Output và đề xuất tối thiểu 2 giải pháp khả thi.
+- Bảng so sánh 5 tiêu chí (tốc độ, bộ nhớ, dễ đọc, dễ bảo trì, mức phù hợp), chốt 1 giải pháp phù hợp nhất.
+- Thiết kế các bước (luồng logic/mã giả) và source code hoàn chỉnh, bắt mọi bẫy dữ liệu và ngoại lệ.
 
-❖ So sánh & Lựa chọn
-- Bảng so sánh ưu/nhược điểm (tốc độ, bộ nhớ, dễ hiểu, dễ bảo trì).
-- Chốt 1 giải pháp phù hợp nhất.
-
-❖ Thiết kế & Triển khai
-- Thiết kế các bước (luồng logic/mã giả) cho giải pháp đã chọn.
-- Source code hoàn chỉnh, bắt mọi bẫy dữ liệu và ngoại lệ.
-
-### 6. Quy chuẩn nộp bài
-- Đẩy toàn bộ mã nguồn lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
     # sang_tao
     return f"""### 1. Mục tiêu bài tập
 - Làm chủ vòng đời phát triển của một tính năng/sản phẩm nhỏ: tự định nghĩa yêu cầu, thiết kế kiến trúc, hoàn thiện sản phẩm.
 
-### 2. Vấn đề
+### 2. Bối cảnh & Vấn đề
 Một nhu cầu lớn của khách hàng {of_system} chưa được định hình chi tiết.
 
-### 3. Ràng buộc kỹ thuật
+### 3. Quy tắc nghiệp vụ
 - Giới hạn công nghệ ({tech_stack}), thời gian thực thi, yêu cầu tổ chức code (Clean Code, tách hàm/class).
 
 ### 4. Yêu cầu đầu ra
-❖ Thiết kế Kiến trúc
-- Xác định các module cần có và luồng dữ liệu (data flow).
-
-❖ Sản phẩm hoàn chỉnh
+- Xác định các module cần có và luồng dữ liệu (sơ đồ Mermaid).
 - Source code xử lý mượt mà mọi ngoại lệ, không crash, giao tiếp thân thiện với người dùng.
 
-### 5. Quy chuẩn nộp bài
-- Đẩy toàn bộ mã nguồn lên GitHub repository theo cấu trúc chuẩn.
+### 5. Yêu cầu nộp bài
+- {submit}
 """
 
 
-def _fallback_tieu_chi(pdf_level: str, is_non_code: bool = False) -> str:
-    """Level-specific fallback rubric, used only if the LLM response fails to parse."""
-    if is_non_code:
-        if pdf_level == "co_ban":
-            return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Phát hiện đúng lỗi/vi phạm trong tài liệu/sơ đồ | 30đ | Chỉ ra chính xác vị trí sai logic/quy chuẩn và giải thích nguyên nhân |
-| Bản đặc tả/sơ đồ sửa đúng chuẩn | 50đ | Sửa đúng 100% quy chuẩn (INVEST, UML, DoD), không phát sinh lỗi mới |
-| Trình bày & Tính chuyên nghiệp | 20đ | Định dạng rõ ràng, đúng thuật ngữ chuyên ngành, không dùng emoji |
-"""
-        if pdf_level == "phan_tich":
-            return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Đề xuất đa phương án | 20đ | Tối thiểu 2 phương án khả thi, phân tích rõ ràng |
-| Ma trận so sánh & Luận cứ lựa chọn | 25đ | So sánh đa chiều thuyết phục, bảo vệ giải pháp chọn |
-| Bản đặc tả quy trình/sơ đồ chi tiết | 35đ | Sơ đồ chuẩn Mermaid/UML, xử lý đầy đủ luồng nghiệp vụ |
-| Xử lý rủi ro & Kịch bản ngoại lệ | 20đ | Kiểm soát toàn diện các tình huống biên và lỗi |
-"""
-        if pdf_level == "sang_tao":
-            return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Thiết kế Kiến trúc & Mô hình hóa | 30đ | Phân rã module hợp lý, sơ đồ luồng dữ liệu/UML chuẩn hóa |
-| Tính hoàn thiện của tài liệu đặc tả | 35đ | Đầy đủ kịch bản, quy tắc nghiệp vụ, tính khả thi cao |
-| Tiêu chí chất lượng & Nghiệm thu | 20đ | Tiêu chí DoD/AC rõ ràng, kiểm thử chấp nhận chặt chẽ |
-| Trình bày & Tính khả thi thực tế | 15đ | Bố cục logic, chuyên nghiệp, áp dụng thực tế tốt |
-"""
-        # chuyen_sau
-        return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Phân tích bài toán & Yêu cầu | 25đ | Xác định đúng Actor, luồng Input/Output rõ ràng |
-| Bản đặc tả nghiệp vụ & Sơ đồ luồng | 40đ | Viết User Story chuẩn INVEST/Gherkin hoặc vẽ sơ đồ chuẩn |
-| Kiểm soát rủi ro & Kịch bản ngoại lệ | 20đ | Bắt trọn vẹn các kịch bản dị biệt và xử lý an toàn |
-| Trình bày & Tính chuyên nghiệp | 15đ | Bố cục mạch lạc, thuật ngữ chuyên ngành chuẩn xác |
-"""
+# Mục chấm dự phòng theo cấp độ (tổng 100, kèm Bonus 10); `_fallback_tieu_chi` ghép bằng render_criteria nên cùng
+# định dạng `####` + Bonus với bộ sinh gói.
+_BONUS_SECTION = {"name": "Điểm cộng khuyến khích", "points": 10, "bonus": True,
+                  "items": ["Bổ sung thêm trường hợp kiểm thử hoặc cải tiến vượt yêu cầu đề bài."]}
 
-    if pdf_level == "co_ban":
-        return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Xác định đúng đoạn code lỗi | 30đ | Chỉ ra chính xác vị trí lỗi bằng test case cụ thể |
-| Source code đã sửa đúng | 50đ | Đạt 100% test cases, không phát sinh lỗi mới |
-| Cấu trúc & Phong cách mã nguồn | 20đ | Chuẩn đặt tên, thụt lề, comment rõ ràng |
-"""
-    if pdf_level == "phan_tich":
-        return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Đề xuất đa giải pháp | 20đ | Tối thiểu 2 giải pháp khả thi, phân tích I/O rõ ràng |
-| Bảng so sánh & Lựa chọn | 20đ | So sánh ưu/nhược điểm hợp lý, chọn giải pháp phù hợp |
-| Xử lý Logic đúng nghiệp vụ | 30đ | Đạt 100% test cases cơ bản & nâng cao |
-| Xử lý Biên & Bẫy dữ liệu | 20đ | Kiểm soát mọi kịch bản dữ liệu dị biệt đã nêu |
-| Cấu trúc & Phong cách mã nguồn | 10đ | Chuẩn đặt tên, thụt lề, comment rõ ràng |
-"""
-    if pdf_level == "sang_tao":
-        return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Thiết kế Kiến trúc | 25đ | Module hoá hợp lý, luồng dữ liệu (data flow) rõ ràng |
-| Mức độ hoàn thiện sản phẩm | 35đ | Xử lý mượt mọi ngoại lệ, không crash |
-| Chất lượng Clean Code | 25đ | Tách hàm/class hợp lý, đặt tên rõ nghĩa |
-| Trải nghiệm người dùng | 15đ | Thông báo lỗi/kết quả thân thiện, dễ hiểu |
-"""
-    # chuyen_sau
-    return """### Tiêu chuẩn Đánh giá & Thang điểm (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Báo cáo phân tích & thiết kế | 25đ | Input/Output rõ ràng, thiết kế các bước hợp lý |
-| Xử lý Logic đúng nghiệp vụ | 40đ | Đạt 100% test cases cơ bản & nâng cao |
-| Xử lý Biên & Bẫy dữ liệu | 20đ | Kiểm soát mọi kịch bản dữ liệu dị biệt đã nêu |
-| Cấu trúc & Phong cách mã nguồn | 15đ | Chuẩn đặt tên, thụt lề, comment rõ ràng |
-"""
+_FALLBACK_RUBRIC = {
+    "co_ban": [
+        ("Xác định đúng đoạn code lỗi", 30, "Chỉ ra chính xác vị trí lỗi bằng test case cụ thể."),
+        ("Source code đã sửa đúng", 50, "Đạt 100% test case, không phát sinh lỗi mới."),
+        ("Cấu trúc và phong cách mã nguồn", 20, "Chuẩn đặt tên, thụt lề, chú thích rõ ràng."),
+    ],
+    "chuyen_sau": [
+        ("Báo cáo phân tích và thiết kế", 25, "Input/Output rõ ràng, thiết kế các bước hợp lý."),
+        ("Xử lý logic đúng nghiệp vụ", 40, "Đạt 100% test case cơ bản và nâng cao."),
+        ("Xử lý biên và bẫy dữ liệu", 20, "Kiểm soát mọi kịch bản dữ liệu dị biệt đã nêu."),
+        ("Cấu trúc và phong cách mã nguồn", 15, "Chuẩn đặt tên, thụt lề, chú thích rõ ràng."),
+    ],
+    "phan_tich": [
+        ("Đề xuất đa giải pháp", 20, "Tối thiểu 2 giải pháp khả thi, phân tích Input/Output rõ ràng."),
+        ("Bảng so sánh và lựa chọn", 20, "So sánh theo 5 tiêu chí, chọn giải pháp phù hợp."),
+        ("Xử lý logic đúng nghiệp vụ", 30, "Đạt 100% test case cơ bản và nâng cao."),
+        ("Xử lý biên và bẫy dữ liệu", 20, "Kiểm soát mọi kịch bản dữ liệu dị biệt đã nêu."),
+        ("Cấu trúc và phong cách mã nguồn", 10, "Chuẩn đặt tên, thụt lề, chú thích rõ ràng."),
+    ],
+    "sang_tao": [
+        ("Thiết kế kiến trúc", 25, "Chia module hợp lý, luồng dữ liệu rõ ràng."),
+        ("Mức độ hoàn thiện sản phẩm", 35, "Xử lý mượt mọi ngoại lệ, không crash."),
+        ("Chất lượng Clean Code", 25, "Tách hàm/class hợp lý, đặt tên rõ nghĩa."),
+        ("Trải nghiệm người dùng", 15, "Thông báo lỗi và kết quả thân thiện, dễ hiểu."),
+    ],
+}
 
+_FALLBACK_RUBRIC_NON_CODE = {
+    "co_ban": [
+        ("Phát hiện đúng lỗi/vi phạm trong tài liệu hoặc sơ đồ", 30, "Chỉ ra chính xác vị trí sai logic hoặc quy chuẩn và giải thích nguyên nhân."),
+        ("Bản đặc tả hoặc sơ đồ sửa đúng chuẩn", 50, "Sửa đúng 100% quy chuẩn (INVEST, UML, DoD), không phát sinh lỗi mới."),
+        ("Trình bày và tính chuyên nghiệp", 20, "Định dạng rõ ràng, đúng thuật ngữ chuyên ngành."),
+    ],
+    "chuyen_sau": [
+        ("Phân tích bài toán và yêu cầu", 25, "Xác định đúng Actor, luồng Input/Output rõ ràng."),
+        ("Bản đặc tả nghiệp vụ và sơ đồ luồng", 40, "Viết User Story chuẩn INVEST/Gherkin hoặc vẽ sơ đồ chuẩn."),
+        ("Kiểm soát rủi ro và kịch bản ngoại lệ", 20, "Bắt trọn các kịch bản dị biệt và xử lý an toàn."),
+        ("Trình bày và tính chuyên nghiệp", 15, "Bố cục mạch lạc, thuật ngữ chuyên ngành chuẩn xác."),
+    ],
+    "phan_tich": [
+        ("Đề xuất đa phương án", 20, "Tối thiểu 2 phương án khả thi, phân tích rõ ràng."),
+        ("Ma trận so sánh và luận cứ lựa chọn", 25, "So sánh đa chiều thuyết phục, bảo vệ giải pháp chọn."),
+        ("Bản đặc tả quy trình và sơ đồ chi tiết", 35, "Sơ đồ chuẩn Mermaid/UML, xử lý đầy đủ luồng nghiệp vụ."),
+        ("Xử lý rủi ro và kịch bản ngoại lệ", 20, "Kiểm soát toàn diện các tình huống biên và lỗi."),
+    ],
+    "sang_tao": [
+        ("Thiết kế kiến trúc và mô hình hóa", 30, "Chia module hợp lý, sơ đồ luồng dữ liệu/UML chuẩn hóa."),
+        ("Tính hoàn thiện của tài liệu đặc tả", 35, "Đầy đủ kịch bản, quy tắc nghiệp vụ, tính khả thi cao."),
+        ("Tiêu chí chất lượng và nghiệm thu", 20, "Tiêu chí DoD/AC rõ ràng, kiểm thử chấp nhận chặt chẽ."),
+        ("Trình bày và tính khả thi thực tế", 15, "Bố cục logic, chuyên nghiệp, áp dụng thực tế tốt."),
+    ],
+}
+
+
+def rubric_sections_for(rows) -> list:
+    sections = [{"name": name, "points": pts, "items": [item]} for name, pts, item in rows]
+    return sections + [dict(_BONUS_SECTION)]
+
+
+def _fallback_tieu_chi(pdf_level: str, is_non_code: bool = False, title: str = "Bài tập", level_label: str = "") -> str:
+    """Tiêu chí chấm dự phòng theo cấp độ, cùng định dạng `####` + Bonus với bộ sinh gói (render_criteria)."""
+    table = _FALLBACK_RUBRIC_NON_CODE if is_non_code else _FALLBACK_RUBRIC
+    rows = table.get(pdf_level) or table["chuyen_sau"]
+    from agents.creators.exercise_package_creator import render_criteria
+
+    return render_criteria({"title": title, "level_label": level_label, "rubric_sections": rubric_sections_for(rows)})
 
 
 def generate_homework_exercise(
@@ -540,8 +527,16 @@ def generate_homework_exercise(
     if not de_bai:
         de_bai = _fallback_de_bai(pdf_level, tech_stack, chosen_domain, idx, is_non_code=is_non_code)
 
+    # Tiêu chí của model chỉ được giữ khi đúng chuẩn cổng (các mục chính cộng 100, có mục Bonus); không thì dùng bản tất định.
+    if tieu_chi:
+        from core.harness.gates.exercise import rubric_points
+
+        main_points, has_bonus, readable = rubric_points(tieu_chi)
+        if not (readable and has_bonus and abs(sum(main_points) - 100) < 1e-6):
+            tieu_chi = ""
     if not tieu_chi:
-        tieu_chi = _fallback_tieu_chi(pdf_level, is_non_code=is_non_code)
+        tieu_chi = _fallback_tieu_chi(pdf_level, is_non_code=is_non_code, title=_exercise_title(idx, chosen_domain, level_name),
+                                      level_label=level_label(idx, pdf_level))
 
     # 3. Validate with Pydantic v2 schema
     raw_payload = {
@@ -579,7 +574,8 @@ def generate_inclass_synthesis_exercise(
     tech_stack: str,
     previous_lessons_text: str = "",
     chosen_domain: str = "E-Commerce",
-    forbidden_scope: str = ""
+    forbidden_scope: str = "",
+    allowed_scope: str = ""
 ) -> str:
     """
     Generates a standardized 30-minute in-class synthesis exercise
@@ -603,7 +599,7 @@ def generate_inclass_synthesis_exercise(
         system_prompt = (
             "You are an Expert Technical Curriculum Author at Rikkei Education. "
             "Generate a standardized 30-minute In-Class Synthesis Exercise (Bài tập tổng hợp trên lớp) in 100% Accented Vietnamese. "
-            "The subject belongs to System Analysis & Design / Agile Scrum. TUYỆT ĐỐI KHÔNG DÙNG CODE LẬP TRÌNH. "
+            "The subject belongs to System Analysis & Design / Agile Scrum. Do not use any programming code. "
             "Focus 100% on Business Requirements Specification, User Stories with INVEST & Gherkin AC, Process Diagrams (Mermaid/UML), and Evaluation Checklist. "
             "Strictly adhere to the 4-section layout: (1) Mục tiêu bài tập, (2) Mô tả bối cảnh & Yêu cầu bài toán (Actor, Input, Output), (3) Các bước thực hiện & Quy chuẩn đặc tả/sơ đồ, (4) Checklist đánh giá kết quả (Nghiệm thu). Zero text emojis."
         )
@@ -634,7 +630,7 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
 ## 3. Các bước thực hiện & Quy định kỹ thuật
 - **Công cụ & Chuẩn mực**: Sử dụng Markdown, cú pháp sơ đồ Mermaid, chuẩn INVEST/Gherkin hoặc UML 2.5.
 - **Yêu cầu kỹ thuật**:
-  - TUYỆT ĐỐI KHÔNG VIẾT CODE LẬP TRÌNH.
+  - Không viết mã lập trình trong bài này.
   - Tự chủ động mô hình hóa quy trình và thiết lập tài liệu đặc tả chặt chẽ.
   - Kiểm soát các tình huống biên và bẫy dữ liệu an toàn.
 
@@ -689,6 +685,10 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
 - [ ] Mã nguồn đạt chuẩn Clean Code, đặt tên biến/hàm đúng quy chuẩn và có chú thích rõ ràng.
 """
 
+    # Quy tắc của bài 16 (bố cục 4 mục, từ cấm, không thẻ ngoặc vuông/chữ HOA...) nằm trong skill, một nguồn duy nhất.
+    if allowed_scope:
+        user_prompt += f"\n- Phạm vi kiến thức được dùng (chỉ dùng những gì trong đây): {allowed_scope}"
+    user_prompt = with_pipeline_rules(user_prompt, INCLASS_SKILL)
     response = call_llm(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
@@ -735,6 +735,92 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
 """
 
 
+# Mục chấm của bài 16 (tổng 100 + Bonus 10), ghép bằng render_criteria nên cùng định dạng `####` với 15 bài còn lại.
+_INCLASS_RUBRIC_CODE = [
+    ("Triển khai logic nghiệp vụ", 40, "Đáp ứng đúng 100% yêu cầu Input/Output theo bảng ví dụ."),
+    ("Cấu trúc mã nguồn và Clean Code", 25, "Đặt tên đúng quy chuẩn, chú thích giải thích rõ ràng."),
+    ("Xử lý dữ liệu biên và ngoại lệ", 25, "Kiểm soát lỗi dữ liệu đầu vào, không crash ứng dụng."),
+    ("Trình bày và giải thích cách làm", 10, "Giải thích được lựa chọn cấu trúc điều khiển đã dùng."),
+]
+_INCLASS_RUBRIC_NON_CODE = [
+    ("Phân tích và đặc tả nghiệp vụ", 40, "Đầy đủ kịch bản, Actor, Input/Output theo yêu cầu."),
+    ("Sơ đồ quy trình và chuẩn hóa", 25, "Sơ đồ Mermaid/UML đúng cú pháp, trực quan."),
+    ("Xử lý kịch bản ngoại lệ và rủi ro", 25, "Kiểm soát tốt các trường hợp lỗi và dữ liệu biên."),
+    ("Trình bày và giải thích cách làm", 10, "Giải thích được lựa chọn mô hình hóa đã dùng."),
+]
+
+
+def inclass_criteria(is_non_code: bool) -> str:
+    """Tiêu chí chấm bài 16: dùng render_criteria (định dạng `####` + Bonus), không còn bảng 40/30/30 cứng."""
+    rows = _INCLASS_RUBRIC_NON_CODE if is_non_code else _INCLASS_RUBRIC_CODE
+    return render_criteria({"title": "Bài tập tổng hợp trên lớp", "level_label": "Tổng hợp",
+                            "rubric_sections": rubric_sections_for(rows)})
+
+
+def _scope_line(scope: str, limit: int = 600) -> str:
+    text = re.sub(r"\s+", " ", str(scope or "")).strip()
+    return (text[:limit] + "...") if len(text) > limit else text
+
+
+def render_suite_contract(session_id: str, session_title: str, tech_stack: str, domain_name: str,
+                          allowed_scope: str, forbidden_scope: str, packages: Dict[int, ExercisePackage]) -> str:
+    """`HOP_DONG_CHUNG.md`: hợp đồng chung của bộ bài tập, dựng tất định từ đáp án mẫu đã nghiệm thu (không gọi model)."""
+    language = fence_language(tech_stack)
+    shared: Dict[str, Dict[str, set]] = {}
+    for idx in sorted(packages):
+        for rel, code in packages[idx].solution_files.items():
+            if not rel.endswith(".py") or re.match(r"^(tests/)?test_[^/]+\.py$", rel):
+                continue
+            for name, params in collect_function_signatures(code, language).items():
+                shared.setdefault(name, {}).setdefault(params, set()).add(idx)
+    multi = {n: v for n, v in shared.items() if len({i for ids in v.values() for i in ids}) > 1}
+    lines = [
+        f"# Hợp đồng chung của bộ bài tập - {session_id}: {session_title}", "",
+        "Tài liệu cho giảng viên và bộ sinh. Các bài trong buổi dùng chung hàm, quy ước và phạm vi kiến thức dưới đây; "
+        "bài sau chép nguyên văn mã nền của bài trước, không viết lại với chữ ký khác.", "",
+        "## 1. Bối cảnh", "",
+        f"- Công nghệ: {tech_stack}",
+        f"- Domain nghiệp vụ thống nhất của buổi: {domain_name}", "",
+        "## 2. Quy ước mã nguồn", "",
+        "- Định danh (biến, hàm, lớp) viết bằng tiếng Anh; chú thích và thông báo in ra viết bằng tiếng Việt có dấu.",
+        "- Thụt lề, đặt tên và nhãn khối mã theo chuẩn ngôn ngữ của môn (core/code_style.py).",
+        "- Mã nền có sẵn trong starter nằm giữa hai dòng `Mã nền (có sẵn, KHÔNG sửa)` và `HẾT MÃ NỀN`; bộ kiểm phạm vi bỏ qua khối này.",
+        "- Mỗi bài có bộ test pytest giống hệt nhau ở starter và đáp án mẫu.", "",
+        "## 3. Phạm vi kiến thức", "",
+        f"- Được dùng: {_scope_line(allowed_scope) or 'những gì đã dạy đến buổi này'}",
+        f"- Chưa được dạy (cấm trong starter và đáp án): {_scope_line(forbidden_scope) or 'không khai báo'}", "",
+        "## 4. Hàm dùng chung giữa các bài", "",
+    ]
+    if multi:
+        lines += ["| Hàm | Chữ ký | Có trong bài |", "| :--- | :--- | :--- |"]
+        for name in sorted(multi):
+            for params, ids in sorted(multi[name].items()):
+                lines.append(f"| `{name}` | `({params})` | {', '.join(str(i) for i in sorted(ids))} |")
+        lines += ["", "Một hàm xuất hiện ở nhiều bài phải giữ cùng tên và cùng hình dạng tham số."]
+    else:
+        lines.append("Chưa có hàm nào xuất hiện ở từ 2 bài trở lên.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def suite_signature_issues(packages: Dict[int, ExercisePackage], language: str) -> Dict[int, List[str]]:
+    """Lệch chữ ký hàm giữa các bài của bộ (find_signature_drift trên đáp án mẫu); trả {số bài: danh sách lỗi}."""
+    files: Dict[str, str] = {}
+    for idx in sorted(packages):
+        files.update(shared_base_from_package(packages[idx]))
+    issues: Dict[int, List[str]] = {}
+    for drift in find_signature_drift(files, language):
+        involved = sorted({int(m.group(1)) for sig_files in drift.signatures.values() for p in sig_files
+                           if (m := re.match(r"^bai_(\d+)/", p))})
+        targets = involved[1:] or involved  # bài đầu tiên là gốc; các bài sau mới là bài lệch
+        for idx in targets:
+            issues.setdefault(idx, []).append(
+                f"Lệch chữ ký hàm giữa các bài ({', '.join(str(i) for i in involved)}): {drift}; "
+                "chép nguyên văn chữ ký từ mã nền hoặc đặt tên khác"
+            )
+    return issues
+
+
 def generate_session_homework_suite(
     session_id: str,
     session_title: str,
@@ -744,13 +830,20 @@ def generate_session_homework_suite(
     chosen_domain: Optional[str] = None,
     course_dir: Optional[Path] = None,
     session_dir_path: Optional[Union[str, Path]] = None,
-    total_exercises: int = 15
+    total_exercises: int = 15,
+    allowed_scope: str = ""
 ) -> List[Dict[str, Any]]:
     """
     Generates a full suite of 15 homework assignments for a session
     strictly centered around a SINGLE UNIFIED BUSINESS DOMAIN (Session Domain Anchor)
     distributed across 5 Bloom taxonomy levels (3 exercises per level),
     plus 1 in-class synthesis exercise.
+
+    Môn lập trình có bộ chạy test (Python/pytest): bài 1..15 là GÓI đầy đủ, sinh theo nhóm phụ thuộc
+    (`generation_groups`): bài 1 trước, rồi các nhóm 3 bài chạy song song, bài trong nhóm chạy lần lượt để bài sau
+    chép mã nền của bài trước. Số lần gọi model tối đa: 15 bài x 3 lần nghiệm thu = 45, cộng 1 lần cho bài 16
+    (và 1 lần cho mỗi bài phải lùi về đường cũ); hợp đồng chung `HOP_DONG_CHUNG.md` và kiểm lệch chữ ký là tất định,
+    không tốn thêm lần gọi. `allowed_scope`/`forbidden_scope` được truyền xuống vòng nghiệm thu để quét phạm vi mã.
     """
     domain_blueprint = get_domain_for_session(session_id, session_title, chosen_domain or "")
     unified_domain = domain_blueprint.get("domain_id", "SHOPEE_FOOD")
@@ -767,42 +860,34 @@ def generate_session_homework_suite(
     ]
 
     exercises_data = []
-    print(f"\n[Homework Creator] 🚀 Bắt đầu sinh bộ {total_exercises} bài tập về nhà + 1 bài tổng hợp cho {session_id} ({tech_stack}) theo Domain thống nhất [{unified_domain_name}]...")
-
-    def _gen_one(i: int):
-        level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
-        if use_packages and i <= LAST_PACKAGE_EXERCISE:
-            res = _gen_package(i)
-            if res is not None:
-                return res
-            legacy = generate_homework_exercise(
-                session_id=session_id, session_title=session_title, tech_stack=tech_stack,
-                previous_lessons_text=previous_lessons_text, idx=i, level_name=level_name,
-                chosen_domain=domain, forbidden_scope=forbidden_scope, total_exercises=total_exercises,
-                pdf_level=pdf_level
-            )
-            legacy["package_issues"] = ["Không sinh được gói bài tập; dùng đề cũ chỉ có đề và tiêu chí, thiếu starter, đáp án mẫu và hướng dẫn giảng viên"]
-            legacy["package_warnings"] = []
-            return legacy
-        return generate_homework_exercise(
-            session_id=session_id,
-            session_title=session_title,
-            tech_stack=tech_stack,
-            previous_lessons_text=previous_lessons_text,
-            idx=i,
-            level_name=level_name,
-            chosen_domain=domain,
-            forbidden_scope=forbidden_scope,
-            total_exercises=total_exercises,
-            pdf_level=pdf_level
-        )
+    print(f"\n[Homework Creator] Bắt đầu sinh bộ {total_exercises} bài tập về nhà + 1 bài tổng hợp cho {session_id} ({tech_stack}) theo Domain thống nhất [{unified_domain_name}]...")
 
     # Môn lập trình có bộ chạy test (hiện: Python/pytest): bài 1..15 là GÓI đầy đủ (đề, tiêu chí, starter,
     # đáp án mẫu, hướng dẫn) đã qua cổng harness. Ngôn ngữ khác giữ nguyên đường sinh đề + tiêu chí cũ.
     use_packages = package_supported(tech_stack, session_title)
     packages: Dict[int, ExercisePackage] = {}
 
-    def _gen_package(i: int) -> Optional[Dict[str, Any]]:
+    def _legacy_one(i: int) -> Dict[str, Any]:
+        level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
+        return generate_homework_exercise(
+            session_id=session_id, session_title=session_title, tech_stack=tech_stack,
+            previous_lessons_text=previous_lessons_text, idx=i, level_name=level_name,
+            chosen_domain=domain, forbidden_scope=forbidden_scope, total_exercises=total_exercises,
+            pdf_level=pdf_level
+        )
+
+    def _gen_one(i: int, shared_base: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+        if use_packages and i <= LAST_PACKAGE_EXERCISE:
+            res = _gen_package(i, shared_base)
+            if res is not None:
+                return res
+            legacy = _legacy_one(i)
+            legacy["package_issues"] = ["Không sinh được gói bài tập; dùng đề cũ chỉ có đề và tiêu chí, thiếu starter, đáp án mẫu và hướng dẫn giảng viên"]
+            legacy["package_warnings"] = []
+            return legacy
+        return _legacy_one(i)
+
+    def _gen_package(i: int, shared_base: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
         level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
 
         def _llm(system_prompt: str, user_prompt: str) -> str:
@@ -816,7 +901,8 @@ def generate_session_homework_suite(
         try:
             pkg = build_verified_package(
                 session_id, session_title, tech_stack, previous_lessons_text, i, level_name, pdf_level,
-                forbidden_scope, chosen_domain=domain, llm=_llm
+                forbidden_scope, allowed_scope=allowed_scope, chosen_domain=domain, llm=_llm,
+                shared_base=shared_base
             )
         except Exception as e:
             print(f"  ! Không sinh được gói bài tập {i}, dùng đề cũ: {e}")
@@ -836,17 +922,55 @@ def generate_session_homework_suite(
             "package_warnings": list(pkg.warnings),
         }
 
-    # Parallel generation of 15 homework exercises
-    with ThreadPoolExecutor(max_workers=min(total_exercises, 8)) as executor:
-        futures = [executor.submit(_gen_one, i) for i in range(1, total_exercises + 1)]
-        for f in futures:
+    def _run_group(group: List[int], seed_base: Dict[str, str]) -> List[Dict[str, Any]]:
+        """Các bài của một nhóm chạy lần lượt; mỗi bài nhận mã nền của bài 1 và của các bài trước trong nhóm."""
+        base = dict(seed_base)
+        done: List[Dict[str, Any]] = []
+        for i in group:
             try:
-                res = f.result()
-                exercises_data.append(res)
+                res = _gen_one(i, dict(base))
             except Exception as e:
-                print(f"  ❌ Lỗi khi sinh bài tập về nhà: {e}")
+                print(f"  ! Lỗi khi sinh bài tập về nhà {i}: {e}")
+                continue
+            done.append(res)
+            if i in packages:
+                base.update(shared_base_from_package(packages[i]))
+        return done
+
+    if use_packages:
+        groups = generation_groups(total_exercises)
+        seed_base: Dict[str, str] = {}
+        if groups:
+            exercises_data.extend(_run_group(groups[0], seed_base))  # bài 1 một mình: nguồn mã nền cho cả buổi
+            if 1 in packages:
+                seed_base = shared_base_from_package(packages[1])
+        rest = groups[1:]
+        if rest:
+            with ThreadPoolExecutor(max_workers=min(len(rest), 5)) as executor:
+                futures = [executor.submit(_run_group, g, seed_base) for g in rest]
+                for f in futures:
+                    try:
+                        exercises_data.extend(f.result())
+                    except Exception as e:
+                        print(f"  ! Lỗi khi sinh nhóm bài tập về nhà: {e}")
+    else:
+        # Parallel generation of homework exercises (đường cũ, không có mã nền chung)
+        with ThreadPoolExecutor(max_workers=min(max(total_exercises, 1), 8)) as executor:
+            futures = [executor.submit(_gen_one, i) for i in range(1, total_exercises + 1)]
+            for f in futures:
+                try:
+                    exercises_data.append(f.result())
+                except Exception as e:
+                    print(f"  ! Lỗi khi sinh bài tập về nhà: {e}")
 
     exercises_data.sort(key=lambda x: x.get("idx", 0))
+
+    # Lệch chữ ký hàm giữa các bài: ghi vào danh sách cần duyệt tay của các bài lệch
+    if packages:
+        by_idx = {ex["idx"]: ex for ex in exercises_data}
+        for idx, msgs in suite_signature_issues(packages, fence_language(tech_stack)).items():
+            if idx in by_idx:
+                by_idx[idx]["package_issues"] = list(by_idx[idx].get("package_issues", [])) + msgs
 
     # Bài tổng hợp trên lớp (bài 16)
     inclass_ex_content = ""
@@ -857,10 +981,11 @@ def generate_session_homework_suite(
             tech_stack=tech_stack,
             previous_lessons_text=previous_lessons_text,
             chosen_domain=unified_domain,
-            forbidden_scope=forbidden_scope
+            forbidden_scope=forbidden_scope,
+            allowed_scope=allowed_scope
         )
     except Exception as e:
-        print(f"  ❌ Lỗi khi sinh bài tập tổng hợp trên lớp: {e}")
+        print(f"  ! Lỗi khi sinh bài tập tổng hợp trên lớp: {e}")
 
     # Determine target output directory
     target_homework_dir = None
@@ -887,7 +1012,7 @@ def generate_session_homework_suite(
                 except Exception:
                     pass
 
-        # 2. Export 15 tiered exercise subfolders with descriptive names
+        # 2. Export tiered exercise subfolders with descriptive names
         valid_folder_names = []
         review_items = []
         for ex in exercises_data:
@@ -928,37 +1053,27 @@ def generate_session_homework_suite(
 
         if use_packages:
             write_manual_review_file(target_homework_dir, review_items)
+            if packages:
+                (target_homework_dir / CONTRACT_FILE).write_text(
+                    render_suite_contract(session_id, session_title, tech_stack, unified_domain_name,
+                                          allowed_scope, forbidden_scope, packages),
+                    encoding="utf-8", newline="\n")
 
         # 3. Export folder 16: In-Class Synthesis Exercise
         rubric_16 = ""
         is_non_code = is_non_code_subject(tech_stack=tech_stack, session_title=session_title)
         if inclass_ex_content:
-            folder_16_name = "16_tong_hop_demo_giang_vien_tren_lop"
+            folder_16_name = INCLASS_FOLDER
             valid_folder_names.append(folder_16_name)
             folder_16 = target_homework_dir / folder_16_name
             folder_16.mkdir(parents=True, exist_ok=True)
             with open(folder_16 / "de_bai_bai_tap.md", "w", encoding="utf-8") as f:
                 f.write(inclass_ex_content)
-            if is_non_code:
-                rubric_16 = f"""### Tiêu chuẩn Đánh giá Bài tập Tổng hợp Trên lớp (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Phân tích & Đặc tả Nghiệp vụ | 40đ | Đầy đủ kịch bản, Actor, Input/Output theo yêu cầu |
-| Sơ đồ Quy trình & Chuẩn hóa | 30đ | Sơ đồ Mermaid/UML vẽ đúng chuẩn cú pháp, trực quan |
-| Xử lý Kịch bản Ngoại lệ & Rủi ro | 30đ | Kiểm soát tốt các trường hợp lỗi và dữ liệu biên |
-"""
-            else:
-                rubric_16 = f"""### Tiêu chuẩn Đánh giá Bài tập Tổng hợp Trên lớp (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Triển khai Logic Nghiệp vụ | 40đ | Đáp ứng đúng 100% yêu cầu Input/Output theo bảng ví dụ |
-| Cấu trúc Mã nguồn & Clean Code | 30đ | Đặt tên đúng quy chuẩn, comment giải thích rõ ràng |
-| Xử lý Dữ liệu Biên & Ngoại lệ | 30đ | Kiểm soát lỗi dữ liệu đầu vào, không crash ứng dụng |
-"""
+            rubric_16 = inclass_criteria(is_non_code)
             with open(folder_16 / "tieu_chi_cham_diem_ai.md", "w", encoding="utf-8") as f:
                 f.write(rubric_16)
 
-        # 4. Save aggregated tieu_chi_danh_gia.md for all exercises (ONLY root file)
+        # 4. Save aggregated tieu_chi_danh_gia.md for all exercises (tùy chọn; reviewer không còn đòi tệp này)
         with open(target_homework_dir / "tieu_chi_danh_gia.md", "w", encoding="utf-8") as f:
             f.write(f"# BẢNG TIÊU CHÍ ĐÁNH GIÁ TỔNG HỢP (100đ) - {session_title}\n\n")
             for ex in exercises_data:
@@ -975,10 +1090,11 @@ def generate_session_homework_suite(
             # Rà soát và xóa sạch các file/thư mục thừa
             cleanup_redundant_homework_assets(target_homework_dir, valid_folder_names=valid_folder_names)
             # Chấm điểm và audit toàn diện
-            review_res = review_session_homework(target_homework_dir, auto_cleanup=True)
+            review_res = review_session_homework(target_homework_dir, auto_cleanup=True,
+                                                 expected_exercises=min(total_exercises, LAST_PACKAGE_EXERCISE))
             print(f"  ✓ [Homework Reviewer] Trạng thái: {review_res['status']} ({review_res['score']}/100đ) - {review_res['total_folders']} thư mục, {review_res['total_root_files']} files gốc.")
             if review_res.get("deleted_assets", {}).get("deleted_files") or review_res.get("deleted_assets", {}).get("deleted_folders"):
-                print(f"  🧹 [Post-Audit Cleanup] Đã tự động dọn dẹp các tệp dư thừa: {review_res['deleted_assets']}")
+                print(f"  [Post-Audit Cleanup] Đã tự động dọn dẹp các tệp dư thừa: {review_res['deleted_assets']}")
         except Exception as e:
             print(f"  ! [Homework Reviewer] Cảnh báo kiểm định: {e}")
 

@@ -1,192 +1,171 @@
 ---
 name: exercise_generator
-description: Instructs AI agent to generate a 15-exercise suite adhering to Rikkei Education pedagogical standards (Enterprise Context, Real-world Pain Points, Anti-Scope-Leakage, Dynamic Multi-Stack Adaptation, Stack Isolation, Language-Specific Code Formatting). Target output language is 100% Accented Vietnamese.
+description: Generate the 15-exercise suite of one course session (plus the in-class synthesis exercise 16) to the Rikkei Education exercise standard - enterprise scenarios, closed HOW, edge-case traps, scope isolation, a runnable starter and reference solution per exercise, a 100-point rubric, and a 3-attempt acceptance loop against the harness gate. Output language is 100% accented Vietnamese.
 ---
 
-# Exercise Generator Skill — Rikkei Education Standards
+# Exercise Generator Skill - Rikkei Education Standards
 
-## 1. Overview & Architectural Vision
-
-This skill instructs the AI agent to act as a **Senior Computer Science Professor and Academic Director** designing a standardized set of **15 exercises** for a single course learning session.
-
-The exercise standard of Rikkei Education adheres to 6 core pedagogical principles:
-
-1. **CLOSED HOW - OPEN WHAT & WHY (Golden Rule)**:
-   - ABSOLUTELY FORBIDDEN to provide step-by-step algorithmic execution hints in exercise prompts (e.g., forbid writing "Step 1: use for loop, Step 2: check condition with if/else").
-   - Prompts MUST ONLY state the destination business outcome (**What**) and why the business/user needs this feature (**Why**). Students MUST autonomously choose programming constructs and design the solution logic themselves.
-2. **Thinking First, Coding Second**:
-   - Code is merely the implementation of logical thinking. Every exercise (from Basic to Creative) MUST require students to submit a Solution Analysis & Logic Design report (I/O specification, Test Cases, Pseudocode, or Flowchart) alongside source code.
-3. **Direct & Concise Presentation**:
-   - Go straight to the business scenario and technical core. ABSOLUTELY FORBIDDEN long-winded academic fluff or confusing convoluted descriptions. Keep exercise statements crisp, professional, and easy for students to grasp instantly.
-4. **Real-World Enterprise Scenario & Roleplay**:
-   - ABSOLUTELY FORBIDDEN dry mathematical puzzle problems (e.g., finding GCD, printing star pyramids, array element sum). 100% of exercises MUST use roleplay scenarios solving real enterprise subsystem modules (Logistics, E-commerce, Inventory WMS, CRM, Finance, Education Management).
-5. **Always Embed Edge-Case Traps**:
-   - Every exercise MUST embed 1-2 edge-case failure scenarios (duplicate check, capacity bound overflow, unverified state) to train proactive risk mitigation.
-6. **Strict Scope Boundary & Technology Stack Isolation**:
-   - 100% of concepts in exercises MUST be strictly confined to what was taught up to the current session (`allowed_scope`). ABSOLUTELY FORBIDDEN to introduce future concepts (`forbidden_scope`) or alien web frameworks unless `tech_stack` explicitly requires it.
+This file has two readers. The block between the `PIPELINE-RULES` markers (section 2) is the rule set the pipeline loads into the exercise prompts (`templates/prompts/exercise_package.j2` and `templates/prompts/homework_creator.j2`, through `core/prompts.py`): short commands, with numbers. Everything outside the block is the procedure for a human operator or for Claude writing a suite by hand. The in-class exercise 16 has its own skill: `session_inclass_exercise_generator`.
 
 ---
 
-## 2. Cognitive Bloom Taxonomy & I/O Rules (15-Exercise Suite)
+## 1. What a suite is
 
-The 15 exercises are distributed across 4 Bloom taxonomy cognitive levels:
+One session produces **15 exercises** by cognitive level plus **1 in-class synthesis exercise** (16 folders in total):
 
-- **I. BASIC APPLICATION (Exercises 1 to 6 - 6 Basic Application Exercises)**
-  - **Objective**: Read and understand legacy code, trace execution flow, detect business logic bugs or edge-case gaps.
-  - **Exercise Prompt Structure**:
-    - *Business Context*: State the correct system rules.
-    - *Current Problem (Customer Complaint)*: State ONLY observed symptoms/complaints from users. **ABSOLUTELY FORBIDDEN to explain technical causes or point out broken code lines**.
-    - *Flawed Legacy Code*: Provide runnable, syntactically valid legacy code with subtle logic flaws. **ABSOLUTELY FORBIDDEN to put bug-spoiler comments in code** (e.g. FORBIDDEN: `# LOGIC ERROR: ...`, `# BROKEN HERE`). Code comments MUST be neutral developer notes.
-    - *Output Deliverables*: (1) Test Case Report (minimum 3 test cases) pinpointing flawed logic, (2) Corrected source code.
-    - *Test Case Table Format Rule*: The HTML Test Case table MUST contain EXACTLY 1 fully filled sample test case in Row 1 (STT 1) as a reference example. Row 2, Row 3, and subsequent rows MUST be left incomplete with `...` placeholders for students to trace and fill out themselves. ABSOLUTELY FORBIDDEN to complete all test case rows for the student!
-    - *Required Table Columns*: Every Test Case table for Basic Application exercises MUST include these exact columns: `STT`, `Dữ liệu đầu vào (Input)`, `Kết quả thực tế bị lỗi (Buggy Output)`, `Kết quả kỳ vọng đúng (Expected Output)`, `Dòng code gây lỗi (Failing Line of Code)`, and `Giải thích nguyên nhân (Logic Note)`.
+| Exercises | Level | Folder prefix | Starter |
+| :-: | :--- | :--- | :--- |
+| 1-6 | Basic application: read legacy code, find logic bugs | `N_co_ban_K_<slug>` (K = 1..6) | Legacy code that runs but has subtle logic bugs; part of the tests is red |
+| 7-9 | Advanced application: design and implement a new feature | `N_nang_cao_K_<slug>` (K = 1..3) | Function skeleton (`raise NotImplementedError`) plus tests; every test is red |
+| 10-12 | Analysis: at least 2 solutions, trade-off table, pick one | `N_phan_tich_K_<slug>` | Skeleton plus tests |
+| 13-15 | Creative: open requirement, own architecture | `N_sang_tao_K_<slug>` | Minimal skeleton plus tests for the fixed contract |
+| 16 | In-class synthesis (instructor demo) | `16_tong_hop_demo_giang_vien_tren_lop` | None: brief and rubric only |
 
-- **II. ADVANCED APPLICATION (Exercises 7 to 9 - 3 Advanced Application Exercises)**
-  - **Objective**: Provide 1 realistic enterprise problem statement. **Students MUST autonomously propose 1 technical solution**, design sequential processing steps, and write implementation code.
-  - **Exercise Prompt Structure**:
-    - *Business Context & Problem*: Business need and rationale.
-    - *Business Rules & System Constraints*: Detailed formulas, rules, and calculations.
-    - *Edge Cases & Constraints*: Exceptional data scenarios.
-    - *Mandatory Output Deliverables*:
-      - **Part 1: Analysis & Solution Design Report**:
-        - *I/O Analysis*: Specify Input/Output parameters and data types.
-        - *Autonomous Solution Proposal*: Student presents logic idea (FORBIDDEN to hint algorithms in prompt).
-        - *Step-by-Step Design*: Sequential processing steps (bullet points or flowchart).
-      - **Part 2: Implementation & Error Guards (Coding)**: Source code strictly matching designed steps and catching edge cases.
+The folder prefix is the Claude form `N_<level>_<K>_` (Claude samples: `1_co_ban_1_...`, `3_nang_cao_1_...`). Only the leading number matters to the gate and the reviewer. A suite with fewer than 15 exercises is valid (the reviewer reports it as a warning).
 
-- **III. ANALYSIS (Exercises 10 to 12 - 3 Analysis Exercises)**
-  - **Objective**: Analyze a problem from multiple technical perspectives, evaluate Trade-offs, and select the optimal solution.
-  - **Exercise Prompt Structure**:
-    - *Business Context & Rules*: System rules and calculation requirements.
-    - *Constraints & Edge Cases*: Exceptional data scenarios. **ABSOLUTELY FORBIDDEN to pre-package or suggest Option A / Option B in prompt. Prompt only states the business problem; student MUST autonomously discover and propose solutions.**
-    - *Mandatory Output Deliverables*:
-      - **Part 1: Multi-Solution Proposal & Analysis**: Specify I/O, autonomously propose **at least 2 distinct technical solutions** within allowed scope.
-      - **Part 2: Trade-off Comparison & Selection**: 5-criterion comparison table (Speed, Memory, Readability, Maintainability, Suitability) ➔ Select optimal solution.
-      - **Part 3: Design & Implementation**: Pseudocode/flowchart design ➔ Complete source code catching edge cases.
+### 1.1 Folder layout
 
-- **IV. CREATIVE SYNTHESIS (Exercises 13 to 15 - 3 Creative Exercises)**
-  - **Objective**: Master full feature lifecycle from an open-ended customer requirement: define requirements, design architecture, and implement feature.
-  - **Exercise Prompt Structure**:
-    - *Open Customer Need*: High-level unrefined pain point.
-    - *Technical Constraints*: Technology stack bounds, runtime limits, Clean Code standards.
-    - *Mandatory Output Deliverables*:
-      - **Architecture Design**: Autonomously define modules and draw Mermaid Data Flow diagram.
-      - **Complete Product**: Robust source code handling all exceptions gracefully with friendly user interaction.
-
----
-
-## 3. Multi-Technology Stack Adaptation Standard
-
-Exercise problems, sample code, and grading rubrics MUST adapt dynamically to the specified target `tech_stack`:
-
-| Tech Stack Category | In-Memory Data Storage & Operations | Sample Code & Debugging (Ex 1 & 2) | Technical Requirements (Ex 3-6) |
-| :--- | :--- | :--- | :--- |
-| **Python Core** (`python/core`) | `list`, `dict`, `set`, `tuple`, `class`, `def` | `snake_case`, native `ValueError`/`KeyError`, PEP 8 | In-memory data structures, CLI functions, module imports. **NO FastAPI / NO HTTP status codes.** |
-| **C / C++** (`c/cpp`) | `struct`, pointer, array, `std::vector` | `snake_case` / `camelCase`, check memory leaks | `malloc`/`free`, `struct`, pointer safety, Standard I/O. |
-| **Java Core** (`java/core`) | Class, Interface, `ArrayList`, Exception | `camelCase` / `PascalCase`, OOP design | Custom exceptions, Collections framework, Clean OOP. |
-| **JavaScript / Web** (`javascript/web`) | Object, Array, ES6 functions, DOM | `camelCase`, `const`/`let`, ES6 Modules | Event handling, array methods, JSON manipulation. |
-| **Web Framework** (`typescript/nestjs`, `java/springboot`, `python/webapi`) | API Route, Controller, DTO/Schema, RAM DB | RESTful naming, HTTP Status Codes | Response DTOs, request validation, route parameters. |
-
----
-
-## 4. Language-Specific Code Formatting Matrix
-
-When presenting code snippets in exercises (especially Debug Exercises 1 & 2), the AI agent MUST strictly adhere to the target language's formatting standards:
-
-| Tech Stack | Code Fence Tag | Naming Convention | Indentation | Style Guide & Standard Characteristics |
-| :--- | :--- | :--- | :--- | :--- |
-| **Python** | ` ```python ` | `snake_case` (functions/vars), `PascalCase` (classes) | 4 spaces | **PEP 8**: Type hints (`def fn(x: int) -> str:`), Vietnamese explanatory comments for bugs. |
-| **C** | ` ```c ` | `snake_case` (functions/vars/structs), `UPPER` (macros) | 4 spaces | **ANSI C / C99**: `#include <stdio.h>`, pointer `int *ptr`, `struct` definition. |
-| **C++** | ` ```cpp ` | `camelCase` / `snake_case`, `PascalCase` (classes) | 4 spaces | **C++11/17**: `std::`, `#include <iostream>`, `#include <vector>`. |
-| **Java** | ` ```java ` | `camelCase` (methods/vars), `PascalCase` (classes) | 4 spaces | **Java Code Conventions**: Packages, imports, braces on same line `{`. |
-| **JavaScript** | ` ```javascript ` | `camelCase` (methods/vars), `const`/`let` | 2 spaces | **ES6+ Standard**: Arrow functions `const fn = () => {}`, strict equality `===`. |
-| **TypeScript** | ` ```typescript ` | `camelCase` (methods/vars), `PascalCase` (interfaces) | 2 spaces | **Strict TypeScript**: Explicit interfaces `interface Item { id: number; }`, no implicit `any`. |
-| **HTML / CSS** | ` ```html ` / ` ```css ` | `kebab-case` (classes, ids) | 2 spaces | **W3C Semantic HTML5 & BEM CSS**: `.card__title--active`, `<main>`, `<article>`. |
-| **SQL** | ` ```sql ` | `UPPERCASE` (keywords), `snake_case` (tables/cols) | 4 spaces | **ANSI SQL**: `SELECT`, `FROM`, `WHERE`, `JOIN` capitalized. |
-
-### Source Code Writing Directives:
-1. **100% English Identifiers**: All variable names, function names, class names, and attributes MUST be in standard English (e.g., `inventory_list`, `check_stock_balance`).
-2. **Vietnamese Comments**: Comments explaining logic or bug traps MUST be in 100% Accented Vietnamese.
-3. **Consistent Indentation**: Use exact standard indentation (4 spaces for Python/C/Java, 2 spaces for JS/TS/HTML).
-4. **Code Fence Separation Contract**: ALWAYS insert TWO NEWLINES before any opening code fence and after every closing code fence (e.g. `Dưới đây là mã nguồn:\n\n```javascript\n...\n```\n\n### **4. Yêu cầu**`). ABSOLUTELY FORBIDDEN to attach code fences directly to colons or text on the same line (FORBIDDEN: `hệ thống:```javascript`).
-
----
-
-## 5. Exercise Student Document Format (5 H3 Sections in 100% Accented Vietnamese)
-
-The generated student exercise document MUST be formatted in clean Markdown with exactly **5 H3 headers in 100% Accented Vietnamese** (ABSOLUTELY NO GRADING RUBRIC TABLE HERE):
-
-```markdown
-## <center>[Exercise Type] Specific Exercise Title in Vietnamese</center>
-
-### **1. Mục tiêu**
-- Specify concrete CLO skills mastered from session SSOT in Accented Vietnamese.
-
-### **2. Bối cảnh & Vấn đề** (or ### **2. Vấn đề**)
-- Business story and customer complaint in Accented Vietnamese.
-- Automatic image placement tag or Mermaid flowchart.
-
-### **Mermaid Flowchart Shape Standardization Contract**:
-All generated Mermaid flowcharts MUST strictly use the standardized 5 shapes according to their technical function:
-1. **Terminator (Start / End)**: Oval / Stadium shape `([Bắt đầu quy trình])` / `([Kết thúc quy trình])`.
-2. **Input / Output**: Parallelogram `[/Đầu vào: .../]` / `[/Đầu ra: .../]`.
-3. **Decision (Condition Check)**: Diamond `{"Kiểm tra điều kiện?"}` with `-->|Đúng|` / `-->|Sai|` branches.
-4. **Process (Action / Calculation)**: Rectangle `["Thực hiện hành động / Tính toán"]`.
-5. **Flowline**: Arrow `-->` or labelled arrow `-->|Đúng|`.
-
-**ABSOLUTELY FORBIDDEN**: Using Parallelogram `[/ /]` for Process actions/calculations! Use Rectangle `[" "]` for Process actions, and Parallelogram `[/ /]` ONLY for Input/Output.
-
-### **3. Quy tắc nghiệp vụ** (or ### **3. Mã nguồn hiện tại** for Debug Ex 1 to 6)
-- State business rules, validation constraints, or provide flawed legacy code with neutral Vietnamese comments.
-
-### **4. Yêu cầu bài toán** (or ### **4. Yêu cầu đầu ra**)
-- Explicit numbered requirement list in Accented Vietnamese (Analysis vs Implementation).
-
-### **5. Yêu cầu nộp bài**
-- Submission guidelines and GitHub repository directory naming standard (`[Tên Lớp]_[Môn Học]_SessionXX_Ex0Y`).
+```
+Bài tập/
+  <N>_<level>_<K>_<slug>/        N = 1..15
+    de_bai_bai_tap.md            5 headings of level 3
+    tieu_chi_cham_diem_ai.md     rubric, 100 points + Bonus
+    starter/                     runnable project, tests included
+  16_tong_hop_demo_giang_vien_tren_lop/
+    de_bai_bai_tap.md            4 sections of level 2
+    tieu_chi_cham_diem_ai.md
+  tai_lieu_giang_vien/
+    dap_an_mau/bai_<N>/          reference solution, 100% of tests pass
+    huong_dan_bai_<N>.md         teacher guide
+    can_duyet_tay.md             only when an exercise failed the acceptance loop
+  HOP_DONG_CHUNG.md              shared contract: shared function names and signatures, naming, scope
+  tieu_chi_danh_gia.md           optional aggregate of all rubrics
 ```
 
+The reviewer keeps exactly these root entries (plus `images/`, folders whose name starts with `_` such as a shared project template, and files the contract names). Anything else at the root or inside an exercise folder is deleted.
+
+### 1.2 Order of work and shared base code
+
+Root causes of past defects were process gaps, not individual exercises: exercises written before the readings drifted from them; solutions used constructs the course had not taught; shared base code was rewritten per exercise and diverged.
+
+1. Write and finish the lesson readings FIRST. Write exercises afterwards, reusing the exact function names, Vietnamese labels, fixed error messages and data conventions the readings introduced.
+2. The pipeline generates exercise 1 alone, then the remaining exercises in dependent groups of 3 that follow the Bloom tiers (`[2,3]`, `[4,5,6]`, `[7,8,9]`, `[10,11,12]`, `[13,14,15]`). Groups run in parallel, exercises inside a group run one after another. Every exercise receives the reference-solution code of exercise 1 and of the earlier exercises of its group as BASE CODE and must copy shared helpers verbatim. This adds no model call: the call count stays at most 15 x 3 attempts for the packages plus 1 call for exercise 16.
+3. After the groups finish, the pipeline runs `find_signature_drift` over all reference solutions and writes any drift into `can_duyet_tay.md`. `HOP_DONG_CHUNG.md` is written from the finished solutions (no model call) and lists each shared function with its signature.
+4. In a JavaScript starter, mark provided code with `// ===== Mã nền (có sẵn, KHÔNG sửa) =====` ... `// ===== HẾT MÃ NỀN =====`, then `// ===== BÀI LÀM: <tên bài> =====`. In Python use the same markers with `#`. The scope checker skips marked base code; unmarked base code counts as student code.
+
 ---
 
-## 6. Grading Criteria & Rubric Standard (Separated Document in 100% Accented Vietnamese)
+## 2. Rules for the model (loaded into the prompt)
 
-The grading rubric MUST be **SEPARATED INTO AN INDEPENDENT MARKDOWN DOCUMENT** (`tieu_chi_cham_diem_ai.md`) written in **100% Accented Vietnamese**:
+<!-- PIPELINE-RULES:BEGIN -->
+- Write every student-facing field (title, objectives, context, rules, requirements, submission, rubric, guide) in 100% accented Vietnamese, without emoji. Code identifiers are English; code comments and printed messages are accented Vietnamese.
+- Closed HOW, open WHAT and WHY: state the business outcome and why the customer needs it. Never write algorithm steps ("Bước 1: dùng vòng lặp for") and never name the construct to use.
+- Use a real enterprise scenario with a role (customer, clerk, analyst). Pure math puzzles (GCD, star triangles, array sums) are forbidden. Embed 1 or 2 edge-case traps (duplicate, over a limit, empty data, invalid state).
+- Stay inside the allowed scope. Starter files and solution files must not use any construct of the forbidden scope (Python: class, global, lambda, comprehension, decorator, closure; JavaScript: class, this, module, closure). The gate scans both and returns the failing line.
+- The brief has EXACTLY 5 headings of level 3, in this order: "1. Mục tiêu", "2. Bối cảnh & Vấn đề", "3. Quy tắc nghiệp vụ" (basic exercises: "3. Mã nguồn hiện tại"), "4. Yêu cầu đầu ra", "5. Yêu cầu nộp bài". The title is `## <center>[Cơ bản 1] Tiêu đề</center>` with the label Cơ bản, Nâng cao, Phân tích or Sáng tạo. The brief holds no rubric table.
+- Brief length outside code blocks: 500 to 1000 words (the gate warns outside 400 to 1300). Context: 80 to 150 words.
+- Basic exercises (1-6): the starter is legacy code that runs but has 2 to 4 subtle logic bugs from different topics of the session. The context states only the symptoms the customer sees, never the cause. Code comments are neutral developer notes; comments such as "LOGIC ERROR", "BUG", "BROKEN" are forbidden. The report table has the 6 fixed columns, exactly 1 filled row and the next rows filled with `...`; the report needs at least 3 test cases.
+- Advanced exercises (7-9): the starter is a function skeleton. The deliverables are an analysis and design report (input/output, own solution idea, ordered steps) and the implementation that guards the edge cases.
+- Analysis exercises (10-12): do not suggest option A or B. The requirements demand at least 2 different solutions of the student, a comparison table with 5 criteria (tốc độ, bộ nhớ, dễ đọc, dễ bảo trì, mức phù hợp), the chosen solution, its design and its implementation.
+- Creative exercises (13-15): open need, technical constraints and the product to submit; the student defines requirements, designs modules and draws a data-flow diagram in Mermaid.
+- Mermaid flowcharts use only 5 shapes: terminator `([Bắt đầu])`, input or output parallelogram `[/Đầu vào: .../]`, decision `{"Điều kiện?"}` with labelled branches `-->|Đúng|` and `-->|Sai|`, process rectangle `["Hành động"]`, flowline `-->`. The parallelogram is for input and output only, never for a processing step.
+- Rubric (separate file): `####` sections, main sections sum EXACTLY 100 points. Ranges: automatic functionality 30 to 50, edge-case data 15 to 30, analysis or test-case report 15 to 30, code quality 10, submission and commit history 10. Add EXACTLY one Bonus section of at most 10 points, counted outside the 100.
+- Tests: write 6 to 12 independent tests that check public behaviour (return values, exceptions). The test files are identical in starter and solution. The solution passes 100% of the tests; the starter must still fail some tests, so students have work to do.
+- Submission: name the repository folder `[Tên Lớp]_[Môn Học]_SessionXX_Ex0Y` (XX = session number, Y = exercise number) and ask for at least 3 commits.
+- Base code: when the prompt has a BASE CODE section, copy its function names, parameter lists and fixed messages verbatim. Never redefine a shared helper with another signature; if you need a new variant, give it a new name.
+- Adapt to the tech stack of the course; never assume a framework the stack does not name. Python core and C: functions, structs or dicts, console I/O, no HTTP status codes. Java core: classes, collections, custom exceptions. JavaScript for the web: objects, arrays, ES6 functions, JSON, DOM. Web framework stacks (NestJS, Spring Boot, FastAPI): routes, DTOs, request validation, HTTP status codes. SQL: ANSI keywords in uppercase, snake_case tables and columns.
+- Never write square-bracket tags such as [NOTE] or [TIP]; use plain labels like "Lưu ý:". Never write words or lines in ALL CAPS of 10 or more letters outside code.
+- Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+<!-- PIPELINE-RULES:END -->
+
+---
+
+## 3. Level details (operator reference)
+
+### 3.1 Basic application (1-6)
+
+Objective: read legacy code, trace its flow, detect business-logic bugs and edge-case gaps. Structure: business context (the correct rules), current problem (customer complaint, symptoms only), flawed legacy code (syntactically valid, no spoiler comments), output deliverables (test-case report with at least 3 cases, corrected source code).
+
+The test-case table has exactly these columns: `STT`, `Dữ liệu đầu vào (Input)`, `Kết quả thực tế bị lỗi (Buggy Output)`, `Kết quả kỳ vọng đúng (Expected Output)`, `Dòng code gây lỗi (Failing Line of Code)`, `Giải thích nguyên nhân (Logic Note)`. Row 1 is fully filled as an example; rows 2 and following hold `...` for the student.
+
+### 3.2 Advanced application (7-9)
+
+One realistic enterprise problem. The student proposes one solution, designs the steps and implements. Deliverables: Part 1 analysis and design report (I/O analysis, own solution idea, ordered steps); Part 2 implementation with error guards.
+
+### 3.3 Analysis (10-12)
+
+Multi-solution analysis and trade-offs. The prompt states only the business problem and its constraints. Deliverables: at least 2 solutions, 5-criterion comparison table, selected solution, design (pseudocode or flowchart) and complete code.
+
+### 3.4 Creative (13-15)
+
+Open customer need, technical constraints, Clean Code expectations. Deliverables: architecture design with a Mermaid data-flow diagram, and a complete product that handles exceptions gracefully.
+
+---
+
+## 4. Code formatting matrix
+
+| Tech stack | Fence tag | Naming | Indentation |
+| :--- | :--- | :--- | :--- |
+| Python | `python` | `snake_case`, `PascalCase` classes | 4 spaces (PEP 8, type hints) |
+| C / C++ | `c` / `cpp` | `snake_case`, `UPPER` macros | 4 spaces |
+| Java | `java` | `camelCase`, `PascalCase` classes | 4 spaces |
+| JavaScript / TypeScript | `javascript` / `typescript` | `camelCase`, `const` and `let` | 2 spaces |
+| HTML / CSS | `html` / `css` | `kebab-case` (BEM) | 2 spaces |
+| SQL | `sql` | UPPERCASE keywords, `snake_case` names | 4 spaces |
+
+Directives (the same text is in `core/code_style.py`, which the prompt loads):
+
+1. All identifiers are English. Comments and printed messages are accented Vietnamese.
+2. Leave one blank line before every opening code fence and after every closing fence. Never attach a fence to a colon on the same line.
+3. Use the language tag of the stack on every fence.
+
+---
+
+## 5. Brief document
+
+```markdown
+## <center>[Cơ bản 1] Tiêu đề bài tập</center>
+
+### **1. Mục tiêu**
+### **2. Bối cảnh & Vấn đề**
+### **3. Quy tắc nghiệp vụ**        (basic: ### **3. Mã nguồn hiện tại**)
+### **4. Yêu cầu đầu ra**
+### **5. Yêu cầu nộp bài**
+```
+
+The pipeline assembles the brief from the JSON the model returns (`render_brief` in `agents/creators/exercise_package_creator.py`), so headings, fence labels and blank lines around fences do not depend on the model. Measured body length outside code in Claude samples: 737 to 1276 words; the gate range is 400 to 1300 words (warning outside).
+
+---
+
+## 6. Rubric document
+
+Separate file `tieu_chi_cham_diem_ai.md`, built by `render_criteria`:
 
 ```markdown
 ### **Tiêu chí chấm điểm (AI / Mentor)**
 
-**[Exercise Title] — Tổng điểm: 100 điểm**
+**[Cơ bản 1] Tiêu đề — Tổng điểm: 100 điểm**
 
-#### **1. Phân tích & Thiết kế / Báo cáo Test Case — 20-30 điểm**
-#### **2. Hiện thực hóa logic nghiệp vụ cốt lõi — 30-40 điểm**
-#### **3. Kiểm chuẩn dữ liệu & Chặn bẫy biên Edge Cases — 20-30 điểm**
-#### **4. Chất lượng mã nguồn, Clean Code & Xử lý ngoại lệ — 10 điểm**
-#### **5. Quy chuẩn nộp bài GitHub & Lịch sử Commit — 10 điểm**
+#### **1. Hiện thực hóa logic nghiệp vụ — 45 điểm**
+#### **2. Kiểm chuẩn dữ liệu và chặn bẫy biên — 20 điểm**
+#### **3. Báo cáo phân tích hoặc báo cáo test case — 15 điểm**
+#### **4. Chất lượng mã nguồn — 10 điểm**
+#### **5. Quy chuẩn nộp bài và lịch sử commit — 10 điểm**
 #### **Điểm cộng khuyến khích (Bonus) — 10 điểm**
 ```
 
+The 45/20/15/10/10 split is what the Claude samples use. The gate checks that the main sections sum to 100 and that a Bonus section exists.
+
 ---
 
-## 7. Strict Directives & Violation Penalties
+## 7. Acceptance loop and verification
 
-1. **TARGET OUTPUT CONTRACT**: 100% of final user-facing exercise deliverables (markdown text, titles, problem statements, business descriptions, student requirements, GitHub submission rules, and rubric criteria) MUST ALWAYS be generated in **100% Accented Vietnamese (Tiếng Việt có dấu chuẩn sản xuất)**.
-2. **STRICT NO HARDCODED STACK ASSUMPTIONS**: Never assume `FastAPI`, `HTTP status codes`, `REST API`, `Express`, or `Spring Boot` unless the session's `tech_stack` explicitly demands it.
-3. **STRICT NO EMOJI**: 100% forbidden to use text emojis (❌, ✅, ⚠️, 🚀). Do not use square bracket tags either; use plain labels `Lưu ý:`, `Mẹo:`, `Cảnh báo:`.
-4. **NO SCOPE LEAKAGE**: 100% forbidden to introduce concepts from `forbidden_scope`.
-5. **NO ALL CAPS**: Diagram labels and headings MUST use Sentence Case or Title Case.
+For Python the pipeline (`build_verified_package`) runs: generate, write the package to a scratch folder, run the harness gate `exercise` with `--runtime` (real pytest on the solution and on the starter), then check the scope (`core.validators.code_scope_linter` on starter and solution, base-code markers skipped), English identifiers, spoiler comments, and signature drift against the BASE CODE. Concrete errors go back to the model; at most 3 attempts. An exercise that still fails is written anyway and listed in `tai_lieu_giang_vien/can_duyet_tay.md`; it is never published silently.
 
-## 8. Pre-Delivery Verification Gate (MANDATORY for programming courses)
+Run by hand before reporting done:
 
-Root causes of past defects were process gaps, not individual exercises: exercises written before the readings drifted from them; solutions used constructs the course had not taught; shared base code was rewritten per exercise and diverged. Close those gaps with this gate.
+- `python -m core.harness verify <exercise folder> --kind exercise --runtime` (exit 0 required; exit 2 means a tool such as Node or mysqld was missing, so name it).
+- `python scripts/check_exercise_scope.py <course folder> --forbid <constructs> --language <language>` for JavaScript courses and for hand-written suites. A reported drift is either a bug to fix or an intentional change that must be stated in the exercise statement.
+- If the gate flags a construct that is genuinely needed, do not keep it quietly: teach it in a reading first, or redesign the exercise so students never write it.
 
-1. **Order of work**: write and finish the Lesson readings FIRST. Write exercises/labs afterwards, reusing the exact function names, Vietnamese labels, fixed error messages and data conventions that the readings introduced. Never author exercises from the syllabus alone.
-2. **Base-code markers (standard)**: in every `starter/script.js`, wrap provided code with `// ===== Mã nền (có sẵn, KHÔNG sửa) =====` ... `// ===== HẾT MÃ NỀN =====`, then `// ===== BÀI LÀM: <tên bài> =====`. The checker below skips base code; unmarked base code is treated as student code.
-3. **Shared base code is copied verbatim** from the earlier exercise's solution (same function names, same parameter shapes). Do not re-author `fakeApi`, `request`, `buildQuery`-style helpers per exercise.
-4. **Declare the not-yet-taught constructs** for the course (from `forbidden_scope` / the course spec), for example JavaScript `class,this,module,closure` or Python `class,lambda,comprehension,decorator`.
-5. **Run the gate and fix until it reports 0 problems**:
-
-   `python scripts/check_exercise_scope.py <course folder> --forbid <constructs> --language javascript`
-
-   It reports (a) constructs the course has not taught in student-written code of starters and reference solutions, and (b) functions with the same name but different parameter shapes across exercises of one session. A reported drift is either a bug to fix or an intentional change that must be stated in the exercise statement.
-6. If the gate flags a construct that is genuinely needed, do NOT quietly keep it: either teach it in a reading first, or redesign the exercise so students never write it.
-7. Run the verification gate before reporting done: `python -m core.harness verify <exercise folder> --kind exercise --runtime` (runs the reference solution and starter tests for real; exit 0 required; exit 2 means a tool such as Node or mysqld was missing, so name it). Keep the scope checker above as well.
+Stacks without a test runner in the pipeline (JavaScript, Node, React, Java, C, SQL, non-code subjects) still use the older brief-and-rubric path; their starter, solution and guide are written by hand.
