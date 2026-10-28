@@ -58,7 +58,7 @@ class TestDomainUnification(unittest.TestCase):
         )
         self.assertEqual(ex["chosen_domain"], "EV_CHARGING_STATION")
         self.assertIn("Mục tiêu", ex["de_bai_content"])
-        self.assertIn("Tiêu chuẩn Đánh giá", ex["tieu_chi_content"])
+        self.assertIn("Tiêu chí chấm điểm", ex["tieu_chi_content"])
 
 if __name__ == "__main__":
     unittest.main()

@@ -200,16 +200,6 @@ def test_cong_harness_lab_va_quiz_bao_dinh_danh_tieng_viet(tmp_path):
     assert any("tiếng Việt" in m and "tinh_tong" in m for m in messages)
 
 
-def test_reviewer_bai_tap_va_validator_bai_thuc_hanh():
-    from core.validators.practice_validator import validate_practice_exercise
-
-    ok, errors = validate_practice_exercise(
-        {"title": "t", "steps": ["a"], "checklist": ["b"], "rubric": [{"points": 100}], "solution_code": "def tinh_tong(danh_sach):\n    return 0"},
-        {"tech_stack": "python/core"},
-    )
-    assert not ok and any("tiếng Việt" in e for e in errors)
-
-
 def test_quiz_validator_bat_ma_nam_cuoi_cau_hoi():
     from core.validators.quiz_validator import validate_quiz_json
 

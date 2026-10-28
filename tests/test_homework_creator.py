@@ -58,7 +58,8 @@ class TestHomeworkCreator(unittest.TestCase):
         self.assertEqual(ex["idx"], 1)
         self.assertEqual(ex["chosen_domain"], "E-Commerce")
         self.assertIn("### 1. Mục tiêu bài tập", ex["de_bai_content"])
-        self.assertIn("### Tiêu chuẩn Đánh giá", ex["tieu_chi_content"])
+        self.assertIn("### **Tiêu chí chấm điểm (AI / Mentor)**", ex["tieu_chi_content"])
+        self.assertIn("(Bonus)", ex["tieu_chi_content"])
 
         # Pydantic schema validation
         is_valid, validated_obj, errs = validate_schema(EnhancedHomeworkExerciseSchema, ex)

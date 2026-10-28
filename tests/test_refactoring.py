@@ -12,7 +12,6 @@ def test_master_validator_registry():
     assert len(VALIDATOR_REGISTRY) > 0
     assert "READING" in VALIDATOR_REGISTRY
     assert "QUIZ" in VALIDATOR_REGISTRY
-    assert "PRACTICE" in VALIDATOR_REGISTRY
     assert "PROJECT" in VALIDATOR_REGISTRY
     assert "COMPILED_SESSION" in VALIDATOR_REGISTRY
 

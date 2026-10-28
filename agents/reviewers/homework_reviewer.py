@@ -5,9 +5,11 @@ Audits generated homework directory for:
 - Completeness: 15 tiered Bloom exercises + 1 in-class synthesis (16 folders total).
 - Descriptive naming convention: {idx}_{level_slug}_{title_slug}, 16_tong_hop_demo_giang_vien_tren_lop.
 - File integrity: de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md in each subfolder.
-- Root files: ONLY tieu_chi_danh_gia.md is kept — legacy per-exercise root files (bai_tap_1.md..
+- Root files: tieu_chi_danh_gia.md (optional aggregate rubric) and HOP_DONG_CHUNG.md (shared contract) are kept, plus
+  files the contract names in backticks; legacy per-exercise root files (bai_tap_1.md..
   bai_tap_15.md, bai_tap_tong_hop.md) from an older naming convention are
   treated as stray/redundant and deleted (see ALLOWED_ROOT_FILES).
+- A suite with fewer than 15 exercises is valid when the numbering has no gap (warning only).
 - Quality: Zero text emojis, no empty stub files.
 """
 
@@ -17,8 +19,14 @@ import shutil
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union, Set
 
+CONTRACT_FILE = "HOP_DONG_CHUNG.md"
+AGGREGATE_RUBRIC_FILE = "tieu_chi_danh_gia.md"
+LAST_REGULAR_EXERCISE = 15
+INCLASS_EXERCISE = 16
+
 ALLOWED_ROOT_FILES: Set[str] = {
-    "tieu_chi_danh_gia.md"
+    AGGREGATE_RUBRIC_FILE,
+    CONTRACT_FILE,
 }
 
 ALLOWED_SUBFOLDER_FILES: Set[str] = {
@@ -32,8 +40,24 @@ ALLOWED_SUBFOLDER_DIRS: Set[str] = {"starter"}
 ALLOWED_ROOT_DIRS: Set[str] = {"images", "tai_lieu_giang_vien"}
 
 
+def _is_shared_dir(d: Path) -> bool:
+    """Thư mục dùng chung do hợp đồng cần (ví dụ khuôn dự án `_shared/`): tên bắt đầu bằng dấu gạch dưới."""
+    return d.is_dir() and d.name.startswith("_")
+
+
 def _is_exercise_subdir(d: Path) -> bool:
-    return d.is_dir() and d.name not in ALLOWED_ROOT_DIRS and not d.name.startswith(".")
+    return d.is_dir() and d.name not in ALLOWED_ROOT_DIRS and not d.name.startswith(".") and not _is_shared_dir(d)
+
+
+def contract_files(hw_path: Path) -> Set[str]:
+    """Tệp ở gốc mà HOP_DONG_CHUNG.md nhắc tới trong dấu huyền (`ten_tep.ext`, không có dấu `/`) và thật sự có mặt."""
+    contract = hw_path / CONTRACT_FILE
+    try:
+        text = contract.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return set()
+    names = set(re.findall(r"`([A-Za-z0-9_][A-Za-z0-9_.\-]*\.[A-Za-z0-9]{1,6})`", text))
+    return {n for n in names if (hw_path / n).is_file()}
 
 def cleanup_redundant_homework_assets(
     homework_dir: Union[str, Path],
@@ -41,7 +65,7 @@ def cleanup_redundant_homework_assets(
 ) -> Dict[str, List[str]]:
     """
     Rà soát và xóa sạch 100% các tệp tin và thư mục rác/dư thừa trong thư mục Bài tập:
-    - Tại thư mục gốc: Chỉ giữ duy nhất file tổng hợp tieu_chi_danh_gia.md. Xóa sạch mọi file bài tập lẻ bai_tap_*.md.
+    - Tại thư mục gốc: Chỉ giữ tieu_chi_danh_gia.md, HOP_DONG_CHUNG.md và tệp mà hợp đồng nêu tên. Xóa sạch mọi file bài tập lẻ bai_tap_*.md.
     - Tại các thư mục con: Chỉ giữ đúng 16 thư mục bài tập chuẩn (1..15, 16). Xóa mọi thư mục cũ hoặc thư mục rác.
     - Bên trong từng thư mục con: Chỉ giữ đúng 2 files chuẩn (de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md) và thư mục starter/. Xóa file alias trùng lặp (de_bai.md, tieu_chi.md), file rỗng/tạm.
     - Giữ thư mục tai_lieu_giang_vien/ ở gốc (đáp án mẫu, hướng dẫn giảng viên, can_duyet_tay.md).
@@ -54,9 +78,10 @@ def cleanup_redundant_homework_assets(
     deleted_folders = []
 
     # 1. Dọn dẹp các file rác ở thư mục gốc Bài tập/ (xóa sạch các file bai_tap_*.md thừa)
+    keep_root = ALLOWED_ROOT_FILES | contract_files(hw_path)
     for file_item in list(hw_path.iterdir()):
         if file_item.is_file():
-            if file_item.name not in ALLOWED_ROOT_FILES or file_item.stat().st_size < 200:
+            if file_item.name not in keep_root or file_item.stat().st_size < 200:
                 try:
                     file_item.unlink()
                     deleted_files.append(f"Root: {file_item.name}")
@@ -130,11 +155,15 @@ def cleanup_redundant_homework_assets(
 def review_session_homework(
     homework_dir: Union[str, Path],
     expected_domain: Optional[str] = None,
-    auto_cleanup: bool = True
+    auto_cleanup: bool = True,
+    expected_exercises: Optional[int] = None
 ) -> Dict[str, Any]:
     """
     Audits the generated homework directory for completeness, structure, domain alignment, and quality.
     Tự động rà soát và xóa sạch các file/thư mục rác nếu auto_cleanup=True.
+
+    `expected_exercises`: số bài theo cấp độ mà bộ phải có (mặc định None = không ép đủ 15; bộ ít hơn 15 bài là hợp lệ
+    nếu số thứ tự liên tục từ 1 và có bài tổng hợp 16).
     """
     hw_path = Path(homework_dir)
     if not hw_path.exists() or not hw_path.is_dir():
@@ -154,15 +183,16 @@ def review_session_homework(
     errors = []
     warnings = []
 
-    # 2. Check root files: Chỉ duy nhất tieu_chi_danh_gia.md ở thư mục gốc
+    # 2. Check root files: tieu_chi_danh_gia.md là tùy chọn; HOP_DONG_CHUNG.md và tệp hợp đồng nêu tên được giữ
     root_files = {f.name: f for f in hw_path.iterdir() if f.is_file()}
-    if "tieu_chi_danh_gia.md" not in root_files:
-        errors.append("Thiếu file Bảng tiêu chí đánh giá tổng hợp ở thư mục gốc: tieu_chi_danh_gia.md")
-    elif root_files["tieu_chi_danh_gia.md"].stat().st_size < 300:
-        errors.append("File tieu_chi_danh_gia.md rỗng hoặc quá ngắn (<300 bytes)")
+    if AGGREGATE_RUBRIC_FILE not in root_files:
+        warnings.append("Không có bảng tiêu chí tổng hợp tieu_chi_danh_gia.md (tùy chọn)")
+    elif root_files[AGGREGATE_RUBRIC_FILE].stat().st_size < 300:
+        warnings.append("File tieu_chi_danh_gia.md rỗng hoặc quá ngắn (<300 bytes)")
 
     # Kiểm tra xem còn file thừa nào ở root không (không được để file lẻ bai_tap_*.md ở root)
-    surplus_root_files = [f for f in root_files.keys() if f not in ALLOWED_ROOT_FILES]
+    keep_root = ALLOWED_ROOT_FILES | contract_files(hw_path)
+    surplus_root_files = [f for f in root_files.keys() if f not in keep_root]
     if surplus_root_files:
         errors.append(f"Phát hiện file thừa không theo cấu trúc ở thư mục gốc (các bài tập phải nằm trong thư mục con tương ứng): {surplus_root_files}")
 
@@ -182,9 +212,17 @@ def review_session_homework(
             num = int(m.group(1))
             numbered_folders[num] = d
 
-    for i in range(1, 16):
+    regular = sorted(n for n in numbered_folders if 1 <= n <= LAST_REGULAR_EXERCISE)
+    required = expected_exercises if expected_exercises is not None else (regular[-1] if regular else 0)
+    required = min(required, LAST_REGULAR_EXERCISE)
+    if not regular and expected_exercises is None:
+        errors.append("Không có thư mục bài tập nào theo chuẩn định danh (ví dụ: 1_co_ban_1_...)")
+    elif regular and regular[-1] < LAST_REGULAR_EXERCISE and expected_exercises is None:
+        warnings.append(f"Bộ có {len(regular)} bài theo cấp độ (ít hơn {LAST_REGULAR_EXERCISE}); số thứ tự liên tục nên hợp lệ")
+    for i in range(1, LAST_REGULAR_EXERCISE + 1):
         if i not in numbered_folders:
-            errors.append(f"Thiếu thư mục bài tập số {i} theo chuẩn định danh (ví dụ: {i}_van_dung_...)")
+            if i <= required:
+                errors.append(f"Thiếu thư mục bài tập số {i} theo chuẩn định danh (ví dụ: {i}_co_ban_1_...)")
         else:
             folder = numbered_folders[i]
             # Check de_bai_bai_tap.md
