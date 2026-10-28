@@ -9,7 +9,7 @@ description: Generate the interactive lecture dashboard (Visualizer, file Visual
 
 1. **This skill makes a dashboard page**, an interactive companion for a live lecture and for review: concise theory cards plus a demo students can operate. It is one scrolling page with a sidebar, not a deck of slides.
 2. **It does not make slides.** Projected slides (`Bai giang tren lop/slides.html`) follow `slide_html`; the PowerPoint file follows `slide_deck`. Never reuse the dashboard layout for slides.
-3. **Known pipeline limitation.** `agents/classroom_lecture_generator_agent.py::generate_lecture` also writes the dashboard HTML to `Bai giang tren lop/slides.html` when no `outline_bai_giang.md` exists, so the pipeline's default `slides.html` is this dashboard. Treat that file as a placeholder and replace it with a deck made by `slide_html`.
+3. **Pipeline behaviour.** `agents/classroom_lecture_generator_agent.py::generate_lecture` always writes this dashboard to `Visualizer/index.html`. It writes `Bai giang tren lop/slides.html` only by compiling `outline_bai_giang.md` (made by the Slide bai giang step) on the `slide_html` frame, and then runs the `slide_html` gate and saves `slide_html_report.md` next to it. When the outline is missing it stops with an error instead of saving the dashboard as `slides.html`: run the slide step first.
 
 ## 1. Layout
 
@@ -43,17 +43,17 @@ The skill works for any stack: web frontend, Python, Java or C++, SQL, command l
 
 ## 5. Data contract with the pipeline
 
-The generator asks the model for a JSON payload that the template renders:
+The generator (`templates/prompts/classroom_lecture_section.j2`, rendered by `core/renderers/lecture/simulation_builder.py`) asks the model for a JSON payload that the template renders:
 
-- `knowledge_cards`: 2-3 theory cards (title, bullets).
-- `sim_title`: short demo title.
-- `snippet_filename`: language-appropriate file name.
-- `controllers_html`: the separate input controls (ids unique and prefixed by lesson).
-- `code_box_html`: the 2-3 step code with comment dividers.
-- `scenarios`: three test cases: standard, edge, exception, each mapping to every control value.
-- `js_code`: plain JavaScript that syncs the controls, evaluates and writes the trace.
+- `concept_*` fields: the theory card on the core concept and syntax (title and bullets).
+- `gotcha_*` fields: the practical-notes card (real mistakes, edge cases).
+- `demo_title`: short demo title.
+- `code_snippet`: the 2-3 step code with comment dividers.
+- `parameters`: the input controls, each with `id`, `label`, `type`, `default`.
+- `scenarios`: three test cases: standard, edge, exception, each with `param_values` for every parameter.
+- `compute_logic`: the body of a JavaScript function of `params` that returns `{ trace, result, badge }`.
 
-Rules for the payload: no external libraries, no `eval`, no leftover `{{ ... }}`, ids match their selectors one to one, every control has a Vietnamese label, and the result is correct for all three scenarios. Without a model (offline), the agent falls back to a heuristic that still produces 2 cards, split steps and separate controls.
+The builder turns `compute_logic` into a function with `new Function("params", ...)`, which is equivalent to `eval` for generated code. A syntax error in one body disables only that lesson's demo. Rules for the payload: no external libraries, no network or DOM access in `compute_logic`, no leftover `{{ ... }}`, parameter ids unique per lesson, every control has a Vietnamese label, and the result is correct for all three scenarios. Without a model (offline), the agent falls back to a heuristic that still produces 2 cards, split steps and separate controls.
 
 ## 6. Verification
 
@@ -61,4 +61,4 @@ Rules for the payload: no external libraries, no `eval`, no leftover `{{ ... }}`
 2. No horizontal overflow at 1366 and 1920 px width; no unrendered `{{`, `undefined`, `NaN` or `[object Object]`.
 3. No glass, blur, gradient, pulse animation, emoji or ALL CAPS labels (search the HTML for `backdrop`, `gradient`, `animate-pulse`).
 4. Cross-check the snippet outputs by running them for real; the trace text must match.
-5. Run the lecture UI review (`skills/lecture_ui_reviewer`).
+5. Optionally run the lecture UI review by hand (`skills/lecture_ui_reviewer`, operator-only).

@@ -188,12 +188,12 @@ for human follow-up rather than blocking the pipeline indefinitely).
 ## 5. LESSON FOLDER STRUCTURE LOCATION
 
 ```text
-📁 Session XX - [Thi Giữa Môn | Thi Cuối Môn]/
-├── 📂 Đề thi thực hành/
-│   └── 📄 de_thi_thuc_hanh.md
-├── 📂 Đề thi trắc nghiệm/
-│   ├── 📄 de_thi_trac_nghiem.json
-│   └── 📄 De_Thi_Trac_Nghiem_SessionXX.xlsx
-└── 📂 Câu hỏi vấn đáp/
-    └── 📄 cau_hoi_van_dap.md
+Session XX - [Thi Giữa Môn | Thi Cuối Môn]/
+├── Đề thi thực hành/
+│   └── de_thi_thuc_hanh.md
+├── Đề thi trắc nghiệm/
+│   ├── de_thi_trac_nghiem.json
+│   └── De_Thi_Trac_Nghiem_SessionXX.xlsx
+└── Câu hỏi vấn đáp/
+    └── cau_hoi_van_dap.md
 ```
