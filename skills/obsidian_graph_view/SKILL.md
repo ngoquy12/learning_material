@@ -6,7 +6,7 @@ description: Establish cross-linked Markdown note structure (WikiLinks) compatib
 # Obsidian Graph View Generator Skill — Rikkei Education Standards
 
 ## 1. Objective & Architecture Vision
-When managing large academic curricula, visualizing relationships between Sessions, Lessons, and core learning materials (Readings, Slides, Quizzes, Video Scripts, Mindmaps) is essential.
+When managing large academic curricula, visualizing relationships between Sessions, Lessons, and core learning materials (Readings, Slides, Quizzes, Video Scripts) is essential.
 
 Obsidian is a powerful local knowledge management engine leveraging cross-linked Markdown notes via `[[Note Title]]` WikiLink syntax. By generating a standardized Obsidian Vault, users can launch Obsidian's **Graph View** to dynamically inspect the course knowledge map.
 
@@ -27,10 +27,9 @@ Every Markdown file in the Obsidian Vault MUST strictly comply with these naming
 
 ### C. Lesson Note (`Lesson XX.Y - Tên Lesson.md`)
 - Backlink to parent session: `[[Session XX - Tên Session|⬅️ Session XX]]`.
-- Links to 4 core lesson resources:
+- Links to 3 core lesson resources:
   - Reading Material: `[[Lesson XX.Y - Reading]]`
   - Lecture Deck: `[[Lesson XX.Y - Slides]]`
-  - Mindmap: `[[Lesson XX.Y - Mindmap]]`
   - Video Script: `[[Lesson XX.Y - Video Script]]`
 
 ### D. Component Resource Note
@@ -51,7 +50,6 @@ obsidian_vault/
 │   │   ├── Lesson 01.1 - Tên Lesson.md
 │   │   ├── Lesson 01.1 - Reading.md
 │   │   ├── Lesson 01.1 - Slides.md
-│   │   ├── Lesson 01.1 - Mindmap.md
 │   │   └── Lesson 01.1 - Video Script.md
 ```
 
@@ -61,7 +59,7 @@ obsidian_vault/
 Every Markdown file MUST include YAML frontmatter:
 ```markdown
 ---
-type: [course | session | lesson | reading | slide | quiz | mindmap | video]
+type: [course | session | lesson | reading | slide | quiz | video]
 id: [Corresponding Identifier]
 title: [Full Title]
 tags:

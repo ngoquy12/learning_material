@@ -63,7 +63,7 @@ Chúng ta sẽ chỉnh sửa các thành phần chính của hệ thống, phân
 #### [MODIFY] [runner.py](file:///d:/Rikkei%20Education/Elearning_Agent/Learning-Material/cli/runner.py)
 - Tích hợp bước sinh PM vào đầu chu trình chạy của `main_entry()`:
   - Nếu phát hiện cờ `--generate-pm`, hệ thống sẽ gọi `pm_generator_agent.py` để sinh file PM (ở cả dạng `.md` và `.xlsx`) và lưu vào thư mục `output/<course_name>`.
-  - Thay thế tham số đường dẫn tệp Excel đầu vào bằng tệp Excel vừa sinh để pipeline phía sau (HTML, Slide, Quiz, Mindmap) tự động biên dịch trực tiếp trên tài nguyên mới mà không cần khởi động lại.
+  - Thay thế tham số đường dẫn tệp Excel đầu vào bằng tệp Excel vừa sinh để pipeline phía sau (HTML, Slide, Quiz) tự động biên dịch trực tiếp trên tài nguyên mới mà không cần khởi động lại.
 
 ---
 

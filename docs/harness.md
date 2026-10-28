@@ -75,7 +75,7 @@ defaults:
 sessions:
   - folder: "Session 01 - ..."
     kind: theory                    # theory | practice
-    resources: [quiz_session, exercises, slide_html, slide_pptx, mindmap]
+    resources: [quiz_session, exercises, slide_html, slide_pptx]
     exercises: 6                    # bắt buộc >= 1 khi có `exercises`
     lessons:
       - folder: "Lesson 01 - ..."
@@ -103,7 +103,6 @@ Tên thư mục so khớp không phân biệt hoa thường và dấu (`Bai doc`
 | `exercises` | `s01/exercise_1` … `s01/exercise_N` | `<session>/Bai tap/<i>_*/` | `exercise` | `exercise_generator` | reading của session (theory) hoặc của session phụ thuộc (practice) |
 | `slide_html` | `s01/slide_html` | `<session>/Bai giang tren lop/slides.html` | `slide_html` | `slide_html` | mọi reading của session |
 | `slide_pptx` | `s01/slide_pptx` | `<session>/Slide bai giang/*.pptx` | `slide_pptx` | `slide_deck` | mọi reading của session |
-| `mindmap` | `s01/mindmap` | `<session>/So do tu duy/mindmap.md` | tồn tại | `session_mindmap_compiler` | mọi reading của session |
 | `lab` | `s02/lab` | `<session>/Bai thuc hanh/lab_guide.md` | `lab` | `lab_generator` | mọi reading của session phụ thuộc |
 
 `s01`, `l01` là số thứ tự theo vị trí trong đặc tả. Cổng "tồn tại": đạt khi tệp đích có và không rỗng. Đợt của nhiệm vụ = 1 + đợt lớn nhất của các phụ thuộc.
@@ -145,12 +144,12 @@ Mục này là ảnh chụp tại ngày ghi ở tiêu đề, không tự cập n
 - Bộ chạy `--runtime` chọn theo nội dung thư mục dự án, không theo tên môn, theo thứ tự: `vitest` (có `package.json` khai báo vitest), `browser` (có `tests.html` cùng `harness.js`), `pytest` (có `tests/test_*.py` hoặc `test_*.py` ở gốc).
 - Bộ chạy `pytest` chép dự án sang thư mục tạm (bỏ `__pycache__`, `.pytest_cache`, `.git`, `.venv`, `node_modules`), chạy `python -m pytest` với thư mục làm việc là bản chép để mô-đun ở gốc import được bằng tên thường, đọc báo cáo JUnit rồi xóa thư mục tạm; quá 120 giây là lỗi. Tệp test không nạp được (lỗi import) tính là lỗi tệp (`suite_errors`), không tính là test. Test bị bỏ qua (skip) không tính là đạt.
 - Luật đánh giá không đổi theo bộ chạy: đáp án mẫu phải đạt 100% test, starter phải còn test chưa đạt.
-- Bài đặc biệt (số thứ tự lớn hơn 15: bài 16 tổng hợp trên lớp, bài 17 hệ thống kiến thức bằng mindmap) chỉ cần `de_bai_bai_tap.md` (không rỗng) và `tieu_chi_cham_diem_ai.md`; không cần `starter/`, đáp án mẫu, hướng dẫn giảng viên. Với các bài này số tiêu đề `### ` khác 5 và số từ ngoài 350-700 chỉ là cảnh báo; từ cấm và emoji vẫn là lỗi. Bước `--runtime` bỏ qua im lặng (không có lý do bỏ qua, không có phát hiện). Bài 1 đến 15 giữ nguyên luật cũ.
+- Bài đặc biệt (số thứ tự lớn hơn 15: bài 16 tổng hợp trên lớp) chỉ cần `de_bai_bai_tap.md` (không rỗng) và `tieu_chi_cham_diem_ai.md`; không cần `starter/`, đáp án mẫu, hướng dẫn giảng viên. Với các bài này số tiêu đề `### ` khác 5 và số từ ngoài 350-700 chỉ là cảnh báo; từ cấm và emoji vẫn là lỗi. Bước `--runtime` bỏ qua im lặng (không có lý do bỏ qua, không có phát hiện). Bài 1 đến 15 giữ nguyên luật cũ.
 - Khóa cũ dùng định dạng quiz json không đạt cổng quiz; cần đổi sang định dạng hiện hành.
 
 ## Bộ sinh gói bài tập có vòng nghiệm thu
 
-- `agents/creators/exercise_package_creator.py` sinh bài 1-15 của môn có bộ chạy test (hiện: Python/pytest) thành một GÓI: đề, tiêu chí chấm, `starter/`, đáp án mẫu `tai_lieu_giang_vien/dap_an_mau/bai_<N>/` và `huong_dan_bai_<N>.md`. Model chỉ trả một khối JSON (prompt `templates/prompts/exercise_package.j2`); đề (đúng 5 tiêu đề `### `) và tiêu chí (tổng 100 điểm) được ghép tất định bằng `render_brief`, `render_criteria`. Môn ngôn ngữ khác hoặc môn không có mã vẫn dùng đường sinh đề + tiêu chí cũ (`UnsupportedStack`); bài 16, 17 không đổi.
+- `agents/creators/exercise_package_creator.py` sinh bài 1-15 của môn có bộ chạy test (hiện: Python/pytest) thành một GÓI: đề, tiêu chí chấm, `starter/`, đáp án mẫu `tai_lieu_giang_vien/dap_an_mau/bai_<N>/` và `huong_dan_bai_<N>.md`. Model chỉ trả một khối JSON (prompt `templates/prompts/exercise_package.j2`); đề (đúng 5 tiêu đề `### `) và tiêu chí (tổng 100 điểm) được ghép tất định bằng `render_brief`, `render_criteria`. Môn ngôn ngữ khác hoặc môn không có mã vẫn dùng đường sinh đề + tiêu chí cũ (`UnsupportedStack`); bài 16 không đổi.
 - Mỗi gói được ghi vào thư mục tạm rồi chạy chính cổng `exercise` với `--runtime` (pytest thật), cộng soát định danh tiếng Việt trong mọi tệp `.py` và chú thích lộ lỗi trong starter. Lỗi cụ thể (kể cả tên test hỏng) được trả lại cho model cùng bản JSON trước; tối đa 3 lần sinh.
 - Hết lượt mà còn lỗi: giữ bản cuối và ghi `Bài tập/tai_lieu_giang_vien/can_duyet_tay.md` liệt kê các bài chưa đạt cổng (và các bài chưa kiểm runtime vì máy thiếu pytest). Không có bài nào cần duyệt thì tệp này không tồn tại. Giảng viên đọc tệp này trước khi phát bài.
 - Bộ dọn của `homework_reviewer` giữ `starter/` trong thư mục bài và `tai_lieu_giang_vien/` ở gốc `Bài tập`, không coi là rác.

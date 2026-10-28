@@ -125,8 +125,6 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
             # Session-level files
             create_empty_file(session_dir / "Slide bài giảng" / "outline_bai_giang.md", f"# Đề cương Slide bài giảng: {session_folder_name}\n")
             create_empty_file(session_dir / "Bài giảng trên lớp" / "slides.html", f"<!-- Bài giảng trên lớp: {session_folder_name} -->")
-            create_empty_file(session_dir / "Sơ đồ tư duy" / "mindmap.md", f"# Sơ đồ tư duy: {session_folder_name}\n")
-            create_empty_file(session_dir / "Sơ đồ tư duy" / "session_mindmap.md", f"# Sơ đồ tư duy tổng hợp: {session_folder_name}\n")
             create_empty_file(session_dir / "Visualizer" / "index.html", f"<!-- Visualizer: {session_folder_name} -->\n")
             
             # Quizz session (Gộp đầu giờ và cuối giờ)
@@ -137,13 +135,13 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
             create_empty_file(quizz_session_dir / "quizz_cuoi_gio.json", "[]\n")
             total_files_created += 7
 
-            # Homework exercises (17 folders: 15 tiered + 1 in-class synthesis + 1 mindmap + 1 root aggregated rubric)
+            # Homework exercises (16 folders: 15 tiered + 1 in-class synthesis + 1 root aggregated rubric)
             hw_dir = session_dir / "Bài tập"
             hw_dir.mkdir(parents=True, exist_ok=True)
             create_empty_file(hw_dir / "tieu_chi_danh_gia.md", f"# Bảng tiêu chí đánh giá tổng hợp: {session_folder_name}\n")
             total_files_created += 1
 
-            hw_17_slugs = [
+            hw_slugs = [
                 (1, "1_van_dung_co_ban_1"),
                 (2, "2_van_dung_co_ban_2"),
                 (3, "3_van_dung_co_ban_3"),
@@ -160,9 +158,8 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 (14, "14_sang_tao_2"),
                 (15, "15_sang_tao_3"),
                 (16, "16_tong_hop_demo_giang_vien_tren_lop"),
-                (17, "17_tong_hop_he_thong_kien_thuc_mindmap"),
             ]
-            for hw_idx, hw_slug in hw_17_slugs:
+            for hw_idx, hw_slug in hw_slugs:
                 sub_hw = hw_dir / hw_slug
                 create_empty_file(sub_hw / "de_bai_bai_tap.md", f"# Đề bài tập {hw_idx}: {session_folder_name}\n")
                 create_empty_file(sub_hw / "tieu_chi_cham_diem_ai.md", f"# Tiêu chí chấm điểm (AI) bài {hw_idx}: {session_folder_name}\n")
@@ -202,9 +199,6 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 create_empty_file(ex_folder / "tieu_chi_cham_diem_ai.md", f"# Tiêu chí chấm điểm (AI): {session_folder_name}\n")
                 total_files_created += 2
                 total_dirs_created += 1
-            create_empty_file(session_dir / "Sơ đồ tư duy" / "mindmap.md", f"# Sơ đồ tư duy: {session_folder_name}\n")
-            create_empty_file(session_dir / "Sơ đồ tư duy" / "session_mindmap.md", f"# Sơ đồ tư duy tổng hợp: {session_folder_name}\n")
-            total_files_created += 2
 
         elif "Mini project" in s_ht:
             test_dir = session_dir / "Bài kiểm tra đầu giờ"

@@ -25,7 +25,6 @@ graph TD
         Slide[Slide Presentation - Marp]
         Quiz[Quiz Generator - Excel/JSON]
         VideoScript[Video Script Blueprint]
-        Mindmap[Mindmap Generator]
     end
     
     Parallel --> Publish[Giai đoạn 5: final_compiler_and_publish]
@@ -46,7 +45,7 @@ Trong file [antigravity.py](file:///d:/Rikkei%20Education/Elearning_Agent/Learni
 - **Ưu điểm Senior**: Tách biệt hoàn toàn logic lõi của Engine điều phối với logic xử lý nghiệp vụ (Domain-Agnostic). Khi thêm cấu phần mới (ví dụ: `homework_pdf`), lập trình viên chỉ cần đăng ký reducer tương ứng mà không phải sửa mã nguồn lõi của Engine.
 
 ### 2.2. Nhánh Thực Thi Song Song (Parallel Execution)
-- Trong [core/graph.py](file:///d:/Rikkei%20Education/Elearning_Agent/Learning-Material/core/graph.py#L779-L837), node `parallel_derived_production` khởi chạy đồng thời 4 pipeline dẫn xuất (Slide, Quiz, VideoScript, Mindmap) bằng `ThreadPoolExecutor` trên các bản sao sâu (`copy.deepcopy(state)`).
+- Trong [core/graph.py](file:///d:/Rikkei%20Education/Elearning_Agent/Learning-Material/core/graph.py#L779-L837), node `parallel_derived_production` khởi chạy đồng thời 3 pipeline dẫn xuất (Slide, Quiz, VideoScript) bằng `ThreadPoolExecutor` trên các bản sao sâu (`copy.deepcopy(state)`).
 - **Cơ chế Merge**: Sau khi các thread hoàn tất, Engine quét toàn bộ các khóa trạng thái trả về của từng nhánh, tra cứu reducer từ registry và gộp ngược lại vào master state.
 
 ---

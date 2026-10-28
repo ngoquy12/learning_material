@@ -42,7 +42,7 @@ python main.py --approve-pm
 
 ### Chuyện gì sẽ xảy ra?
 1. **Mở khóa Workflow**: Cờ `--approve-pm` báo hiệu cho hệ thống biết con người đã "Nhấn nút xanh" và chấp nhận mọi rủi ro về cấu trúc.
-2. **Khởi chạy Parallel Pipelines**: Hệ thống nhảy qua rào chắn và kích hoạt toàn bộ các luồng Agent chạy song song (Sinh bài đọc, Slide, Quiz, Script Video, Mindmap).
+2. **Khởi chạy Parallel Pipelines**: Hệ thống nhảy qua rào chắn và kích hoạt toàn bộ các luồng Agent chạy song song (Sinh bài đọc, Slide, Quiz, Script Video).
 3. **Xuất bản**: Toàn bộ học liệu sẽ được sinh ra chuẩn chỉ và sắp xếp gọn gàng vào thư mục `output/<Tên_Khóa_Học>/...`.
 
 ---

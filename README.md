@@ -7,7 +7,7 @@
 [![CI Pipeline](https://img.shields.io/badge/CI%20Pipeline-Passing-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Docker Ready](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](Dockerfile)
 [![SCORM 1.2](https://img.shields.io/badge/Export-SCORM%201.2-2E7D32)](core/scorm_exporter.py)
-[![Obsidian Graph](https://img.shields.io/badge/Knowledge%20Graph-Obsidian%20Markmap-8A2BE2?logo=obsidian&logoColor=white)](obsidian_vault/)
+[![Obsidian Graph](https://img.shields.io/badge/Knowledge%20Graph-Obsidian-8A2BE2?logo=obsidian&logoColor=white)](obsidian_vault/)
 
 ---
 
@@ -43,7 +43,7 @@
 - **Phân định phạm vi kiến thức động (Dynamic Scope Boundaries)**: Tự động phát hiện và chặn các từ khóa, cú pháp vượt cấp để đảm bảo bài học không dùng kiến thức của các bài học tương lai.
 - **Vòng lặp Phản hồi & Tự sửa lỗi (Reflexion Loop)**: Tự động đánh giá chất lượng học liệu (thang đo Bloom, PQM Engine) và kích hoạt cơ chế tự hiệu chỉnh khi phát hiện lỗi.
 - **Môi trường thực thi Sandbox an toàn**: Tích hợp Pyodide WASM Engine và Docker Sandbox để chạy và kiểm chứng 100% mã nguồn mẫu trước khi xuất bản bài học.
-- **Tương thích LMS Doanh nghiệp & Đồ thị Tri thức**: Hỗ trợ xuất gói SCORM 1.2 cho các nền tảng LMS (Moodle, Canvas, Blackboard) và xuất mạng lưới liên kết tri thức 2 chiều Obsidian Markmap.
+- **Tương thích LMS Doanh nghiệp & Đồ thị Tri thức**: Hỗ trợ xuất gói SCORM 1.2 cho các nền tảng LMS (Moodle, Canvas, Blackboard) và xuất mạng lưới liên kết tri thức 2 chiều Obsidian.
 
 ---
 
@@ -77,7 +77,7 @@ flowchart TD
     subgraph OutputLayer ["5. Export Layer"]
         ReadingOut["reading.html & reading_all.html"]
         SlideOut["Slide Bài Giảng (.pptx & slides.html)"]
-        HWOut["17 Thư Mục Bài Tập & Rubric"]
+        HWOut["16 Thư Mục Bài Tập & Rubric"]
         SCORMOut["Gói SCORM 1.2 LMS"]
         ObsidianOut["Obsidian Knowledge Vault"]
     end
@@ -101,7 +101,7 @@ flowchart TD
 
 ## 3. Các Loại Học Liệu Hệ Thống Sinh Tự Động
 
-Hệ thống tự động sinh toàn diện **18 loại tài nguyên học liệu và kiểm định** cho từng bài học (Lesson) và từng buổi học (Session), được tổ chức thành 6 nhóm chuyên biệt:
+Hệ thống tự động sinh toàn diện **17 loại tài nguyên học liệu và kiểm định** cho từng bài học (Lesson) và từng buổi học (Session), được tổ chức thành 6 nhóm chuyên biệt:
 
 ### 3.1. Bảng Tổng Hợp Tài Nguyên Học Liệu Đầu Ra
 
@@ -115,20 +115,19 @@ Hệ thống tự động sinh toàn diện **18 loại tài nguyên học liệ
 | | **6. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Slide bài giảng/` | Bản trình chiếu Web HTML đa nền tảng, hỗ trợ phím điều hướng và trình chiếu trực quan trên trình duyệt. |
 | | **7. Dàn ý sư phạm cho giảng viên** | `outline_bai_giang.md` | `<Session>/Slide bài giảng/` | Kịch bản giảng dạy chi tiết theo từng slide kèm phân bổ thời gian (timecode) và gợi ý sư phạm cho giảng viên. |
 | | **8. Báo cáo kiểm định slide** | `slide_deck_review_report.md` | `<Session>/Slide bài giảng/` | Báo cáo đánh giá chất lượng slide theo thang đo tiêu chuẩn của hệ thống. |
-| **III. Bài Tập & Đánh Giá Thực Hành** | **9. Bộ 17 bài tập phân tầng Bloom** | 17 thư mục Markdown + Code | `<Session>/Bài tập/<1..17>_*/` | 17 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16), Hệ thống hóa Mindmap (17). |
+| **III. Bài Tập & Đánh Giá Thực Hành** | **9. Bộ 16 bài tập phân tầng Bloom** | 16 thư mục Markdown + Code | `<Session>/Bài tập/<1..16>_*/` | 16 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16). |
 | | **10. Tiêu chí chấm điểm Rubric 100 điểm** | `tieu_chi_danh_gia.md` | `<Session>/Bài tập/` | Bảng Rubric 100 điểm phân chia theo 5 tiêu chuẩn đánh giá minh bạch ở thư mục gốc bài tập. |
 | | **11. Bài thực hành Lab & Mini Project** | `practical_lab.md`, `.json`, `.html` | `<Lesson>/Bài thực hành/` | Bố cục 3 phần chuẩn hóa: Mục tiêu -> Các bước thực hiện tuần tự -> Bảng checklist định lượng `[ ]` cho học viên tự đánh giá. |
 | **IV. Khảo Thí & Quizz Trắc Nghiệm** | **12. Quizz trắc nghiệm bài học** | `Quizz_SessionXX_LessonYY.xlsx` & `quiz.json` | `<Lesson>/Quizz lesson/` | 5 câu hỏi trắc nghiệm/lesson phân tầng theo thang nhận thức Bloom. |
 | | **13. Quiz đầu giờ 45 câu (Entrance Quiz)** | `Session XX._Quizz_Dau_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm (30 câu ôn tập kiến thức Session cũ + 15 câu gợi mở chủ đề mới), chuẩn định dạng import LMS. |
 | | **14. Quiz cuối giờ 45 câu (Exit Quiz)** | `Session XX._Quizz_Cuoi_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm mới 100% đánh giá mức độ tiếp thu trọng tâm buổi học, chuẩn định dạng import LMS. |
-| **V. Trực Quan Hóa & Sơ Đồ Tư Duy** | **15. Mô phỏng cơ chế trực quan tương tác** | `index.html` | `<Session>/Visualizer/` | DOM Canvas trực quan hóa cơ chế hoạt động của thuật toán, mô hình bộ nhớ RAM và luồng thực thi dữ liệu từng bước (Step-by-step debugger). |
-| | **16. Sơ đồ tư duy buổi học** | `session_mindmap.md` | `<Session>/Sơ đồ tư duy/` | Sơ đồ tư duy Markdown / Mermaid cô đọng cây kiến thức của toàn bộ Session phục vụ ôn tập nhanh. |
-| **VI. Đóng Gói LMS & Quản Trị Tri Thức** | **17. Gói xuất bản SCORM 1.2 LMS** | `scorm_package.zip` | `<Session>/` hoặc `output/` | Gói nén chuẩn SCORM 1.2 quốc tế (`imsmanifest.xml`, CSS/JS bundle) import trực tiếp vào Moodle, Canvas, Blackboard. |
-| | **18. Đồ thị tri thức Obsidian Vault** | Mạng lưới Markdown Notes | `obsidian_vault/` | Vault đồ thị tri thức 2 chiều với thẻ tri thức wikilinks `[[...]]` và Markmap visualization. |
+| **V. Trực Quan Hóa** | **15. Mô phỏng cơ chế trực quan tương tác** | `index.html` | `<Session>/Visualizer/` | DOM Canvas trực quan hóa cơ chế hoạt động của thuật toán, mô hình bộ nhớ RAM và luồng thực thi dữ liệu từng bước (Step-by-step debugger). |
+| **VI. Đóng Gói LMS & Quản Trị Tri Thức** | **16. Gói xuất bản SCORM 1.2 LMS** | `scorm_package.zip` | `<Session>/` hoặc `output/` | Gói nén chuẩn SCORM 1.2 quốc tế (`imsmanifest.xml`, CSS/JS bundle) import trực tiếp vào Moodle, Canvas, Blackboard. |
+| | **17. Đồ thị tri thức Obsidian Vault** | Mạng lưới Markdown Notes | `obsidian_vault/` | Vault đồ thị tri thức 2 chiều với thẻ tri thức wikilinks `[[...]]`. |
 
-### 3.2. Quy Chuẩn Đặc Tả Bộ 17 Bài Tập Phân Tầng Thang Đo Bloom
+### 3.2. Quy Chuẩn Đặc Tả Bộ 16 Bài Tập Phân Tầng Thang Đo Bloom
 
-Bộ 17 bài tập thực hành được tổ chức thành 5 cấp độ nhận thức theo chuẩn sư phạm Rikkei Education:
+Bộ 16 bài tập thực hành được tổ chức thành 5 cấp độ nhận thức theo chuẩn sư phạm Rikkei Education:
 
 1. **Nhóm 1: Vận dụng cơ bản & Dò lỗi (Bài 1 đến Bài 6 - Debugging & Code Tracing)**:
    - **Đặc tả**: Cung cấp đoạn mã nguồn cũ (Legacy Code) chứa lỗi cú pháp hoặc sai sót logic nghiệp vụ tiềm ẩn.
@@ -146,9 +145,8 @@ Bộ 17 bài tập thực hành được tổ chức thành 5 cấp độ nhận
    - **Đặc tả**: Trao quyền tự chủ thiết kế tối đa cho học viên (không áp đặt cứng cấu trúc I/O hay lược đồ JSON mẫu).
    - **Yêu cầu sinh viên**: (1) Tự thiết kế lược đồ I/O Schema, (2) Suy luận và bao phủ các kịch bản lỗi ngoại lệ, (3) Vẽ sơ đồ luồng dữ liệu DFD/Mermaid, (4) Triển khai hoàn chỉnh mã nguồn từ bản thiết kế cá nhân.
 
-5. **Nhóm 5: Tổng hợp thực tiễn & Hệ thống hóa (Bài 16 & Bài 17 - Live Demo & Knowledge Synthesis)**:
+5. **Nhóm 5: Tổng hợp thực tiễn (Bài 16 - Live Demo)**:
    - **Bài 16 (Demo Giảng viên trên lớp)**: Tái hiện và mở rộng bài toán Live-Coding của giảng viên trên lớp với các yêu cầu kỹ thuật bổ sung.
-   - **Bài 17 (Hệ thống hóa Mindmap)**: Xây dựng sơ đồ tư duy Markdown / Mermaid và bảng tổng hợp chuyên sâu hệ thống hóa toàn bộ kiến thức của buổi học.
 
 ---
 
@@ -347,9 +345,9 @@ Learning-Material/
 │       ├── ci.yml                # Automated Lint, Matrix Tests & Docker Build
 │       └── cd.yml                # Automated Package Build & Release
 ├── agents/                       # Hệ thống Multi-Agent Chuyên biệt
-│   ├── creators/                 # Creators (Reading, Slides, Labs, Quizzes, Mindmap)
+│   ├── creators/                 # Creators (Reading, Slides, Labs, Quizzes)
 │   ├── reviewer_agents.py        # Reviewers & Programmatic Validators
-│   └── homework_agents.py        # Homework Generators (17 thư mục theo thang Bloom)
+│   └── homework_agents.py        # Homework Generators (16 thư mục theo thang Bloom)
 ├── config/                       # Quản lý Cấu hình Tập trung
 │   ├── settings.py               # Pydantic BaseSettings & Secret Management Engine
 │   └── prompts.yaml              # Persona & System Prompts

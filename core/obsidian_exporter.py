@@ -123,7 +123,7 @@ tags:
 - [[{s_id} - Exit Quiz]]
 
 ## 📖 Các bài học trực thuộc (Lessons)
-Nhấp vào từng bài học để xem giáo trình, slide bài giảng, mindmap và kịch bản quay video:
+Nhấp vào từng bài học để xem giáo trình, slide bài giảng và kịch bản quay video:
 
 """
         for l in s["lessons"]:
@@ -207,7 +207,6 @@ tags:
 Hãy nhấp vào các tài nguyên dưới đây để xem nội dung chi tiết:
 - [[{l_id} - Reading]]
 - [[{l_id} - Slides]]
-- [[{l_id} - Mindmap]]
 - [[{l_id} - Video Script]]
 """
             with open(l_file_path, "w", encoding="utf-8") as f:
@@ -247,24 +246,6 @@ tags:
 [[{l_folder_name}|↩️ Quay lại Bài học chính]]
 
 Slide bài giảng hỗ trợ giảng viên giảng dạy trên lớp theo chuẩn tương tác Marp CLI.
-""")
-
-            # Mindmap file
-            with open(l_dir / f"{l_id} - Mindmap.md", "w", encoding="utf-8") as f:
-                f.write(f"""---
-type: mindmap
-id: {l_id}-mindmap
-title: "Mindmap - {l['title']}"
-tags:
-  - learning-material
-  - obsidian-graph
----
-
-# 🧠 Sơ đồ tư duy bài học: {l['title']}
-
-[[{l_folder_name}|↩️ Quay lại Bài học chính]]
-
-Sơ đồ tư duy tóm tắt trực quan hóa mối quan hệ giữa các khái niệm trong bài học.
 """)
 
             # Video Script file

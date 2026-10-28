@@ -7,7 +7,7 @@ description: Standard for writing image generation prompts (Imagen, DALL-E, Stab
 
 ## 1. Output contract
 
-- The prompt is ONE block of English text. Where it is embedded in Markdown (mindmaps, requirement documents, lab and exercise text), wrap it exactly as `*Prompt tạo ảnh: <prompt>*` (one leading asterisk, the prefix, the prompt, one closing asterisk): parsers in the pipeline find the prompt by this pattern, so do not change the prefix, add line breaks inside, or use asterisks inside the prompt. Where it is a JSON field such as `image_prompt` (readings), return only the plain prompt text, with no wrapper, because the field is sent to the image service as is.
+- The prompt is ONE block of English text. Where it is embedded in Markdown (requirement documents, lab and exercise text), wrap it exactly as `*Prompt tạo ảnh: <prompt>*` (one leading asterisk, the prefix, the prompt, one closing asterisk): parsers in the pipeline find the prompt by this pattern, so do not change the prefix, add line breaks inside, or use asterisks inside the prompt. Where it is a JSON field such as `image_prompt` (readings), return only the plain prompt text, with no wrapper, because the field is sent to the image service as is.
 - The prompt is in English. Every label that must appear inside the image is quoted in accented Vietnamese.
 - One image per prompt.
 

@@ -27,7 +27,7 @@ GATE = "exercise"
 BRIEF, CRITERIA, STARTER = "de_bai_bai_tap.md", "tieu_chi_cham_diem_ai.md", "starter"
 H3_COUNT = 5
 WORD_MIN, WORD_MAX = 350, 700
-LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (16, 17) là bài đặc biệt chỉ có đề và tiêu chí
+LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (bài 16, tổng hợp trên lớp) là bài đặc biệt chỉ có đề và tiêu chí
 _H3_RE = re.compile(r"^###\s+\S")
 _WORD_RE = re.compile(r"\S+")
 
@@ -40,7 +40,7 @@ def exercise_number(path: Path) -> int:
 
 
 def is_special(n: int) -> bool:
-    """Bài 16 (tổng hợp trên lớp) và 17 (mindmap): chỉ cần đề và tiêu chí, không starter/đáp án/hướng dẫn."""
+    """Bài 16 (tổng hợp trên lớp): chỉ cần đề và tiêu chí, không starter/đáp án/hướng dẫn."""
     return n > LAST_REGULAR
 
 

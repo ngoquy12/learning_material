@@ -2,11 +2,11 @@
 agents/reviewers/homework_reviewer.py
 Reviewer Agent for Session Homework Suite.
 Audits generated homework directory for:
-- Completeness: 15 tiered Bloom exercises + 1 in-class synthesis + 1 mindmap exercise (17 folders total).
-- Descriptive naming convention: {idx}_{level_slug}_{title_slug}, 16_tong_hop_demo_giang_vien_tren_lop, 17_tong_hop_he_thong_kien_thuc_mindmap.
+- Completeness: 15 tiered Bloom exercises + 1 in-class synthesis (16 folders total).
+- Descriptive naming convention: {idx}_{level_slug}_{title_slug}, 16_tong_hop_demo_giang_vien_tren_lop.
 - File integrity: de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md in each subfolder.
 - Root files: ONLY tieu_chi_danh_gia.md is kept — legacy per-exercise root files (bai_tap_1.md..
-  bai_tap_15.md, bai_tap_tong_hop.md, bai_tap_mindmap.md) from an older naming convention are
+  bai_tap_15.md, bai_tap_tong_hop.md) from an older naming convention are
   treated as stray/redundant and deleted (see ALLOWED_ROOT_FILES).
 - Quality: Zero text emojis, no empty stub files.
 """
@@ -42,7 +42,7 @@ def cleanup_redundant_homework_assets(
     """
     Rà soát và xóa sạch 100% các tệp tin và thư mục rác/dư thừa trong thư mục Bài tập:
     - Tại thư mục gốc: Chỉ giữ duy nhất file tổng hợp tieu_chi_danh_gia.md. Xóa sạch mọi file bài tập lẻ bai_tap_*.md.
-    - Tại các thư mục con: Chỉ giữ đúng 17 thư mục bài tập chuẩn (1..15, 16, 17). Xóa mọi thư mục cũ hoặc thư mục rác.
+    - Tại các thư mục con: Chỉ giữ đúng 16 thư mục bài tập chuẩn (1..15, 16). Xóa mọi thư mục cũ hoặc thư mục rác.
     - Bên trong từng thư mục con: Chỉ giữ đúng 2 files chuẩn (de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md) và thư mục starter/. Xóa file alias trùng lặp (de_bai.md, tieu_chi.md), file rỗng/tạm.
     - Giữ thư mục tai_lieu_giang_vien/ ở gốc (đáp án mẫu, hướng dẫn giảng viên, can_duyet_tay.md).
     """
@@ -66,16 +66,16 @@ def cleanup_redundant_homework_assets(
     # 2. Dọn dẹp các thư mục con rác/dư thừa
     all_subdirs = [d for d in hw_path.iterdir() if _is_exercise_subdir(d)]
     
-    # Xác định các thư mục hợp lệ (1..17)
+    # Xác định các thư mục hợp lệ (1..16)
     valid_folders_set = set(valid_folder_names) if valid_folder_names else set()
     
-    # Nếu không truyền valid_folder_names, tìm 17 thư mục đánh số chuẩn mới nhất
+    # Nếu không truyền valid_folder_names, tìm 16 thư mục đánh số chuẩn mới nhất
     numbered_map: Dict[int, Path] = {}
     for d in all_subdirs:
         m = re.match(r"^(\d+)_", d.name)
         if m:
             num = int(m.group(1))
-            if 1 <= num <= 17:
+            if 1 <= num <= 16:
                 # Nếu có trùng số (do đổi tên), giữ thư mục có nội dung mới hơn
                 if num not in numbered_map or d.stat().st_mtime > numbered_map[num].stat().st_mtime:
                     if num in numbered_map and numbered_map[num] != d:
@@ -86,7 +86,7 @@ def cleanup_redundant_homework_assets(
                             pass
                     numbered_map[num] = d
             else:
-                # Số ngoài 1..17 -> Xóa
+                # Số ngoài 1..16 -> Xóa
                 try:
                     shutil.rmtree(d)
                     deleted_folders.append(d.name)
@@ -166,7 +166,7 @@ def review_session_homework(
     if surplus_root_files:
         errors.append(f"Phát hiện file thừa không theo cấu trúc ở thư mục gốc (các bài tập phải nằm trong thư mục con tương ứng): {surplus_root_files}")
 
-    # 3. Check subfolders (chính xác 17 subfolders)
+    # 3. Check subfolders (chính xác 16 subfolders)
     subdirs = [d for d in hw_path.iterdir() if _is_exercise_subdir(d)]
     
     # Check for legacy non-descriptive folders (like bai_01)
@@ -212,16 +212,6 @@ def review_session_homework(
             errors.append("Thư mục 16_tong_hop_demo_giang_vien_tren_lop thiếu file de_bai_bai_tap.md")
         if not (folder_16 / "tieu_chi_cham_diem_ai.md").exists():
             errors.append("Thư mục 16_tong_hop_demo_giang_vien_tren_lop thiếu file tieu_chi_cham_diem_ai.md")
-
-    # Check folder 17 (mindmap)
-    if 17 not in numbered_folders:
-        errors.append("Thiếu thư mục Bài tập sơ đồ tư duy mindmap (17_tong_hop_he_thong_kien_thuc_mindmap)")
-    else:
-        folder_17 = numbered_folders[17]
-        if not (folder_17 / "de_bai_bai_tap.md").exists():
-            errors.append("Thư mục 17_tong_hop_he_thong_kien_thuc_mindmap thiếu file de_bai_bai_tap.md")
-        if not (folder_17 / "tieu_chi_cham_diem_ai.md").exists():
-            errors.append("Thư mục 17_tong_hop_he_thong_kien_thuc_mindmap thiếu file tieu_chi_cham_diem_ai.md")
 
     # 4. Check for emoji or bad content
     for f in hw_path.glob("**/*.md"):

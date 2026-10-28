@@ -28,7 +28,7 @@ Cách tổ chức: nhóm A áp dụng cho mọi môn; nhóm B áp dụng theo c�
 
 ### A2. Giao diện, màu sắc, ký hiệu
 
-- Cấm emoji và ký tự biểu tượng Unicode (mũi tên, dấu tích, hình tròn màu...) trong bài đọc, mã, Quiz JSON, mindmap. Thay bằng nhãn chữ thường như `Lưu ý:`, `Mẹo:`, `Cảnh báo:` (KHÔNG dùng thẻ ngoặc vuông kiểu `[NOTE]`) hoặc Phosphor Icons `<i class="ph-bold ph-*"></i>`.
+- Cấm emoji và ký tự biểu tượng Unicode (mũi tên, dấu tích, hình tròn màu...) trong bài đọc, mã, Quiz JSON. Thay bằng nhãn chữ thường như `Lưu ý:`, `Mẹo:`, `Cảnh báo:` (KHÔNG dùng thẻ ngoặc vuông kiểu `[NOTE]`) hoặc Phosphor Icons `<i class="ph-bold ph-*"></i>`.
 - Giữ chuẩn Light Mode 100%: không dùng tiền tố `dark:`, không dùng nền tối (`bg-slate-900`, `bg-black`, `bg-slate-900/60`, mã `#020617`), không phối nền tối với `text-slate-700`.
 - Trên khung nền sáng pastel (`bg-amber-50`, `bg-rose-50`, `bg-emerald-50`...) dùng chữ tối (`text-slate-800`, `text-slate-900`, `text-amber-950`...), không dùng `text-white`, `text-slate-50`, `text-sky-300`. Khung `#viz-console` phải đạt độ tương phản Light Mode.
 - Không dùng cụm từ sáo rỗng của AI ("mẹo lập trình", "bẫy cú pháp", "bẫy lập trình"). Dùng "Lỗi thường gặp", "Ngoại lệ cần lưu ý", "Lưu ý thực tế".
@@ -60,12 +60,7 @@ Cách tổ chức: nhóm A áp dụng cho mọi môn; nhóm B áp dụng theo c�
 - Phát hiện môi trường ảo bằng `sys.prefix != sys.base_prefix`.
 - Bài có `input()` khi kiểm thử trong sandbox phải dùng dữ liệu giả hoặc stub (`unittest.mock.patch`) để tránh treo `TimeoutExpired`.
 
-### A6. Mindmap Markmap
-
-- Chuyển khóa snake_case nội bộ thành tiêu đề H2/H3 tiếng Việt có dấu tự nhiên.
-- Khối ` ```markmap ` đóng sạch, không dư dấu backtick.
-
-### A7. Kiểm chứng trước khi giao (rút ra từ hai môn ReactJS và NodeJS)
+### A6. Kiểm chứng trước khi giao (rút ra từ hai môn ReactJS và NodeJS)
 
 - Mọi đoạn mã, truy vấn, kết quả in ra, mã trạng thái và đáp án quiz trong tài liệu phải được CHẠY THẬT rồi chép đúng kết quả; không tự tính tay. Câu dạng "dự đoán" có ba đáp án sai thật sự sai.
 - Bài tập: đáp án mẫu qua 100% test; mã khởi tạo chạy được (không lỗi cú pháp hay `require`) nhưng phần lớn test đỏ; thử ít nhất 6 lời giải sai điển hình, mỗi lần có test đỏ, ghi đúng số đỏ vào hướng dẫn giảng viên. Chạy lặp 3 lần để thấy test ổn định.

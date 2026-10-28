@@ -1,13 +1,13 @@
 # Gói kỹ năng tạo học liệu (Rikkei Education)
 
-Gói này gom MỘT chỗ toàn bộ 20 kỹ năng (skill) đang dùng để tạo học liệu: bài đọc, câu hỏi bài đọc, quiz lesson, quiz cấp buổi, bài tập, bài tập tại lớp, bài thực hành (lab), slide, bài giảng trên lớp, mindmap, kịch bản video, đề thi và các thành phần hỗ trợ. Gói là bản sao nguyên văn từ `skills/` và các tài liệu chuẩn của dự án sau khi viết lại skill slide (thay `skill-1`, `skill-2`, `skill-3` bằng `slide_deck` và `slide_html`), để mang đi dùng riêng hoặc đọc nhanh mà không phải tìm trong cả kho mã. Nguồn gốc vẫn là `skills/` của dự án: khi sửa chuẩn, sửa ở đó rồi chạy lại bước đóng gói.
+Gói này gom MỘT chỗ toàn bộ 19 kỹ năng (skill) đang dùng để tạo học liệu: bài đọc, câu hỏi bài đọc, quiz lesson, quiz cấp buổi, bài tập, bài tập tại lớp, bài thực hành (lab), slide, bài giảng trên lớp, kịch bản video, đề thi và các thành phần hỗ trợ. Gói là bản sao nguyên văn từ `skills/` và các tài liệu chuẩn của dự án sau khi viết lại skill slide (thay `skill-1`, `skill-2`, `skill-3` bằng `slide_deck` và `slide_html`), để mang đi dùng riêng hoặc đọc nhanh mà không phải tìm trong cả kho mã. Nguồn gốc vẫn là `skills/` của dự án: khi sửa chuẩn, sửa ở đó rồi chạy lại bước đóng gói.
 
 ## 1. Gói gồm những gì
 
 ```
 goi_ky_nang_hoc_lieu/
 ├── README.md                  tệp này: danh mục, thứ tự làm việc, cách dùng
-├── skills/                    20 skill, mỗi skill một thư mục có SKILL.md (`slide_deck` và `slide_html` có thêm `scripts/` và `reference/`)
+├── skills/                    19 skill, mỗi skill một thư mục có SKILL.md (`slide_deck` và `slide_html` có thêm `scripts/` và `reference/`)
 ├── chuan/                     chuẩn chung: AGENTS.md, quy_chuan_chi_tiet.md, TIEU_CHUAN_BAI_DOC.md, HUONG_DAN_SU_DUNG.md
 ├── mau/                       mẫu giao diện: reading.html, slide_template.html, SLIDE TEMPLATE.pptx, các mẫu .j2, PM_Template_Standard.xlsx
 └── vi_du_dac_ta_mon/          đặc tả và brief mẫu của hai môn đã làm (ReactJS, NodeJS) để bắt đầu một môn mới
@@ -34,7 +34,6 @@ goi_ky_nang_hoc_lieu/
 | `quizz_session` | Quiz cấp buổi 45 câu | `Quizz session/quizz_cuoi_gio.md` và xlsx 13 cột | Bố cục 18 + 15 + 12 câu, độ khó 6, 10, 11; phủ mọi lesson của buổi, không lặp câu quiz lesson |
 | `exercise_generator` | Bộ bài tập lập trình có chấm tự động | `Bai tap/<N>_<cap_do>_<ten>/` gồm đề, rubric, starter, tài liệu giảng viên, đáp án mẫu | Đề 5 mục, rubric 100 + Bonus 10, "cổng kiểm chứng trước khi giao" (đáp án 100% test, starter chạy được nhưng đỏ, nhiều lời giải sai đều đỏ) |
 | `session_inclass_exercise_generator` | Bài tập tổng hợp tại lớp 30 phút | tệp bài tập cấp buổi | Một tình huống nghiệp vụ gộp mọi lesson, nêu rõ Input/Output, không lộ lời giải |
-| `session_mindmap_compiler` | Mindmap cả buổi | `So do tu duy/mindmap.md` và `mindmap.html` (Markmap, XMind, HTML tự chứa) | Nút là cụm từ khóa ngắn, cây có bậc cố định, một nhánh cho mỗi lesson |
 | `session_reading_compiler` | Trang tổng hợp bài đọc cả buổi | `reading_all.html` | Giao diện sáng, thương hiệu Rikkei, nhúng từng bài đọc |
 | `classroom_lecture_generator` | Bài giảng trên lớp tương tác | `Bai giang tren lop/slides.html` | Bố cục hai cột (lý thuyết ngắn, mô phỏng và mã chạy trực tiếp), một bối cảnh nghiệp vụ, không dùng kiến thức chưa học |
 | `lecture_ui_reviewer` | Thẩm định giao diện bài giảng | báo cáo kiểm tra | Chụp màn hình bằng Playwright, phát hiện tràn khung, lỗi console, rò rỉ mẫu, đánh giá bằng mười tiêu chí |
@@ -48,17 +47,17 @@ goi_ky_nang_hoc_lieu/
 | `exam_generator` | Đề thi giữa môn và cuối môn: đề thực hành, đề trắc nghiệm, câu hỏi vấn đáp | Hình thức đề theo kiến trúc môn (console, REST API, giao diện web, di động, SQL, DevOps); có cổng thẩm định trước khi xuất bản |
 | `effective_biz_generator` | Trực quan và sơ đồ khung chiến lược cho môn kinh doanh, kinh tế, quản trị, phi IT | HTML tự chứa tương tác, tiếng Việt có dấu |
 | `lessons_learned` | Kho kinh nghiệm phòng lỗi rút ra từ phản hồi reviewer | Mọi agent đọc trước khi sinh hoặc rà soát học liệu; nhóm A cho mọi môn, nhóm B theo công nghệ |
-| `obsidian_graph_view` | Vault Obsidian có liên kết WikiLink | Xem toàn bộ chương trình dưới dạng đồ thị Session, Lesson, bài đọc, slide, quiz, mindmap |
+| `obsidian_graph_view` | Vault Obsidian có liên kết WikiLink | Xem toàn bộ chương trình dưới dạng đồ thị Session, Lesson, bài đọc, slide, quiz |
 
 ## 3. Thứ tự làm việc để tạo một môn mới
 
 1. Chốt đặc tả môn (số session, số lesson, công nghệ và phiên bản, chủ đề nghiệp vụ, phạm vi "không đưa vào"). Xem `vi_du_dac_ta_mon/` (ReactJS và NodeJS) để lấy khung. Dùng `mau/PM_Template_Standard.xlsx` nếu chạy pipeline từ file PM.
 2. Cấp lesson, theo thứ tự: bài đọc (`reading_generator`), rồi câu hỏi bài đọc, quiz lesson và lab bám bài đọc đã viết; kịch bản video khi cần. Quiz và câu hỏi KHÔNG sinh trước bài đọc.
-3. Cấp buổi sau khi đủ bài đọc của buổi: quiz cấp buổi, bài tập, slide, bài giảng trên lớp, mindmap; thẩm định bài giảng bằng `lecture_ui_reviewer`.
+3. Cấp buổi sau khi đủ bài đọc của buổi: quiz cấp buổi, bài tập, slide, bài giảng trên lớp; thẩm định bài giảng bằng `lecture_ui_reviewer`.
 4. Bài tập lập trình: viết xong bài đọc trước, mã nền dùng lại sao chép nguyên văn từ đáp án bài trước, rồi chạy cổng kiểm chứng của `exercise_generator` (mục 8).
 5. Đọc `lessons_learned` trước mỗi lần sinh và sau mỗi lần rà soát.
 
-Trong pipeline của dự án, tài nguyên cấp bài (`html`, `quiz`, `practical_lab`, `reading_questions`, `video_script`) và cấp buổi (`homework`, `mindmap`, `lecture`, `slide`, `session_quiz`) chọn bằng `--parts`; chi tiết lệnh ở `chuan/HUONG_DAN_SU_DUNG.md`.
+Trong pipeline của dự án, tài nguyên cấp bài (`html`, `quiz`, `practical_lab`, `reading_questions`, `video_script`) và cấp buổi (`homework`, `lecture`, `slide`, `session_quiz`) chọn bằng `--parts`; chi tiết lệnh ở `chuan/HUONG_DAN_SU_DUNG.md`.
 
 ## 4. Quy tắc chung đã chốt (áp dụng cho mọi skill)
 

@@ -1,8 +1,8 @@
-# Phân tích 21 skill tạo học liệu và nhận xét
+# Phân tích 20 skill tạo học liệu và nhận xét
 
 > Cập nhật sau phân tích: chuỗi `skill-1`, `skill-2`, `skill-3` đã được thay bằng hai skill mới `slide_deck` (PPTX) và `slide_html` (slides.html), có script kiểm tra đã thử trên dữ liệu thật; `quiz_generator` đã có frontmatter; `classroom_lecture_generator` có ghi chú phạm vi. Các mục 2.1 đến 2.4 và 3.19 đến 3.21 bên dưới mô tả hiện trạng TRƯỚC khi viết lại. `lessons_learned`, `quiz_generator`, `lab_generator` và `reading_generator` cũng đã sửa theo các nhận xét ở mục 3 (bản `reading_generator` cũ lưu ở `docs/archive/`); các mục 3.1 đến 3.4 và 3.7 mô tả hiện trạng trước khi sửa. `classroom_lecture_generator` đã viết lại thành skill cho bảng điều khiển Visualizer (không phải slide), kèm sửa mẫu `classroom_lecture.html.j2`, `outline_deck_compiler.py` và lời nhắc của bộ duyệt giao diện để bỏ kính mờ, gradient, hoạt ảnh nhấp nháy; `lecture_ui_reviewer` nay đo tràn dọc từng slide ở 1366x768, 1536x864 và 1920x1080 (kể cả sau khi bấm tab), quét kính mờ, gradient, emoji, và báo rõ khi không đo được; `image_prompt_standard` rút từ 15 KB còn 6 KB, bỏ mâu thuẫn (mã trong ảnh, hướng dòng chảy, tối giản so với giàu chi tiết, lề), giữ định dạng `*Prompt tạo ảnh: ...*` mà mã tách; mục 3.15 mô tả hiện trạng trước khi sửa; mục 3.8 và 3.9 mô tả hiện trạng trước khi sửa.
 
-Phạm vi: đã đọc toàn văn 21 `SKILL.md` trong `skills/`, mã dựng slide của dự án (`agents/creators/slide_deck_creator.py`, `agents/reviewers/slide_deck_reviewer.py`, `core/renderers/pptx/deck_engine.py`, `core/renderers/pptx/slide_validator.py`, `templates/prompts/slide_deck_stage1.j2` và `stage2.j2`, `templates/html/classroom_lecture.html.j2`), mục 5 của `.agents/AGENTS.md`, và skill PPTX của Claude để đối chiếu.
+Phạm vi: đã đọc toàn văn 20 `SKILL.md` trong `skills/`, mã dựng slide của dự án (`agents/creators/slide_deck_creator.py`, `agents/reviewers/slide_deck_reviewer.py`, `core/renderers/pptx/deck_engine.py`, `core/renderers/pptx/slide_validator.py`, `templates/prompts/slide_deck_stage1.j2` và `stage2.j2`, `templates/html/classroom_lecture.html.j2`), mục 5 của `.agents/AGENTS.md`, và skill PPTX của Claude để đối chiếu.
 
 Cách đọc các nhận định: mục "Bằng chứng" là điều kiểm được trong tệp. Mục "Suy luận" là diễn giải từ bằng chứng; tôi chưa quan sát trực tiếp lần chạy lỗi của bạn trên Antigravity (Gemini), nên phần "vì sao agent làm theo phong cách riêng" là suy luận có căn cứ, chưa phải kết quả đo. Nếu bạn gửi một bộ slide sai kèm lệnh đã dùng, tôi đối chiếu được chính xác hơn.
 
@@ -12,7 +12,7 @@ Cách đọc các nhận định: mục "Bằng chứng" là điều kiểm đư
 
 | Mức | Skill |
 |---|---|
-| Tốt, dùng được gần như nguyên trạng | `reading_questions_generator`, `session_mindmap_compiler`, `video_script_generator`, `exercise_generator`, `exam_generator`, `session_inclass_exercise_generator`, `lessons_learned`, `skill-1-phan-tich-noi-dung-tho` |
+| Tốt, dùng được gần như nguyên trạng | `reading_questions_generator`, `video_script_generator`, `exercise_generator`, `exam_generator`, `session_inclass_exercise_generator`, `lessons_learned`, `skill-1-phan-tich-noi-dung-tho` |
 | Khá, cần sửa mâu thuẫn hoặc bổ sung | `reading_generator`, `quiz_generator`, `quizz_session`, `lab_generator`, `visualizer_generator`, `lecture_ui_reviewer`, `session_reading_compiler`, `skill-2-kien-truc-noi-dung-bai-giang`, `effective_biz_generator`, `obsidian_graph_view` |
 | Cần viết lại | `skill-3-thiet-ke-slide-tu-template`, `classroom_lecture_generator`, `image_prompt_standard` |
 
@@ -149,67 +149,61 @@ Mỗi mục có: mục đích, điểm mạnh, vấn đề (kèm bằng chứng)
 - Vấn đề: mẫu `canvas_title` chứa emoji () trái quy tắc; lược đồ JSON chứa chuỗi HTML dài và mã JavaScript (dễ vỡ khi mô hình sinh); các kiểu mô phỏng nghiêng về lập trình cơ bản (bộ nhớ, vòng lặp), chưa có kiểu cho HTTP, cơ sở dữ liệu, giao dịch, JWT (những mô phỏng đã phải thiết kế riêng cho NodeJS).
 - Đề xuất: thêm các kiểu Request/Response, SQL, pool kết nối, luồng xác thực; bỏ emoji.
 
-### 3.11. `session_mindmap_compiler` — Tốt
-
-- Điểm mạnh: cây cố định (một gốc, một `##` cho mỗi lesson, đúng 4 nhánh `###`); nút chỉ là cụm từ khóa ≤ 8-10 từ; nhãn dạng `Khai báo:`, `Kết quả:` được vẽ thành thẻ màu; cấm emoji.
-- Vấn đề nhỏ: ví dụ trong skill là chủ đề điều kiện (có ghi "chỉ minh họa"); dẫn "buổi 1,5 giờ".
-- Đề xuất: giữ nguyên.
-
-### 3.12. `session_reading_compiler` — Khá
+### 3.11. `session_reading_compiler` — Khá
 
 - Điểm mạnh: giải quyết một lỗi thật (khung `iframe` ẩn bằng `display: none` làm Mermaid lỗi).
 - Vấn đề: rất hẹp, gần như là ghi chú sửa lỗi; dùng URL logo khác với skill bài giảng (`rikkei.edu.vn/wp-content/uploads/2025/09/Logo.png` so với `qldt.rikkei.edu.vn/re-logo.png` trong mẫu slide), nên logo không nhất quán giữa các sản phẩm.
 - Đề xuất: thống nhất một nguồn logo; ghép vào `reading_generator` dưới dạng một mục kỹ thuật.
 
-### 3.13. `video_script_generator` — Tốt
+### 3.12. `video_script_generator` — Tốt
 
 - Điểm mạnh: ba dạng bài, ba phần bắt buộc; hai câu mở và kết nguyên văn; mỗi phân cảnh có thời lượng, hình, lời; ràng buộc 3-7 phút (tối đa 15); danh sách kiểm tra tuân thủ rõ.
 - Vấn đề nhỏ: dùng nhãn ngoặc vuông in đậm `**[Chú thích]**` trong lời thoại trong khi nhiều skill khác cấm thẻ ngoặc vuông; danh sách từ cấm khác với danh sách ở skill khác; nhắc tệp PDF trong `resources/`.
 - Đề xuất: thống nhất danh sách từ cấm và cách đánh dấu hành động.
 
-### 3.14. `exam_generator` — Tốt
+### 3.13. `exam_generator` — Tốt
 
 - Điểm mạnh: hình thức đề theo kiến trúc môn (CLI, backend, frontend, SQL...); thi giữa kỳ và cuối kỳ khác phạm vi và số lượng; phần vấn đáp chống nhờ AI; cổng duyệt có thử lại tối đa 3 lần.
 - Vấn đề: cổng duyệt phụ thuộc mã (`exam_reviewer_agent`, `lint_document_architecture()`), nên dùng riêng trong IDE không chạy được; `time_limit_sec` là 45 ở đây nhưng 30 ở skill quiz; cây thư mục dùng emoji.
 - Đề xuất: ghi rõ phần nào chỉ chạy trong pipeline; thống nhất thời gian mỗi câu.
 
-### 3.15. `image_prompt_standard` — Cần viết lại
+### 3.14. `image_prompt_standard` — Cần viết lại
 
 - Điểm mạnh: một công thức prompt duy nhất; cấm 3D, neon, nhãn viết hoa, banner tiêu đề trong ảnh.
 - Vấn đề: dài khoảng 15 KB, trùng ý nhiều; mâu thuẫn nội bộ ("tối giản" nhưng "giàu chi tiết kỹ thuật": vùng màu, chú thích mũi tên, bảng trạng thái nhỏ; hướng "trên xuống dưới" ở mục 1.7 nhưng "trái sang phải" ở mục 1.6); mâu thuẫn với `reading_generator` (skill bài đọc cấm đưa mã vào ảnh, skill này yêu cầu khung mã IDE trong ảnh); chính tệp dùng nhiều emoji dù cấm emoji; ảnh sinh ra cần xác minh bằng mắt mà skill không có bước kiểm tra.
 - Đề xuất: rút còn khoảng 4 KB; chọn một hướng dòng chảy; thống nhất quy tắc mã trong ảnh.
 
-### 3.16. `effective_biz_generator` — Khá
+### 3.15. `effective_biz_generator` — Khá
 
 - Điểm mạnh: lấp một khoảng trống thực (môn kinh doanh, không phải lập trình); bố cục có sân khấu SVG kéo thả, ngăn chi tiết, ma trận chiến lược.
 - Vấn đề: bắt buộc chế độ Sáng/Tối với `localStorage`, trái chuẩn "chỉ Light Mode" của bài đọc; tiêu đề mẫu tiếng Anh viết hoa (`BUSINESS ADMINISTRATION PROGRAM`) dù yêu cầu tiếng Việt và cấm chữ hoa; chưa có hướng dẫn kiểm chứng; phái sinh từ kho ngoài mà không có ví dụ tiếng Việt hoàn chỉnh.
 - Đề xuất: thử trên một môn thật rồi chuẩn hóa; thống nhất chế độ nền với bài đọc.
 
-### 3.17. `lessons_learned` — Tốt
+### 3.16. `lessons_learned` — Tốt
 
 - Điểm mạnh: kho kinh nghiệm gom nhóm A (mọi môn) và B (theo công nghệ), có cơ chế tự ghi thêm từ phản hồi reviewer.
 - Vấn đề: mục A2 yêu cầu thay emoji bằng nhãn `[NOTE]`, `[TIP]`, `[WARNING]` — trái quy tắc "không thẻ ngoặc vuông" đang áp dụng ở nơi khác; nhóm B chỉ có Python, FastAPI, C, JavaScript, Git, Docker; chưa có React, Node/Express, MySQL, mock API, cơ sở dữ liệu thử; chưa ghi các bài học mới (chạy thật mọi ví dụ, `LIMIT ?` không dùng được với `execute`, test phải chịu độ trễ máy, mock API chỉ chạy trong Vitest...).
 - Đề xuất: sửa quy tắc nhãn; bổ sung nhóm B cho ngăn xếp mới và nhóm "kiểm chứng".
 
-### 3.18. `obsidian_graph_view` — Khá
+### 3.17. `obsidian_graph_view` — Khá
 
 - Điểm mạnh: quy tắc liên kết và frontmatter rõ.
 - Vấn đề: bí danh liên kết dùng emoji (ký tự nhà, mũi tên trái, mũi tên quay lại); cấu trúc giả định `Lesson XX.Y`, Entrance/Exit Quiz, không khớp tên thư mục hiện hành; ưu tiên thấp.
 - Đề xuất: bỏ emoji, cập nhật tên.
 
-### 3.19. `skill-1-phan-tich-noi-dung-tho` — Tốt
+### 3.18. `skill-1-phan-tich-noi-dung-tho` — Tốt
 
 - Điểm mạnh: nguyên tắc trung thực rất tốt (không bịa; đánh dấu nội dung đề xuất; ghi mâu thuẫn; xác nhận đối tượng và thời lượng với người dùng trước khi khóa).
 - Vấn đề: thiếu frontmatter; tham chiếu sai "Skill 1 mục 2.12".
 - Đề xuất: thêm frontmatter; sửa tham chiếu.
 
-### 3.20. `skill-2-kien-truc-noi-dung-bai-giang` — Khá
+### 3.19. `skill-2-kien-truc-noi-dung-bai-giang` — Khá
 
 - Điểm mạnh: nền sư phạm tốt (tiêu đề mệnh đề khẳng định, mỗi 3-4 slide có một slide tương tác, ghi chú giảng 3-5 câu, sợi chỉ đỏ, bảng phân bổ thời lượng, phương án rút gọn).
 - Vấn đề: thiếu frontmatter; giả định slide dùng để quay video (mâu thuẫn với chuẩn slide chiếu lớp, xem 2.1); dài 20 KB; tên "Skill 1" cũ trong phần đầu; quy tắc cấu trúc 8 loại slide khác với `slide_deck_stage2.j2` (H1 đánh số so với H1 là nhãn).
 - Đề xuất: hợp nhất với skill-3 (xem 2.4), đưa quy tắc sư phạm cốt lõi vào thân dưới 10 KB.
 
-### 3.21. `skill-3-thiet-ke-slide-tu-template` — Cần viết lại
+### 3.20. `skill-3-thiet-ke-slide-tu-template` — Cần viết lại
 
 - Điểm mạnh: ý tưởng trích token từ template trước khi dựng (Giai đoạn 1); chọn loại minh họa theo bản chất nội dung (Giai đoạn 2b); card ngữ cảnh phân biệt bằng ba kênh (màu, nhãn, hình), tốt cho người mù màu.
 - Vấn đề: chi tiết ở 2.1 (mục 1 đến 3, 7, 8, 9). Thêm: 35 KB; nhiều quy tắc thẩm mỹ cực chi tiết (đúng 1.5 dòng, đúng `adj 4000`, màu chữ đen tuyệt đối) mà không có công cụ chặn nên chỉ làm tăng nguy cơ mâu thuẫn; yêu cầu sửa XML bằng tay là việc mô hình làm kém.
@@ -221,7 +215,7 @@ Mỗi mục có: mục đích, điểm mạnh, vấn đề (kèm bằng chứng)
 
 | Chủ đề | Skill nói gì | Mâu thuẫn |
 |---|---|---|
-| Emoji | `reading_generator`, `lessons_learned`, `image_prompt_standard`, `session_inclass_exercise_generator`, `session_mindmap_compiler` cấm | `reading_generator` (chỉ thị 13, điều khiển trình mô phỏng), `visualizer_generator` (ký tự biểu tượng xoay vòng), `quiz_generator` (tiêu đề), `obsidian_graph_view`, `exam_generator` (cây thư mục), `image_prompt_standard` (tiêu đề mục) dùng |
+| Emoji | `reading_generator`, `lessons_learned`, `image_prompt_standard`, `session_inclass_exercise_generator` cấm | `reading_generator` (chỉ thị 13, điều khiển trình mô phỏng), `visualizer_generator` (ký tự biểu tượng xoay vòng), `quiz_generator` (tiêu đề), `obsidian_graph_view`, `exam_generator` (cây thư mục), `image_prompt_standard` (tiêu đề mục) dùng |
 | Thẻ ngoặc vuông | `exercise_generator` cấm `[NOTE]` | `lessons_learned` yêu cầu thay emoji bằng `[NOTE]`, `[TIP]`, `[WARNING]`; `video_script_generator` dùng `**[Chú thích]**` |
 | Nền tối | `reading_generator` và `lessons_learned` cấm hoàn toàn | Mẫu của `reading_generator` có `bg-slate-900`, `dark:`; `effective_biz_generator` bắt buộc chế độ tối; `skill-3` dùng khối mã nền tối |
 | Chữ in hoa | `reading_generator`, `skill-3`, `image_prompt_standard` cấm | `classroom_lecture_generator` (nhãn `KHÁI NIỆM & CÚ PHÁP`), `visualizer_generator` (`TỰ NHẬP MẢNG DỮ LIỆU`), `effective_biz_generator` |

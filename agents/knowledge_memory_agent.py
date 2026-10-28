@@ -99,7 +99,7 @@ TABLE: agent_memory
   tech_stack      TEXT NOT NULL        -- 'python/core', 'typescript/nestjs', '*'
   error_category  TEXT NOT NULL        -- xem ERROR_CATEGORIES bên dưới
   severity        TEXT NOT NULL        -- 'CRITICAL' | 'MAJOR' | 'MINOR'
-  scope           TEXT                 -- 'mindmap' | 'html' | 'quiz' | 'homework' | 'pm' | 'all'
+  scope           TEXT                 -- 'html' | 'quiz' | 'homework' | 'pm' | 'all'
   rule_text       TEXT NOT NULL        -- Quy tắc cụ thể, ngắn gọn
   example_bad     TEXT                 -- Ví dụ code/nội dung SAI
   example_good    TEXT                 -- Ví dụ code/nội dung ĐÚNG
@@ -240,7 +240,7 @@ def recall_memories(
     
     Args:
         tech_stack: Stack cụ thể hoặc '*' để lấy tất cả
-        scope: Lọc theo scope ('mindmap', 'html', 'quiz', 'all', ...)
+        scope: Lọc theo scope ('html', 'quiz', 'all', ...)
         error_categories: Lọc theo loại lỗi
         severity_filter: ['CRITICAL', 'MAJOR'] để lọc theo mức độ
         limit: Số rule tối đa trả về
@@ -402,7 +402,7 @@ def knowledge_memory_agent(state: AgentState) -> AgentState:
         "Categorize errors into: scope_violation, syntax_error, format_violation, "
         "prerequisite_leak, pedagogical_error, image_prompt_error, structure_error, "
         "terminology_error, ai_mention_violation, other.\n"
-        "Identify target scope: mindmap, html, quiz, homework, pm, all.\n"
+        "Identify target scope: html, quiz, homework, pm, all.\n"
         "Severity levels: CRITICAL (causes crash/rejection), MAJOR (significant quality impact), MINOR (small enhancement)."
     )
 

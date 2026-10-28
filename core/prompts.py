@@ -21,7 +21,6 @@ CODE_PRODUCING_PROMPTS = frozenset({
     "homework_creator.j2",
     "exercise_package.j2",
     "practical_lab_creator.j2",
-    "session_mindmap.j2",
     "classroom_lecture.j2",
     "classroom_lecture_section.j2",
     "quiz_creator.j2",

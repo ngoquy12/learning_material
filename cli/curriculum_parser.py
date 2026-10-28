@@ -286,7 +286,7 @@ def lesson_matches(lesson_id: str, wanted: set) -> bool:
 
 
 def run_session_level_assets(wanted_lessons: set) -> bool:
-    """Chạy thử một vài lesson (`--lesson`) thì KHÔNG sinh tài nguyên cấp session (bài giảng, mindmap, bài tập
+    """Chạy thử một vài lesson (`--lesson`) thì KHÔNG sinh tài nguyên cấp session (bài giảng, bài tập
     về nhà, quiz đầu/cuối giờ): chúng tổng hợp từ cả session nên chỉ có nghĩa khi chạy đủ các lesson."""
     return not wanted_lessons
 
@@ -497,13 +497,6 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                 if not q_cuoi.exists():
                     with open(q_cuoi, "w", encoding="utf-8") as f:
                         f.write(f"# Quizz cuối giờ: {session_id}\n")
-            if "mindmap" in requested_parts:
-                sub = session_dir / "Sơ đồ tư duy"
-                sub.mkdir(parents=True, exist_ok=True)
-                mm_file = sub / "mindmap.md"
-                if not mm_file.exists():
-                    with open(mm_file, "w", encoding="utf-8") as f:
-                        f.write(f"# Sơ đồ tư duy: {session_id}\n")
 
 def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts: list, requested_session: str):
     print("\n=====================================================================")
@@ -594,8 +587,6 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
                 has_session_quiz = (session_dir / "Quizz session" / "quizz_dau_gio.md").exists() or (session_dir / "Quizz session" / "quiz.json").exists() or (session_dir / "Câu hỏi Quizz" / "quiz.json").exists()
                 if not has_session_quiz:
                     missing_elements.append(f"Thiếu file quiz tại {session_id}")
-            if "mindmap" in requested_parts and not (session_dir / "Sơ đồ tư duy" / "mindmap.md").exists() and not (session_dir / "Mindmap" / "session_mindmap.md").exists() and not (session_dir / "Mindmap" / "mindmap.md").exists():
-                missing_elements.append(f"Thiếu file mindmap.md tại {session_id}")
 
     report_path = course_dir / "structure_review_report.md"
     status = "APPROVED" if not missing_elements else "REJECTED"

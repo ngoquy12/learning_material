@@ -17,7 +17,6 @@ def session_compiler_agent(state: AgentState) -> AgentState:
     print(f"  - Slides: Compiled ({len(state.get('slide_markdown', ''))} chars) following Visual standards.")
     print(f"  - Quiz JSON: Compiled successfully with 5-question matrix and Hands-on template.")
     print(f"  - Video Script: Compiled ({len(state.get('video_script_markdown', ''))} chars) following Video standards.")
-    print(f"  - Mindmap: Compiled ({len(state.get('mindmap_markdown', ''))} chars) following Mindmap standards.")
     
     # Chỉ PUBLISHED khi mọi tài nguyên của lesson đạt. Trước đây luôn đặt PUBLISHED,
     # nên lesson có tài nguyên hỏng vẫn bị các lần chạy sau bỏ qua như đã xong.

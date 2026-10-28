@@ -38,7 +38,7 @@ from agents.creators.exercise_package_creator import (
     write_manual_review_file,
 )
 
-# Bài 1..LAST_PACKAGE_EXERCISE là bài theo cấp độ; 16 và 17 là bài đặc biệt chỉ có đề và tiêu chí.
+# Bài 1..LAST_PACKAGE_EXERCISE là bài theo cấp độ; 16 là bài đặc biệt chỉ có đề và tiêu chí.
 LAST_PACKAGE_EXERCISE = 15
 
 # Bộ 15 tầng độ khó chuẩn cho 1 session, ánh xạ sang RE_Tiêu chuẩn bài tập.pdf §III.
@@ -137,8 +137,7 @@ LEVEL_PREFIXES = {
     13: "13_sang_tao_1",
     14: "14_sang_tao_2",
     15: "15_sang_tao_3",
-    16: "16_tong_hop_demo_giang_vien_tren_lop",
-    17: "17_tong_hop_he_thong_kien_thuc_mindmap"
+    16: "16_tong_hop_demo_giang_vien_tren_lop"
 }
 
 def clean_markdown_formulas(text: str) -> str:
@@ -736,144 +735,6 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
 """
 
 
-def generate_mindmap_exercise(
-    session_id: str,
-    session_title: str,
-    tech_stack: str,
-    previous_lessons_text: str = "",
-    forbidden_scope: str = ""
-) -> str:
-    """
-    Generates a mindmap architecture assignment following mindmap_generator skill.
-    """
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, session_title=session_title)
-
-    if is_non_code:
-        system_prompt = (
-            "You are an Expert Technical Curriculum Author at Rikkei Education. "
-            "Generate a standardized Mindmap Architecture Exercise (Bài tập sơ đồ tư duy mindmap) in 100% Accented Vietnamese. "
-            "The subject belongs to System Analysis & Design / Agile Scrum. TUYỆT ĐỐI KHÔNG DÙNG CODE LẬP TRÌNH. "
-            "The exercise guides students to construct a complete hierarchical Markmap / Mermaid mindmap synthesizing all core architectural concepts of the session."
-        )
-        user_prompt = f"""Tạo bài tập sơ đồ tư duy mindmap kiến trúc cho:
-- Khóa học/Buổi: {session_id} - {session_title}
-- Công nghệ/Chuyên đề: {tech_stack} (Môn lý thuyết/quy trình/phân tích - KHÔNG CODE)
-- Các nội dung trọng tâm của buổi học: {previous_lessons_text or 'Kiến thức cốt lõi của Session'}
-- Phạm vi bị cấm: {forbidden_scope or 'Không sử dụng kiến thức chưa học'}
-
-Yêu cầu xuất ra định dạng Markdown bài tập với cấu trúc sau:
-# Bài tập sơ đồ tư duy mindmap: {session_title}
-
-## 1. Mục tiêu bài tập
-- Hệ thống hóa toàn diện tư duy kiến trúc, quy trình và cấu trúc luồng dữ liệu của {session_title}.
-- Xây dựng sơ đồ tư duy Markmap / Mermaid trực quan, súc tích, liên kết các nhánh tri thức cốt lõi.
-
-## 2. Bối cảnh & Yêu cầu thiết kế Mindmap
-- Học viên đóng vai trò Software Architect / Product Owner phân tích và trực quan hóa cấu trúc kiến thức của Session.
-- Yêu cầu xây dựng sơ đồ dạng cây (Mindmap) thể hiện đầy đủ 5 nhánh kiến thức bắt buộc.
-
-## 3. Cấu trúc các nhánh kiến thức bắt buộc
-1. **Khái niệm & Vai trò**: Bản chất kỹ thuật, bài toán doanh nghiệp giải quyết (tối đa 10 từ/node).
-2. **Quy chuẩn & Nguyên tắc cốt lõi**: Các quy chuẩn chuẩn hóa (INVEST, UML 2.5, Scrum Framework, DoD), giải nghĩa từng thành phần.
-3. **Ví dụ sơ đồ / Kịch bản thực tế**: Sơ đồ Mermaid hoặc kịch bản User Story/Gherkin minh họa cơ chế (TUYỆT ĐỐI KHÔNG VIẾT CODE LẬP TRÌNH).
-4. **Lưu ý triển khai / Sai sót thường gặp**: Các lỗi phổ biến trong thực tế dự án và cách phòng tránh.
-5. **Liên kết hệ thống**: Mối quan hệ luồng nghiệp vụ và tương tác giữa các vai trò/thành phần.
-
-## 4. Quy chuẩn định dạng & Nộp bài
-- Định dạng nộp bài: File Markdown chứa cú pháp ```markmap hoặc ```mermaid mindmap.
-- Quy định súc tích: Mỗi node lá không quá 15 từ, không viết văn bản dài dòng.
-
-## 5. Checklist đánh giá sơ đồ tư duy
-- [ ] Thể hiện đầy đủ 5 nhánh cấu trúc tri thức bắt buộc.
-- [ ] Quy chuẩn và thuật ngữ chuyên ngành hoàn toàn chính xác theo {tech_stack}.
-- [ ] Các lưu ý sai sót thực tế, chuẩn kỹ thuật.
-- [ ] Tuân thủ giới hạn độ dài node (< 15 từ/node), bố cục rõ ràng, dễ nhìn.
-"""
-    else:
-        system_prompt = (
-            "You are an Expert Technical Curriculum Author at Rikkei Education. "
-            "Generate a standardized Mindmap Architecture Exercise (Bài tập sơ đồ tư duy mindmap) in 100% Accented Vietnamese. "
-            "The exercise guides students to construct a complete hierarchical Markmap / Mermaid mindmap synthesizing all core architectural concepts of the session."
-        )
-        user_prompt = f"""Tạo bài tập sơ đồ tư duy mindmap kiến trúc cho:
-- Khóa học/Buổi: {session_id} - {session_title}
-- Công nghệ: {tech_stack}
-- Các nội dung trọng tâm của buổi học: {previous_lessons_text or 'Kiến thức cốt lõi của Session'}
-- Phạm vi bị cấm: {forbidden_scope or 'Không sử dụng kiến thức chưa học'}
-
-Yêu cầu xuất ra định dạng Markdown bài tập với cấu trúc sau:
-# Bài tập sơ đồ tư duy mindmap: {session_title}
-
-## 1. Mục tiêu bài tập
-- Hệ thống hóa toàn diện tư duy kiến trúc và cấu trúc luồng dữ liệu của {session_title}.
-- Xây dựng sơ đồ tư duy Markmap / Mermaid trực quan, súc tích, liên kết các nhánh tri thức cốt lõi.
-
-## 2. Bối cảnh & Yêu cầu thiết kế Mindmap
-- Học viên đóng vai trò Software Architect phân tích và trực quan hóa cấu trúc kiến thức của Session.
-- Yêu cầu xây dựng sơ đồ dạng cây (Mindmap) thể hiện đầy đủ 5 nhánh kiến thức bắt buộc.
-
-## 3. Cấu trúc các nhánh kiến thức bắt buộc
-1. **Khái niệm & Vai trò**: Bản chất kỹ thuật, bài toán doanh nghiệp giải quyết (tối đa 10 từ/node).
-2. **Cú pháp & Giải nghĩa**: Cú pháp chuẩn của {tech_stack}, giải nghĩa từng thành phần tham số.
-3. **Ví dụ thực hành**: Đoạn mã nguồn thực tế ngắn gọn (5-8 dòng) minh họa cơ chế.
-4. **Lưu ý triển khai / Lỗi thường gặp**: Các sai sót phổ biến và cách phòng tránh.
-5. **Liên kết hệ thống**: Mối quan hệ luồng dữ liệu giữa các thành phần trong hệ thống.
-
-## 4. Quy chuẩn định dạng & Nộp bài
-- Định dạng nộp bài: File Markdown chứa cú pháp ```markmap hoặc ```mermaid mindmap.
-- Quy định súc tích: Mỗi node lá không quá 15 từ, không viết văn bản dài dòng.
-
-## 5. Checklist đánh giá sơ đồ tư duy
-- [ ] Thể hiện đầy đủ 5 nhánh cấu trúc tri thức bắt buộc.
-- [ ] Cú pháp mã nguồn trong ví dụ hoàn toàn chính xác theo {tech_stack}.
-- [ ] Các lưu ý lỗi thường gặp thực tế, chuẩn kỹ thuật.
-- [ ] Tuân thủ giới hạn độ dài node (< 15 từ/node), bố cục rõ ràng, dễ nhìn.
-"""
-    response = call_llm(
-        system_prompt=system_prompt,
-        user_prompt=user_prompt,
-        agent_name="Mindmap_Exercise_Agent",
-        session_id=session_id
-    )
-    if response:
-        content = response.strip()
-        if content.startswith("```markdown"):
-            content = content[11:]
-        if content.startswith("```"):
-            content = content[3:]
-        if content.endswith("```"):
-            content = content[:-3]
-        return sanitize_homework_markdown(content)
-
-    return f"""# Bài tập sơ đồ tư duy mindmap: {session_title}
-
-## 1. Mục tiêu bài tập
-- Hệ thống hóa toàn diện tư duy kiến trúc và cấu trúc luồng dữ liệu của {session_title}.
-- Xây dựng sơ đồ tư duy Markmap / Mermaid trực quan, súc tích, liên kết các nhánh tri thức cốt lõi.
-
-## 2. Bối cảnh & Yêu cầu thiết kế Mindmap
-- Học viên đóng vai trò Software Architect phân tích và trực quan hóa cấu trúc kiến thức của Session.
-- Yêu cầu xây dựng sơ đồ dạng cây (Mindmap) thể hiện đầy đủ 5 nhánh kiến thức bắt buộc.
-
-## 3. Cấu trúc các nhánh kiến thức bắt buộc
-1. **Khái niệm & Vai trò**: Bản chất kỹ thuật, bài toán doanh nghiệp giải quyết.
-2. **Quy chuẩn & Cấu trúc đặc tả**: Nguyên tắc, quy chuẩn và giải nghĩa thành phần.
-3. **Ví dụ sơ đồ / Kịch bản thực tế**: Sơ đồ minh họa hoặc kịch bản User Story/Gherkin.
-4. **Lưu ý triển khai / Lỗi thường gặp**: Sai sót phổ biến và cách phòng ngừa.
-5. **Liên kết hệ thống**: Mối quan hệ luồng dữ liệu trong hệ thống.
-
-## 4. Quy chuẩn định dạng & Nộp bài
-- Định dạng nộp bài: File Markdown chứa cú pháp Markmap hoặc Mermaid mindmap.
-- Quy định súc tích: Mỗi node lá không quá 15 từ, không viết văn bản dài dòng.
-
-## 5. Checklist đánh giá sơ đồ tư duy
-- [ ] Thể hiện đầy đủ 5 nhánh cấu trúc tri thức bắt buộc.
-- [ ] Quy chuẩn mô hình hóa chính xác theo {tech_stack}.
-- [ ] Các lưu ý lỗi thường gặp thực tế, chuẩn kỹ thuật.
-- [ ] Tuân thủ giới hạn độ dài node (< 15 từ/node), bố cục rõ ràng.
-"""
-
-
 def generate_session_homework_suite(
     session_id: str,
     session_title: str,
@@ -889,7 +750,7 @@ def generate_session_homework_suite(
     Generates a full suite of 15 homework assignments for a session
     strictly centered around a SINGLE UNIFIED BUSINESS DOMAIN (Session Domain Anchor)
     distributed across 5 Bloom taxonomy levels (3 exercises per level),
-    plus 1 in-class synthesis exercise and 1 mindmap architecture exercise.
+    plus 1 in-class synthesis exercise.
     """
     domain_blueprint = get_domain_for_session(session_id, session_title, chosen_domain or "")
     unified_domain = domain_blueprint.get("domain_id", "SHOPEE_FOOD")
@@ -906,7 +767,7 @@ def generate_session_homework_suite(
     ]
 
     exercises_data = []
-    print(f"\n[Homework Creator] 🚀 Bắt đầu sinh bộ {total_exercises} bài tập về nhà + 1 bài tổng hợp + 1 bài mindmap cho {session_id} ({tech_stack}) theo Domain thống nhất [{unified_domain_name}]...")
+    print(f"\n[Homework Creator] 🚀 Bắt đầu sinh bộ {total_exercises} bài tập về nhà + 1 bài tổng hợp cho {session_id} ({tech_stack}) theo Domain thống nhất [{unified_domain_name}]...")
 
     def _gen_one(i: int):
         level_name, domain, pdf_level = levels[(i - 1) % len(levels)]
@@ -987,12 +848,10 @@ def generate_session_homework_suite(
 
     exercises_data.sort(key=lambda x: x.get("idx", 0))
 
-    # Parallel generation of In-Class Synthesis Exercise and Mindmap Exercise
+    # Bài tổng hợp trên lớp (bài 16)
     inclass_ex_content = ""
-    mindmap_ex_content = ""
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        f_inclass = executor.submit(
-            generate_inclass_synthesis_exercise,
+    try:
+        inclass_ex_content = generate_inclass_synthesis_exercise(
             session_id=session_id,
             session_title=session_title,
             tech_stack=tech_stack,
@@ -1000,22 +859,8 @@ def generate_session_homework_suite(
             chosen_domain=unified_domain,
             forbidden_scope=forbidden_scope
         )
-        f_mindmap = executor.submit(
-            generate_mindmap_exercise,
-            session_id=session_id,
-            session_title=session_title,
-            tech_stack=tech_stack,
-            previous_lessons_text=previous_lessons_text,
-            forbidden_scope=forbidden_scope
-        )
-        try:
-            inclass_ex_content = f_inclass.result()
-        except Exception as e:
-            print(f"  ❌ Lỗi khi sinh bài tập tổng hợp trên lớp: {e}")
-        try:
-            mindmap_ex_content = f_mindmap.result()
-        except Exception as e:
-            print(f"  ❌ Lỗi khi sinh bài tập sơ đồ tư duy mindmap: {e}")
+    except Exception as e:
+        print(f"  ❌ Lỗi khi sinh bài tập tổng hợp trên lớp: {e}")
 
     # Determine target output directory
     target_homework_dir = None
@@ -1085,7 +930,7 @@ def generate_session_homework_suite(
             write_manual_review_file(target_homework_dir, review_items)
 
         # 3. Export folder 16: In-Class Synthesis Exercise
-        rubric_16 = rubric_17 = ""
+        rubric_16 = ""
         is_non_code = is_non_code_subject(tech_stack=tech_stack, session_title=session_title)
         if inclass_ex_content:
             folder_16_name = "16_tong_hop_demo_giang_vien_tren_lop"
@@ -1113,45 +958,15 @@ def generate_session_homework_suite(
             with open(folder_16 / "tieu_chi_cham_diem_ai.md", "w", encoding="utf-8") as f:
                 f.write(rubric_16)
 
-        # 4. Export folder 17: Mindmap Architecture Exercise
-        if mindmap_ex_content:
-            folder_17_name = "17_tong_hop_he_thong_kien_thuc_mindmap"
-            valid_folder_names.append(folder_17_name)
-            folder_17 = target_homework_dir / folder_17_name
-            folder_17.mkdir(parents=True, exist_ok=True)
-            with open(folder_17 / "de_bai_bai_tap.md", "w", encoding="utf-8") as f:
-                f.write(mindmap_ex_content)
-            if is_non_code:
-                rubric_17 = f"""### Tiêu chuẩn Đánh giá Bài tập Sơ đồ Tư duy Mindmap (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Độ Bao phủ 5 Nhánh Kiến thức | 40đ | Đầy đủ: Khái niệm, Quy chuẩn, Ví dụ sơ đồ, Lỗi thường gặp, Liên kết |
-| Tính Chính xác & Chuẩn hóa | 30đ | Quy chuẩn đúng theo {tech_stack}, lưu ý lỗi chuẩn xác |
-| Trực quan & Súc tích | 30đ | Cấu trúc cây rõ ràng, súc tích (<15 từ/node), dễ nhìn |
-"""
-            else:
-                rubric_17 = f"""### Tiêu chuẩn Đánh giá Bài tập Sơ đồ Tư duy Mindmap (100đ)
-| Tiêu chí | Điểm tối đa | Mô tả chi tiết |
-| :--- | :--- | :--- |
-| Độ Bao phủ 5 Nhánh Kiến thức | 40đ | Đầy đủ: Khái niệm, Cú pháp, Ví dụ, Lỗi thường gặp, Liên kết |
-| Tính Chính xác Kỹ thuật | 30đ | Cú pháp code chuẩn {tech_stack}, lưu ý lỗi chuẩn xác |
-| Trực quan & Súc tích | 30đ | Cấu trúc cây rõ ràng, súc tích (<15 từ/node), dễ nhìn |
-"""
-            with open(folder_17 / "tieu_chi_cham_diem_ai.md", "w", encoding="utf-8") as f:
-                f.write(rubric_17)
-
-
-        # 5. Save aggregated tieu_chi_danh_gia.md for all exercises (ONLY root file)
+        # 4. Save aggregated tieu_chi_danh_gia.md for all exercises (ONLY root file)
         with open(target_homework_dir / "tieu_chi_danh_gia.md", "w", encoding="utf-8") as f:
             f.write(f"# BẢNG TIÊU CHÍ ĐÁNH GIÁ TỔNG HỢP (100đ) - {session_title}\n\n")
             for ex in exercises_data:
                 f.write(f"## {ex['title']}\n\n{ex['tieu_chi_content']}\n\n---\n\n")
             if inclass_ex_content and rubric_16:
                 f.write(f"## Bài 16: Tổng hợp Demo Giảng viên Trên lớp\n\n{rubric_16}\n\n---\n\n")
-            if mindmap_ex_content and rubric_17:
-                f.write(f"## Bài 17: Tổng hợp Hệ thống Kiến thức Mindmap\n\n{rubric_17}\n\n---\n\n")
 
-        # 6. Post-generation Review & Auto-Cleanup Pipeline
+        # 5. Post-generation Review & Auto-Cleanup Pipeline
         try:
             from agents.reviewers.homework_reviewer import (
                 review_session_homework,
@@ -1167,6 +982,6 @@ def generate_session_homework_suite(
         except Exception as e:
             print(f"  ! [Homework Reviewer] Cảnh báo kiểm định: {e}")
 
-        print(f"  ✓ Đã lưu hoàn tất {len(exercises_data)} bài tập về nhà + 1 bài tổng hợp + 1 bài mindmap vào: {target_homework_dir}")
+        print(f"  ✓ Đã lưu hoàn tất {len(exercises_data)} bài tập về nhà + 1 bài tổng hợp vào: {target_homework_dir}")
 
     return exercises_data

@@ -12,7 +12,7 @@ flowchart TD
     PM["PM Excel / Syllabus JSON"] --> A1["PM Auditor & Scope Calculator<br>(Kiểm tra & Phân định phạm vi kiến thức)"]
     A1 --> A2["Reading Generator Agent<br>(Bài đọc chuẩn 5 phần, Pyodide Wasm Sandbox)"]
     A2 --> A3["Slide Deck Generator Agent<br>(PowerPoint .pptx & Master HTML Slides)"]
-    A2 --> A4["Quiz & Homework Suite Agent<br>(Quiz Excel 45 câu & 17 Thư mục bài tập Bloom)"]
+    A2 --> A4["Quiz & Homework Suite Agent<br>(Quiz Excel 45 câu & 16 Thư mục bài tập Bloom)"]
     A2 --> A5["Session Compiler Agent<br>(reading_all.html & Obsidian Knowledge Graph)"]
     A2 --> A6["SCORM 1.2 Exporter Agent<br>(Gói ZIP LMS Moodle, Canvas)"]
     
@@ -24,7 +24,7 @@ flowchart TD
 1. **PM Auditor & Scope Calculator Agent**: Quét file chương trình khung, phân định phạm vi kiến thức động (Dynamic Scope Boundaries), ngăn chặn hiện tượng nhảy cóc kiến thức.
 2. **Reading Generator Agent**: Biên soạn Bài đọc HTML (`reading.html`) theo cấu trúc 5 phần chuẩn hóa, tích hợp Pyodide Wasm Sandbox, Mermaid Flowchart 5 hình khối chuẩn và Interactive Self-Test.
 3. **Slide Deck Generator Agent**: Tự động tạo Slide bài giảng PowerPoint chuyên nghiệp (`Slide_Bai_Giang.pptx`) và Slide HTML tương tác (`slides.html`) kèm dàn ý sư phạm cho giảng viên.
-4. **Quiz & Homework Agent**: Sinh Quiz đầu giờ/cuối giờ (45 câu Excel `.xlsx`) và bộ 17 bài tập phân tầng theo thang nhận thức Bloom, có tiêu chí chấm điểm chi tiết 100 điểm (`tieu_chi_danh_gia.md`).
+4. **Quiz & Homework Agent**: Sinh Quiz đầu giờ/cuối giờ (45 câu Excel `.xlsx`) và bộ 16 bài tập phân tầng theo thang nhận thức Bloom, có tiêu chí chấm điểm chi tiết 100 điểm (`tieu_chi_danh_gia.md`).
 5. **Session Compiler Agent**: Gộp tất cả bài đọc thành Master Hub `reading_all.html` với thanh điều hướng cố định và liên kết đồ thị tri thức Obsidian 2 chiều.
 6. **Master Reviewer & Reflexion Engine**: Tự động kiểm tra chất lượng (thang đo Bloom, PQM Engine, loại bỏ AI cliché) và kích hoạt vòng lặp tự sửa lỗi khi phát hiện sai phạm.
 7. **SCORM 1.2 Exporter**: Đóng gói chuẩn e-learning quốc tế tương thích 100% với các nền tảng LMS doanh nghiệp.
@@ -49,9 +49,7 @@ output/pms/<Tên_Khóa_Học>/
 │   │   ├── tieu_chi_danh_gia.md (Bảng rubric tổng hợp 100 điểm)
 │   │   ├── 1_van_dung_co_ban_1_.../ (de_bai_bai_tap.md, tieu_chi_cham_diem_ai.md)
 │   │   ├── 2_van_dung_co_ban_2_.../
-│   │   ├── ...
-│   │   └── 17_tong_hop_he_thong_kien_thuc_mindmap/
-│   ├── Mindmap/ (session_mindmap.md)
+│   │   └── ...
 │   ├── Session 01._Quizz_Dau_Gio_*.xlsx
 │   └── Session 01._Quizz_Cuoi_Gio_*.xlsx
 └── structure_review_report.md

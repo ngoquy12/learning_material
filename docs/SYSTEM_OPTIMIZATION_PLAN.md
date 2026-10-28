@@ -108,8 +108,7 @@ Nhằm tinh gọn hệ thống và tập trung vào thế mạnh cốt lõi, ph�
   │   ├── quiz_creator.py
   │   ├── practical_lab_creator.py
   │   ├── reading_questions_creator.py
-  │   ├── visualizer_creator.py
-  │   └── mindmap_creator.py
+  │   └── visualizer_creator.py
   ├── reviewers/
   │   ├── pm_reviewer.py
   │   ├── prerequisite_guard.py
@@ -118,8 +117,7 @@ Nhằm tinh gọn hệ thống và tập trung vào thế mạnh cốt lõi, ph�
   │   └── sandbox_testing_reviewer.py
   ├── compilers/
   │   ├── session_reading_compiler.py
-  │   ├── session_slide_compiler.py
-  │   └── session_mindmap_compiler.py
+  │   └── session_slide_compiler.py
   └── shared/
       ├── base_agent.py
       └── agent_prompts.py

@@ -26,7 +26,6 @@ from agents.reviewers import (
 from agents.lessons_learned_agent import lessons_learned_agent
 from agents.knowledge_memory_agent import knowledge_memory_agent, get_relevant_memories_for_creator
 from agents.homework_agents import generate_session_homework
-from agents.session_mindmap_agent import generate_session_mindmap
 from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent, ClassroomLectureGeneratorAgent
 
 
@@ -49,7 +48,6 @@ __all__ = [
     "prerequisite_guard_agent",
     "run_prerequisite_check_for_pm",
     "generate_session_homework",
-    "generate_session_mindmap",
     "classroom_lecture_generator_agent",
     "ClassroomLectureGeneratorAgent",
     "lecture_ui_reviewer_agent",

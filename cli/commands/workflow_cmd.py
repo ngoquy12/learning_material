@@ -48,12 +48,12 @@ from core.session_types import detect_session_type
 def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_key="", force=False, part=None, requested_parts=None, **kwargs):
     """
     Chạy một bước sinh tài nguyên cấp session; lỗi chỉ được ghi nhận, không làm dừng cả khóa.
-    Trước đây một lỗi ở bài tập về nhà/mindmap/bài giảng làm chết mọi buổi phía sau.
+    Trước đây một lỗi ở bài tập về nhà/bài giảng làm chết mọi buổi phía sau.
 
     `lock` là tên tài nguyên dùng với `--approve "<Buổi>/<tên>"`: nếu đã được giảng viên duyệt
     (và không có --force) thì bỏ qua, không sinh lại và không ghi đè.
     """
-    # Chỉ sinh khi được yêu cầu: `--parts html` không được kéo theo 15 bài tập về nhà và mindmap
+    # Chỉ sinh khi được yêu cầu: `--parts html` không được kéo theo 15 bài tập về nhà
     # (đã quan sát trong lần chạy thật: 15+ lượt gọi LLM không ai yêu cầu).
     if part and requested_parts is not None and part not in requested_parts:
         return None
@@ -124,7 +124,11 @@ def execute_course_workflow(args):
         scaffold_course_resources(excel_path)
         return
 
-    requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework", "mindmap"]
+    requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework"]
+    _known_parts = {"html", "quiz", "practical_lab", "slide", "video_script", "video", "homework"}
+    _unknown_parts = [p for p in requested_parts if p not in _known_parts]
+    if _unknown_parts:
+        print(f"[CẢNH BÁO] --parts có giá trị không hợp lệ, không có tác dụng và bị bỏ qua: {', '.join(_unknown_parts)}. Giá trị hợp lệ: {', '.join(sorted(_known_parts))} hoặc all.")
     requested_sessions = [s.strip().lower() for s in args.session.split(",")] if args.session != "all" else ["all"]
     _wanted_lessons = parse_lesson_filter(getattr(args, "lesson", ""))
 
@@ -722,7 +726,7 @@ def execute_course_workflow(args):
                             "review_count": 0
                         })
 
-            # Automatically generate Session-Level Assets (Session Slides, Session Mindmap & Session Homework Exercises)
+            # Automatically generate Session-Level Assets (Session Slides & Session Homework Exercises)
             if args.approve_pm and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):
                 session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
                 session_dir.mkdir(parents=True, exist_ok=True)
@@ -734,9 +738,8 @@ def execute_course_workflow(args):
                     session_lessons_text += f"{pl['html_summary']}\n"
                 
                 from agents.homework_agents import generate_session_homework
-                from agents.session_mindmap_agent import generate_session_mindmap
                 
-                print(f"\n  ---> [Session Generator] Tự động sinh Bài giảng trên lớp, Mindmap Session & Bộ Bài tập Session cho {session_id} theo Domain [{session_domain_name}]...")
+                print(f"\n  ---> [Session Generator] Tự động sinh Bài giảng trên lớp & Bộ Bài tập Session cho {session_id} theo Domain [{session_domain_name}]...")
                 session_forbidden_scope = session.get("forbidden_scope", "")
                 _run_session_asset(summary, session_id, "Bài tập về nhà", generate_session_homework,
                     lock="homework", course_key=course_key_from_pm(excel_path), force=args.force,
@@ -750,18 +753,6 @@ def execute_course_workflow(args):
                     chosen_domain=session_domain_id
                 )
                 
-                _run_session_asset(summary, session_id, "Sơ đồ tư duy", generate_session_mindmap,
-                    lock="mindmap", course_key=course_key_from_pm(excel_path), force=args.force,
-                    part="mindmap", requested_parts=requested_parts,
-                    session_id=session_id,
-                    session_title=session_title,
-                    session_dir_path=str(session_dir),
-                    tech_stack=tech_stack,
-                    previous_lessons_text=session_lessons_text,
-                    chosen_domain=session_domain_id,
-                    forbidden_scope=session_forbidden_scope
-                )
-
                 if "slide" in requested_parts:
                     # 1. Sinh Slide bài giảng PowerPoint (.pptx) & Outline theo chuẩn Create_Slide 3-Skill; outline này là đầu vào của slides.html
                     try:
@@ -863,7 +854,6 @@ def execute_course_workflow(args):
                     session_lessons_text = rich_summary
                     
                     from agents.homework_agents import generate_session_homework
-                    from agents.session_mindmap_agent import generate_session_mindmap
                     
                     session_forbidden_scope = session.get("forbidden_scope", "")
                     
@@ -880,17 +870,6 @@ def execute_course_workflow(args):
                         previous_lessons_text=session_lessons_text,
                         forbidden_scope=session_forbidden_scope,
                         chosen_domain=sess_domain.get("domain_id")
-                    )
-                    _run_session_asset(summary, session_id, "Sơ đồ tư duy", generate_session_mindmap,
-                        lock="mindmap", course_key=course_key_from_pm(excel_path), force=args.force,
-                        part="mindmap", requested_parts=requested_parts,
-                        session_id=session_id,
-                        session_title=session_title,
-                        session_dir_path=str(session_dir),
-                        tech_stack=tech_stack,
-                        previous_lessons_text=session_lessons_text,
-                        chosen_domain=sess_domain.get("domain_id"),
-                        forbidden_scope=session_forbidden_scope
                     )
                     if "slide" in requested_parts:
                         from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent

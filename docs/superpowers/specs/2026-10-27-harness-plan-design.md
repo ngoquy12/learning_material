@@ -37,7 +37,7 @@ defaults:
 sessions:
   - folder: "Session 01 - Ly thuyet NodeJS Express MySQL"
     kind: theory                     # theory | practice
-    resources: [quiz_session, exercises, slide_html, slide_pptx, mindmap]
+    resources: [quiz_session, exercises, slide_html, slide_pptx]
     exercises: 6                     # số bài tập, khi có `exercises`
     lessons:
       - folder: "Lesson 01 - Tong quan NodeJS va may chu HTTP"
@@ -65,7 +65,6 @@ Ràng buộc kiểm khi nạp: `course_id` không rỗng; tên thư mục sessio
 | `exercises` (N bài) | `s01/exercise_1` … `s01/exercise_N` | `<session>/Bai tap/<i>_*/` (thư mục đầu tiên khớp `^<i>_`) | `exercise` | `exercise_generator` | mọi reading của session (theory) hoặc của các session phụ thuộc (practice) |
 | `slide_html` | `s01/slide_html` | `<session>/Bai giang tren lop/slides.html` | `slide_html` | `slide_html` | mọi reading của session |
 | `slide_pptx` | `s01/slide_pptx` | `<session>/Slide bai giang/*.pptx` (tệp đầu tiên) | `slide_pptx` | `slide_deck` | mọi reading của session |
-| `mindmap` | `s01/mindmap` | `<session>/So do tu duy/mindmap.md` | tồn tại | `session_mindmap_compiler` | mọi reading của session |
 | `lab` | `s02/lab` | `<session>/Bai thuc hanh/lab_guide.md` | `lab` | `lab_generator` | mọi reading của các session phụ thuộc |
 
 - `s01`, `l01` là số thứ tự (1-based, hai chữ số) theo vị trí trong đặc tả, không phải trích từ tên thư mục.

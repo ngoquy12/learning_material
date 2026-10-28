@@ -9,7 +9,7 @@ Dự án có hai đường làm việc, dùng cho hai loại việc khác nhau.
 | Đường | Dùng khi | Công cụ |
 |---|---|---|
 | Pipeline Python (`main.py`) | Sinh hàng loạt bài đọc, quiz, lab, câu hỏi bài đọc, kịch bản video, bài tập session từ file PM Excel; xuất SCORM | `python main.py ...` |
-| Làm việc cùng agent trong IDE theo skill | Bài tập lập trình có chấm tự động, slide, mindmap, tài liệu giảng viên, chỉnh sửa theo từng bài | Các skill trong `skills/`, workflow `/resume` và `/handoff` |
+| Làm việc cùng agent trong IDE theo skill | Bài tập lập trình có chấm tự động, slide, tài liệu giảng viên, chỉnh sửa theo từng bài | Các skill trong `skills/`, workflow `/resume` và `/handoff` |
 
 Quy tắc chọn: việc lặp lại nhiều lần trên nhiều bài thì chạy pipeline; việc cần phán đoán sư phạm hoặc kiểm chứng bằng trình duyệt thì làm cùng agent theo skill. Hai đường dùng chung một bộ quy chuẩn.
 
@@ -71,7 +71,7 @@ Mỗi lượt chạy tạo `review_dashboard.html` trong thư mục khóa học,
 Buổi chỉ đạt PUBLISHED khi không còn tài nguyên FAILED hoặc cần người rà. Hệ thống không còn ghi nội dung mẫu chung thay cho nội dung thật; nếu thấy FAILED thì đó là lỗi cần xử lý, không phải lỗi hiển thị.
 
 Sau khi rà xong một tài nguyên, ghi nhận vào hồ sơ kiểm định. Tài nguyên đã duyệt được KHÓA: các lần chạy sau không sinh lại và không ghi đè tệp trên đĩa, trừ khi dùng `--force`. Nên truyền kèm `--pm <file.xlsx>` để hồ sơ gắn đúng khóa học:
-`python main.py --pm <file.xlsx> --approve "Session 02/Lesson 01/html" --reviewer "Họ Tên" --approve-note "Đã sửa tay phần ví dụ"`. Tài nguyên cấp bài (`"<Buổi>/<Bài>/<tên>"`): `html`, `quiz`, `practical_lab`, `reading_questions`, `video_script`. Tài nguyên cấp buổi (`"<Buổi>/<tên>"`): `homework`, `mindmap`, `lecture`, `slide`, `session_quiz`.
+`python main.py --pm <file.xlsx> --approve "Session 02/Lesson 01/html" --reviewer "Họ Tên" --approve-note "Đã sửa tay phần ví dụ"`. Tài nguyên cấp bài (`"<Buổi>/<Bài>/<tên>"`): `html`, `quiz`, `practical_lab`, `reading_questions`, `video_script`. Tài nguyên cấp buổi (`"<Buổi>/<tên>"`): `homework`, `lecture`, `slide`, `session_quiz`.
 Từ chối: thêm `--reject`. Xuất hồ sơ: `--export-approvals ho_so.csv`.
 
 ### Bước 6. Cổng kiểm tra bài tập lập trình trước khi giao
@@ -136,7 +136,7 @@ Sau đó chạy `tests.html` của đáp án mẫu (phải đạt 100%) và củ
 - Bài đọc 1.500 đến 2.000 từ, không emoji, không thẻ ngoặc vuông, đúng một kịch bản nghiệp vụ.
 - Quiz hỏi đúng nội dung bài đọc; câu hỏi bài đọc gắn với dữ liệu cụ thể của bài.
 - Bài tập lập trình: cổng `check_exercise_scope.py` báo 0 vấn đề, đáp án mẫu 100% test, starter gần như không đạt, ít nhất sáu lời giải sai tiêu biểu đều bị test bắt.
-- Slide, mindmap và kịch bản video khớp với bài đọc.
+- Slide và kịch bản video khớp với bài đọc.
 - `docs/PROJECT_STATE.md` đã cập nhật; mã nguồn đã đẩy lên Git; tài liệu trong `output/` đã sao lưu.
 
 ## 9. Giữ mã nguồn nguyên vẹn khi tạo học liệu (tác tử không được tự sửa mã)

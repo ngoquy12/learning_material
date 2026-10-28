@@ -32,7 +32,7 @@ def build_lesson_summary(lesson_title: str, final_state: Dict[str, Any], max_cha
     Tóm tắt thật từ bài đọc đã sinh (đề mục + câu mở đầu từng mục).
 
     Bản trước tìm khóa `reading_sections` mà `master_content` không bao giờ có, rồi nhồi
-    thêm một khối ```python cố định, nên slide/bài tập/mindmap của mọi môn chỉ nhận
+    thêm một khối ```python cố định, nên slide/bài tập của mọi môn chỉ nhận
     được tên bài cộng một đoạn mã không liên quan.
     """
     summary = f"Bài học: {lesson_title}\n"

@@ -51,7 +51,7 @@ tests/harness/test_course_spec.py  test_planner.py  test_state.py  test_spec_ini
 
 **Interfaces:**
 - Produces:
-  - `LESSON_RESOURCES = ("reading", "reading_questions", "quiz_lesson")`, `SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "mindmap", "lab")`.
+  - `LESSON_RESOURCES = ("reading", "reading_questions", "quiz_lesson")`, `SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "lab")`.
   - `LessonSpec(folder: str, title: str = "", allowed: list[str] = [], forbidden: list[str] = [], resources: list[str] | None = None)`.
   - `SessionSpec(folder: str, kind: Literal["theory","practice"] = "theory", resources: list[str] = [], exercises: int = 0, lessons: list[LessonSpec] = [], depends_on_sessions: list[int] | None = None)`.
   - `CourseSpec(course_id: str, title: str = "", tech_stack: str = "", notes: str = "", defaults: Defaults = Defaults(), sessions: list[SessionSpec])`, `Defaults(lesson_resources: list[str] = list(LESSON_RESOURCES))`. Method `lesson_resources(lesson) -> list[str]` trả `lesson.resources` hoặc mặc định.
@@ -149,7 +149,7 @@ def test_not_yaml_mapping(tmp_path):  # tệp rỗng hoặc YAML là danh sách 
 **Interfaces:**
 - Consumes: `normalize_name`, `CourseSpec`, `load_spec`, `build_tasks`.
 - Produces: `draft_spec(course_dir: Path) -> dict` theo quy tắc `init` ở spec 4.4; `write_spec(course_dir: Path, force: bool = False) -> Path` (ghi `course_dir / "course_spec.yaml"`, `allow_unicode=True`, `sort_keys=False`; tồn tại mà không `force` → `FileExistsError`).
-- Suy ra tài nguyên: lesson có `Bai doc/` → `reading`; `Cau hoi bai doc/` → `reading_questions`; `Quizz lesson/` → `quiz_lesson`; nếu tập của lesson khác mặc định thì ghi `resources` cho lesson đó. Session: `Quizz session/` → `quiz_session`; `Bai tap/` có thư mục `^\d+_` → `exercises` với `exercises` = số lớn nhất; `Bai giang tren lop/slides.html` → `slide_html`; `Slide bai giang/*.pptx` → `slide_pptx`; `So do tu duy/mindmap.md` → `mindmap`; `Bai thuc hanh/lab_guide.md` → `lab` và `kind: practice`.
+- Suy ra tài nguyên: lesson có `Bai doc/` → `reading`; `Cau hoi bai doc/` → `reading_questions`; `Quizz lesson/` → `quiz_lesson`; nếu tập của lesson khác mặc định thì ghi `resources` cho lesson đó. Session: `Quizz session/` → `quiz_session`; `Bai tap/` có thư mục `^\d+_` → `exercises` với `exercises` = số lớn nhất; `Bai giang tren lop/slides.html` → `slide_html`; `Slide bai giang/*.pptx` → `slide_pptx`; `Bai thuc hanh/lab_guide.md` → `lab` và `kind: practice`.
 - Session sắp theo tên đã chuẩn hóa; lesson cũng vậy.
 
 - [ ] **Step 1: Test thất bại**: dựng môn giả 2 session (một theory đủ loại, một practice có lab và 2 bài tập, một lesson thiếu quiz) → `draft_spec` đúng từng trường; `write_spec` rồi `load_spec` không lỗi và `build_tasks` mọi target khác `None`; ghi lần hai không `force` → `FileExistsError`; tên có dấu (`Bài đọc`) vẫn nhận.

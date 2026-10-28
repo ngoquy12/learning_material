@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from core.harness.registry import normalize_name
 
 LESSON_RESOURCES = ("reading", "reading_questions", "quiz_lesson")
-SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "mindmap", "lab")
+SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "lab")
 
 
 class SpecError(Exception):

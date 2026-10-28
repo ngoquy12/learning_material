@@ -142,9 +142,6 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         if "slide_pptx" in res:
             add(si, "slide_pptx", "slide_pptx", "slide_deck", f"{sid}/slide_pptx",
                 [f, "Slide bai giang"], "*.pptx", [f, "Slide bai giang", "*.pptx"], own)
-        if "mindmap" in res:
-            add(si, "mindmap", None, "session_mindmap_compiler", f"{sid}/mindmap",
-                [f, "So do tu duy", "mindmap.md"], None, [f, "So do tu duy", "mindmap.md"], own)
         if "lab" in res:
             add(si, "lab", "lab", "lab_generator", f"{sid}/lab",
                 [f, "Bai thuc hanh", "lab_guide.md"], None,

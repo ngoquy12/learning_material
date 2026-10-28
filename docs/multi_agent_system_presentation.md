@@ -76,7 +76,7 @@ Hệ thống tự động phân loại cột **`Hình thức`** của Session đ
   - **Quy chuẩn Anti-Reload:** 100% thẻ `<button>` bắt buộc có `type="button"`, cô lập hàm JS per-lesson (`lesson{idx}_...`) chống xung đột và chống reload trang.
   - **Quy chuẩn Cấm Emoji:** Tuyệt đối không dùng emoji, thay bằng nhãn văn bản thuần như "Lưu ý:", "Mẹo:", "Cảnh báo:", "Thực hành tốt:" (không dùng thẻ trong ngoặc vuông).
 - **Slide Creator Agent & Marp CLI:** Sinh Slide trình chiếu Markdown chuẩn kích thước 16:9, xuất trực tiếp ra HTML/PDF.
-- **Mindmap Agent & Video Script Agent:** Sinh sơ đồ tư duy Markmap và kịch bản video giảng dạy (chỉ kịch bản, không dựng video).
+- **Video Script Agent:** Sinh kịch bản video giảng dạy (chỉ kịch bản, không dựng video).
 - **Vòng lặp Kiểm duyệt (UX Reviewer, Academic Reviewer, Sandbox Reviewer):** Chạy kiểm thử tự động, tự động feedback và yêu cầu sửa lỗi tối đa 3 lần.
 
 #### B. Phân hệ Buổi Thực hành (Practice Factory):
@@ -104,7 +104,7 @@ Hệ thống tự động phân loại cột **`Hình thức`** của Session đ
 
 ### GIAI ĐOẠN 5: HỆ SINH THÁI WEB DASHBOARD & TRUY XUẤT TĨNH
 - **FastAPI Backend (`web/backend`):** Cung cấp hệ thống RESTful API kết nối cơ sở dữ liệu SQLite local, hỗ trợ upload & thẩm định PM tự động, mount tĩnh thư mục `/static` xem trực tiếp bài đọc.
-- **React + Vite Frontend (`web/frontend`):** Giao diện Dashboard hiện đại, hỗ trợ giám sát tiến trình sản xuất, xem trực tiếp bài đọc W3Schools, Slide trình chiếu và Sơ đồ tư duy interactive.
+- **React + Vite Frontend (`web/frontend`):** Giao diện Dashboard hiện đại, hỗ trợ giám sát tiến trình sản xuất, xem trực tiếp bài đọc W3Schools và Slide trình chiếu.
 
 ---
 

@@ -682,7 +682,7 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
             print(f"  - Result: Sandbox execution SKIPPED (not enough actual code or offline fallback template)")
 
     from core.state import require_tech_stack
-    tech_stack = require_tech_stack(state, "mindmap_reviewer")
+    tech_stack = require_tech_stack(state, "sandbox_testing_agent")
     
     # 1. Programmatic stack isolation & dynamic forbidden scope check first!
     forbidden_scope = state.get("forbidden_scope") if state else None

@@ -4,7 +4,7 @@ from typing_extensions import TypedDict, NotRequired
 
 # 2-Tier Standard Resource Constants
 DEFAULT_LESSON_PARTS = ["html", "quiz", "lab", "reading_questions", "video_script"]
-DEFAULT_SESSION_PARTS = ["classroom_lecture", "quiz_session", "homework", "mindmap"]
+DEFAULT_SESSION_PARTS = ["classroom_lecture", "quiz_session", "homework"]
 ALL_REQUESTED_PARTS = DEFAULT_LESSON_PARTS + DEFAULT_SESSION_PARTS
 
 class AgentState(TypedDict, total=False):
@@ -31,7 +31,6 @@ class AgentState(TypedDict, total=False):
     classroom_lecture_html: str         # Bài giảng trực quan trên lớp (classroom_lecture.html)
     session_quizzes_json: Dict[str, Any]# Quizz đầu giờ & Quizz cuối giờ Session
     homework_markdown: str              # 15 Bài tập phân cấp độ + 1 Bài tổng hợp trên lớp
-    mindmap_markdown: str               # Sơ đồ tư duy Markmap cho Lesson/Session
     
     # Reviewer Logs & Metadata
     review_logs: List[Dict[str, Any]]   # Nhật ký sửa đổi và feedback của Reviewers

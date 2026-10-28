@@ -40,7 +40,7 @@ def parse_cli_arguments():
         "--parts",
         type=str,
         default="all",
-        help="Comma-separated parts to generate (html,quiz,practical_lab,video_script,homework,mindmap,slide or all)"
+        help="Comma-separated parts to generate (html,quiz,practical_lab,video_script,homework,slide or all)"
     )
     parser.add_argument(
         "--force",

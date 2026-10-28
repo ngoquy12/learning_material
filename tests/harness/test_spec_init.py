@@ -22,7 +22,6 @@ def _course(tmp_path):
         "Session 01 - Ly thuyet/Bai tap/readme.md": "x",
         "Session 01 - Ly thuyet/Bai giang tren lop/slides.html": "x",
         "Session 01 - Ly thuyet/Slide bai giang/a.pptx": "x",
-        "Session 01 - Ly thuyet/So do tu duy/mindmap.md": "x",
         "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Bài đọc/reading.html": "x",
         "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Câu hỏi bài đọc/reading_questions.md": "x",
         "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Quizz lesson/quiz.md": "x",
@@ -44,7 +43,7 @@ def test_draft_fields(tmp_path):
     s1, s2 = data["sessions"]
     assert s1["folder"] == "Session 01 - Ly thuyet"
     assert "kind" not in s1
-    assert s1["resources"] == ["quiz_session", "slide_html", "slide_pptx", "mindmap"]
+    assert s1["resources"] == ["quiz_session", "slide_html", "slide_pptx"]
     assert "exercises" not in s1
     l1, l2 = s1["lessons"]
     assert l1 == {"folder": "Lesson 01 - Tổng quan", "title": "Tổng quan"}

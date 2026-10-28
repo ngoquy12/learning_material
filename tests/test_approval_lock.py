@@ -156,9 +156,9 @@ class TestSessionAssetLock(_IsolatedStorage):
         self.assertEqual(len(calls), 2)
 
     def test_approve_khong_kem_pm_van_khoa_session(self):
-        approvals.record_approval("mindmap", "A", course="", session_id="Session 03")
-        self.assertTrue(approvals.is_session_asset_locked("mindmap", "MonA", "Session 03"))
-        self.assertFalse(approvals.is_session_asset_locked("mindmap", "MonA", "Session 04"))
+        approvals.record_approval("lecture", "A", course="", session_id="Session 03")
+        self.assertTrue(approvals.is_session_asset_locked("lecture", "MonA", "Session 03"))
+        self.assertFalse(approvals.is_session_asset_locked("lecture", "MonA", "Session 04"))
 
 
 class TestSessionAssetOnlyWhenRequested(_IsolatedStorage):

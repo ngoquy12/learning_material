@@ -188,7 +188,7 @@ Khi cấu trúc số buổi thay đổi (ví dụ 20 ➔ 22 buổi), hệ thốn
 
 ## Bài Toán 13: Cạn Kiệt Hạn Mức API Khi Chạy Song Song Nhiều Nhánh (Rate Limit Exhaustion - 429)
 
-- **Thách thức (Thấp)**: Cơ chế chạy song song các nhánh dẫn xuất còn lại (Slide, Quiz, Mindmap - sau khi đã loại bỏ Video Script) gọi LLM cùng một thời điểm có thể chạm trần giới hạn hạn mức của nhà cung cấp API.
+- **Thách thức (Thấp)**: Cơ chế chạy song song các nhánh dẫn xuất còn lại (Slide, Quiz - sau khi đã loại bỏ Video Script) gọi LLM cùng một thời điểm có thể chạm trần giới hạn hạn mức của nhà cung cấp API.
 - **Giải pháp**: Sử dụng semaphore khóa Concurrent Limiter (`MAX_CONCURRENT_LLM_CALLS = 4` đã triển khai trong `core/llm.py`) để điều phối hàng đợi yêu cầu an toàn.
 
 ---

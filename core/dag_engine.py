@@ -127,7 +127,6 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     "classroom_lecture_html":   override,
     "session_quizzes_json":     override,
     "homework_markdown":        override,
-    "mindmap_markdown":         override,
 
     # --- Accumulating state ---
     "artifacts_status":     merge_dict,

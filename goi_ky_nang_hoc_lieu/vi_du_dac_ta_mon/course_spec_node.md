@@ -19,12 +19,12 @@ nodejs_ai_driven/
 │   ├── Lesson 06 - Xac thuc va phan quyen/
 │   ├── Lesson 07 - Kiem thu va hoan thien API/
 │   │     mỗi lesson: Bai doc/ (reading.md, reading.html), Cau hoi bai doc/ (reading_questions.md), Quizz lesson/ (quiz.md, Quizz_Session01_Lesson0N.xlsx)
-│   ├── Quizz session/ ; Bai tap/ (6 bài, Rikkei Shop API) ; Bai giang tren lop/slides.html ; Slide bai giang/slide.pptx ; So do tu duy/ (mindmap.md và mindmap.html)
+│   ├── Quizz session/ ; Bai tap/ (6 bài, Rikkei Shop API) ; Bai giang tren lop/slides.html ; Slide bai giang/slide.pptx
 └── Session 02 - Thuc hanh API voi Rikkei Learn/
     ├── Bai thuc hanh/lab_guide.md
     └── Bai tap/ (6 bài, Rikkei Learn API)
 ```
-Mẫu cấu trúc/văn phong/định dạng: môn ReactJS vừa làm `...\output\pms\reactjs_ai_driven\` và JS nâng cao `...\js_advanced_ai_driven\` (README.md, mỗi Lesson có reading.md, reading.html, reading_questions.md, quiz.md, xlsx; Bai tap; Bai thuc hanh/lab_guide.md; Quizz session; slides.html; slide.pptx; mindmap). Chuẩn từng loại tài nguyên ở `D:\Rikkei Education\Elearning_Agent\Learning-Material\skills\<tên>\SKILL.md` (reading_generator, reading_questions_generator, quiz_generator, quizz_session, exercise_generator, lab_generator, classroom_lecture_generator, session_mindmap_compiler); ĐỌC skill tương ứng và `.agents/AGENTS.md` + `docs/quy_chuan_chi_tiet.md` (trong repo `D:\Rikkei Education\Elearning_Agent\Learning-Material`) trước khi viết. Không chạy pipeline agent của dự án, viết tay theo skill. **Giữ nguyên khung HTML/CSS/phong cách bài đọc và slide của mẫu (copy khung từ một `reading.html`/`slides.html` đã có, không thiết kế lại).**
+Mẫu cấu trúc/văn phong/định dạng: môn ReactJS vừa làm `...\output\pms\reactjs_ai_driven\` và JS nâng cao `...\js_advanced_ai_driven\` (README.md, mỗi Lesson có reading.md, reading.html, reading_questions.md, quiz.md, xlsx; Bai tap; Bai thuc hanh/lab_guide.md; Quizz session; slides.html; slide.pptx). Chuẩn từng loại tài nguyên ở `D:\Rikkei Education\Elearning_Agent\Learning-Material\skills\<tên>\SKILL.md` (reading_generator, reading_questions_generator, quiz_generator, quizz_session, exercise_generator, lab_generator, classroom_lecture_generator); ĐỌC skill tương ứng và `.agents/AGENTS.md` + `docs/quy_chuan_chi_tiet.md` (trong repo `D:\Rikkei Education\Elearning_Agent\Learning-Material`) trước khi viết. Không chạy pipeline agent của dự án, viết tay theo skill. **Giữ nguyên khung HTML/CSS/phong cách bài đọc và slide của mẫu (copy khung từ một `reading.html`/`slides.html` đã có, không thiết kế lại).**
 
 ## 7 Lesson (mỗi lesson 1 bài đọc tối đa 15 PHÚT = 1.500-2.000 từ kể cả mã, một vấn đề chính, cắt ý phụ)
 | # | Lesson | Nội dung bắt buộc (và chỉ những nội dung này) |

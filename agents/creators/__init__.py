@@ -16,7 +16,6 @@ from agents.creators.common_utils import (
     ensure_vietnamese_diacritics,
     validate_and_clean_forbidden_scope,
     clean_unwanted_text,
-    process_mindmap_images,
     generate_image_api,
 )
 
@@ -68,7 +67,6 @@ from agents.creators.homework_creator import (
     generate_homework_exercise,
     generate_session_homework_suite,
     generate_inclass_synthesis_exercise,
-    generate_mindmap_exercise,
 )
 
 from agents.creators.slide_deck_creator import (
@@ -103,7 +101,6 @@ __all__ = [
     "session_compiler_agent",
     "_post_validate_blueprint",
     "_build_offline_fallback_blueprint",
-    "process_mindmap_images",
     "generate_image_api",
     "visualizer_generator_agent",
     "get_topic_fallback_visualizer_engine",
@@ -114,7 +111,6 @@ __all__ = [
     "generate_homework_exercise",
     "generate_session_homework_suite",
     "generate_inclass_synthesis_exercise",
-    "generate_mindmap_exercise",
     "slide_deck_creator",
     "generate_session_slide_deck",
     "SlideDeckCreatorAgent",

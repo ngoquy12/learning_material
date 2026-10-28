@@ -90,7 +90,7 @@ def test_khong_lam_gi_khi_khong_biet_ngon_ngu():
 def test_prompt_sinh_code_duoc_gan_chuan_ma_nguon_theo_tech_stack():
     from core.prompts import render_prompt
 
-    for name in ("reading_master_prompt.j2", "homework_creator.j2", "practical_lab_creator.j2", "session_mindmap.j2", "quiz_creator.j2", "reading_questions_system.j2"):
+    for name in ("reading_master_prompt.j2", "homework_creator.j2", "practical_lab_creator.j2", "quiz_creator.j2", "reading_questions_system.j2"):
         with_code = render_prompt(name, {"tech_stack": "python/core"})
         assert "CHUẨN MÃ NGUỒN" in with_code and "```python" in with_code, name
         assert "CHUẨN MÃ NGUỒN" not in render_prompt(name, {"tech_stack": "git"}), name

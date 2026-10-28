@@ -74,7 +74,7 @@ def determine_visualization_strategy(lesson_title: str, lesson_details: str, tec
         return {
             "strategy": "EFFECTIVE_HTML_DIAGRAM",
             "skill_name": "effective_biz_generator",
-            "badge": "SƠ ĐỒ TƯ DUY & KIẾN TRÚC EFFECTIVE HTML (Plannotator)",
+            "badge": "SƠ ĐỒ & KIẾN TRÚC EFFECTIVE HTML (Plannotator)",
             "rationale": f"Môn học thuộc khối '{tech_stack}', cần trực quan hóa bằng sơ đồ chiến lược SVG tương tác, thẻ thông tin chi tiết và ma trận quản trị thay vì code tracker."
         }
         
@@ -91,7 +91,7 @@ def determine_visualization_strategy(lesson_title: str, lesson_details: str, tec
         return {
             "strategy": "EFFECTIVE_HTML_DIAGRAM",
             "skill_name": "effective_biz_generator",
-            "badge": "SƠ ĐỒ TƯ DUY & KIẾN TRÚC EFFECTIVE HTML (Plannotator)",
+            "badge": "SƠ ĐỒ & KIẾN TRÚC EFFECTIVE HTML (Plannotator)",
             "rationale": f"Bài học '{lesson_title}' tập trung vào kiến trúc/mô hình tổng quan, phù hợp nhất với sơ đồ toàn màn hình SVG tương tác (Plannotator Effective HTML)."
         }
         
@@ -268,7 +268,7 @@ def get_lesson_content(session_id: str, lesson_id: str, lesson_title: str, lesso
     lessons_learned_prompt = ""
     try:
         from agents.knowledge_memory_agent import get_relevant_memories_for_creator
-        scope_hint = "mindmap" if "mindmap" in lesson_title.lower() else "all"
+        scope_hint = "all"
         lessons_learned_prompt = get_relevant_memories_for_creator(
             tech_stack=tech_stack,
             scope=scope_hint,
@@ -822,60 +822,6 @@ def generate_image_api(prompt_text: str, image_path) -> bool:
             print(f"  [Image Generator Warning] Dynamic image generation error: {e}")
     return False
 
-def process_mindmap_images(markmap_content: str, state: AgentState) -> str:
-    brackets = re.findall(r"\[(?:Prompt|Tạo ảnh):\s*([^\]]+)\]", markmap_content)
-    asterisks = re.findall(r"\*Prompt tạo ảnh:\s*([^*]+)\*", markmap_content, flags=re.IGNORECASE)
-
-    all_prompts = []
-    seen = set()
-    for p in brackets + asterisks:
-        p_clean = p.strip()
-        if p_clean not in seen:
-            seen.add(p_clean)
-            all_prompts.append(p_clean)
-
-    if not all_prompts:
-        return markmap_content
-
-    images_dir = None
-    if state and isinstance(state, dict) and "images_dir" in state and state["images_dir"]:
-        images_dir = Path(state["images_dir"])
-        images_dir.mkdir(parents=True, exist_ok=True)
-    else:
-        try:
-            lesson_dir = get_lesson_dir(state)
-            images_dir = lesson_dir / "images"
-            images_dir.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            print(f"  [Image Processing Error] Could not resolve lesson/images directory: {e}")
-            return markmap_content
-
-    new_content = markmap_content
-    for idx, prompt_text in enumerate(all_prompts, 1):
-        image_name = f"mindmap_img_{idx}.png"
-        image_path = images_dir / image_name
-
-        print(f"  [Mindmap Image] Processing prompt {idx}: '{prompt_text[:50]}...' -> {image_path}")
-
-        force_rebuild = state.get("force_rebuild", False) if isinstance(state, dict) else False
-        if force_rebuild or not image_path.exists():
-            success = generate_image_api(prompt_text, image_path)
-            if not success or not image_path.exists():
-                print(f"  [Mindmap Image Warning] Imagen 3 image generation failed/unavailable for prompt '{prompt_text[:50]}...'. Continuing without image tag.")
-                search_bracket = r"\[(?:Prompt|Tạo ảnh):\s*" + re.escape(prompt_text) + r"\]"
-                new_content = re.sub(search_bracket, "", new_content)
-                search_asterisk = r"\*Prompt tạo ảnh:\s*" + re.escape(prompt_text) + r"\*"
-                new_content = re.sub(search_asterisk, "", new_content, flags=re.IGNORECASE)
-                continue
-
-        search_bracket = r"\[(?:Prompt|Tạo ảnh):\s*" + re.escape(prompt_text) + r"\]"
-        new_content = re.sub(search_bracket, f"![](../images/{image_name})", new_content)
-
-        search_asterisk = r"\*Prompt tạo ảnh:\s*" + re.escape(prompt_text) + r"\*"
-        new_content = re.sub(search_asterisk, f"![](../images/{image_name})", new_content, flags=re.IGNORECASE)
-
-    return new_content
-
 __all__ = [
     "estimate_tokens",
     "log_agent_tokens",
@@ -893,6 +839,5 @@ __all__ = [
     "normalize_markdown_headers",
     "validate_and_clean_forbidden_scope",
     "generate_image_api",
-    "process_mindmap_images",
 ]
 

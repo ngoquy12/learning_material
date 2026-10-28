@@ -23,7 +23,7 @@ class TestHomeworkCleanup(unittest.TestCase):
         # Create single valid root file
         (self.hw_path / "tieu_chi_danh_gia.md").write_text("# Tiêu chí " + "x" * 400, encoding="utf-8")
 
-        # Create 17 valid subfolders (each having de_bai_bai_tap.md and tieu_chi_cham_diem_ai.md)
+        # Create 16 valid subfolders (each having de_bai_bai_tap.md and tieu_chi_cham_diem_ai.md)
         self.valid_folders = []
         for i in range(1, 16):
             f_name = f"{i}_van_dung_co_ban_test_{i}"
@@ -39,13 +39,6 @@ class TestHomeworkCleanup(unittest.TestCase):
         sub16.mkdir(parents=True, exist_ok=True)
         (sub16 / "de_bai_bai_tap.md").write_text("# Đề bài 16 " + "x" * 300, encoding="utf-8")
         (sub16 / "tieu_chi_cham_diem_ai.md").write_text("# Tiêu chí 16 " + "x" * 300, encoding="utf-8")
-
-        f17 = "17_tong_hop_he_thong_kien_thuc_mindmap"
-        self.valid_folders.append(f17)
-        sub17 = self.hw_path / f17
-        sub17.mkdir(parents=True, exist_ok=True)
-        (sub17 / "de_bai_bai_tap.md").write_text("# Đề bài 17 " + "x" * 300, encoding="utf-8")
-        (sub17 / "tieu_chi_cham_diem_ai.md").write_text("# Tiêu chí 17 " + "x" * 300, encoding="utf-8")
 
     def tearDown(self):
         shutil.rmtree(self.test_dir, ignore_errors=True)
@@ -90,7 +83,7 @@ class TestHomeworkCleanup(unittest.TestCase):
         review_res = review_session_homework(self.hw_path, auto_cleanup=True)
         self.assertEqual(review_res["status"], "PASSED")
         self.assertEqual(review_res["score"], 100)
-        self.assertEqual(review_res["total_folders"], 17)
+        self.assertEqual(review_res["total_folders"], 16)
         self.assertEqual(review_res["total_root_files"], 1)
 
 if __name__ == "__main__":

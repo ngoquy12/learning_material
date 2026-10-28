@@ -91,7 +91,7 @@ class TestSessionAssetIsolation(unittest.TestCase):
         def boom(**kw):
             raise RuntimeError("hong")
 
-        self.assertIsNone(_run_session_asset(summary, "Session 03", "Sơ đồ tư duy", boom, session_id="Session 03"))
+        self.assertIsNone(_run_session_asset(summary, "Session 03", "Bài giảng trên lớp", boom, session_id="Session 03"))
         self.assertEqual(len(summary), 1)
         self.assertIn("FAILED", summary[0]["status"])
 

@@ -375,7 +375,7 @@ def test_reviewer_keeps_starter_and_teacher_dir(tmp_path):
     hw.mkdir()
     (hw / "tieu_chi_danh_gia.md").write_text("# Tiêu chí " + "x" * 400, encoding="utf-8")
     names = []
-    for i in range(1, 18):
+    for i in range(1, 17):
         name = f"{i}_bai_{i}"
         names.append(name)
         sub = hw / name
@@ -396,7 +396,7 @@ def test_reviewer_keeps_starter_and_teacher_dir(tmp_path):
 
     review = review_session_homework(hw, auto_cleanup=True)
     assert review["status"] == "PASSED", review["errors"]
-    assert review["total_folders"] == 17
+    assert review["total_folders"] == 16
     assert (hw / "1_bai_1" / "starter").is_dir() and (hw / "tai_lieu_giang_vien").is_dir()
 
 
@@ -409,11 +409,11 @@ def _suite_fake_call_llm(*args, **kwargs):
                   "expected_output": "ValueError", "failing_line": "return inventory[sku]",
                   "note": "Không kiểm tra tồn kho"}
         return json.dumps(payload(sample_case=sample), ensure_ascii=False)
-    return ""  # bài 16, 17 dùng nội dung dự phòng như hiện nay
+    return ""  # bài 16 dùng nội dung dự phòng như hiện nay
 
 
 @pytest.mark.skipif(not HAS_PYTEST, reason="cần pytest để chạy gói bài tập")
-def test_session_suite_python_builds_15_packages_plus_16_and_17(tmp_path):
+def test_session_suite_python_builds_15_packages_plus_16(tmp_path):
     from agents.creators.homework_creator import generate_session_homework_suite
 
     session_dir = tmp_path / "Session 02"
@@ -427,7 +427,7 @@ def test_session_suite_python_builds_15_packages_plus_16_and_17(tmp_path):
     hw = session_dir / "Bài tập"
     folders = sorted((d for d in hw.iterdir() if d.is_dir() and d.name[0].isdigit()),
                      key=lambda d: int(d.name.split("_")[0]))
-    assert [int(d.name.split("_")[0]) for d in folders] == list(range(1, 18))
+    assert [int(d.name.split("_")[0]) for d in folders] == list(range(1, 17))
     for folder in folders:
         res = check_exercise(folder, VerifyOptions(runtime=False))
         errors = [f.message for f in res.findings if f.severity == "error"]

@@ -143,7 +143,6 @@ def generate_knowledge_vault(
             for resource_type, icon, desc in [
                 ("Reading", "📖", "Bài đọc lý thuyết chuyên sâu"),
                 ("Slides", "🖼️", "Slide bài giảng tương tác"),
-                ("Mindmap", "🧠", "Sơ đồ tư duy bài học"),
                 ("Video Script", "📹", "Kịch bản quay video"),
             ]:
                 _write_resource_stub(l_dir, l_id, l_title, l_folder_name, resource_type, icon, desc)
@@ -359,7 +358,6 @@ tags:
 ## 📚 Tài nguyên học tập
 - [[{l_id} - Reading|📖 Bài đọc lý thuyết]]
 - [[{l_id} - Slides|🖼️ Slide bài giảng]]
-- [[{l_id} - Mindmap|🧠 Sơ đồ tư duy]]
 - [[{l_id} - Video Script|📹 Kịch bản video]]
 """
     with open(l_dir / f"{l_folder_name}.md", "w", encoding="utf-8") as f:
@@ -399,8 +397,8 @@ def _write_resource_stub(
     icon: str,
     desc: str,
 ) -> None:
-    """Viết resource stub (Reading, Slides, Mindmap, Video Script)."""
-    type_map = {"Reading": "reading", "Slides": "slide", "Mindmap": "mindmap", "Video Script": "video"}
+    """Viết resource stub (Reading, Slides, Video Script)."""
+    type_map = {"Reading": "reading", "Slides": "slide", "Video Script": "video"}
     content = f"""---
 type: {type_map.get(resource_type, 'resource')}
 id: {l_id}-{resource_type.lower().replace(' ', '-')}
@@ -614,7 +612,7 @@ def _write_obsidian_graph_config(vault_path: Path) -> None:
                 "color": {"a": 1, "rgb": 16097035}  # Amber Gold (#f59e0b)
             },
             {
-                "query": "type: reading or type: slide or type: mindmap or type: video",
+                "query": "type: reading or type: slide or type: video",
                 "color": {"a": 1, "rgb": 4390356}  # Cyan/Teal (#06b6d4)
             }
         ],

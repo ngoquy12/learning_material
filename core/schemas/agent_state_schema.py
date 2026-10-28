@@ -54,7 +54,6 @@ class AgentStateSchema(BaseModel):
     classroom_lecture_html: Optional[str] = None
     session_quizzes_json: Optional[Any] = None
     homework_markdown: Optional[str] = None
-    mindmap_markdown: Optional[str] = None
 
     # Reviewer Logs & Metadata
     review_logs: Optional[List[Dict[str, Any]]] = None

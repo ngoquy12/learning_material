@@ -70,9 +70,8 @@ graph TD
         Quiz_FAIL -->|Attempt < 3| Quiz
         Quiz_FAIL -->|Attempt >= 3| Quiz_MAX[Ghi log lỗi & Dừng]:::reviewer
 
-        %% Video & Mindmap
+        %% Video
         DB -->|Đọc SSOT| Video[Video Script Agent]:::creator
-        DB -->|Đọc SSOT| MM[Mindmap Agent]:::creator
     end
 
     subgraph Phase4 [GIAI ĐOẠN 4: BIÊN DỊCH & XUẤT BẢN]
@@ -80,7 +79,6 @@ graph TD
         Slide_OK --> Comp
         Quiz_OK --> Comp
         Video --> Comp
-        MM --> Comp
 
         Comp -->|Tạo thư mục cây & Ghi file| Publish[Publisher Engine]:::core
         
@@ -89,10 +87,9 @@ graph TD
         Publish -->|6. Chạy Marp CLI npx| Out_Slide[Marp Slide HTML / Bài giảng]:::output
         Publish -->|7. Lưu Quiz bài học| Out_Quiz[Quiz JSON / Bài tập]:::output
         Publish -->|8. Lưu Kịch bản| Out_Video[Kịch bản video / Kịch bản video]:::output
-        Publish -->|9. Lưu Sơ đồ| Out_MM[Mindmap MD / Mindmap]:::output
         
         %% Session level Quiz
-        Publish -->|10. Sinh Quiz đầu/cuối giờ| SessQuiz[Session Quiz Engine]:::core
+        Publish -->|9. Sinh Quiz đầu/cuối giờ| SessQuiz[Session Quiz Engine]:::core
         SessQuiz -->|Xuất Excel 13 cột| Out_Excel[Excel Quizz_Dau_Gio / Quizz_Cuoi_Gio.xlsx]:::output
     end
 
@@ -239,7 +236,6 @@ Python code is defined in the codebase modules `core/state.py` and `core/graph.p
 ### 5.3. Công nghệ Kết xuất Tài nguyên Tương tác (Multimedia Compilers)
 
 - **Marp CLI (@marp-team/marp-cli)**: Trình biên dịch slide tự động trên server. Nhận tệp Markdown từ Slide Agent và tự động biên dịch thành file Slide HTML tương tác hoặc file PDF chất lượng cao.
-- **Markmap (JavaScript Library)**: Thư viện chuyển đổi tệp nội dung Markdown phân cấp (dấu #, ##, \*) thành sơ đồ tư duy (Mindmap) dạng HTML động, cho phép học viên tự click đóng/mở và thu phóng các nhánh tri thức trực quan.
 - **ElevenLabs / OpenAI TTS API**: Tự động chuyển đổi phần kịch bản nói (Voiceover Script) của `Multimedia_Agent` thành file âm thanh chất lượng cao chuẩn giọng đọc bản xứ, đính kèm trực tiếp vào đầu bài đọc HTML làm tính năng "Nghe Podcast bài học" (đặc biệt tối ưu cho khối ngành Ngoại ngữ).
 
 ### 5.4. Hệ thống Giám sát & Báo cáo Luồng AI (LLM Observability)
@@ -259,10 +255,8 @@ output/
 │ └── slides.html # Slide bài giảng Marp Markdown
 ├── Bài tập/
 │ └── quiz.json # Trắc nghiệm + Hands-on Lab
-├── Kịch bản video/
-│ └── video_script.md # Kịch bản kịch nói giảng viên
-└── Mindmap/
-└── mindmap.md # Sơ đồ tư duy dạng Markmap
+└── Kịch bản video/
+└── video_script.md # Kịch bản kịch nói giảng viên
 
 ---
 

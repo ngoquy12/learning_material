@@ -7,7 +7,7 @@ Mục tiêu: sinh đủ tài nguyên Session 01 bằng pipeline của dự án (
 - PM của agent: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx` (26 session, dựng từ PM thô KS26 bằng `--import-pm`).
 - Session 01 = 4 lesson lý thuyết: L01 Giới thiệu môn học và vai trò của thuật toán (bài ĐỊNH HƯỚNG, không code), L02 Đếm số bước và ký hiệu Big-O, L03 Nhận diện độ phức tạp thời gian từ code, L04 Độ phức tạp không gian.
 - Lesson 01: có một bản thử (bài đọc 2.674 từ, vượt giới hạn 2.000; quiz đạt). Cần chạy lại với ngân sách số từ theo mục.
-- Lesson 02-04 và các tài nguyên cấp session (bài giảng trên lớp, mindmap, bài tập về nhà, quiz đầu/cuối giờ): chưa sinh. Các tệp rỗng/giữ chỗ trong thư mục Lesson 02-04 là bình thường.
+- Lesson 02-04 và các tài nguyên cấp session (bài giảng trên lớp, bài tập về nhà, quiz đầu/cuối giờ): chưa sinh. Các tệp rỗng/giữ chỗ trong thư mục Lesson 02-04 là bình thường.
 - Đặc tả theo dõi: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml`.
 
 ## 1. Điều kiện trước khi chạy
@@ -62,13 +62,13 @@ Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư m
 
 ### Giai đoạn C: toàn bộ tài nguyên cấp session (lâu nhất)
 
-Chạy khi Giai đoạn A và B đã đạt. Đây là lệnh gộp của Giai đoạn D (bài giảng trên lớp + slide) và Giai đoạn E (bài tập, quiz session) cộng mindmap. KHÔNG dùng `--force`: `--force` sinh lại cả bốn lesson vừa đạt; không có nó pipeline dùng lại các lesson đã lưu trạng thái `PUBLISHED`.
+Chạy khi Giai đoạn A và B đã đạt. Đây là lệnh gộp của Giai đoạn D (bài giảng trên lớp + slide) và Giai đoạn E (bài tập, quiz session). KHÔNG dùng `--force`: `--force` sinh lại cả bốn lesson vừa đạt; không có nó pipeline dùng lại các lesson đã lưu trạng thái `PUBLISHED`.
 
 ```powershell
-python main.py --pm $PM --session "Session 01" --parts mindmap,homework,quiz,slide --tech-stack "python/core" --domain none --approve-pm
+python main.py --pm $PM --session "Session 01" --parts homework,quiz,slide --tech-stack "python/core" --domain none --approve-pm
 ```
 
-Sinh: mindmap session, bộ bài tập (15 + 1 + 1, mỗi bài 1-15 là gói có starter, đáp án mẫu, hướng dẫn), quiz session (buổi đầu chỉ có bộ cuối giờ), slide bài giảng và bài giảng trên lớp. Chạy xong, thực hiện các lệnh kiểm của Giai đoạn D và E (mỗi giai đoạn có mục "Kiểm"), rồi cập nhật đặc tả ở dưới. Nếu chỉ cần sinh lại một nhóm, dùng Giai đoạn D hoặc E thay vì C.
+Sinh: bộ bài tập (15 + 1, mỗi bài 1-15 là gói có starter, đáp án mẫu, hướng dẫn), quiz session (buổi đầu chỉ có bộ cuối giờ), slide bài giảng và bài giảng trên lớp. Chạy xong, thực hiện các lệnh kiểm của Giai đoạn D và E (mỗi giai đoạn có mục "Kiểm"), rồi cập nhật đặc tả ở dưới. Nếu chỉ cần sinh lại một nhóm, dùng Giai đoạn D hoặc E thay vì C.
 
 Sau cùng, cập nhật đặc tả để thấy thêm các tài nguyên cấp session và xem toàn cảnh:
 
@@ -86,7 +86,7 @@ python -m core.harness verify $S1
 python main.py --pm $PM --session "Session 01" --parts slide --tech-stack "python/core" --domain none --approve-pm
 ```
 
-`--parts slide` bỏ qua bài tập, mindmap, quiz; bài học đã có checkpoint được dùng lại. Lệnh chạy hai bước theo thứ tự: (1) Slide bài giảng: sinh `.pptx` và `outline_bai_giang.md`, code trong outline phải đặt tên bằng tiếng Anh, sai thì tự sinh lại tối đa 2 lần; (2) Bài giảng trên lớp: dựng `slides.html` từ outline trên khung `skills/slide_html/reference/slides_frame.html`. Log mong đợi: dòng `[Frame Deck Compiler] Đã dựng N slide trên khung slides_frame.html`. Nếu thấy cảnh báo `slides.html chỉ là bản dashboard Visualizer` nghĩa là bước (1) lỗi: báo người duyệt, không tự sửa.
+`--parts slide` bỏ qua bài tập, quiz; bài học đã có checkpoint được dùng lại. Lệnh chạy hai bước theo thứ tự: (1) Slide bài giảng: sinh `.pptx` và `outline_bai_giang.md`, code trong outline phải đặt tên bằng tiếng Anh, sai thì tự sinh lại tối đa 2 lần; (2) Bài giảng trên lớp: dựng `slides.html` từ outline trên khung `skills/slide_html/reference/slides_frame.html`. Log mong đợi: dòng `[Frame Deck Compiler] Đã dựng N slide trên khung slides_frame.html`. Nếu thấy cảnh báo `slides.html chỉ là bản dashboard Visualizer` nghĩa là bước (1) lỗi: báo người duyệt, không tự sửa.
 
 Kiểm (cả hai lệnh phải đạt):
 
@@ -99,7 +99,7 @@ Get-Content "$S1/Slide bài giảng/slide_deck_review_report.md"
 
 ### Giai đoạn E: sinh lại Bài tập (15 + 1 + 1) và Quiz session theo chuẩn Claude
 
-Điều kiện: Giai đoạn A và B đã xong (bài tập và quiz bám bài đọc đã duyệt). Môn IT-301 là Python nên mỗi bài 1-15 là một gói đầy đủ: `de_bai_bai_tap.md` (đúng 5 tiêu đề `###`), `tieu_chi_cham_diem_ai.md`, `starter/` có test, đáp án mẫu và hướng dẫn giảng viên nằm ở `Bài tập/tai_lieu_giang_vien/`. Bài 16 (tổng hợp trên lớp) và bài 17 (mindmap) chỉ cần đề và tiêu chí chấm. Session 01 là buổi lý thuyết đầu tiên nên Quiz session chỉ có bộ cuối giờ (md + xlsx).
+Điều kiện: Giai đoạn A và B đã xong (bài tập và quiz bám bài đọc đã duyệt). Môn IT-301 là Python nên mỗi bài 1-15 là một gói đầy đủ: `de_bai_bai_tap.md` (đúng 5 tiêu đề `###`), `tieu_chi_cham_diem_ai.md`, `starter/` có test, đáp án mẫu và hướng dẫn giảng viên nằm ở `Bài tập/tai_lieu_giang_vien/`. Bài 16 (tổng hợp trên lớp) chỉ cần đề và tiêu chí chấm. Session 01 là buổi lý thuyết đầu tiên nên Quiz session chỉ có bộ cuối giờ (md + xlsx).
 
 ```powershell
 python main.py --pm $PM --session "Session 01" --parts homework,quiz --tech-stack "python/core" --domain none --approve-pm
@@ -115,7 +115,7 @@ python -m core.harness verify "$S1/Quizz session" --kind quiz_session
 Get-Content "$S1/Bài tập/tai_lieu_giang_vien/can_duyet_tay.md" -ErrorAction SilentlyContinue
 ```
 
-Đạt khi: 17 thư mục bài tập đều pass (bài 1-15 có starter, đáp án mẫu, hướng dẫn; bài 16-17 có đề và tiêu chí), quiz session pass với đúng một bộ cuối giờ, và không có `can_duyet_tay.md` (hoặc có thì báo người duyệt, không tự sửa). Exit 2 là thiếu công cụ (ví dụ pytest): nêu tên công cụ thiếu, không coi là đã kiểm.
+Đạt khi: 16 thư mục bài tập đều pass (bài 1-15 có starter, đáp án mẫu, hướng dẫn; bài 16 có đề và tiêu chí), quiz session pass với đúng một bộ cuối giờ, và không có `can_duyet_tay.md` (hoặc có thì báo người duyệt, không tự sửa). Exit 2 là thiếu công cụ (ví dụ pytest): nêu tên công cụ thiếu, không coi là đã kiểm.
 
 ## 3. Theo dõi tiến độ
 
@@ -173,7 +173,7 @@ Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, kh�
 ## 8. Prompt dán vào Antigravity: sinh lại Bài tập và Quiz session
 
 ```text
-Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài tập (15 bài + bài tổng hợp trên lớp + bài mindmap) và Quiz session của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn E".
+Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài tập (15 bài + bài tổng hợp trên lớp) và Quiz session của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn E".
 
 Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn E. Chỉ chạy lệnh trong Giai đoạn E; không thêm --force, không chạy Giai đoạn A, B, C, D. Trước khi chạy, xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
 

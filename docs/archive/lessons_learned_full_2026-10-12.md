@@ -80,17 +80,11 @@ This file serves as the system's **Long-Term Reflection Memory Store**. All AI A
 
 ---
 
-## 5. Markmap Mindmaps & Design Formatting
-
-- **[BILINGUAL HEADING TRANSLATION]**:
-  - Convert internal snake_case keys into natural Accented Vietnamese for all Markdown H2/H3 mindmap headings.
+## 5. Design Formatting
 
 - **[STRICT TEXT EMOJI PROHIBITION]**:
   - 100% FORBIDDEN to render text emojis (❌, ✅, ⚠️, 🔴, 🟢, ▶).
   - Use vector Phosphor Icons `<i class="ph-bold ph-*"></i>` or standardized text badges (`[NOTE]`, `[TIP]`, `[WARNING]`).
-
-- **[SYNTAX FENCE INTEGRITY]**:
-  - Ensure all Markmap Markdown codeblocks (` ```markmap `) close cleanly without dangling backticks.
 
 - **[COLLAPSIBLE HTML DETAILS]**:
   - Wrap extended supplementary code snippets inside `<details><summary>...</summary>...</details>` blocks with custom WCAG accessible styling.

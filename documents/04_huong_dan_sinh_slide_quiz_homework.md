@@ -1,7 +1,7 @@
 # TÀI LIỆU HƯỚNG DẪN 04: BƯỚC 3 - SINH SLIDE DECK, QUIZ EXCEL VÀ BÀI TẬP VỀ NHÀ
 
 ## 1. Mục Đích
-Tự động hóa sản xuất các tài nguyên phụ trợ giảng dạy hoàn chỉnh: Slide bài giảng PowerPoint (`.pptx`) và HTML, Bộ Quiz trắc nghiệm 45 câu Excel, Bộ 17 bài tập về nhà phân tầng theo thang Bloom có rubric chấm điểm, và Sơ đồ tư duy Mindmap.
+Tự động hóa sản xuất các tài nguyên phụ trợ giảng dạy hoàn chỉnh: Slide bài giảng PowerPoint (`.pptx`) và HTML, Bộ Quiz trắc nghiệm 45 câu Excel, và Bộ 16 bài tập về nhà phân tầng theo thang Bloom có rubric chấm điểm.
 
 ---
 
@@ -23,18 +23,12 @@ Tự động hóa sản xuất các tài nguyên phụ trợ giảng dạy hoàn
 
 ---
 
-## 4. Bộ Bài Tập Về Nhà 17 Thư Mục và Rubric Chấm Điểm (`Bài tập/`)
-Bộ bài tập được tổ chức gọn gàng thành **17 thư mục con chuyên biệt** kèm theo file tiêu chí chấm điểm tổng hợp ở thư mục gốc:
+## 4. Bộ Bài Tập Về Nhà 16 Thư Mục và Rubric Chấm Điểm (`Bài tập/`)
+Bộ bài tập được tổ chức gọn gàng thành **16 thư mục con chuyên biệt** kèm theo file tiêu chí chấm điểm tổng hợp ở thư mục gốc:
 - **`tieu_chi_danh_gia.md`**: Bảng Rubric 100 điểm phân bổ theo 5 tiêu chuẩn đánh giá.
-- **17 Thư mục bài tập**:
+- **16 Thư mục bài tập**:
   - `1_van_dung_co_ban_1_...` đến `6_van_dung_co_ban_6_...`: Bài tập sửa lỗi cú pháp và logic (Debugging).
   - `7_van_dung_nang_cao_1_...` đến `12_van_dung_nang_cao_6_...`: Bài tập xử lý nghiệp vụ Backend/Frontend thực tế.
   - `13_sang_tao_1_...` đến `15_sang_tao_3_...`: Mini project thiết kế module hoàn chỉnh (quyền tự chủ tối đa cho học viên).
   - `16_tong_hop_demo_giang_vien_tren_lop`: Bài tập tổng hợp live-coding trên lớp.
-  - `17_tong_hop_he_thong_kien_thuc_mindmap`: Bài tập hệ thống hóa kiến thức.
 - Mỗi thư mục con bao gồm 2 file Markdown chuẩn hóa: `de_bai_bai_tap.md` và `tieu_chi_cham_diem_ai.md`.
-
----
-
-## 5. Sơ Đồ Tư Duy Mindmap (`Mindmap/session_mindmap.md`)
-- Xuất bản sơ đồ tư duy Markdown / Mermaid cô đọng cây kiến thức của toàn bộ Session, phục vụ việc ôn tập nhanh và liên kết vào Obsidian Knowledge Graph.

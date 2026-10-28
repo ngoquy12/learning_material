@@ -65,7 +65,6 @@ def _draft_session(session: Path) -> dict:
         "exercises": exercises > 0,
         "slide_html": _has(session, "Bai giang tren lop"),
         "slide_pptx": _has(session, "Slide bai giang"),
-        "mindmap": _has(session, "So do tu duy"),
         "lab": _has(session, "Bai thuc hanh"),
     }
     out: dict = {"folder": session.name}

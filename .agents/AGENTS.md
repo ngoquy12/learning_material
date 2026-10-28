@@ -35,17 +35,16 @@
 5. **Câu hỏi theo tình huống**: không hỏi học thuộc; 100% câu hỏi nhắm vào tình huống nghiệp vụ, ứng dụng thực tế.
 6. **Câu hỏi bài đọc chống tìm tắt** (`reading_questions.md`, self_test): kiểm tra người học thật sự đã đọc. Cấm câu hỏi giáo khoa chung ("Git là gì?"). Mỗi câu gắn với dữ liệu, mã, con số, trình tự, lỗi hoặc tham số tình huống riêng của chính bài đó, để tìm kiếm hay AI chung không trả lời được.
 7. **Tự kiểm tra nhúng 1 trang** cuối bài đọc, một nút kiểm tra.
-8. **Mindmap**: ít chữ, nhiều biểu tượng, cô đọng; cấm biến thành bài đọc thu nhỏ.
-9. **Video**: AI tạo kịch bản (khung 5 lớp cảnh), mã, sơ đồ 2D, tài nguyên demo; giảng viên thật quay hình, live coding, giải thích.
-10. **Chất lượng như người viết**: rõ, đủ, trực quan, thực tế, có chuẩn đầu ra đo lường được (động từ Bloom đo lường được, không "hiểu", "ghi nhớ").
+8. **Video**: AI tạo kịch bản (khung 5 lớp cảnh), mã, sơ đồ 2D, tài nguyên demo; giảng viên thật quay hình, live coding, giải thích.
+9. **Chất lượng như người viết**: rõ, đủ, trực quan, thực tế, có chuẩn đầu ra đo lường được (động từ Bloom đo lường được, không "hiểu", "ghi nhớ").
     - Cấm "bẫy", "gotcha", "anti-pattern". Dùng "Lỗi thường gặp", "Sai sót phổ biến", "Ngoại lệ cần lưu ý".
     - Cấm "khám phá", "tìm hiểu ngay", "bí kíp", "tất tần tật", "thần thánh", "tuyệt vời", "bậc nhất", "vô cùng", "viên ngọc", "triệt để".
-11. **Chỉ Light Mode**: khung chứa, thẻ mã, callout, sidebar dùng nền sáng, tương phản cao (`bg-white`, `bg-slate-50`, `border-slate-200`, `text-slate-900`/`700`). Cấm panel nền tối hoặc đen trong bài đọc. Nền pastel dùng chữ tối, không `text-white`.
-12. **Ranh giới kiến thức**: chỉ dùng kiến thức đã dạy đến bài hiện tại (bài đọc, mã, bài tập, quiz). Cấm nhắc khái niệm/lệnh chưa học, kể cả trong tên biến và comment. Bài mở đầu/tổng quan/khái niệm: cấm chuỗi lệnh thực thi thuộc bài sau (`git init`, `docker run`, `try-except`, `class`...); tập trung lý do, bài toán tổng quát, infographic, sơ đồ, bảng so sánh. Reviewer phải từ chối nội dung vi phạm.
-13. **Tiêu đề bài sạch**: `<h1>` chỉ là tên chủ đề, cấm tiền tố `Lesson 01 -`, `Bài 01 -`.
-14. **Thứ tự cú pháp**: khi giới thiệu cú pháp, đặt thẻ Cú pháp (Syntax Card) trước, ngay sau là danh sách giải thích từng thành phần; từ khóa/placeholder đặt trong `<code>` in đậm.
-15. **Hình theo bản chất bài**: bài khái niệm/tổng quan/kiến trúc (không có mã hay lệnh chạy được): ẨN hẳn Step-Tracker, dùng minh họa 2D, sơ đồ, thẻ so sánh. Bài thực thi/thuật toán: nhúng visualizer chạy từng bước (Play/Pause/Step, tô sáng dòng). Mục 3: môn lập trình dùng Live Code Sandbox (nút Chạy, console); môn công cụ/CLI/quy trình dùng khối lệnh tĩnh `<pre><code class="language-bash">`, thẻ so sánh luồng lệnh hoặc thẻ cấu hình.
-16. **Một kịch bản thực tế duy nhất**: mỗi bài thiết lập đúng MỘT kịch bản nghiệp vụ ở Mục 1; 100% mã, sandbox, thẻ cú pháp và visualizer ở Mục 2 và 3 mở rộng đúng kịch bản đó, giữ tên biến và logic nhất quán. Cấm đổi sang đề tài rời rạc giữa các ví dụ.
+10. **Chỉ Light Mode**: khung chứa, thẻ mã, callout, sidebar dùng nền sáng, tương phản cao (`bg-white`, `bg-slate-50`, `border-slate-200`, `text-slate-900`/`700`). Cấm panel nền tối hoặc đen trong bài đọc. Nền pastel dùng chữ tối, không `text-white`.
+11. **Ranh giới kiến thức**: chỉ dùng kiến thức đã dạy đến bài hiện tại (bài đọc, mã, bài tập, quiz). Cấm nhắc khái niệm/lệnh chưa học, kể cả trong tên biến và comment. Bài mở đầu/tổng quan/khái niệm: cấm chuỗi lệnh thực thi thuộc bài sau (`git init`, `docker run`, `try-except`, `class`...); tập trung lý do, bài toán tổng quát, infographic, sơ đồ, bảng so sánh. Reviewer phải từ chối nội dung vi phạm.
+12. **Tiêu đề bài sạch**: `<h1>` chỉ là tên chủ đề, cấm tiền tố `Lesson 01 -`, `Bài 01 -`.
+13. **Thứ tự cú pháp**: khi giới thiệu cú pháp, đặt thẻ Cú pháp (Syntax Card) trước, ngay sau là danh sách giải thích từng thành phần; từ khóa/placeholder đặt trong `<code>` in đậm.
+14. **Hình theo bản chất bài**: bài khái niệm/tổng quan/kiến trúc (không có mã hay lệnh chạy được): ẨN hẳn Step-Tracker, dùng minh họa 2D, sơ đồ, thẻ so sánh. Bài thực thi/thuật toán: nhúng visualizer chạy từng bước (Play/Pause/Step, tô sáng dòng). Mục 3: môn lập trình dùng Live Code Sandbox (nút Chạy, console); môn công cụ/CLI/quy trình dùng khối lệnh tĩnh `<pre><code class="language-bash">`, thẻ so sánh luồng lệnh hoặc thẻ cấu hình.
+15. **Một kịch bản thực tế duy nhất**: mỗi bài thiết lập đúng MỘT kịch bản nghiệp vụ ở Mục 1; 100% mã, sandbox, thẻ cú pháp và visualizer ở Mục 2 và 3 mở rộng đúng kịch bản đó, giữ tên biến và logic nhất quán. Cấm đổi sang đề tài rời rạc giữa các ví dụ.
 
 ## 1. Bài đọc (`reading.html`) - nguồn sự thật của khóa học
 
@@ -55,13 +54,13 @@
 - Tự kiểm tra: `.selftest-question` có `justify-content: flex-start !important; gap: 8px !important; text-align: left !important;` (cấm `space-between`); `.selftest-answer` và phần tử con `text-align: left !important;`.
 - Trước MỖI sandbox chạy mã (Mục 2, 3) có khung yêu cầu `p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4` nêu bài toán ("Yêu cầu bài toán thực hành: ...").
 - Đánh số `<h3>` theo mục cha (2.1, 2.2; 3.1, 3.2, 3.3; 4.1, 4.2), cấm đánh số độc lập 1., 2., 3.
-- Visualizer từng bước (theo nguyên tắc 15) rộng 100%: `w-full my-8 rounded-2xl overflow-hidden shadow-xl`; có Play/Pause, Bước trước, Bước sau, Reset; chọn tốc độ (1.5s, 1.0s, 0.5s); tô sáng dòng đang chạy; vùng trạng thái biến/bộ nhớ; vùng console đầu ra (nền sáng theo nguyên tắc 11).
+- Visualizer từng bước (theo nguyên tắc 14) rộng 100%: `w-full my-8 rounded-2xl overflow-hidden shadow-xl`; có Play/Pause, Bước trước, Bước sau, Reset; chọn tốc độ (1.5s, 1.0s, 0.5s); tô sáng dòng đang chạy; vùng trạng thái biến/bộ nhớ; vùng console đầu ra (nền sáng theo nguyên tắc 11).
 - Phong cách: câu, gạch đầu dòng, câu hỏi, giải thích và tiêu đề con kết thúc bằng dấu chấm. Chữ nghiêng chỉ cho chú thích dưới ảnh/sơ đồ. Cấm viết HOA toàn bộ trên tiêu đề, nút, nhãn (dùng Sentence Case hoặc Title Case). Cấm emoji dạng chữ; dùng biểu tượng SVG/Phosphor hoặc nhãn `[NOTE]`, `[TIP]`, `[WARNING]`.
 - Mã: đúng cú pháp, quy ước đặt tên, thụt lề của ngôn ngữ; nhãn khối mã đúng (`python`, `javascript`, `html`, `css`, `bash`, `sql`...).
 
-## 2. Bài tập (bộ chuẩn 15 bài, thêm 2 bài tổng hợp)
+## 2. Bài tập (bộ chuẩn 15 bài, thêm 1 bài tổng hợp)
 
-- Bộ chuẩn của pipeline và skill `exercise_generator`: 15 bài phân tầng Bloom, thêm Bài 16 (demo giảng viên trên lớp) và Bài 17 (mindmap hệ thống hóa). Chi tiết từng nhóm: `skills/exercise_generator/SKILL.md` mục 2 và `README.md` mục 3.2.
+- Bộ chuẩn của pipeline và skill `exercise_generator`: 15 bài phân tầng Bloom, thêm Bài 16 (demo giảng viên trên lớp). Chi tiết từng nhóm: `skills/exercise_generator/SKILL.md` mục 2 và `README.md` mục 3.2.
 - Dựa trên vai trò doanh nghiệp thật (LMS, giỏ hàng...), không dùng bài thuật toán khô (kim tự tháp sao, giai thừa).
 - Bloom: Bài 1-6 cơ bản: mã cũ có lỗi logic, người học đọc mã, lập bảng test, sửa lỗi. Bài 7-9 nâng cao: vai trò dev nhận việc, quy tắc nghiệp vụ và ca biên (có dữ liệu vào/ra mẫu). Bài 10-12 phân tích: tối ưu quy trình, ít nhất 2 phương án, bảng đánh đổi, lưu đồ trước khi viết mã. Bài 13-15 sáng tạo: mô-đun hoàn chỉnh, tự chủ tối đa, cấm cho sẵn mẫu vào/ra hay JSON schema; người học tự thiết kế schema, liệt kê ca lỗi biên, vẽ DFD, cài đặt theo thiết kế của mình.
 - Bộ rút gọn 6 bài (bài 1-2 cơ bản, 3-4 nâng cao, 5 phân tích, 6 sáng tạo) chỉ dùng khi yêu cầu của khóa nêu rõ, như hai môn JavaScript ôn tập và nâng cao đã tạo. Không tự đổi từ bộ 15 sang 6 bài.
