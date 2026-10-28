@@ -83,7 +83,6 @@ def test_skill_neu_danh_sach_tu_cam_thi_phai_bang_danh_sach_chung():
             assert phrases == set(BANNED_PHRASES), f"{skill.parent.name}: cụm sáo rỗng lệch {phrases ^ set(BANNED_PHRASES)}"
 
 
-@pytest.mark.xfail(strict=False, reason="exercise_generator và lab_generator chuyển sang khối PIPELINE-RULES ở G2; bỏ xfail khi xong")
 def test_moi_skill_duoc_anh_xa_deu_co_khoi_quy_tac():
     for skill in sorted(set(prompts_module.SKILL_RULES_FOR_PROMPT.values())):
         assert load_pipeline_rules(skill), f"skills/{skill}/SKILL.md chưa có khối {RULES_BEGIN}"

@@ -1,40 +1,46 @@
 ---
 name: session_inclass_exercise_generator
-description: Instructs AI agent to generate a 30-minute in-class synthesis session exercise for a theory session, combining all concepts taught across all lessons of the session into a single unified enterprise business scenario with explicit Input/Output parameters, strict "Closed How - Open What & Why" rule (no code spoilers), clean structure (Mục tiêu, Mô tả bối cảnh & I/O, Yêu cầu kỹ thuật, Checklist đánh giá), and 100% Accented Vietnamese output with zero AI clichés or text emojis.
+description: Generate the 30-minute in-class synthesis exercise (exercise 16 of the session suite, after the 15 exercises by level) for a theory session. It combines all concepts of the session into one enterprise scenario with explicit Input/Output, closed HOW (no code spoilers), a fixed 4-section layout (Mục tiêu, Mô tả bối cảnh và I/O, Các bước thực hiện và quy định kỹ thuật, Checklist nghiệm thu), a 100-point rubric with a Bonus section, 100% accented Vietnamese and no emoji or AI clichés.
 ---
 
-# Session In-Class Synthesis Exercise Generator Skill — Rikkei Education Standards
+# Session In-Class Synthesis Exercise Generator Skill - Rikkei Education Standards
 
-This document defines the technical standards for the **`session_inclass_exercise_generator`** skill, responsible for generating a **30-minute in-class synthesis exercise** for a complete theory session.
+This file has two readers. The block between the `PIPELINE-RULES` markers (section 0) is the rule set the pipeline appends to the exercise 16 prompt (`generate_inclass_synthesis_exercise` in `agents/creators/homework_creator.py`, loaded with `core.skills.with_pipeline_rules`). Everything outside the block is the procedure for an operator. The 15 exercises by level follow `exercise_generator`.
 
----
+Exercise 16 is the instructor's live demo of about 30 minutes. It is the 16th folder of the suite (`Bài tập/16_tong_hop_demo_giang_vien_tren_lop/`), with only a brief and a rubric: no starter, no reference solution, no teacher guide. There is no exercise 17.
 
-## 0. PEDAGOGICAL OBJECTIVE & 6 CORE GUIDING PRINCIPLES
 
-1. **Session-Wide Concept Synthesis (Vận dụng toàn bộ các nội dung của Session)**:
-   - The exercise MUST synthesize and require students to apply all core technical concepts delivered across all lessons within that Session (e.g. combining `for` loops, `range()` function, `while` condition loops, and `break`/`continue` flow control).
+## 0. Rules for the model (loaded into the prompt)
 
-2. **30-Minute In-Class Execution Scope (Thời lượng thực hiện 30 phút)**:
-   - Designed for in-class completion within ~30 minutes under teacher guidance.
-   - Basic/Intermediate application level. Functionality must be crisp, focused, and non-bloated.
+<!-- PIPELINE-RULES:BEGIN -->
+- Write the whole document in 100% accented Vietnamese, without emoji. Code identifiers are English.
+- The exercise synthesizes ALL core concepts of the session in one task that a student finishes in about 30 minutes under teacher guidance. Basic to intermediate level: crisp, focused, not bloated.
+- Keep the exact enterprise domain of the session. Never switch to another business.
+- Closed HOW, open WHAT and WHY: give explicit Input and Output (format, types, sample table) but no code skeleton, no algorithm step, no hint of the construct to use.
+- Layout, exactly this order: one title line `# Bài tập tổng hợp trên lớp: <tên bài toán>`, then 4 headings of level 2: "## 1. Mục tiêu bài tập", "## 2. Mô tả bối cảnh & Yêu cầu bài toán (Input / Output)", "## 3. Các bước thực hiện & Quy định kỹ thuật", "## 4. Checklist đánh giá kết quả (Nghiệm thu)". Do not add other headings of level 1 or 2.
+- Section 2 has a sample table "Bảng ví dụ minh họa Input/Output" of at least 2 rows: one standard case and one edge or exception case, with concrete values.
+- Section 4 is a checkbox list of 4 to 6 measurable items; each item names a concrete input and the expected result.
+- The brief is short: 250 to 600 words outside code. Use only the constructs of the allowed scope; never require the forbidden scope.
+- Never write square-bracket tags such as [NOTE] or [TIP]; use plain labels like "Lưu ý:". Never write words or lines in ALL CAPS of 10 or more letters.
+- Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+<!-- PIPELINE-RULES:END -->
 
-3. **CLOSED HOW - OPEN WHAT & WHY (Có Input/Output rõ ràng - Cấm gợi ý Code)**:
-   - Must specify explicit Input data format and Expected Output requirements.
-   - ABSOLUTELY FORBIDDEN to provide code skeletons, algorithm execution steps, or code hints (e.g. forbid writing "Step 1: use for loop, Step 2: check condition with if/else"). Students must autonomously design the solution logic.
+## 0.1 Principles (operator reference)
 
-4. **Unified Enterprise Scenario Domain (Cùng Domain Doanh nghiệp của Session)**:
-   - Must strictly maintain the exact same enterprise business scenario domain established for the Session (ShopeeFood, Student Management, E-commerce Checkout, Banking, Logistics WMS...).
+1. **Session-wide synthesis**: apply all core concepts delivered across the lessons of the session (for example loops, `range()`, `while` conditions and `break` / `continue` together).
+2. **30-minute scope**: completed in class under teacher guidance.
+3. **Closed HOW, open WHAT and WHY**: explicit Input and Expected Output; students design the solution logic themselves.
+4. **Unified domain**: the same enterprise scenario as the other exercises of the session (the pipeline passes `unified_domain`; with `--domain none` the scenario stays neutral).
+5. **Fixed 4-section layout** (names in the rules block).
+6. **Quality**: no clichés, no emoji, 100% accented Vietnamese.
 
-5. **Standardized 4-Section Layout (Format Chuẩn 4 Phần)**:
-   - **Section 1: Mục tiêu bài tập** (Objectives)
-   - **Section 2: Mô tả bối cảnh & Yêu cầu bài toán (Input / Output)** (Context, Input/Output definitions, and Input/Output Example Table)
-   - **Section 3: Các bước thực hiện & Quy định kỹ thuật** (Environment, Technical Constraints - Closed How)
-   - **Section 4: Checklist đánh giá kết quả (Nghiệm thu)** (Checkbox `[ ]` evaluation list)
+## 0.2 Rubric
 
-6. **Strict Quality Rules & AI Marker Ban**:
-   - ⛔ **Forbidden Cliché Words**: `"nhé"`, `"bẫy lập trình"`, `"thần thánh"`, `"bí kíp"`, `"tất tần tật"`, `"thân mến"`. Use formal technical terms: `"Lỗi thường gặp"`, `"Sai sót phổ biến"`, `"Ngoại lệ cần lưu ý"`.
-   - ⛔ **Forbidden Text Emojis**: 100% forbidden to use text emojis (❌, ✅, ⚠️, 🔴, 🟢, ▶). Use standard clean Markdown typography only.
-   - 100% Accented Vietnamese Output Contract.
+The pipeline builds `tieu_chi_cham_diem_ai.md` of exercise 16 deterministically with `render_criteria` (the same `####` format and Bonus section as the other 15 exercises): main sections sum to 100 points, one Bonus section of 10 points. The model does not write the rubric of exercise 16.
+
+## 0.3 Gate
+
+`python -m core.harness verify "Bài tập/16_tong_hop_demo_giang_vien_tren_lop" --kind exercise` applies the rule set of exercise 16: the four `##` sections in order, banned words, emoji, square-bracket tags and ALL CAPS are errors; the rubric must total 100 and have a Bonus section. The five-heading rule and the word range of exercises 1-15 do not apply to it.
 
 ---
 
@@ -83,7 +89,7 @@ generated as exercise #16 of the session's homework suite (see
 
 ---
 
-## 💻 2. CODE & SCENARIO ADAPTATION BY TECH STACK
+## 2. CODE & SCENARIO ADAPTATION BY TECH STACK
 
 | Tech Stack Category | In-Memory Storage & Flow Control | Input/Output Presentation | Technical Constraints |
 | :--- | :--- | :--- | :--- |

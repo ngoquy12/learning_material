@@ -770,6 +770,7 @@ def execute_course_workflow(args):
                     tech_stack=tech_stack,
                     previous_lessons_text=session_lessons_text,
                     forbidden_scope=session_forbidden_scope,
+                    allowed_scope=session.get("allowed_scope", ""),
                     chosen_domain=session_domain_id
                 )
                 
@@ -897,6 +898,7 @@ def execute_course_workflow(args):
                         tech_stack=tech_stack,
                         previous_lessons_text=session_lessons_text,
                         forbidden_scope=session_forbidden_scope,
+                        allowed_scope=session.get("allowed_scope", ""),
                         chosen_domain=sess_domain.get("domain_id")
                     )
                     if "slide" in requested_parts:
