@@ -1,0 +1,117 @@
+# Runbook: sinh tài nguyên IT-301 (Cấu trúc dữ liệu và giải thuật I), Session 01, trên Antigravity
+
+Mục tiêu: sinh đủ tài nguyên Session 01 bằng pipeline của dự án (Gemini qua proxy cục bộ), kiểm bằng `core.harness`, báo kết quả cho người duyệt. Agent chỉ chạy lệnh và báo cáo, không sửa mã nguồn.
+
+## 0. Hiện trạng (khi bàn giao)
+
+- PM của agent: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx` (26 session, dựng từ PM thô KS26 bằng `--import-pm`).
+- Session 01 = 4 lesson lý thuyết: L01 Giới thiệu môn học và vai trò của thuật toán (bài ĐỊNH HƯỚNG, không code), L02 Đếm số bước và ký hiệu Big-O, L03 Nhận diện độ phức tạp thời gian từ code, L04 Độ phức tạp không gian.
+- Lesson 01: có một bản thử (bài đọc 2.674 từ, vượt giới hạn 2.000; quiz đạt). Cần chạy lại với ngân sách số từ theo mục.
+- Lesson 02-04 và các tài nguyên cấp session (bài giảng trên lớp, mindmap, bài tập về nhà, quiz đầu/cuối giờ): chưa sinh. Các tệp rỗng/giữ chỗ trong thư mục Lesson 02-04 là bình thường.
+- Đặc tả theo dõi: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml`.
+
+## 1. Điều kiện trước khi chạy
+
+1. Mở thư mục gốc `D:\Rikkei Education\Elearning_Agent\Learning-Material` (nhánh `main`). Không mở worktree.
+2. Đóng Excel nếu đang mở file PM (file khóa `~$PM_IT301...xlsx` làm đọc PM lỗi).
+3. Proxy Gemini của Antigravity phải chạy ở `127.0.0.1:8045`. `.env` đã có `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE_URL`. Không đổi model, không thêm key khác.
+4. Terminal PowerShell, đặt mã hóa trước mọi lệnh Python: `$env:PYTHONIOENCODING = "utf-8"`.
+
+Kiểm tra proxy (mong đợi in `200`):
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:8045/v1/models
+```
+
+## 2. Các lệnh (chạy theo thứ tự, mỗi giai đoạn xong và kiểm đạt mới sang giai đoạn sau)
+
+Biến dùng chung (dán một lần cho mỗi phiên terminal):
+
+```powershell
+$env:PYTHONIOENCODING = "utf-8"
+$PM = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx"
+$S1 = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/Session 01 - Tổng quan CTDL va GT và Phân tích độ phức tạp"
+$SPEC = "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml"
+```
+
+### Giai đoạn A: Lesson 01 (chạy lại, khoảng 30 phút)
+
+```powershell
+python main.py --pm $PM --session "Session 01" --lesson 1 --parts html,quiz --tech-stack "python/core" --domain none --force --approve-pm
+```
+
+Cờ `--lesson` chỉ chạy lesson được chọn và KHÔNG sinh tài nguyên cấp session. Log mong đợi: dòng `Chế độ domain: none`, `0 BLOCKER` ở cổng tiên quyết, và Lesson 01 được nhận là bài ĐỊNH HƯỚNG (không có code).
+
+Kiểm:
+
+```powershell
+python -m core.harness verify "$S1/Lesson 01 - Giới thiệu môn học và vai trò của thuật toán"
+```
+
+Đạt khi: bài đọc không báo "quá dài", quiz lesson `pass`. Nếu bài đọc vẫn vượt 2.000 từ sau 3 lần thử, pipeline in `[CẢNH BÁO TỪ PM]` và vẫn xuất bản bản cuối: ghi lại số từ và báo người duyệt, không tự sửa mã.
+
+### Giai đoạn B: Lesson 02, 03, 04 (khoảng 30 phút mỗi lesson)
+
+```powershell
+python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz --tech-stack "python/core" --domain none --approve-pm
+```
+
+Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư mục Lesson). Cả ba đều phải: bài đọc trong 1.500-2.000 từ, quiz lesson 5 câu `pass`. Lesson 02-04 là bài lập trình nên bài đọc cần có mô phỏng và code; Lesson 01 thì không.
+
+### Giai đoạn C: tài nguyên cấp session (lâu nhất)
+
+Chạy khi Giai đoạn A và B đã đạt:
+
+```powershell
+python main.py --pm $PM --session "Session 01" --tech-stack "python/core" --domain none --approve-pm
+```
+
+Giai đoạn này sinh: bài giảng trên lớp, mindmap session, bộ bài tập về nhà, quiz đầu giờ và cuối giờ (mỗi bộ 45 câu). Nó đi qua cả bốn lesson trước khi sinh phần cấp session; pipeline dùng lại kết quả đã có khi có thể (log có dòng "Reusing"), còn lesson nào bị sinh lại thì thời gian chạy dài hơn: ghi lại và báo người duyệt, đừng dừng giữa chừng.
+
+Sau cùng, cập nhật đặc tả để thấy thêm các tài nguyên cấp session và xem toàn cảnh:
+
+```powershell
+python -m core.harness init "output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I" --force
+python -m core.harness status $SPEC
+python -m core.harness verify $S1
+```
+
+## 3. Theo dõi tiến độ
+
+```powershell
+python -m core.harness status $SPEC      # đếm done/failed/missing, ghi storage/harness/...
+python -m core.harness next $SPEC        # liệt kê nhiệm vụ sẵn sàng làm, kèm skill và lệnh kiểm
+```
+
+Tệp giữ chỗ chưa sinh hiển thị `failed`/`missing`: bình thường cho tới khi sinh xong.
+
+## 4. Xử lý sự cố thường gặp
+
+| Hiện tượng trong log | Ý nghĩa và cách xử lý |
+|---|---|
+| `Fallback ... 'gemini-3.1-pro' không dùng được (HTTP 503)` | Bình thường, pipeline tự chuyển sang `gemini-3.8-flash-high`. |
+| `Request timed out` rồi `Retrying` | Lời gọi Gemini quá 300 giây, tự thử lại tối đa 4 lần. Chờ, không dừng. |
+| `[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] ... BLOCKER` | Dừng, mở `prerequisite_report.md` cạnh PM, gửi nội dung cho người duyệt. Không sửa mã để vượt qua. |
+| `Bài đọc quá dài (đang N từ ...)` lặp 3 lần | Pipeline hết lượt thử và xuất bản bản cuối kèm cảnh báo. Ghi số từ, báo người duyệt. |
+| `REJECTED (Quiz Referral Audit failed)` | Quiz tự sinh lại; chỉ báo nếu lần cuối vẫn lỗi. |
+| `WinError 123`/lỗi đường dẫn dài | Báo ngay, kèm tên thư mục. |
+| Lệnh chạy lại sau khi bị ngắt | Chạy lại đúng lệnh cũ (không `--force`); pipeline dùng lại những gì có thể, xem log để biết lesson nào bị sinh lại. |
+
+## 5. Quy tắc cho agent chạy lệnh
+
+- Chỉ ghi vào `output/` và `storage/`. Không sửa `agents/`, `core/`, `cli/`, `templates/`, `skills/`, `.env`.
+- Không đổi model, không thêm API key, không `git push`, không `git commit`.
+- Gặp lỗi không nằm trong bảng trên: dừng, chép nguyên văn 30 dòng log cuối vào báo cáo, không tự vá.
+- Sau mỗi giai đoạn: chạy `core.harness verify`, báo cáo gồm (1) lệnh đã chạy, (2) thời gian, (3) kết quả `pass/fail`, (4) số từ từng bài đọc, (5) cảnh báo `[CẢNH BÁO TỪ PM]` nếu có, (6) đường dẫn thư mục kết quả.
+
+## 6. Prompt dán vào Antigravity
+
+```text
+Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh tài nguyên Session 01 của môn IT-301 theo docs/runbook_IT301_session01.md.
+
+Đọc kỹ file docs/runbook_IT301_session01.md rồi làm đúng theo các mục 1, 2, 3, 4, 5. Chạy lần lượt Giai đoạn A, B, C. Sau mỗi giai đoạn chạy python -m core.harness verify và dừng lại báo cáo cho tôi theo mẫu ở mục 5 trước khi sang giai đoạn tiếp theo; chỉ sang giai đoạn sau khi tôi nói "tiếp".
+
+Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, không đổi model, không commit hay push. Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn log, không tự sửa.
+
+Bắt đầu bằng mục 1 (kiểm tra điều kiện) rồi Giai đoạn A.
+```
