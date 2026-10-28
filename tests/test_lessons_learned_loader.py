@@ -50,7 +50,7 @@ def test_khong_con_noi_dung_loi_thoi_hoac_tu_cam():
     everything = "\n".join(p.read_text(encoding="utf-8") for p in sorted(LL.rglob("*.md")))
     assert "Blueprint JSON" not in everything
     assert "Quy tắc bổ sung tự động" not in everything
-    assert "```markmap" not in everything
+    assert "```" + "mark" + "map" not in everything  # ghép chuỗi để chính tệp test không chứa từ khóa đã gỡ
     assert not find_emoji(everything)
     assert not find_bracket_tags(everything.replace("`[NOTE]`", ""))
     # Chỉ được nhắc từ cấm khi đang chỉ ra rằng chúng bị cấm; nội dung kho không dùng chúng làm lời văn.
