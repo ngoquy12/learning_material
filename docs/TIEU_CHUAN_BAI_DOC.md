@@ -14,6 +14,10 @@
 >   GIỮ LẠI về tinh thần, nhưng cấu trúc 7 phần cũ đã được **thay thế** bằng cấu trúc 5 phần mới bên
 >   dưới — đây là điểm khác biệt quan trọng nhất so với bản PDF cũ).
 >
+> **Nguồn chuẩn cho model:** khối `PIPELINE-RULES` trong `skills/reading_generator/SKILL.md` (được nạp vào prompt
+> `reading_master_prompt.j2`). Tài liệu này mô tả chuẩn cho người biên soạn và phải khớp khối đó; con số về số từ lấy
+> từ `core/reading_budget.py`, danh sách từ cấm lấy từ `core/harness/text_rules.py`. Khi sửa một bên phải sửa bên kia.
+>
 > Định dạng file: **Markdown** (`.md`) — tài liệu này mô tả *quy chuẩn nội dung + cách trình bày*;
 > việc render ra HTML cuối cùng do template Jinja2 (`reading_master.html.j2`) đảm nhiệm, người biên
 > soạn/agent sinh nội dung KHÔNG cần viết trực tiếp HTML/CSS, chỉ cần tuân thủ cấu trúc và các
@@ -43,9 +47,13 @@ Toàn bộ vấn đề/ví dụ/bài toán trong 1 bài đọc phải cùng thu�
 |---|---|---|---|
 | 1 | `section-1` | Đặt vấn đề thực tế | Nêu tình huống nghiệp vụ thực tế cần giải quyết — chưa đưa cú pháp |
 | 2 | `section-2` | Cú pháp và cơ chế hoạt động | Dạy cú pháp/khái niệm kỹ thuật, gắn với bài toán con cụ thể mỗi mục |
-| 3 | `section-3` | Các ví dụ ứng dụng thực tiễn | 2-3 ví dụ tiến triển độ khó, áp dụng kiến thức Section 2 để giải quyết bài toán Section 1 |
-| 4 | `section-4` | Tổng kết bài học | Tóm tắt kiến thức trọng tâm + các lỗi thường gặp (gotchas) |
-| 5 | `section-5` | Tài liệu tham khảo | Link tham khảo chính thức + Bộ câu hỏi ôn tập (self-test) |
+| 3 | `section-3` | Các ví dụ ứng dụng thực tiễn | 3 ví dụ tiến triển độ khó (3.1, 3.2, 3.3), áp dụng kiến thức Section 2 để giải quyết bài toán Section 1 |
+| 4 | `section-4` | Tổng kết bài học & Các lỗi thường gặp | 4.1 kiến thức trọng tâm, 4.2 bảng quyết định, 4.3 tối đa 2 lỗi thường gặp (cặp code SAI/ĐÚNG) |
+| 5 | `section-5` | Tài liệu tham khảo & Câu hỏi ôn tập | Link tham khảo chính thức (URL thật) + 3 câu tự kiểm tra |
+
+**Giới hạn 15 phút:** toàn trang 1.500-2.000 từ hiển thị (tính cả mã nguồn và nhãn giao diện). Giới hạn cứng từng
+mục: Mục 1/2/3/4/5 = **240/720/520/280/240 từ** (12/36/26/14/12% của 2.000, hằng `SECTION_WORD_SHARES`). Mỗi câu tự
+kiểm tra (câu hỏi + 4 phương án + giải thích) không quá 60 từ. Cổng harness cảnh báo khi một mục vượt giới hạn quá 20%.
 
 **Ánh xạ với 7 phần chuẩn cũ** (để không mất tinh thần storytelling khi biên soạn):
 
@@ -57,7 +65,7 @@ Toàn bộ vấn đề/ví dụ/bài toán trong 1 bài đọc phải cùng thu�
 | 4. Ví dụ minh họa | → phần code sandbox trong **Section 2** (mỗi cú pháp con có 1 ví dụ nhỏ đi kèm ngay) |
 | 5. Giải quyết vấn đề | → **Section 3** (ví dụ tiến triển, áp dụng để giải quyết trọn vẹn bài toán) |
 | 6. Tổng kết và lưu ý | → **Section 4** |
-| 7. Bộ câu hỏi kiểm tra | → **Section 5** (self-test, đổi từ 3 câu tự luận → trắc nghiệm 3-4 câu có giải thích tức thời) |
+| 7. Bộ câu hỏi kiểm tra | → **Section 5** (self-test, đổi từ 3 câu tự luận → 3 câu trắc nghiệm có giải thích tức thời) |
 
 Mỗi `<h2>` section đánh số thứ tự `N. {title}`, có `id="section-N"` và class `scroll-mt-24` (để neo
 đúng vị trí khi có header cố định, tránh bị header che khuất khi click mục lục).
@@ -143,15 +151,15 @@ Mọi khối nội dung dùng `rounded-xl`, `p-4`, `shadow-sm`, `my-4` để đ�
 
 ### Section 1 — Đặt vấn đề thực tế
 
-- 2-3 đoạn văn (`<p>`) dẫn dắt: mô tả 1 tình huống nghiệp vụ CỤ THỂ (có tên riêng thực thể — vd
+- Tiêu đề Section 1 là tiêu đề TỔNG QUÁT (nêu mục đích bài học, không mang thuật ngữ riêng của bài). Tối đa 4 đoạn
+  văn ngắn (`<p>`, khoảng 240 từ) dẫn dắt: mô tả 1 tình huống nghiệp vụ CỤ THỂ (có tên riêng thực thể — vd
   "Siêu thị MartX", không dùng chung chung "một hệ thống"), nêu hệ quả nếu làm thủ công (cồng kềnh,
   dễ sai sót khi quy mô lớn), rồi đặt câu hỏi dẫn tới nhu cầu công nghệ/cú pháp sắp học.
 - Từ khóa kỹ thuật xuất hiện lần đầu phải được bọc `<code>` (class: nền `bg-slate-100`, chữ
   `text-rikkei-red`).
-- **Bắt buộc 1 hình minh họa** ngay sau đoạn văn — ưu tiên **SVG sơ đồ luồng tự vẽ** (3 khối:
-  Input → Xử lý (khối trung tâm màu sky/blue biểu diễn đúng cú pháp) → Output, nối bằng mũi tên có
-  nhãn, xem chi tiết ở mục 6.4) hơn là ảnh raster ngoài; nếu dùng ảnh ngoài (`context_image_url`)
-  phải có `figcaption` mô tả và xử lý `onerror` ẩn khối nếu ảnh lỗi.
+- **Bắt buộc 1 hình minh họa** ngay sau đoạn văn — ảnh 2D flat vector tạo bằng skill `image_prompt_standard`
+  (`context_image_url`, có chú thích "Hình 1.1: ..." ngay bên dưới và xử lý `onerror` ẩn khối nếu ảnh lỗi). Khi chưa
+  có ảnh, bộ dựng dùng **SVG sơ đồ luồng** tỷ lệ 16:9 làm dự phòng (3 khối: Input → Xử lý → Output, xem mục 6.4).
 
 ### Section 2 — Cú pháp và cơ chế hoạt động
 
@@ -161,20 +169,22 @@ LẬP** theo khuôn cố định:
 1. 1 đoạn `<p>` giải thích khái niệm cú pháp.
 2. **1 khối "Yêu cầu bài toán"** (problem-box, màu sky) — đặt ra 1 bài toán nhỏ, CỤ THỂ, thuộc
    đúng kịch bản nghiệp vụ chung của bài, mà mục con này sẽ giải quyết.
-3. **1 Code Sandbox** thực thi được (xem mục 6.1) — code giải bài toán vừa nêu, có comment tiếng
-   Việt giải thích ý nghĩa nghiệp vụ từng dòng quan trọng.
+3. **1 khối mã** (Code Sandbox thực thi được theo mục 6.1, hoặc block code tĩnh với môn CLI/không có engine) — code
+   giải bài toán vừa nêu, có comment tiếng Việt giải thích ý nghĩa nghiệp vụ từng dòng quan trọng. Định danh trong
+   mã là tiếng Anh (xem `core/code_style.py`).
 4. 1 danh sách `<ul>` giải nghĩa từng thành phần cú pháp vừa dùng (mỗi `<li>` bắt đầu bằng
    `<code>tên_thành_phần</code>:` in đậm, sau đó giải thích).
 5. (Tùy chọn, dùng khi cú pháp có nhiều đặc tính kỹ thuật cần nhấn mạnh) 1 khối "Thông tin bổ
    sung" (info-box, màu slate) liệt kê bản chất/cơ chế (vd: lazy evaluation, tính bất biến...).
 
-Ở mục con **cuối cùng** của Section 2, bắt buộc có **1 Bộ mô phỏng từng bước (Step-by-Step
-Execution Visualizer)** — xem mục 6.2. Đây là điểm nhấn tương tác quan trọng nhất của bài đọc,
+Ở mục con **cuối cùng** của Section 2 (mục 2.4), bài lập trình có **1 Bộ mô phỏng từng bước (Step-by-Step
+Execution Visualizer)** — xem mục 6.2. Bài định hướng và môn không viết mã không có bộ mô phỏng; khóa học
+có thể đặt đúng một khối "Mô phỏng tương tác" ở cuối Section 3 thay cho 2.4 (chọn một vị trí cho cả khóa). Đây là điểm nhấn tương tác quan trọng nhất của bài đọc,
 giúp học viên "nhìn thấy" cơ chế chạy ngầm (biến trong RAM, dòng đang thực thi).
 
 ### Section 3 — Các ví dụ ứng dụng thực tiễn
 
-2-3 ví dụ (`<h3>` đánh số `3.1`, `3.2`, `3.3`), đúng khuôn:
+3 ví dụ (`<h3>` đánh số `3.1`, `3.2`, `3.3`; tiêu đề chỉ mang số một lần, không tiền tố "Ví dụ" hay "Cơ bản:"), đúng khuôn:
 `<p>` mô tả bối cảnh ví dụ → problem-box "Yêu cầu bài toán" → Code Sandbox hoàn chỉnh giải quyết
 trọn vẹn bài toán đó → (tùy chọn) `<ul>` giải thích nếu ví dụ có điểm kỹ thuật mới chưa nói ở
 Section 2.
@@ -183,24 +193,27 @@ Section 2.
 thêm 1 khía cạnh mới so với ví dụ trước (vd bài mẫu: 3.1 lặp số nguyên đơn giản → 3.2 thêm bước
 nhảy + tính toán → 3.3 chuyển sang duyệt chuỗi + rẽ nhánh điều kiện lồng bên trong).
 
-### Section 4 — Tổng kết bài học
+### Section 4 — Tổng kết bài học & Các lỗi thường gặp
 
-Gồm 2 mục con cố định:
+Gồm 3 mục con cố định:
 
 - **`4.1. Kiến thức trọng tâm`**: `<ul>` 3-5 gạch đầu dòng, mỗi dòng súc tích ≤ 1 câu, tóm tắt đúng
   các cú pháp/khái niệm đã dạy ở Section 2 — KHÔNG lặp lại nguyên văn câu chữ đã dùng, phải diễn
   đạt cô đọng hơn.
-- **`4.2. Các lỗi thường gặp & Lưu ý thực tế`**: 2-3 khối **gotcha-box** (màu rose), mỗi khối gồm:
+- **`4.2. Bảng quyết định`**: 1 bảng (bọc `div.overflow-x-auto`) giúp chọn đúng cú pháp/cách làm theo tình huống.
+- **`4.3. Các lỗi thường gặp`**: **tối đa 2** khối **gotcha-box** (màu rose), mỗi khối gồm:
   - `<h4>` tên lỗi ngắn gọn (vd "Lỗi thiếu giá trị cuối cùng (Off-by-one Error)").
-  - `<p>` giải thích NGUYÊN NHÂN lỗi.
+  - `<p>` giải thích NGUYÊN NHÂN lỗi trong một câu.
   - **1 cặp code block SAI → ĐÚNG** (2 khối `<pre><code class="hljs language-...">`, KHÔNG dùng
     sandbox thực thi ở đây — chỉ hiển thị đối chiếu tĩnh, có header giả lập cửa sổ terminal 3 chấm
-    tròn đỏ/vàng/xanh + nút "Sao chép").
+    tròn đỏ/vàng/xanh + nút "Sao chép"). Đây là chỗ DUY NHẤT được đặt khối code bên trong hộp callout;
+    ở mọi chỗ khác không lồng code trong callout. Môn không viết mã dùng bảng hoặc callout mô tả sai sót quy trình.
 
 ### Section 5 — Tài liệu tham khảo & Câu hỏi ôn tập
 
 1. `<ul>` link tham khảo chính thức (ưu tiên tài liệu hãng/ngôn ngữ chính thức, KHÔNG dùng blog cá
-   nhân/nguồn không đáng tin), mỗi link có icon `ph-link`, mở tab mới (`target="_blank"`).
+   nhân/nguồn không đáng tin), mỗi link có icon `ph-link`, mở tab mới (`target="_blank"`). URL do mô hình cung cấp
+   và phải là URL thật; hệ thống không bịa URL dự phòng, thiếu liên kết thì validator bắt sinh lại.
 2. **Bộ câu hỏi ôn tập (Self-Test)** — xem mục 6.3.
 
 ---
@@ -226,7 +239,8 @@ Gồm 2 mục con cố định:
 - 3 nút góc phải: **↺ Khôi phục** (`clearSandbox`), **▶ Chạy** (gọi hàm thực thi tương ứng
   `engine_type`), **⧉ Sao chép** (`copySandboxCode`).
 - Vùng output: ẩn mặc định (`hidden`), hiện ra khi bấm Chạy, nền trắng, font mono, có nhãn
-  "KẾT QUẢ THỰC THI (CONSOLE OUTPUT):" kèm icon terminal.
+  kết quả thực thi kèm icon terminal (nhãn do bộ dựng `code_sandbox_renderer.py` sinh, model không viết; hiện còn
+  viết hoa trong mã dựng, không phải chuẩn cho văn bản do model viết).
 
 **Lựa chọn Engine (`engine_type`) — BẮT BUỘC chọn đúng theo bản chất công nghệ, không hard-code:**
 
@@ -270,7 +284,7 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 
 ### 6.3 Self-Test Quiz (Section 5)
 
-- 3-4 câu trắc nghiệm (KHÔNG phải tự luận như bản PDF cũ — trắc nghiệm cho phép chấm/giải thích
+- Đúng 3 câu trắc nghiệm (KHÔNG phải tự luận như bản PDF cũ — trắc nghiệm cho phép chấm/giải thích
   tức thời tự động trên trình duyệt).
 - Mỗi câu: số thứ tự badge tròn xám, nội dung câu hỏi neo THẲNG vào ví dụ/tình huống cụ thể đã học
   trong bài (không hỏi lý thuyết trừu tượng chung chung), 4 lựa chọn `A-D` dạng radio.
@@ -318,9 +332,9 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 
 - 100% tiếng Việt có dấu chuẩn sản xuất, văn phong đối thoại gần gũi (không hàn lâm khô cứng), giữ
   thuật ngữ kỹ thuật bằng tiếng Anh khi là tên hàm/từ khóa (`for`, `range()`, `range`).
-- Nghiêm cấm: emoji dạng text, từ ngữ sáo rỗng kiểu AI ("thực chiến", "khai phá", "vô cùng", "tuyệt
-  vời", "bậc nhất", "triệt để" — bị strip tự động ở tầng code, nhưng người biên soạn không nên dùng
-  từ đầu).
+- Nghiêm cấm: emoji dạng text, thẻ ngoặc vuông kiểu [NOTE], tiêu đề/nút/huy hiệu viết HOA toàn bộ, và
+  từ ngữ sáo rỗng kiểu AI. Danh sách từ cấm nằm ở MỘT nơi duy nhất, `core/harness/text_rules.py` (`BANNED_WORDS`,
+  `BANNED_PHRASES`); validator, cổng và prompt cùng đọc từ đó, bài chứa từ cấm bị từ chối.
 - Tiêu đề bài học (H1) phải là tên chủ đề THUẦN TÚY, không chứa tiền tố "Session XX -"/"Lesson YY -".
 
 ---
@@ -329,12 +343,13 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 
 - [ ] Đúng 5 section theo bảng mục 2, đủ `id="section-N"`.
 - [ ] Toàn bài dùng đúng 1 kịch bản nghiệp vụ thống nhất, khớp Domain SSOT của session.
-- [ ] Section 1 có tình huống cụ thể + 1 sơ đồ SVG minh họa 3 khối.
+- [ ] Section 1 có tiêu đề tổng quát, tình huống cụ thể + 1 hình minh họa có chú thích.
 - [ ] Section 2: mỗi mục con có đủ khuôn khái niệm → yêu cầu bài toán → sandbox → giải nghĩa cú
-      pháp; mục con cuối có Step-by-Step Visualizer.
-- [ ] Section 3: 2-3 ví dụ tiến triển độ khó, giải quyết trọn vẹn bài toán Section 1.
-- [ ] Section 4: đủ 4.1 (kiến thức trọng tâm) + 4.2 (2-3 gotcha-box có cặp code sai/đúng).
-- [ ] Section 5: link tham khảo chính thức + 3-4 câu self-test trắc nghiệm neo vào ví dụ thật.
+      pháp; bài lập trình có Step-by-Step Visualizer ở 2.4 (hoặc một khối mô phỏng cuối Section 3).
+- [ ] Section 3: đủ 3 ví dụ tiến triển độ khó (có hộp "Yêu cầu bài toán"), giải quyết trọn vẹn bài toán Section 1.
+- [ ] Section 4: đủ 4.1 (kiến thức trọng tâm) + 4.2 (bảng quyết định) + 4.3 (tối đa 2 lỗi có cặp code sai/đúng).
+- [ ] Section 5: link tham khảo chính thức (URL thật) + đúng 3 câu self-test trắc nghiệm neo vào ví dụ thật.
+- [ ] Số từ từng mục không vượt giới hạn 240/720/520/280/240 quá 20%, tổng 1.500-2.000 từ.
 - [ ] `engine_type` sandbox chọn đúng theo tech_stack (Pyodide/JS Worker/AlaSQL/không sandbox cho CLI).
 - [ ] Không vi phạm Zero-italic policy, không dùng AI cliché, không lộ prefix "Session/Lesson" ở H1.
 - [ ] Không dùng cú pháp/khái niệm vượt phạm vi đã học (scope boundary).

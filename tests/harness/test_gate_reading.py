@@ -48,10 +48,10 @@ def _strip_sim(html: str) -> str:
     return re.sub(r"\bl\d+[_-]sim\b", "l1_demo", html)
 
 
-def test_section_24_downgraded_when_section3_has_simulator(tmp_path):
+def test_section_24_not_required_when_section3_has_simulator(tmp_path):
+    # visual_linter dùng cùng quy tắc với cổng: biến thể mô phỏng ở cuối Mục 3 không bị đòi Mục 2.4.
     r = check_reading(_put(tmp_path, FIXTURE.read_text(encoding="utf-8")), OPTS)
-    assert any("Section 2.4" in f.message and f.severity == "warning" for f in r.findings)
-    assert not any("Section 2.4" in f.message and f.severity == "error" for f in r.findings)
+    assert not any("Section 2.4" in f.message for f in r.findings)
 
 
 def test_section_24_stays_error_without_simulator(tmp_path):

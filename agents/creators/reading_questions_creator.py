@@ -6,7 +6,6 @@ from core.state import AgentState, require_tech_stack
 from core.reading_budget import READING_CONTEXT_CHARS
 from core.llm import call_llm
 from core.utils.text_sanitizer import extract_and_parse_json, strip_markdown_fence
-from core.renderers.lecture.text_sanitizer import detect_file_info_for_tech_stack
 from agents.creators.common_utils import get_lesson_content, get_lesson_dir, log_agent_tokens
 
 from core.prompts import render_prompt
@@ -117,70 +116,23 @@ def format_reading_questions_to_markdown(data, tech_stack: str = "") -> str:
 
     return "\n".join(md_lines).strip()
 
-def _build_offline_fallback_reading_data(tech_stack: str, lesson_title: str) -> dict:
-    """
-    Tech-stack-aware offline fallback used ONLY when the LLM call fails/returns invalid JSON.
-    Previously this always returned Python `if/elif/else` syntax regardless of tech_stack.
-    """
-    _, lang = detect_file_info_for_tech_stack(tech_stack, lesson_title)
+READING_QUESTIONS_MAX_ATTEMPTS = 3
+READING_QUESTIONS_COUNT = 3
 
-    if lang in ("javascript", "typescript"):
-        code_snippet = """const score = 8.5;
-let rank;
 
-if (score >= 9.0) {
-  rank = "Xuất sắc";
-} else if (score >= 8.0) {
-  rank = "Giỏi";
-} else if (score >= 6.5) {
-  rank = "Khá";
-} else {
-  rank = "Trung bình";
-}
+def _check_questions_payload(data) -> str:
+    """Mô tả lỗi của JSON câu hỏi bài đọc (chuỗi rỗng nếu đạt): đúng 3 câu, mỗi câu có nội dung và lời gợi ý."""
+    if not isinstance(data, dict):
+        return "Phản hồi không phải JSON hợp lệ có khóa `questions`."
+    questions = data.get("questions") or data.get("cases")
+    if not isinstance(questions, list) or len(questions) != READING_QUESTIONS_COUNT:
+        got = len(questions) if isinstance(questions, list) else 0
+        return f"Cần đúng {READING_QUESTIONS_COUNT} câu hỏi trong `questions`, nhận được {got}."
+    for i, q in enumerate(questions, 1):
+        if not isinstance(q, dict) or not str(q.get("question") or "").strip() or not str(q.get("explanation") or "").strip():
+            return f"Câu {i} thiếu `question` hoặc `explanation`."
+    return ""
 
-console.log(`Học lực: ${rank}`);"""
-        fence_lang = "javascript"
-    elif lang == "python":
-        code_snippet = """score = 8.5
-
-if score >= 9.0:
-    rank = "Xuất sắc"
-elif score >= 8.0:
-    rank = "Giỏi"
-elif score >= 6.5:
-    rank = "Khá"
-else:
-    rank = "Trung bình"
-
-print(f"Học lực: {rank}")"""
-        fence_lang = "python"
-    else:
-        code_snippet = f"""# score = 8.5
-# Rẽ nhánh theo các mốc: >= 9.0 -> "Xuất sắc"; >= 8.0 -> "Giỏi"; >= 6.5 -> "Khá"; else -> "Trung bình"
-# In/log kết quả rank theo cú pháp chuẩn của {tech_stack}"""
-        fence_lang = "text"
-
-    code_block = f"```{fence_lang}\n{code_snippet}\n```"
-
-    return {
-        "questions": [
-            {
-                "id": 1,
-                "question": f"Cho đoạn mã sau:\n{code_block}\nĐoạn code trên có chức năng gì? Với `score = 8.5`, chương trình sẽ thực thi qua nhánh điều kiện nào và giá trị `rank` cuối cùng là gì?",
-                "explanation": "- Điều kiện `score >= 9.0` (8.5 >= 9.0) là sai.\n- Điều kiện `score >= 8.0` (8.5 >= 8.0) là đúng.\n- Gán `rank = \"Giỏi\"` và kết quả xuất ra là `Học lực: Giỏi`."
-            },
-            {
-                "id": 2,
-                "question": "Nếu sửa giá trị thành `score = 7.0`, nhánh rẽ nào sẽ được kích hoạt và kết quả `rank` thay đổi ra sao?",
-                "explanation": "- Các điều kiện `>= 9.0` và `>= 8.0` đều sai.\n- Điều kiện `score >= 6.5` (7.0 >= 6.5) là đúng.\n- Gán `rank = \"Khá\"` và kết quả xuất ra là `Học lực: Khá`."
-            },
-            {
-                "id": 3,
-                "question": "Nếu nhập `score = -1.0` hoặc `score = 11.0`, hãy chỉ ra điểm bất hợp lý của mã nguồn hiện tại và đề xuất cách cải tiến.",
-                "explanation": "- Mã nguồn chưa có nhánh kiểm tra tính hợp lệ dữ liệu (0 <= score <= 10).\n- Khi `score = 11.0`, hệ thống vẫn xếp loại \"Xuất sắc\"; khi `score = -1.0`, xếp loại \"Trung bình\".\n- Cần bổ sung điều kiện kiểm tra biên ở đầu để báo lỗi dữ liệu không hợp lệ."
-            }
-        ]
-    }
 
 def reading_questions_creator_agent(state: AgentState) -> AgentState:
     """
@@ -206,27 +158,13 @@ def reading_questions_creator_agent(state: AgentState) -> AgentState:
     full_article_context, real_code_snippets = _extract_real_reading_content(state)
 
     if not full_article_context:
-        # Fallback CUỐI CÙNG: reading.html thật sự chưa tồn tại (chưa từng sinh lần nào) — dùng
-        # blueprint trung gian như phương án dự phòng duy nhất.
-        content = state.get("lesson_content")
-        if not content:
-            content = get_lesson_content(
-                session_id=session_id,
-                lesson_id=lesson_id,
-                lesson_title=lesson_title,
-                lesson_details=lesson_details,
-                expected_output=expected_output,
-                attempt_num=1,
-                core_ssot=core_ssot,
-                state=state
-            )
-        problem_text = content.get("problem", "") if isinstance(content, dict) else ""
-        analysis_text = content.get("analysis", "") if isinstance(content, dict) else ""
-        solution_text = content.get("solution", "") if isinstance(content, dict) else ""
-        example_text = content.get("example", "") if isinstance(content, dict) else ""
-        summary_text = content.get("summary", "") if isinstance(content, dict) else ""
-        full_article_context = f"{problem_text}\n\n{analysis_text}\n\n{solution_text}\n\n{example_text}\n\n{summary_text}".strip()
-        real_code_snippets = [example_text] if example_text else []
+        # Không dùng blueprint thay thế: bộ câu hỏi chỉ có nghĩa khi neo vào mã THẬT của reading.html (xem skill
+        # reading_questions_generator). Chưa có bài đọc thì phải sinh bài đọc trước.
+        raise RuntimeError(
+            f"Không thể sinh câu hỏi bài đọc cho {session_id} - {lesson_id}: chưa có reading.html của bài này "
+            "(không có html_content trong state và không có tệp Bài đọc/reading.html trên đĩa). "
+            "Hãy sinh bài đọc trước rồi mới sinh câu hỏi bài đọc."
+        )
 
     code_snippets_block = "\n\n".join(
         f"--- Code snippet #{i} (nguyên văn từ bài đọc) ---\n{snippet}"
@@ -253,36 +191,36 @@ def reading_questions_creator_agent(state: AgentState) -> AgentState:
         schema_questions_block = """[
     {
       "id": 1,
-      "question": "Câu hỏi trực tiếp, bám sát một thành phần, bước quy trình, bảng đặc tả hoặc nút sơ đồ trong bài đọc — ví dụ: 'Trong sơ đồ quy trình khảo sát nghiệp vụ, bước phỏng vấn Stakeholders giữ vai trò gì trong việc xác định System Boundary?'",
-      "explanation": "- Giải thích vai trò, ý nghĩa nghiệp vụ của bước quy trình hoặc thành phần đó bám sát bài đọc..."
+      "question": "Trích nguyên văn một bước quy trình, dòng của bảng đặc tả hoặc thành phần của sơ đồ trong bài đọc rồi hỏi thẳng vai trò hoặc ý nghĩa của nó.",
+      "explanation": "- Giải thích vai trò của thành phần đó, bám sát đúng nội dung vừa trích."
     },
     {
       "id": 2,
-      "question": "Câu hỏi tình huống áp dụng khi thay đổi một điều kiện/yêu cầu nghiệp vụ cụ thể trong bài đọc — ví dụ: 'Nếu yêu cầu phi chức năng (NFR) về thời gian phản hồi thay đổi từ dưới 2 giây thành dưới 200ms thì kiến trúc hệ thống cần điều chỉnh gì?'",
-      "explanation": "- Phân tích tác động và phương án giải quyết dựa trên kiến thức trong bài đọc..."
+      "question": "Giữ nguyên phần vừa trích, đổi ĐÚNG MỘT điều kiện hoặc yêu cầu cụ thể trong đó rồi hỏi kết quả hoặc tác động mới.",
+      "explanation": "- Phân tích tác động của thay đổi dựa trên đúng nội dung bài đọc."
     },
     {
       "id": 3,
-      "question": "Câu hỏi phân tích trường hợp lỗi nghiệp vụ, thiếu sót đặc tả hoặc ngoại lệ thực tế — ví dụ: 'Nếu đặc tả chỉ ghi yêu cầu là hệ thống chạy mượt mà mà không có chỉ số đo lường định lượng thì vi phạm tiêu chuẩn nào và cách sửa ra sao?'",
-      "explanation": "- Phân tích nguyên nhân và cách khắc phục chuẩn theo IEEE 830 hoặc chuẩn nghiệp vụ tương ứng..."
+      "question": "Nêu một trường hợp thiếu sót, ngoại lệ hoặc giá trị biên của chính phần vừa trích rồi hỏi hậu quả và cách khắc phục.",
+      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn của môn học."
     }
   ]"""
     else:
         schema_questions_block = """[
     {
       "id": 1,
-      "question": "Câu hỏi trực tiếp, trích nguyên văn 1 dòng/đoạn code THẬT từ bài đọc rồi hỏi thẳng bản chất/chức năng của nó — ví dụ: 'Trong đoạn code sau: `for i in items:` dòng lệnh này có chức năng gì?'",
-      "explanation": "- Giải thích bản chất/cơ chế của dòng lệnh, bám sát đúng code thật vừa trích..."
+      "question": "Trích nguyên văn một dòng hoặc đoạn mã (hoặc câu lệnh) THẬT từ bài đọc rồi hỏi thẳng chức năng hoặc cơ chế của nó.",
+      "explanation": "- Giải thích cơ chế của đoạn vừa trích, bám sát đúng mã thật."
     },
     {
       "id": 2,
-      "question": "Câu hỏi thay đổi 1 giá trị cụ thể trong CHÍNH đoạn code câu 1 (ví dụ đổi biến/tham số từ A thành B) và hỏi thẳng dự đoán kết quả mới là gì — ví dụ: 'Nếu đổi giá trị của `a` từ 3 thành 4 thì kết quả in ra là gì?'",
-      "explanation": "- Phân tích sự thay đổi và kết quả mới, dựa trên đúng code thật đã trích..."
+      "question": "Giữ nguyên đoạn đã trích ở câu 1, đổi ĐÚNG MỘT giá trị hoặc tham số cụ thể trong đó rồi hỏi kết quả mới.",
+      "explanation": "- Phân tích sự thay đổi và kết quả mới, dựa trên đúng mã thật đã trích."
     },
     {
       "id": 3,
-      "question": "Câu hỏi về trường hợp biên/bẫy lỗi thực tế của CHÍNH đoạn code đã trích (dữ liệu biên, sai thứ tự tham số...) — hỏi thẳng hiện tượng lỗi xảy ra và cách sửa.",
-      "explanation": "- Phân tích nguyên nhân lỗi và cách khắc phục đúng chuẩn..."
+      "question": "Dùng giá trị biên hoặc lỗi thường gặp trên CHÍNH đoạn đã trích rồi hỏi hiện tượng xảy ra và cách sửa.",
+      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn."
     }
   ]"""
 
@@ -304,25 +242,35 @@ markdown code span/block — KHÔNG có field "code_snippet" hay "title" riêng,
 {{
   "questions": {schema_questions_block}
 }}
-Lưu ý: các nhãn "(Mức ...)" trên chỉ là chú thích cho việc thiết kế nội bộ trong ví dụ này — TUYỆT ĐỐI KHÔNG chép các nhãn đó vào field "question" thật khi sinh output, "question" thật phải bắt đầu thẳng vào nội dung câu hỏi.
+Mỗi phần tử trong schema trên chỉ mô tả vai trò của câu hỏi; hãy thay bằng nội dung thật lấy từ bài đọc.
 """
 
-    response_str = call_llm(
-        system_prompt,
-        user_prompt,
-        json_mode=True,
-        agent_name="Reading_Questions_Agent",
-        session_id=session_id,
-        lesson_id=lesson_id
-    )
-
-    data = extract_and_parse_json(response_str, default=None)
-    if isinstance(data, list):
-        reading_data = {"code_snippet": "", "questions": data}
-    elif isinstance(data, dict):
-        reading_data = data
-    else:
-        reading_data = _build_offline_fallback_reading_data(tech_stack, lesson_title)
+    # Sinh -> kiểm -> trả lỗi cụ thể cho mô hình -> thử lại tối đa 3 lần. Hết lượt thì báo lỗi rõ ràng,
+    # không có bộ câu hỏi dự phòng dựng sẵn (xem skill reading_questions_generator).
+    reading_data = None
+    problem = ""
+    for _attempt in range(READING_QUESTIONS_MAX_ATTEMPTS):
+        prompt = user_prompt if not problem else f"{user_prompt}\nLỗi của lần sinh trước, hãy sửa: {problem}\n"
+        response_str = call_llm(
+            system_prompt,
+            prompt,
+            json_mode=True,
+            agent_name="Reading_Questions_Agent",
+            session_id=session_id,
+            lesson_id=lesson_id
+        )
+        data = extract_and_parse_json(response_str, default=None)
+        if isinstance(data, list):
+            data = {"code_snippet": "", "questions": data}
+        problem = _check_questions_payload(data)
+        if not problem:
+            reading_data = data
+            break
+    if reading_data is None:
+        raise RuntimeError(
+            f"Không sinh được câu hỏi bài đọc cho {session_id} - {lesson_id} sau {READING_QUESTIONS_MAX_ATTEMPTS} lần: {problem} "
+            "Không dùng bộ câu hỏi dự phòng dựng sẵn; hãy chạy lại bước câu hỏi bài đọc."
+        )
 
     rq_md = format_reading_questions_to_markdown(reading_data, tech_stack)
     state["reading_questions_json"] = reading_data

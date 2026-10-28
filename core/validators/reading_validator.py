@@ -207,6 +207,17 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
                     if h3_count < 3:
                         errors.append(f"Section 3 vi phạm quy chuẩn: Phải có ít nhất 3 ví dụ ứng dụng thực tế 3.1, 3.2, 3.3 (hiện tại có {h3_count} ví dụ).")
 
+    # 2b. Liên kết tài liệu tham khảo thật (Mục 5): không còn URL dự phòng cứng, thiếu thì bắt sinh lại.
+    if metadata.get("enforce_word_budget") and soup is not None:
+        sec5 = soup.find(id="section-5")
+        if sec5 is not None and not any(
+            str(a.get("href", "")).lower().startswith(("http://", "https://")) for a in sec5.find_all("a")
+        ):
+            errors.append(
+                "Mục 5 thiếu liên kết tài liệu tham khảo chính thức: thêm 1-3 URL https thật trong trường "
+                "`references` (tài liệu của hãng/ngôn ngữ), tuyệt đối không bịa URL."
+            )
+
     # 3. Forbidden Text Emoji Check
     from agents.reviewer_agents import check_forbidden_emojis
     emoji_err = check_forbidden_emojis(content)
@@ -259,23 +270,22 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     if not is_valid_vis:
         errors.extend(visual_errors)
 
-    # 8. Banned AI Cliché / Buzzwords Check
-    banned_buzzwords = ["bẫy lập trình", "bẫy cú pháp", "bẫy logic", "bẫy lỗi", "thần thánh", "bí kíp", "tất tần tật", "gotcha", "anti-pattern"]
-    # "gotcha"/"anti-pattern" chỉ tính trên VĂN BẢN HIỂN THỊ: id, class, tên biến và chú thích HTML của
-    # mẫu trang (ví dụ <!-- SECTION 4: GOTCHAS -->) chứa các từ này nhưng người học không thấy.
-    # Kiểm trên HTML thô khiến MỌI bài sinh từ mẫu đều bị từ chối (đã gặp trong lần chạy thật).
-    english_only_visible = ("gotcha", "anti-pattern", "antipattern")
-    content_lower = content.lower()
-    visible_lower = visible_text(content).lower()
-    for word in banned_buzzwords:
-        haystack = visible_lower if word in english_only_visible else content_lower
-        if word in haystack:
-            errors.append(f"Bài đọc vi phạm quy chuẩn ngôn ngữ: Chứa từ khóa AI từ lóng bị cấm '{word}'. Hãy thay bằng 'Lỗi thường gặp' hoặc 'Ngoại lệ cần lưu ý'.")
+    # 8. Từ cấm (nhé, làm chủ, giải mã, ...): danh sách duy nhất ở core/harness/text_rules.py, được
+    #    core/validators/visual_linter.py kiểm trên văn bản hiển thị ở bước 7 nên không lặp lại ở đây.
 
     # 9. Requirement Callout Box Check Before Code Sandboxes
     if not is_orientation and not is_non_code and ("code-sb-" in content or "language-python" in content):
         if not ("Yêu cầu bài toán" in content or "Yêu cầu" in content or "font-bold text-sky-900" in content or "border-sky-200" in content):
             errors.append("Bài đọc vi phạm quy chuẩn: Trước mỗi code sandbox cần có khối thông tin Yêu cầu bài toán thực hành rõ ràng.")
 
+
+    # 10. Kiểm bổ sung (href="#", nút thiếu type, ảnh thiếu chú thích, chữ HOA, thẻ [NOTE], chỗ giữ chỗ):
+    #     cổng harness gọi riêng nên có thể tắt bằng enforce_extra_checks=False; mặc định bật cùng giới hạn số từ,
+    #     tức là trong đường reviewer của pipeline lúc sinh bài.
+    if metadata.get("enforce_extra_checks", bool(metadata.get("enforce_word_budget"))):
+        from core.validators.reading_checks import extra_checks
+
+        extra_errors, _ = extra_checks(content)
+        errors.extend(extra_errors)
 
     return len(errors) == 0, errors

@@ -5,6 +5,20 @@ description: Generate exactly 3 practical scenario questions (3 difficulty level
 
 # Multi-Case Practical Reading Check Generator Skill — Rikkei Education Standards
 
+The block between the `PIPELINE-RULES` markers is the rule set the pipeline loads into the reading-questions prompt (`templates/prompts/reading_questions_system.j2`). Everything outside it is the explanation and procedure for a human operator. The pipeline writes the Markdown file from the JSON the model returns (`format_reading_questions_to_markdown`), so the model never writes the file format itself.
+
+<!-- PIPELINE-RULES:BEGIN -->
+- Write exactly 3 questions, no more, no fewer. Each has `question` and `explanation`. Question 1 asks what a real excerpt does (comprehension). Question 2 changes exactly ONE concrete value of the SAME excerpt and asks for the new result (application). Question 3 uses a boundary value or a common mistake on the SAME excerpt and asks what goes wrong and how to fix it (analysis).
+- Anchor every question on code, a command, a table row, a process step or a figure that appears verbatim in the reading. Quote it inside the question (inline code or a short fenced block). Never invent a scenario, a variable name or code that is not in the reading.
+- No shared code section before the questions: each question carries its own excerpt. Questions 2 and 3 reuse the excerpt of question 1.
+- Never print the level names (Thông hiểu, Vận dụng, Phân tích) or any label such as "(Mức ...)" or "(Xung hướng ...)". A question starts directly with its real content and asks one thing only.
+- No abstract essay questions ("Explain why loops are used"). The student must answer from what the reading shows.
+- `explanation`: 2-4 short lines, each starting with "- " and ending with a period, giving the mechanism, the computed result and, for question 3, the fix.
+- Accented Vietnamese for all text. No emoji, no ALL CAPS, no square-bracket tags. Banned words: {{BANNED_WORDS}}.
+- Use only concepts from the allowed knowledge scope; a term of the forbidden scope must not appear.
+- Tooling and process subjects (CLI, Git, Docker, Agile, design): quote the command with its parameters, the configuration option, the repository or file state, the process step or the table row, and apply the same three-question shape. Non-code subjects quote a step, a rule or a specification, never code.
+<!-- PIPELINE-RULES:END -->
+
 This document defines the technical standards for the **`reading_questions_generator`** skill, responsible for generating practical multi-case reading comprehension check questions anchored directly on code snippets and scenario data from `reading.html`.
 
 ---
@@ -103,12 +117,12 @@ input ➔ output pair. Follow their SHAPE exactly; ignore their subject matter.
 **Input — real excerpt actually present in `reading.html`:**
 
 ```python
-gio_da_dat = 3
-if gio_da_dat > 2:
-    phi_giu_xe = 20000
+booked_hours = 3
+if booked_hours > 2:
+    parking_fee = 20000
 else:
-    phi_giu_xe = 10000
-print(phi_giu_xe)
+    parking_fee = 10000
+print(parking_fee)
 ```
 
 **Correct output:**
@@ -116,24 +130,24 @@ print(phi_giu_xe)
 ```markdown
 # Bộ câu hỏi kiểm tra bài đọc (Reading Comprehension Questions)
 
-### Câu 1: Trong đoạn code sau trích từ bài đọc: `if gio_da_dat > 2:` — điều kiện này quyết định điều gì trong cách tính phí giữ xe?
+### Câu 1: Trong đoạn code sau trích từ bài đọc: `if booked_hours > 2:` — điều kiện này quyết định điều gì trong cách tính phí giữ xe?
 > **Gợi ý trả lời & Định hướng đáp án:**
 > - Điều kiện so sánh số giờ đã đặt với mốc 2 giờ để chọn một trong hai mức phí.
-> - Với `gio_da_dat = 3`, điều kiện đúng nên nhánh đầu tiên chạy, `phi_giu_xe` nhận giá trị 20000.
+> - Với `booked_hours = 3`, điều kiện đúng nên nhánh đầu tiên chạy, `parking_fee` nhận giá trị 20000.
 
 ---
 
-### Câu 2: Vẫn với đoạn code trên, nếu đổi `gio_da_dat` từ 3 thành 2 thì chương trình in ra bao nhiêu?
+### Câu 2: Vẫn với đoạn code trên, nếu đổi `booked_hours` từ 3 thành 2 thì chương trình in ra bao nhiêu?
 > **Gợi ý trả lời & Định hướng đáp án:**
 > - `2 > 2` là sai, nên chương trình rẽ sang nhánh `else`.
 > - Kết quả in ra là 10000.
 
 ---
 
-### Câu 3: Nếu `gio_da_dat` nhận giá trị âm, đoạn code trên xử lý ra sao và cần sửa thế nào?
+### Câu 3: Nếu `booked_hours` nhận giá trị âm, đoạn code trên xử lý ra sao và cần sửa thế nào?
 > **Gợi ý trả lời & Định hướng đáp án:**
 > - Code vẫn chạy và rơi vào nhánh `else`, tính phí 10000 cho một số giờ vô nghĩa — sai về nghiệp vụ chứ không báo lỗi.
-> - Cần kiểm tra `gio_da_dat` không âm trước khi tính phí, hoặc dừng lại và báo dữ liệu không hợp lệ.
+> - Cần kiểm tra `booked_hours` không âm trước khi tính phí, hoặc dừng lại và báo dữ liệu không hợp lệ.
 ```
 
 ### 3.2 Exemplar B — tooling / process stack (same shape, no code execution)
@@ -141,13 +155,13 @@ print(phi_giu_xe)
 **Input — real excerpt actually present in `reading.html`:**
 
 ```bash
-git commit -m "them man hinh dat phong"
+git commit -m "thêm màn hình đặt phòng"
 ```
 
 **Correct output (question titles only, hint blocks follow the same format as above):**
 
 ```markdown
-### Câu 1: Trong câu lệnh sau trích từ bài đọc: `git commit -m "them man hinh dat phong"` — tham số `-m` có tác dụng gì?
+### Câu 1: Trong câu lệnh sau trích từ bài đọc: `git commit -m "thêm màn hình đặt phòng"` — tham số `-m` có tác dụng gì?
 
 ### Câu 2: Vẫn với câu lệnh trên, nếu bỏ hẳn phần `-m "..."` thì Git sẽ phản ứng thế nào?
 

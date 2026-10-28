@@ -28,7 +28,6 @@ from core.renderers.reading.visualizer_component import (
 )
 
 from core.renderers.reading.html_sanitizer import (
-    CANONICAL_DOC_LINKS,
     validate_scope_boundary,
     sanitize_llm_json_text,
     sanitize_references,
@@ -57,7 +56,6 @@ __all__ = [
     "convert_code_to_live_sandbox",
     "generate_fallback_visualizer_steps",
     "build_domain_adaptive_visualizer",
-    "CANONICAL_DOC_LINKS",
     "validate_scope_boundary",
     "sanitize_llm_json_text",
     "sanitize_references",

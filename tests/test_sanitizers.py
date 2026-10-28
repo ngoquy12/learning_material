@@ -97,7 +97,7 @@ class TestBannedWordValidatorUsesVisibleText(unittest.TestCase):
     def _errs(self, html):
         from core.validators.reading_validator import validate_reading_material
 
-        return [e for e in validate_reading_material(html, {"tech_stack": "javascript"})[1] if "từ lóng bị cấm" in e]
+        return [e for e in validate_reading_material(html, {"tech_stack": "javascript"})[1] if "Phát hiện từ cấm" in e]
 
     def test_chu_thich_va_id_cua_mau_trang_khong_bi_tinh(self):
         html = '<html><body><!-- SECTION 4: GOTCHAS --><h2 id="sec-gotchas">Lỗi thường gặp</h2><script>var gotcha=1</script></body></html>'
