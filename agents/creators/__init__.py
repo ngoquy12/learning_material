@@ -51,8 +51,8 @@ from agents.creators.video_script_creator import (
     video_script_creator_agent,
 )
 
-from agents.creators.practical_lab_creator import (
-    practical_lab_creator_agent,
+from agents.creators.lab_guide_creator import (
+    generate_session_lab_guide,
 )
 
 from agents.creators.blueprint_creator import (
@@ -106,7 +106,7 @@ __all__ = [
     "get_topic_fallback_visualizer_engine",
     "reading_questions_creator_agent",
     "video_script_creator_agent",
-    "practical_lab_creator_agent",
+    "generate_session_lab_guide",
     "blueprint_creator_agent",
     "generate_homework_exercise",
     "generate_session_homework_suite",

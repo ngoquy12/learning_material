@@ -184,9 +184,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 create_empty_file(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.json", "[]\n")
                 create_empty_file(lesson_dir / "Quizz lesson" / "quiz.md", f"# Quizz lesson: {lesson_folder_name}\n")
                 create_empty_file(lesson_dir / "Quizz lesson" / "quiz.json", "[]\n")
-                create_empty_file(lesson_dir / "Bài thực hành" / "practical_lab.md", f"# Bài thực hành: {lesson_folder_name}\n")
-                create_empty_file(lesson_dir / "Bài thực hành" / "practical_lab.json", "{}\n")
-                total_files_created += 7
+                total_files_created += 5
 
         elif "Thực hành" in s_ht:
             practice_dir = session_dir / "Bài tập"

@@ -513,59 +513,6 @@ def pipeline_video_script_production(state: AgentState) -> AgentState:
 
 
 @component
-def pipeline_practical_lab_production(state: AgentState) -> AgentState:
-    """Tự động biên soạn nội dung Bài thực hành (Hands-on Practical Lab) ra file practical_lab.json"""
-    if skip_part_for_session_kind(state, "practical_lab"):
-        return state
-
-    requested = state.get("requested_parts", ["all"])
-    if "practical_lab" not in requested and "quiz" not in requested and "all" not in requested and "html" not in requested:
-        state.setdefault("artifacts_status", {})["practical_lab"] = ArtifactStatus.SKIPPED
-        return state
-        
-    if skip_if_locked(state, "practical_lab"):
-        return state
-
-    from agents.creator_agents import practical_lab_creator_agent
-
-    # Bài thực hành là nơi rò rỉ phạm vi gây hại nhất: học viên phải TỰ làm, nên gặp
-    # khái niệm chưa học là tắc hẳn chứ không đọc lướt qua được như trong bài đọc.
-    # Sinh lại tối đa 2 lần nếu vi phạm, thay vì chỉ ghi log rồi vẫn xuất bản.
-    audit = None
-    generated = False
-    for attempt in range(2):
-        try:
-            state = practical_lab_creator_agent(state)
-        except GenerationError as err:
-            state.setdefault("review_logs", []).append({"source": "Practical_Lab_Agent", "feedback": str(err)})
-            set_retry_feedback(state, "practical_lab", str(err))
-            continue
-        generated = True
-        audit = audit_artifact_scope(
-            state.get("practical_lab_markdown", ""), state, "practical_lab"
-        )
-        if audit.is_clean:
-            state.setdefault("artifacts_status", {})["practical_lab"] = ArtifactStatus.APPROVED
-            clear_retry_feedback(state, "practical_lab")
-            break
-
-        record_scope_audit(state, audit)
-        set_retry_feedback(state, "practical_lab", audit.as_feedback())
-        if attempt == 0:
-            print("  [Practical Lab] Vi phạm phạm vi — đang sinh lại bài thực hành...")
-    else:
-        state.setdefault("artifacts_status", {})["practical_lab"] = (
-            STATUS_SCOPE_WARNING if generated else ArtifactStatus.FAILED
-        )
-
-    write_state_artifacts_to_disk(state)
-    save_state_checkpoint(state)
-    return state
-
-
-
-
-@component
 def session_compiler_node(state: AgentState) -> AgentState:
     """Node 7: Tiến hành thu gom dữ liệu, biên dịch bài đọc và xuất tệp câu hỏi JSON sạch ra ổ đĩa tại thư mục dist/"""
     state = session_compiler_agent(state)
@@ -698,7 +645,6 @@ class DerivedPipeline:
 DERIVED_PIPELINES: tuple = (
     DerivedPipeline("HTML", "html", pipeline_html_production),
     DerivedPipeline("Quiz", "quiz", pipeline_quiz_production),
-    DerivedPipeline("PracticalLab", "practical_lab", pipeline_practical_lab_production),
     DerivedPipeline("ReadingQuestions", "reading_questions", pipeline_reading_questions_production),
     DerivedPipeline("VideoScript", "video_script", pipeline_video_script_production),
 )

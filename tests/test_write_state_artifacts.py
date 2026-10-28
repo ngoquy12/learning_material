@@ -37,8 +37,6 @@ class TestLessonLevelWrites:
     def test_writes_every_artifact_present_in_state(self, lesson_dir):
         state = _base_state(
             html_content="<html>bài đọc</html>",
-            practical_lab_markdown="# Bài thực hành",
-            practical_lab_html="<html>lab</html>",
             reading_questions_markdown="# Câu hỏi bài đọc",
             video_script_markdown="# Kịch bản video",
         )
@@ -46,8 +44,7 @@ class TestLessonLevelWrites:
         written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
         assert (lesson_dir / "Bài đọc" / "reading.html").read_text(encoding="utf-8") == "<html>bài đọc</html>"
-        assert (lesson_dir / "Bài thực hành" / "practical_lab.md").exists()
-        assert (lesson_dir / "Bài thực hành" / "practical_lab.html").exists()
+        assert not (lesson_dir / "Bài thực hành").exists()  # bài thực hành là lab_guide.md cấp buổi, không ghi ở cấp lesson
         assert (lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md").exists()
         assert (lesson_dir / "Video" / "SCRIPT.md").exists()
 
@@ -60,28 +57,9 @@ class TestLessonLevelWrites:
         assert written == {
             "html": "Skipped",
             "quiz": "Skipped",
-            "practical_lab_md": "Skipped",
-            "practical_lab_html": "Skipped",
             "reading_questions": "Skipped",
             "video_script": "Skipped",
         }
-
-    def test_uses_practical_lab_html_from_state_verbatim(self, lesson_dir):
-        """
-        HTML lab do nhánh song song sinh ra phải được ghi nguyên vẹn, không render lại.
-
-        Đây là mặt còn lại của lỗi practical_lab_html bị mất khi merge: nếu state đã có
-        HTML thì tuyệt đối không được dựng lại từ lab_json.
-        """
-        state = _base_state(
-            practical_lab_html="<html>bản do LLM sinh</html>",
-            lab_json={"title": "Lab"},
-        )
-
-        write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
-
-        content = (lesson_dir / "Bài thực hành" / "practical_lab.html").read_text(encoding="utf-8")
-        assert content == "<html>bản do LLM sinh</html>"
 
 
 class TestRequestedPartsGating:
@@ -136,26 +114,28 @@ class TestSessionLevelWrites:
 
 
 class TestFailureIsolation:
-    def test_one_failing_artifact_does_not_block_the_others(self, lesson_dir):
+    def test_one_failing_artifact_does_not_block_the_others(self, lesson_dir, monkeypatch):
         """
-        Lab thiếu technology_stack thì require_tech_stack raise — nhưng kịch bản video
-        phía sau vẫn phải được ghi.
+        Ghi quiz lỗi (xuất Excel ném lỗi) — nhưng kịch bản video và bài đọc vẫn phải được ghi.
 
         Trước đây toàn bộ khối nằm chung một try/except, nên chỉ một artifact lỗi là
         mọi artifact còn lại im lặng biến mất.
         """
+        def _boom(*args, **kwargs):
+            raise RuntimeError("không xuất được Excel")
+
+        monkeypatch.setattr("core.quiz_excel.export_lesson_quiz_to_excel", _boom)
         state = _base_state(
-            lab_json={"title": "Lab"},
+            quiz_json={"lesson_quiz": [{"question": "Câu 1?", "options": ["A", "B"]}]},
             video_script_markdown="# Kịch bản video",
             html_content="<html>bài đọc</html>",
         )
-        del state["technology_stack"]
 
         written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
-        assert written["practical_lab_html"] == "Skipped"
         assert (lesson_dir / "Video" / "SCRIPT.md").exists()
         assert (lesson_dir / "Bài đọc" / "reading.html").exists()
+        assert written["video_script"].endswith("SCRIPT.md")
 
     def test_unresolvable_directory_returns_all_skipped(self, monkeypatch):
         """Không xác định được thư mục thì trả về toàn Skipped, không ném lỗi ra ngoài."""

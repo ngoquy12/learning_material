@@ -72,11 +72,6 @@ def _render(fixture: dict[str, Any]) -> str:
         from core.renderers.reading_renderer import assemble_reading_html
 
         return assemble_reading_html(payload, metadata)
-    if kind == "lab":
-        from agents.creators.practical_lab_creator import format_lab_to_html
-
-        return format_lab_to_html(payload, metadata.get("tech_stack", ""))
-
     raise ValueError(f"Fixture '{fixture['name']}' khai báo renderer lạ: {kind!r}")
 
 
@@ -212,8 +207,6 @@ class TestDesignInvariants:
             "reading_javascript_visual": False,
             "reading_sql_minimal": False,
             "reading_concept_static": False,
-            "lab_python": True,
-            "lab_sql": False,
         }
         for name, should_load in expectations.items():
             html = golden_texts.get(name)
@@ -227,21 +220,6 @@ class TestDesignInvariants:
                     f"{name}: KHÔNG được nạp runtime Pyodide — đây là rò rỉ engine Python "
                     f"sang môn học khác công nghệ, bắt học viên tải ~10MB WASM vô ích"
                 )
-
-    def test_co_sandbox_bat_dung_theo_cong_nghe(self, golden_texts):
-        """
-        Cờ quyết định có chạy code Python hay không phải khớp với công nghệ bài học.
-        Bài lab non-Python phải rơi vào nhánh kiểm cú pháp tĩnh.
-        """
-        cases = {"lab_python": '"true" === "true"', "lab_sql": '"false" === "true"'}
-        for name, expected_flag in cases.items():
-            html = golden_texts.get(name)
-            if html is None:
-                continue
-            assert expected_flag in html, (
-                f"{name}: cờ bật sandbox Python không khớp công nghệ bài học "
-                f"(mong đợi {expected_flag!r})"
-            )
 
     def test_khong_lot_cu_phap_jinja_chua_render(self, golden_texts):
         """Còn '{{' hoặc '{%' trong thành phẩm nghĩa là template render dở dang."""

@@ -81,6 +81,26 @@ def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_k
         return None
 
 
+def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech_stack, chosen_domain,
+                           allowed_scope, forbidden_scope, course_key, force, requested_parts):
+    """Bước cấp buổi: dựng `Bài thực hành/lab_guide.md` từ các bài đọc đã xong của buổi (chạy sau khi lesson có đủ, trước quiz buổi)."""
+    from agents.creators.lab_guide_creator import generate_session_lab_guide
+
+    print(f"  ---> [Bài thực hành] Đang dựng lab_guide.md cho {session_id}...")
+    return _run_session_asset(
+        summary, session_id, "Bài thực hành", generate_session_lab_guide,
+        lock="practical_lab", course_key=course_key, force=force,
+        part="practical_lab", requested_parts=requested_parts,
+        session_title=session_title,
+        tech_stack=tech_stack,
+        session_dir=session_dir,
+        chosen_domain=chosen_domain,
+        allowed_scope=allowed_scope,
+        forbidden_scope=forbidden_scope,
+        session_id=session_id,
+    )
+
+
 def needs_entrance_quiz(previous_theory_topics: List[str]) -> bool:
     """Bộ đầu giờ kiểm tra bài cũ: buổi lý thuyết đầu tiên của môn (chưa có bài trước) không có bộ này."""
     return bool(previous_theory_topics)
@@ -786,6 +806,12 @@ def execute_course_workflow(args):
                         chosen_domain=session_domain_id,
                         forbidden_scope=session_forbidden_scope
                     )
+
+                _run_session_lab_guide(
+                    summary, session_id, session_title, session_dir, tech_stack, session_domain_id,
+                    session.get("allowed_scope", ""), session_forbidden_scope,
+                    course_key_from_pm(excel_path), args.force, requested_parts,
+                )
         else:
             # Session with no sub-lessons
             state: AgentState = {
@@ -902,6 +928,12 @@ def execute_course_workflow(args):
                             chosen_domain=sess_domain.get("domain_id"),
                             forbidden_scope=session_forbidden_scope
                         )
+
+                    _run_session_lab_guide(
+                        summary, session_id, session_title, session_dir, tech_stack, sess_domain.get("domain_id"),
+                        session.get("allowed_scope", ""), session_forbidden_scope,
+                        course_key_from_pm(excel_path), args.force, requested_parts,
+                    )
 
             except Exception as e:
                 print(f"❌ Error processing {session_id}: {e}")

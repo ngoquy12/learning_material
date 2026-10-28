@@ -1,128 +1,154 @@
 ---
 name: lab_generator
-description: Structure practical hands-on labs with clear objectives, sequential execution tasks, dynamic stack adaptation, and quantitative evaluation checklists, exported as Markdown (practical_lab.md) inside the 'Bài thực hành' folder. Target output language is 100% Accented Vietnamese.
+description: Write ONE session-level lab guide (lab_guide.md) per practice session, built from the finished lesson readings of that session - several chained labs, each with duration, steps and a "Kết quả mong đợi" block, then a wrap-up and a 10-point rubric. Saved in the 'Bài thực hành' folder of the session. Target output language is 100% Accented Vietnamese.
 ---
 
-# Hands-on Lab Generator Skill — Rikkei Education Standards
+# Hands-on Lab Generator Skill - Rikkei Education Standards
 
-## 1. Overview & Pedagogical Vision
-Hands-on Labs serve as the practical backbone for students to develop real-world coding skills and build modular components for enterprise projects. Every Lab MUST adapt strictly to the lesson's target `tech_stack`, featuring clear objectives and step-by-step executable instructions.
-
-### 1.1 Progressive Difficulty Contract (Beginner-First, Simple -> Advanced)
-- The task's overall difficulty MUST be calibrated to what the student has ACTUALLY learned up to and including the current lesson (`allowed_scope`) — never assume mastery of concepts from later lessons.
-- The step sequence (`steps`) MUST itself escalate gradually: early steps cover the simplest possible setup/single-value handling of the scenario, later steps layer in the lesson's new concept, and only the final step(s) may approach a fuller, more complete business scenario. Never open Step 1 with the full multi-field/multi-branch complexity that belongs at the end.
-- `code_demo` MUST mirror this same step progression — the reference solution should read as an incremental build-up (simple -> complete), not a monolithic advanced solution dropped all at once.
-- Avoid stacking every business rule/edge case into a single task for early sessions of a course; edge cases and advanced rules are appropriate once the course has progressed and students have more foundation.
-
-### 1.2 Session-Wide Domain Persistence Contract
-- The unified business domain (`chosen_domain`) is fixed for the ENTIRE SESSION, not just the current lesson — every lab inside the same session MUST reuse the exact same domain/business scenario family (see the `UNIFIED SESSION BUSINESS DOMAIN CONTRACT` block in the prompt) so the practical work across a session reads as one continuous project instead of disconnected, unrelated exercises.
-
-## 2. Output File Standard (`practical_lab.md`)
-The hands-on practical lab MUST be formatted as a clean Markdown document saved at `Bài thực hành/practical_lab.md`.
-
-```markdown
-# Bài thực hành: [Tên kịch bản doanh nghiệp thực tế]
-
-## 1. Mục tiêu
-- [Mục tiêu 1: Kỹ năng đạt được...]
-- [Mục tiêu 2: Vận dụng công nghệ...]
-- [Mục tiêu 3: Kiểm chuẩn kết quả...]
-
-## 2. Mô tả & Các bước thực hiện
-- **Tài nguyên đầu vào**: [Mô tả môi trường, cấu hình và dữ liệu đầu vào...]
-
-### Các bước thực hiện:
-1. **Bước 1: Khởi tạo và thiết lập**: [Hướng dẫn bước 1...]
-2. **Bước 2: Xây dựng logic nghiệp vụ**: [Hướng dẫn bước 2...]
-3. **Bước 3: Định dạng & Kiểm lỗi**: [Hướng dẫn bước 3...]
-
-## 3. Checklist đánh giá
-- [ ] [Tiêu chí kiểm định 1...]
-- [ ] [Tiêu chí kiểm định 2...]
-- [ ] [Tiêu chí kiểm định 3...]
-```
-
-## 3. Worked Exemplar (Few-Shot)
-
-The template in Section 2 shows the skeleton; this section shows one fully written lab so the
-Progressive Difficulty Contract is visible in practice rather than only described in prose.
-
-> Follow the SHAPE, not the subject. The stack and domain below are illustrative — the same
-> structure must hold for any `tech_stack` and any `chosen_domain`.
-
-**Input contract given to the agent:**
-
-- `chosen_domain`: Hotel Booking
-- `tech_stack`: python/core
-- `allowed_scope`: biến, kiểu dữ liệu, toán tử, câu lệnh `if/else`
-- `forbidden_scope`: vòng lặp, hàm, danh sách, từ điển
-
-**Correct output:**
-
-```markdown
-# Bài thực hành: Tính phí đặt phòng cho một lượt khách
-
-## 1. Mục tiêu
-- Khai báo và gán giá trị cho biến mô tả một lượt đặt phòng.
-- Vận dụng câu lệnh `if/else` để chọn mức giá theo số đêm nghỉ.
-- Kiểm chuẩn kết quả in ra khớp với bảng giá đã cho.
-
-## 2. Mô tả & Các bước thực hiện
-- **Tài nguyên đầu vào**: Một lượt đặt phòng gồm số đêm nghỉ và giá phòng mỗi đêm là 500000 đồng. Khách nghỉ từ 3 đêm trở lên được giảm 10% trên tổng tiền.
-
-### Các bước thực hiện:
-1. **Bước 1: Khởi tạo và thiết lập**: Khai báo biến `nights` với giá trị 2 và biến `price_per_night` với giá trị 500000. In ra tổng tiền chưa giảm giá.
-2. **Bước 2: Xây dựng logic nghiệp vụ**: Dùng `if/else` kiểm tra `nights` có từ 3 trở lên hay không để tính `total_price` tương ứng có giảm giá hoặc không.
-3. **Bước 3: Định dạng & Kiểm lỗi**: Đổi `nights` lần lượt thành 3 rồi thành 0, chạy lại và đối chiếu kết quả với bảng giá.
-
-## 3. Checklist đánh giá
-- [ ] Chương trình chạy không lỗi cú pháp với cả ba giá trị `nights` là 2, 3 và 0.
-- [ ] Với `nights` bằng 2, kết quả in ra đúng 1000000.
-- [ ] Với `nights` bằng 3, kết quả in ra đúng 1350000 (đã giảm 10%).
-- [ ] Toàn bộ tên biến viết bằng tiếng Anh theo `snake_case`.
-```
-
-### 3.1 What this exemplar demonstrates
-
-| Rule | How the exemplar satisfies it |
-| :-- | :-- |
-| Progressive difficulty | Bước 1 chỉ gán biến và in ra -> Bước 2 mới thêm rẽ nhánh -> Bước 3 mới thử giá trị biên. Bước 1 không mở màn bằng toàn bộ nghiệp vụ. |
-| Scope boundary | Chỉ dùng biến, toán tử và `if/else`. Không có vòng lặp, hàm, danh sách — dù chúng sẽ khiến bài "đẹp" hơn, đó là kiến thức CHƯA dạy. |
-| Domain persistence | Toàn bộ bài nằm trong đúng bối cảnh Hotel Booking, không nhảy sang bối cảnh khác giữa chừng. |
-| Checklist đo được | Mỗi mục kiểm định nêu giá trị đầu vào và kết quả mong đợi cụ thể, chấm được đúng/sai — không phải nhận xét cảm tính như "code sạch sẽ". |
-
-> **Ca sai thường gặp:** một lab đúng chủ đề nhưng Bước 1 đã yêu cầu xử lý danh sách nhiều
-> lượt đặt phòng. Bài trông chuyên nghiệp hơn, nhưng học viên chưa học danh sách nên tắc
-> ngay bước đầu. Vi phạm phạm vi kiến thức luôn nặng hơn việc bài tập trông quá đơn giản.
+This skill produces ONE file per session: `Bài thực hành/lab_guide.md`. There is no per-lesson lab file any more. The rules the model must obey are in section 1 (the PIPELINE-RULES block, loaded into the lab prompt by `core/prompts.py`). Sections 2 to 7 are the procedure for the operator: file shape, lab count and minutes, non-code variant, verification.
 
 ---
 
-## 4. Code Styling Guidelines in Labs
-When providing code snippets or step-by-step code guidance:
-* **Identifiers**: 100% of variable, function, class, and property names MUST be in **English**.
-* **Naming Conventions**:
-  - Use **`snake_case`** for Python / C / SQL (`database_connection`, `get_user_by_email`).
-  - Use **`camelCase`** or **`PascalCase`** for JavaScript / TypeScript / Java (`databaseConnection`, `getUserByEmail`).
-* **Indentation**:
-  - Ensure consistent 4-space indentation for block structures (2 spaces for JS/HTML). Use explicit linebreaks.
+## 1. Rules for the model (loaded into the prompt)
 
-## 5. Multi-Step Lab Guide (long form, for a practice session)
+<!-- PIPELINE-RULES:BEGIN -->
+- Write every text field in 100% accented Vietnamese. Code identifiers stay English (follow the code-style block of the prompt).
+- Use ONLY what the lesson readings given in the prompt already introduced: reuse their exact function names, Vietnamese labels, fixed messages, sample data and business rules. Never invent a new helper, a new data set or a new message when a reading already has one.
+- The prompt gives the lab plan (number of labs, minutes of each lab, readings covered by each lab). Follow it exactly: no extra lab, no missing lab, no changed minutes.
+- Each lab heading is EXACTLY `## Lab N - <tên ngắn> (K phút)`: N counts 1, 2, 3 without gaps, a plain hyphen, K is the planned minutes of that lab. Use the level-2 heading `##` only for the lab titles and the closing sections.
+- Each lab contains, in this order: a line `**Áp dụng:**` naming the readings, a line `**Mục tiêu:**` (one sentence), `**Các bước thực hiện:**` with numbered steps `**Bước k. <tên bước>.**`, a `**Điểm kiểm tra Lab N:**` checkbox list, and `**Lỗi hay gặp:**` with 2 to 4 rows (symptom, cause, fix).
+- Each step shows the exact code or command the student types (in a fenced block), then a line `Kết quả mong đợi:` followed by a fenced block with the exact output of that code. The expected output is traced from the code line by line, never guessed or rounded. A value that depends on the machine (port, database name) is replaced by the name the student is told to use.
+- Difficulty rises: lab 1 is the simplest (one value, one rule, no branching), each later lab adds exactly one new idea of its readings, and the last lab is the most complete. Step 1 of a lab never needs an idea its readings have not introduced.
+- Labs build on each other: the code of a later lab reuses the variables, files and functions of the earlier labs, copied verbatim. Never rewrite a helper that an earlier lab already wrote.
+- Every checkpoint in `**Điểm kiểm tra Lab N:**` states the input value and the expected result (for example "với 3 đêm, kết quả in ra 1350000"). Remarks like "code sạch", "chạy tốt" or "hiểu bài" are forbidden.
+- Use only the concepts of the allowed scope given in the prompt. Anything in the forbidden scope is never required, hinted at or used, even as an optional extra; move it to "Tự học thêm".
+- Keep one business domain for the whole guide (the domain given in the prompt) so the labs read as one continuous project.
+- The opening part (before the first lab) has the title `# Session NN - Thực hành: <tên kịch bản>`, a line for duration, prerequisites and tools, the rule on allowed concepts, the storyline, a table `Lab | Phần của mô-đun | Bài đọc liên quan`, how to organise the files, the code conventions, and the shared data and business rules as tables. It has no `##` heading.
+- The closing part is, in order: `## Tổng kết (5 phút)`, `## Rubric chấm lab (10 điểm)` (a table whose points add up to exactly 10, one row per lab plus one row for code quality), `## Tự học thêm (không kiểm tra, không đưa vào lab)`, `## Phụ lục - Danh sách tệp theo từng lab` (a table: lab, file, what it holds).
+- No emoji. No bracketed tags such as [NOTE]. No label written entirely in capitals. Do not point to slides or videos.
+- Adapt to the tech_stack of the course. Never hardcode a specific technology, subject or business name.
+- Non-code subject (the prompt says so): no programming code at all. A lab step shows a diagram (```mermaid), acceptance criteria (```gherkin), or a table; "Kết quả mong đợi" then describes the exact artifact the student must have (named boxes, scenario lines, table rows).
+- Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+<!-- PIPELINE-RULES:END -->
 
-When a session is built around several chained labs (for example six labs that match six exercises), write ONE guide `Bai thuc hanh/lab_guide.md` instead of several small files:
+---
 
-1. **Opening**: goal of the session, prerequisites (tools, accounts, versions), and a mapping table lab -> exercise.
-2. **One section per lab**, each with: duration, objective, numbered steps (commands and files exactly as run), a block "Kết quả mong đợi" (screen text, server log lines, JSON bodies, table rows) and a short list of common errors with fixes. Labs build on each other and reuse the same files and names.
-3. **Closing**: a wrap-up (about 5 minutes), a 10-point rubric, a short "Tự học thêm" line for out-of-scope topics, and an appendix table of files per lab.
-4. Every "Kết quả mong đợi" block comes from a REAL run of the exact code in the step. Environment-specific values (database name, port) are replaced with the names the student is told to use.
-5. Durations add up to the session length; lab 1 is the simplest and the last lab is the most complete.
+## 2. Output File Standard (`lab_guide.md`)
 
-## 6. Pre-Delivery Verification Gate (MANDATORY for programming courses)
+Path: `<session folder>/Bài thực hành/lab_guide.md`. Skeleton (the gate `lab` checks the headings marked with *):
 
-Root causes of past defects were process gaps, not individual labs: labs written before the readings drifted from them, steps used constructs the course had not taught, expected outputs were guessed.
+```markdown
+# Session NN - Thực hành: [Tên kịch bản doanh nghiệp]
 
-1. **Order of work**: finish the Lesson readings FIRST. Write labs afterwards, reusing the exact function names, Vietnamese labels, fixed messages and data conventions the readings introduced. Never author a lab from the syllabus alone.
-2. **Run it**: execute every step of the lab in a clean copy of the starter, in order, and compare the output with the "Kết quả mong đợi" block. Fix the text, not the output.
-3. **Scope**: declare the not-yet-taught constructs for the course (from `forbidden_scope` / the course spec) and run the scope checker over the code the student writes: `python scripts/check_exercise_scope.py <course folder> --forbid <constructs> --language javascript` (it scans `script.js` and `src/**/*.js(x)`). Fix until it reports 0 problems, or state the intentional change in the lab.
-4. **Shared base code** is copied verbatim from the earlier lab's solution (same names, same parameter shapes); never re-author helpers per lab.
-5. If the checker flags a construct that is genuinely needed, do NOT quietly keep it: teach it in a reading first, or redesign the lab so students never write it.
-6. Run the verification gate before reporting done: `python -m core.harness verify <lab_guide.md> --kind lab` (exit 0 required; exit 2 means a tool was missing, so name it). Keep the scope checker above as well.
+[Opening: duration, prerequisites, tools, allowed concepts, storyline,
+ mapping table, file organisation, code conventions, shared data and rules]
+
+---
+
+## Lab 1 - [Tên ngắn] (20 phút)          <- * `## Lab N - ... (K phút)`
+**Áp dụng:** Lesson 01
+**Mục tiêu:** ...
+**Các bước thực hiện:**
+**Bước 1. ...**  (code block, then "Kết quả mong đợi:" and output block)   <- * must exist in every lab
+**Điểm kiểm tra Lab 1:**
+- [ ] ... (input value and expected result)
+**Lỗi hay gặp:** (table)
+
+---
+
+## Lab 2 - ... (25 phút)
+...
+
+## Tổng kết (5 phút)                     <- *
+## Rubric chấm lab (10 điểm)             <- *
+## Tự học thêm (không kiểm tra, không đưa vào lab)
+## Phụ lục - Danh sách tệp theo từng lab
+```
+
+Size reference: the Claude samples have 6 labs and 10 000 to 15 000 words including the long code appendix; the generated guide keeps the labs the same depth but replaces the code appendix by the file table.
+
+### 2.1 Progressive Difficulty Contract (Beginner-First, Simple -> Advanced)
+- Calibrate the whole guide to what the student has ACTUALLY learned up to the last reading of the session (`allowed_scope`); never assume later concepts.
+- Steps inside a lab and labs inside the guide escalate: single value first, then the new concept, only the last lab approaches the full scenario.
+- Edge cases and advanced rules appear late; early sessions of a course stay simple.
+
+### 2.2 Session-Wide Domain Persistence Contract
+The unified business domain is fixed for the ENTIRE SESSION: all labs of the guide are chapters of one project.
+
+---
+
+## 3. Lab count and minutes (the code computes this; the prompt shows the result)
+
+Implemented by `plan_labs` in `agents/creators/lab_guide_creator.py`:
+
+1. Number of labs = number of lessons of the session, at least 3 and at most 6. With more than 6 lessons, neighbouring lessons share a lab; with fewer than 3, the same lesson is split into simple -> complete labs.
+2. Total time = session length (default 150 minutes) minus 5 minutes of wrap-up, rounded down to a multiple of 5.
+3. Minutes are spread in units of 5 minutes: lab 1 gets the smallest share, extra units go to the LAST labs first (so the last lab is the longest). Example: 150 minutes, 6 labs -> 20, 25, 25, 25, 25, 25 and 5 for the wrap-up.
+4. Each lab covers the readings mapped to it in order (lab i starts at lesson `i * lessons // labs`).
+
+---
+
+## 4. Non-code variant
+
+For subjects without programming code (analysis and design, agile process, version-control workflow done in the interface, UI/UX design) the same file shape holds, but:
+- No programming code. Steps use a Mermaid diagram, Gherkin acceptance criteria, a specification table or a numbered checklist of actions in the tool.
+- "Kết quả mong đợi" describes the exact artifact: the boxes of the diagram by name, the scenario lines, the table rows, the screen or message the tool shows.
+- The code-style block is not used; the gate `lab` still checks headings, minutes, "Kết quả mong đợi", "Tổng kết" and "Rubric".
+
+---
+
+## 5. Code Styling Guidelines in Labs
+* **Identifiers**: 100% of variable, function, class and property names are in **English**.
+* **Naming**: `snake_case` for Python / C / SQL; `camelCase` or `PascalCase` for JavaScript / TypeScript / Java.
+* **Indentation**: 4 spaces (2 spaces for JavaScript, TypeScript, HTML, CSS, JSON, YAML), never tabs. Fences carry the language tag of the tech stack.
+* Comments and printed strings are accented Vietnamese.
+
+---
+
+## 6. Worked Exemplar (one lab, shape only)
+
+> Follow the SHAPE, not the subject. The stack and domain below are illustrative.
+
+Input: domain "Đặt phòng khách sạn", tech stack python, allowed scope: biến, kiểu dữ liệu, toán tử, `if/else`.
+
+```markdown
+## Lab 2 - Câu lệnh điều kiện: chọn mức giá theo số đêm (25 phút)
+
+**Áp dụng:** Lesson 02
+
+**Mục tiêu:** dùng `if/else` để áp mức giảm giá 10% cho lượt đặt từ 3 đêm trở lên.
+
+**Các bước thực hiện:**
+
+**Bước 1. Giữ nguyên dữ liệu của Lab 1.** Thêm vào cuối `main.py`:
+
+    total_price = nights * price_per_night
+    if nights >= 3:
+        total_price = total_price * 0.9
+    print("Tổng tiền:", total_price)
+
+Kết quả mong đợi:
+
+    Tổng tiền: 1000000
+
+**Điểm kiểm tra Lab 2:**
+- [ ] Với `nights = 2`, chương trình in `Tổng tiền: 1000000`.
+- [ ] Đổi `nights = 3`, chương trình in `Tổng tiền: 1350000.0`.
+```
+
+(In a real guide the code and output sit in fenced blocks; indented blocks are used here only to keep the example inside one fence.)
+
+What it shows: Bước 1 reuses Lab 1's variables; the checkpoints state input and result; the expected output is the real output (`1350000.0` because `0.9` is a float), not a rounded guess.
+
+> **Wrong case:** a lab whose Step 1 already needs lists because the final scenario is "nicer" with them. Students who have not learned lists are stuck at step 1. A scope violation is always worse than a simple lab.
+
+---
+
+## 7. Operator procedure and verification
+
+1. **Order of work**: finish the readings of the session FIRST. The generator reads them from the session folder (`Lesson NN - ...`) and reuses their names, data and messages. Never author a lab from the syllabus alone.
+2. **Automatic loop** (`generate_session_lab_guide`): generate the opening, each lab and the closing; check with the harness gate `lab` plus the code-style rules, the text rules (banned words, emoji, bracketed tags) and the scope check; give the concrete errors back to the model and regenerate only the failing parts, at most 3 attempts. If errors remain, the draft is still written but `Bài thực hành/can_duyet_tay.md` lists them: a lecturer must review before release.
+3. **Run it**: execute every step of the lab in a clean copy of the starter, in order, and compare the output with the "Kết quả mong đợi" block. Fix the text, not the output. The pipeline cannot run the code; this step is manual.
+4. **Scope checker for JavaScript courses**: `python scripts/check_exercise_scope.py <course folder> --forbid <constructs> --language javascript`. Fix until 0 problems, or state the intentional change in the lab.
+5. **Gate**: `python -m core.harness verify <lab_guide.md> --kind lab` (exit 0 required; exit 2 means a tool was missing, so name it).
+6. Old output folders may still hold `Lesson NN/Bài thực hành/practical_lab.md` and `practical_lab.html` from the former per-lesson flow. They are not read by the pipeline any more; the lecturer deletes them after checking the new guide.

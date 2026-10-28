@@ -149,15 +149,6 @@ class TestNoFakeContent(unittest.TestCase):
                 v.video_script_creator_agent(state)
         self.assertNotIn("video_script_markdown", state)
 
-    def test_lab_khong_hop_le_thi_nem_loi(self):
-        from agents.creators import practical_lab_creator as p
-
-        state = self._state()
-        with mock.patch.object(p, "call_llm", return_value="{}"):
-            with self.assertRaises(GenerationError):
-                p.practical_lab_creator_agent(state)
-        self.assertNotIn("lab_json", state)
-
 
 class TestSessionCompiler(unittest.TestCase):
     def _compile(self, statuses):

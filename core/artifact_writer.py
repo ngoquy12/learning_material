@@ -67,8 +67,6 @@ def write_state_artifacts_to_disk(
     written: Dict[str, str] = {
         "html": "Skipped",
         "quiz": "Skipped",
-        "practical_lab_md": "Skipped",
-        "practical_lab_html": "Skipped",
         "reading_questions": "Skipped",
         "video_script": "Skipped",
     }
@@ -86,7 +84,8 @@ def write_state_artifacts_to_disk(
     # Tài nguyên giảng viên đã duyệt (--approve) không bao giờ bị ghi đè, trừ khi --force.
     from core.approvals import LOCKABLE_ARTIFACTS, is_state_artifact_locked
 
-    locked = {a for a in LOCKABLE_ARTIFACTS if is_state_artifact_locked(state, a)}
+    # Bài thực hành không còn là tài nguyên cấp lesson (nay là lab_guide.md cấp buổi): không xét khóa ở đây.
+    locked = {a for a in LOCKABLE_ARTIFACTS if a != "practical_lab" and is_state_artifact_locked(state, a)}
     for a in locked:
         print(f"  [Approval Lock] '{a}' đã được giảng viên duyệt: giữ nguyên bản trên đĩa.")
 
@@ -160,42 +159,6 @@ def write_state_artifacts_to_disk(
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi quiz: {e}")
 
-    # 3. Bài thực hành — Markdown và HTML tách riêng: dựng được cái nào ghi cái đó.
-    # Gộp chung 1 try sẽ khiến lỗi khi dựng Markdown nuốt luôn bản HTML mà LLM đã sinh.
-    if (state.get("practical_lab_markdown") or state.get("lab_json")) and "practical_lab" not in locked:
-        lab_sub = lesson_dir / "Bài thực hành"
-
-        try:
-            lab_md = state.get("practical_lab_markdown")
-            if not lab_md and state.get("lab_json"):
-                from agents.creators.practical_lab_creator import format_lab_to_markdown
-                lab_md = format_lab_to_markdown(state["lab_json"])
-            if lab_md:
-                lab_sub.mkdir(parents=True, exist_ok=True)
-                lab_md_path = lab_sub / "practical_lab.md"
-                lab_md_path.write_text(lab_md, encoding="utf-8")
-                written["practical_lab_md"] = str(lab_md_path)
-        except Exception as e:
-            print(f"  [Write Disk Warning] Lỗi ghi practical_lab.md: {e}")
-
-        try:
-            lab_html = state.get("practical_lab_html")
-            if not lab_html and state.get("lab_json"):
-                from agents.creators.practical_lab_creator import format_lab_to_html
-                from core.state import require_tech_stack
-                # require_tech_stack cố ý raise thay vì fallback ngầm về "python":
-                # bản cũ ở workflow_cmd đọc nhầm key "tech_stack" kèm fallback cứng
-                # "python", khiến lab của mọi khoá JS bị chạy qua Pyodide và luôn lỗi.
-                current_stack = require_tech_stack(state, "write_state_artifacts_to_disk")
-                lab_html = format_lab_to_html(state["lab_json"], current_stack)
-            if lab_html:
-                lab_sub.mkdir(parents=True, exist_ok=True)
-                lab_html_path = lab_sub / "practical_lab.html"
-                lab_html_path.write_text(lab_html, encoding="utf-8")
-                written["practical_lab_html"] = str(lab_html_path)
-        except Exception as e:
-            print(f"  [Write Disk Warning] Lỗi ghi practical_lab.html: {e}")
-
     # 4. Câu hỏi bài đọc
     if (state.get("reading_questions_markdown") or state.get("reading_questions_json")) and "reading_questions" not in locked:
         try:
@@ -225,5 +188,5 @@ def write_state_artifacts_to_disk(
             print(f"  [Write Disk Warning] Lỗi ghi kịch bản video: {e}")
 
     for a in locked:
-        written[{"practical_lab": "practical_lab_md"}.get(a, a)] = "Locked"
+        written[a] = "Locked"
     return written

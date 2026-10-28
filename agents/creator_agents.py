@@ -32,7 +32,6 @@ from agents.creators import (
     get_topic_fallback_visualizer_engine,
     reading_questions_creator_agent,
     video_script_creator_agent,
-    practical_lab_creator_agent,
     blueprint_creator_agent,
 )
 
@@ -65,6 +64,5 @@ __all__ = [
     "get_topic_fallback_visualizer_engine",
     "reading_questions_creator_agent",
     "video_script_creator_agent",
-    "practical_lab_creator_agent",
     "blueprint_creator_agent",
 ]

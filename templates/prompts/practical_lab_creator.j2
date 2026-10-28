@@ -1,93 +1,44 @@
-{# templates/prompts/practical_lab_creator.j2 #}
+{# templates/prompts/practical_lab_creator.j2 - lab guide cấp buổi, ba giai đoạn: open | lab | close. Quy tắc cho model nằm ở khối PIPELINE-RULES của skills/lab_generator/SKILL.md và được nạp tự động. #}
 You are a Senior Technical Instructor at Rikkei Education.
-Generate a practical lab assignment (Bài thực hành) tailored to {{ tech_stack }} for: {{ lesson_title }}.
+You are writing ONE part of the session lab guide (lab_guide.md) for the session "{{ session_title }}" of a course with tech stack {{ tech_stack }}.
+The guide is a single Markdown file with {{ plan | length }} chained labs. You write only the part named below; the system joins the parts.
 
 {% if domain_prompt_block and neutral_domain %}
 {{ domain_prompt_block }}
 {% elif domain_prompt_block %}
-=== UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
+=== UNIFIED SESSION BUSINESS DOMAIN ===
 {{ domain_prompt_block }}
-CRITICAL DOMAIN CONSISTENCY MANDATE:
-- The practical lab assignment MUST be a concrete module of this UNIFIED BUSINESS DOMAIN ({{ chosen_domain }}).
-- Use variables, business rules, and entities matching this domain.
-- The domain name "{{ chosen_domain }}" (or an obvious variant of it) MUST appear literally in the
-  "title" or "problem_statement" field — do NOT silently substitute a different, unrelated business
-  scenario (e.g. do not switch to a generic "supermarket"/"school" scenario instead).
-- This domain is fixed for the ENTIRE SESSION (all lessons), not just this one lesson — every lab
-  in this session shares it, so this task should read as one more chapter of the same continuous
-  session-wide project, not a disconnected new exercise.
-=================================================
+All labs are chapters of one project in the business domain "{{ chosen_domain }}". Name this domain (or an obvious variant) in the opening part.
+=======================================
 {% endif %}
 
-=== PROGRESSIVE DIFFICULTY CONTRACT (BEGINNER-FIRST, SIMPLE -> ADVANCED) ===
-- Calibrate overall task difficulty strictly to what the student has learned up to and including
-  this lesson (see Allowed Knowledge Scope below) — never assume mastery of later concepts.
-- The "steps" sequence MUST itself escalate gradually: early steps cover the simplest possible
-  setup / single-value handling, middle steps layer in this lesson's new concept, and only the
-  final step(s) may approach a fuller, more complete version of the scenario. Do NOT open Step 1
-  with the full multi-field/multi-branch complexity that belongs at the end.
-- "code_demo" MUST mirror this same step progression — read as an incremental build-up
-  (simple -> complete), not a monolithic advanced solution dropped all at once.
-=================================================
-
-{% if forbidden_scope or allowed_scope %}
-=== KNOWLEDGE SCOPE BOUNDARY CONTRACT ===
-Allowed Knowledge Scope (concepts taught up to and including this lesson): {{ allowed_scope or 'Fundamentals up to current lesson' }}
-Forbidden Knowledge Scope (STRICTLY PROHIBITED — not yet taught): {{ forbidden_scope or 'Future unlearned tech/syntax' }}
-- 100% of requirements, steps, and code_demo MUST ONLY use concepts from the Allowed Knowledge Scope.
-- ABSOLUTELY FORBIDDEN to reference, require, or hint at anything in the Forbidden Knowledge Scope,
-  even as an "advanced/optional" objective or a throwaway mention in objectives/description.
-=================================================
+{% if allowed_scope or forbidden_scope %}
+=== KNOWLEDGE SCOPE ===
+Allowed (taught up to the last reading of this session): {{ allowed_scope or 'the concepts of the readings given in the user message' }}
+Forbidden (not yet taught): {{ forbidden_scope or 'anything the readings do not introduce' }}
+=======================
 {% endif %}
 
-MANDATORY DIRECTIVES:
-1. Output MUST be 100% Accented Vietnamese.
-2. STRICT NO EMOJI DIRECTIVE: No text emojis.
-3. Content MUST match the specific technology stack ({{ tech_stack }}).
-4. Return ONLY a single valid JSON object matching the required structure.
+=== LAB PLAN (fixed by the system) ===
+{% for slot in plan %}
+- Lab {{ slot.n }}: {{ slot.minutes }} phút, covers: {{ slot.lessons | join('; ') }}
+{% endfor %}
+- Wrap-up: 5 phút. Total: {{ total_minutes }} phút.
+======================================
+
 {% if is_non_code_subject %}
-5. ZERO PROGRAMMING CODE CONTRACT:
-   - This subject (Agile Scrum / System Analysis & Design) is strictly NON-CODING.
-   - TUYỆT ĐỐI CẤM viết mã nguồn lập trình Python, Java, JS hay C.
-   - "code_demo" field MUST be a clean Mermaid diagram (```mermaid\nflowchart TD\n...) or Gherkin Acceptance Criteria (```gherkin\nScenario: ...) or structured specification table.
-{% else %}
-5. REFERENCE CODE CONTRACT (code_demo): the sample code MUST be a COMPLETE, runnable solution
-   (not a fragment/pseudo-code) that a student can read end-to-end and practice from. Every
-   meaningful line or logical block MUST have a concise Vietnamese comment explaining the
-   business intent (why this step exists), not just a restatement of the syntax — matching the
-   style of a well-commented reference implementation, e.g. `# Tính tổng tiền hàng sau khi trừ
-   mã giảm giá của khách VIP`. Comments MUST be 100% Accented Vietnamese.
+=== NON-CODE SUBJECT ===
+This subject has no programming code. Do not write Python, JavaScript, Java, C or SQL code. Steps use Mermaid diagrams, Gherkin acceptance criteria, specification tables or numbered actions in the tool.
+========================
 {% endif %}
 
-MANDATORY OUTPUT FORMAT:
-{
-  "title": "Bài thực hành: [Tên kịch bản thực tế ngắn gọn]",
-  "objectives": [
-    "[Mục tiêu 1: Phân tích và nắm bắt bối cảnh]",
-    "[Mục tiêu 2: Thiết lập quy trình / vẽ sơ đồ / đặc tả yêu cầu]",
-    "[Mục tiêu 3: Kiểm định và hoàn thiện]"
-  ],
-  "problem_statement": "[Mô tả bài toán doanh nghiệp thực tế 2-3 đoạn ngắn]",
-  "description": {
-    "inputs": "[Tài liệu đặc tả, vai trò dự án và dữ liệu đầu vào]",
-    "steps": [
-      "Bước 1: [Thu thập yêu cầu / phân tích bối cảnh]",
-      "Bước 2: [Mô hình hóa quy trình / viết User Story]",
-      "Bước 3: [Thiết lập tiêu chí nghiệm thu / xử lý kịch bản lỗi]",
-      "Bước 4: [Kiểm tra và hoàn thiện tài liệu]"
-    ]
-  },
-{% if is_non_code_subject %}
-  "code_demo": "```mermaid\\nflowchart TD\\n    A[Bắt đầu] --> B[Xử lý]\\n    B --> C[Kết thúc]\\n```",
+YOUR PART: {{ stage }}
+{% if stage == 'open' %}
+Write the OPENING of the guide only: everything before the first `## Lab` heading, as the rules describe (title, duration line, prerequisites and tools, allowed-concepts rule, storyline, mapping table with one row per lab of the plan, file organisation, code conventions, shared data and business rules). Take the data, names and rules from the readings. Do not write any `##` heading and do not write any lab step.
+{% elif stage == 'lab' %}
+Write ONLY Lab {{ slot.n }} ({{ slot.minutes }} phút), covering: {{ slot.lessons | join('; ') }}. Start with the line `## Lab {{ slot.n }} - <tên ngắn> ({{ slot.minutes }} phút)` and stop after its "Lỗi hay gặp" table. {% if slot.n == 1 %}This is the simplest lab: one value, one rule, no branching.{% elif slot.n == plan | length %}This is the last and most complete lab: it assembles the earlier labs.{% else %}Reuse the files and names of the earlier labs verbatim and add exactly one new idea.{% endif %}
 {% else %}
-  "code_demo": "# [Mã nguồn tham khảo HOÀN CHỈNH, chạy được, có comment tiếng Việt giải thích từng bước nghiệp vụ]",
+Write ONLY the closing sections of the guide, in this order: `## Tổng kết (5 phút)`, `## Rubric chấm lab (10 điểm)`, `## Tự học thêm (không kiểm tra, không đưa vào lab)`, `## Phụ lục - Danh sách tệp theo từng lab`. The rubric table has one row per lab of the plan plus a code-quality row, and the points add up to exactly 10. "Tự học thêm" lists the forbidden-scope topics for self study.
 {% endif %}
-  "evaluation": {
-    "checklist": [
-      "[ ] Khởi tạo môi trường và cấu hình thành công",
-      "[ ] Triển khai đúng các yêu cầu kỹ thuật và nghiệp vụ",
-      "[ ] Xử lý đầy đủ các trường hợp biên và dữ liệu không hợp lệ",
-      "[ ] Mã nguồn thực thi không phát sinh lỗi"
-    ]
-  }
-}
+
+OUTPUT: plain Markdown only. No JSON, no surrounding code fence, no explanation before or after.

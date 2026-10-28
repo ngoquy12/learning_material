@@ -73,12 +73,9 @@ def test_backspace_tren_vung_thut_le_lui_ve_moc_truoc():
     assert run_js('api.applyBackspace("abc", 0, 0, "    ")') is None
 
 
-def test_mau_bai_doc_va_bai_thuc_hanh_nhung_co_che_thut_le():
+def test_mau_bai_doc_nhung_co_che_thut_le():
     from core.renderers.reading_renderer import ReadingTemplateRenderer
-    from agents.creators import practical_lab_creator
 
     source = (Path(__file__).resolve().parent.parent / "core" / "renderers" / "reading_renderer.py").read_text(encoding="utf-8")
     assert "code_editor_indent" in source
-    lab_source = Path(practical_lab_creator.__file__).read_text(encoding="utf-8")
-    assert "code_editor_indent" in lab_source
     assert ReadingTemplateRenderer

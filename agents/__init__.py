@@ -7,8 +7,7 @@ from agents.creator_agents import (
     html_writer_agent,
     quiz_agent,
     session_compiler_agent,
-    reading_questions_creator_agent,
-    practical_lab_creator_agent
+    reading_questions_creator_agent
 )
 from agents.reviewers import (
     html_ux_reviewer,
