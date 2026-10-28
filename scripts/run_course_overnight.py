@@ -46,6 +46,7 @@ class Config:
     regen_timeout_s: int = 10800
     runtime_checks: bool = True
     skip: set = field(default_factory=set)
+    adopt: dict = field(default_factory=dict)  # {số session: PID tiến trình main.py đang chạy sẵn, chờ nó xong rồi làm bước sau}
 
 
 def _base(cfg: Config, n: int) -> List[str]:
@@ -130,7 +131,9 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
     for session in sessions:
         sid = session["session_id"]
         n = int(re.search(r"(\d+)", sid).group(1))
-        if not cfg.first <= n <= cfg.last or n in cfg.skip:
+        if not cfg.first <= n <= cfg.last or n in cfg.skip or io.is_done(n):
+            continue
+        if n not in cfg.adopt and not io.claim(n):  # luồng khác đã nhận session này
             continue
         kind = classify(session)
         sdir = find_session_dir(cfg.course_dir, n)
@@ -140,7 +143,10 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
             io.write_log(f"| {sid} | {kind} | dừng | {summary['stopped']} |")
             break
         regens: List[int] = []
-        if kind == "theory" and sdir is not None:  # lesson đã có nội dung từ lần chạy trước: kiểm trước khi sinh tài nguyên cấp buổi
+        adopted = n in cfg.adopt
+        if adopted:
+            io.wait_pid(cfg.adopt[n])
+        if kind == "theory" and sdir is not None and not adopted:  # lesson đã có nội dung từ lần chạy trước: kiểm trước khi sinh tài nguyên cấp buổi
             for ldir in sorted(p for p in sdir.iterdir() if p.is_dir() and p.name.startswith("Lesson")):
                 reading = ldir / "Bài đọc" / "reading.html"
                 if reading.is_file() and reading.stat().st_size > 500:
@@ -148,7 +154,10 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
                         if k not in regens:
                             io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
                             regens.append(k)
-        rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
+        if adopted:
+            rc, produced = 0, True
+        else:
+            rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
         crashed = rc != 0 and not produced
         note = "BLOCKER" if io.log_contains(f"{sid}_main", "BLOCKER") else ""
         status = "không kiểm được"
@@ -180,6 +189,7 @@ class RealIO:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.run_log = Path(cfg.course_dir) / f"run_log_{course_name}.md"
         self.state_path = REPO / "storage" / f"run_state_{course_name}.json"
+        self.claims_dir = REPO / "storage" / f"run_claims_{course_name}"
         self.state = self._load_state()
         self._logs: Dict[str, Path] = {}
         if not self.run_log.exists():
@@ -192,12 +202,44 @@ class RealIO:
             return {"done": {}}
 
     def completed(self) -> set:
-        return {int(k) for k in self.state.get("done", {})}
+        return {int(k) for k in self._load_state().get("done", {})}
+
+    def is_done(self, n: int) -> bool:
+        return n in self.completed()
 
     def session_done(self, n: int, row: dict) -> None:
         if row["returncode"] == 0 or row["status"] not in ("không kiểm được", "không sinh được tệp nào"):
+            self.state = self._load_state()  # nhiều luồng cùng ghi: đọc lại ngay trước khi ghi
             self.state.setdefault("done", {})[str(n)] = {"at": datetime.now().isoformat(timespec="seconds"), "status": row["status"]}
-            self.state_path.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp = self.state_path.with_suffix(f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, self.state_path)
+
+    def claim(self, n: int) -> bool:
+        """Nhận session n bằng tệp tạo nguyên tử; luồng nào tạo được trước thì chạy session đó."""
+        self.claims_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(self.claims_dir / f"Session {n:02d}.claim", os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return False
+        os.write(fd, f"pid={os.getpid()} {datetime.now().isoformat(timespec='seconds')}".encode())
+        os.close(fd)
+        return True
+
+    def wait_pid(self, pid: int) -> None:
+        while self._pid_alive(pid):
+            time.sleep(30)
+
+    @staticmethod
+    def _pid_alive(pid: int) -> bool:
+        if os.name == "nt":
+            out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+            return str(pid) in out
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
 
     def proxy_ok(self) -> bool:
         try:
@@ -275,12 +317,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--last", type=int, default=26)
     parser.add_argument("--no-runtime", action="store_true", help="bỏ --runtime khi kiểm (nhanh hơn, bớt đáng tin)")
     parser.add_argument("--restart", action="store_true", help="bỏ qua trạng thái cũ, chạy lại mọi session trong khoảng")
+    parser.add_argument("--adopt", default=None, metavar="SỐ:PID", help="nhận nuôi một main.py đang chạy sẵn (ví dụ 3:19652): chờ nó xong rồi làm bước kiểm và sinh lại")
     args = parser.parse_args(argv)
 
     sys.path.insert(0, str(REPO))
     from cli.curriculum_parser import parse_all_sessions
 
     cfg = Config(pm=args.pm, course_dir=args.course_dir, first=args.first, last=args.last, runtime_checks=not args.no_runtime)
+    if args.adopt:
+        num, pid = args.adopt.split(":")
+        cfg.adopt = {int(num): int(pid)}
     course_name = re.sub(r"\W+", "_", Path(args.course_dir).name)[:30]
     io = RealIO(cfg, course_name)
     cfg.skip = set() if args.restart else io.completed()
@@ -290,6 +336,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     summary = run_course(cfg, sessions, io)
     if summary["stopped"]:
         io.write_log(f"\nDỪNG: {summary['stopped']}")
+    unfinished = [n for n in range(cfg.first, cfg.last + 1) if not io.is_done(n)]
+    if unfinished and not summary["stopped"]:  # luồng khác còn đang chạy: luồng xong sau cùng sẽ làm báo cáo cuối
+        io.write_log(f"\nLuồng này hết việc lúc {datetime.now():%H:%M}; còn session chưa xong (luồng khác): {unfinished}")
+        return 0
     subprocess.run([cfg.python, "scripts/review_course.py", args.course_dir] + ([] if args.no_runtime else ["--runtime"]),
                    cwd=REPO, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
     report = Path(args.course_dir) / "bao_cao_cuoi_IT301.md"

@@ -101,6 +101,20 @@ class FakeIO:
 
     def session_done(self, n, row):
         self.logs.append(("done", n))
+        self.finished = getattr(self, "finished", set()) | {n}
+
+    def claim(self, n):
+        taken = getattr(self, "claimed", set())
+        if n in taken:
+            return False
+        self.claimed = taken | {n}
+        return True
+
+    def is_done(self, n):
+        return n in getattr(self, "finished", set())
+
+    def wait_pid(self, pid):
+        self.logs.append(("wait", pid))
 
 
 def test_dieu_phoi_chay_theo_thu_tu_va_sinh_lai_lesson_rot_mot_lan(tmp_path):
@@ -147,3 +161,28 @@ def test_proxy_mat_qua_han_thi_dung(tmp_path):
     assert summary["stopped"] and "proxy" in summary["stopped"].lower()
     assert io.commands == []
     assert [s for s in io.logs if s[0] == "sleep"] == [("sleep", 300), ("sleep", 300)]
+
+
+def test_hai_luong_khong_chay_trung_session_da_nhan(tmp_path):
+    mod = load()
+    sessions = [{"session_id": f"Session {n:02d}", "session_type": "Thực hành", "lessons": []} for n in range(1, 5)]
+    for n in range(1, 5):
+        (tmp_path / f"Session {n:02d} - S").mkdir()
+    io = FakeIO()
+    io.claim(2)  # luồng khác đã nhận Session 02
+    cfg = mod.Config(pm="PM.xlsx", course_dir=str(tmp_path), python="py", first=1, last=4)
+    mod.run_course(cfg, sessions, io)
+    ran = [c[c.index("--session") + 1] for c in io.commands]
+    assert ran == ["Session 01", "Session 03", "Session 04"]
+
+
+def test_session_nhan_nuoi_cho_tien_trinh_cu_roi_chi_chay_phan_sau(tmp_path):
+    mod = load()
+    sessions = [{"session_id": "Session 03", "session_type": "Lý thuyết", "lessons": [1]}]
+    (tmp_path / "Session 03 - C" / "Lesson 01 - a").mkdir(parents=True)
+    cfg = mod.Config(pm="PM.xlsx", course_dir=str(tmp_path), python="py", first=3, last=3, adopt={3: 4242})
+    io = FakeIO()
+    summary = mod.run_course(cfg, sessions, io)
+    assert ("wait", 4242) in io.logs
+    assert [c for c in io.commands if "--lesson" not in c] == []  # không chạy main.py lại
+    assert summary["sessions"][0]["session"] == "Session 03" and summary["sessions"][0]["returncode"] == 0
