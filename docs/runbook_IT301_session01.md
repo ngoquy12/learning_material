@@ -52,7 +52,7 @@ python -m core.harness verify "$S1/Lesson 01 - Giới thiệu môn học và vai
 
 ### Giai đoạn B: Lesson 02, 03, 04 (khoảng 30 phút mỗi lesson)
 
-Bản Lesson 02-04 và tài nguyên cấp session hiện có đặt tên biến bằng tiếng Việt (sai chuẩn mã nguồn mới), nên Giai đoạn B và C chạy với `--force` để sinh lại. Chỉ ảnh hưởng thư mục của môn IT-301.
+Bản Lesson 02-04 cũ đặt tên biến bằng tiếng Việt (sai chuẩn mã nguồn mới), nên Giai đoạn B chạy với `--force` để sinh lại. Chỉ ảnh hưởng thư mục của môn IT-301. Giai đoạn C không dùng `--force`.
 
 ```powershell
 python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz --tech-stack "python/core" --domain none --force --approve-pm
@@ -60,15 +60,15 @@ python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz 
 
 Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư mục Lesson). Cả ba đều phải: bài đọc trong 1.500-2.000 từ, quiz lesson 5 câu `pass`. Lesson 02-04 là bài lập trình nên bài đọc cần có mô phỏng và code; Lesson 01 thì không.
 
-### Giai đoạn C: tài nguyên cấp session (lâu nhất)
+### Giai đoạn C: toàn bộ tài nguyên cấp session (lâu nhất)
 
-Chạy khi Giai đoạn A và B đã đạt:
+Chạy khi Giai đoạn A và B đã đạt. Đây là lệnh gộp của Giai đoạn D (bài giảng trên lớp + slide) và Giai đoạn E (bài tập, quiz session) cộng mindmap. KHÔNG dùng `--force`: `--force` sinh lại cả bốn lesson vừa đạt; không có nó pipeline dùng lại các lesson đã lưu trạng thái `PUBLISHED`.
 
 ```powershell
-python main.py --pm $PM --session "Session 01" --tech-stack "python/core" --domain none --force --approve-pm
+python main.py --pm $PM --session "Session 01" --parts mindmap,homework,quiz,slide --tech-stack "python/core" --domain none --approve-pm
 ```
 
-Giai đoạn này sinh: bài giảng trên lớp, mindmap session, bộ bài tập về nhà, quiz đầu giờ và cuối giờ (mỗi bộ 45 câu). Nó đi qua cả bốn lesson trước khi sinh phần cấp session; pipeline dùng lại kết quả đã có khi có thể (log có dòng "Reusing"), còn lesson nào bị sinh lại thì thời gian chạy dài hơn: ghi lại và báo người duyệt, đừng dừng giữa chừng.
+Sinh: mindmap session, bộ bài tập (15 + 1 + 1, mỗi bài 1-15 là gói có starter, đáp án mẫu, hướng dẫn), quiz session (buổi đầu chỉ có bộ cuối giờ), slide bài giảng và bài giảng trên lớp. Chạy xong, thực hiện các lệnh kiểm của Giai đoạn D và E (mỗi giai đoạn có mục "Kiểm"), rồi cập nhật đặc tả ở dưới. Nếu chỉ cần sinh lại một nhóm, dùng Giai đoạn D hoặc E thay vì C.
 
 Sau cùng, cập nhật đặc tả để thấy thêm các tài nguyên cấp session và xem toàn cảnh:
 
