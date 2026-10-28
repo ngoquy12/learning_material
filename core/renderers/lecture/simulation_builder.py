@@ -15,6 +15,7 @@ from typing import Dict, Any, List, Optional
 from core.llm import call_llm
 from core.prompts import render_prompt
 from core.renderers.lecture.text_sanitizer import (
+    LOGO_URL,
     clean_title_string,
     extract_concise_topic_name,
     get_icon_for_topic,
@@ -25,7 +26,6 @@ from core.renderers.lecture.knowledge_extractor import (
     infer_scope_boundary_rules,
     extract_knowledge_from_lesson_folder
 )
-from core.renderers.lecture.deck_renderer import LOGO_URL
 
 
 def _build_param_read_js(sec_id: str, params: List[Dict[str, Any]]) -> str:

@@ -3,23 +3,18 @@ tests/test_classroom_lecture_renderers_modular.py
 Verifies the Modular Classroom Lecture Package (core.renderers.lecture):
 - Text sanitizer and topic extractor
 - Knowledge extractor & scenario deriver
-- Presentation deck HTML generator
 - Interactive visualizer simulation builder
 - ClassroomLectureGeneratorAgent facade
 """
 
 import unittest
 from core.renderers.lecture import (
-    sanitize_slide_text,
     clean_title_string,
     extract_concise_topic_name,
     get_icon_for_topic,
     detect_file_info_for_tech_stack,
     derive_unified_session_scenario,
     infer_scope_boundary_rules,
-    extract_session_summary_bullets,
-    render_scene_content_html,
-    generate_session_deck_html,
     build_generic_multi_subject_section,
     generate_interactive_visualizer_html
 )
@@ -29,11 +24,6 @@ class TestClassroomLectureRenderersModular(unittest.TestCase):
 
     def test_text_sanitizer_and_topic_extractor(self):
         """Tests slide text sanitization, title cleaning, and topic icons."""
-        sanitized = sanitize_slide_text("bối cảnh thực tế & thách thức kỹ thuật vô cùng tuyệt vời")
-        self.assertIn("Bối cảnh dự án & vấn đề cần giải quyết", sanitized)
-        self.assertNotIn("vô cùng", sanitized)
-        self.assertNotIn("tuyệt vời", sanitized)
-
         cleaned_title = clean_title_string("Session 02 - Lesson 01: bai_toan_tinh_tong")
         self.assertIn("Bai Toan Tinh Tong", cleaned_title)
 
@@ -56,7 +46,7 @@ class TestClassroomLectureRenderersModular(unittest.TestCase):
         self.assertIn("STRICT KNOWLEDGE SCOPE BOUNDARY", scope_rules)
 
     def test_deck_and_simulation_renderers(self):
-        """Tests slide deck generation and interactive simulation builder."""
+        """Tests interactive simulation builder."""
         lessons_data = [
             {
                 "lesson_title": "Toán tử số học cơ bản",
@@ -70,14 +60,6 @@ class TestClassroomLectureRenderersModular(unittest.TestCase):
                 ]
             }
         ]
-
-        deck_html = generate_session_deck_html(
-            session_title="Session 02 - Toán tử",
-            module_name="JavaScript",
-            lessons_data=lessons_data
-        )
-        self.assertIn("Session 02", deck_html)
-        self.assertIn("Toán tử số học cơ bản", deck_html)
 
         vis_html = generate_interactive_visualizer_html(
             session_title="Session 02 - Toán tử",

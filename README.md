@@ -75,7 +75,7 @@ flowchart TD
     end
 
     subgraph OutputLayer ["5. Export Layer"]
-        ReadingOut["reading.html & reading_all.html"]
+        ReadingOut["reading.html"]
         SlideOut["Slide Bài Giảng (.pptx & slides.html)"]
         HWOut["16 Thư Mục Bài Tập & Rubric"]
         SCORMOut["Gói SCORM 1.2 LMS"]
@@ -108,22 +108,21 @@ Hệ thống tự động sinh toàn diện **17 loại tài nguyên học liệ
 | Nhóm Tài Nguyên | Tên Loại Học Liệu | Định dạng Đầu ra | Vị trí Thư mục Lưu trữ | Đặc tả & Tiêu chuẩn Kỹ thuật |
 | :--- | :--- | :--- | :--- | :--- |
 | **I. Lý Thuyết & Cổng Bài Đọc** | **1. Bài đọc lý thuyết cốt lõi** | `reading.html` | `<Lesson>/Bài đọc/` | Cấu trúc 5 phần chuẩn sư phạm, ảnh bối cảnh 16:9 2D vector, Dark Terminal Console, Code Tracker highlight, Sandbox Pyodide WASM chạy trực tiếp trên trình duyệt, form Interactive Self-Test. |
-| | **2. Cổng bài đọc tổng hợp buổi học** | `reading_all.html` | `<Session>/` | Master Session Hub với Sticky Sidebar Navigation, logo chính thức Rikkei Education, DOM isolation và chuyển đổi tab bài học mượt mà. |
-| | **3. Bản thiết kế bài học** | `lesson_blueprint.json` | `<Lesson>/Blueprint/` | Bản đặc tả kiến trúc bài học, phân bổ thời gian, cấu trúc nội dung và liên kết chuẩn đầu ra CLO/PLO. |
-| | **4. Câu hỏi đọc hiểu sâu** | `reading_questions.md` & `.json` | `<Lesson>/Câu hỏi bài đọc/` | Bộ câu hỏi kiểm tra đọc hiểu sâu, thiết kế chống AI shortcut và bắt buộc bám sát dữ liệu/kịch bản cụ thể trong bài. |
-| **II. Giảng Dạy & Trình Chiếu** | **5. Slide PowerPoint chính thức** | `Slide_Bai_Giang_Session_XX.pptx` | `<Session>/Slide bài giảng/` | Master Slide PowerPoint chuẩn nhận diện Rikkei Education, bố cục Bento Grid, nguyên tắc 3-30-300 typography, phân màu thẻ kỹ thuật. |
-| | **6. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Slide bài giảng/` | Bản trình chiếu Web HTML đa nền tảng, hỗ trợ phím điều hướng và trình chiếu trực quan trên trình duyệt. |
-| | **7. Dàn ý sư phạm cho giảng viên** | `outline_bai_giang.md` | `<Session>/Slide bài giảng/` | Kịch bản giảng dạy chi tiết theo từng slide kèm phân bổ thời gian (timecode) và gợi ý sư phạm cho giảng viên. |
-| | **8. Báo cáo kiểm định slide** | `slide_deck_review_report.md` | `<Session>/Slide bài giảng/` | Báo cáo đánh giá chất lượng slide theo thang đo tiêu chuẩn của hệ thống. |
-| **III. Bài Tập & Đánh Giá Thực Hành** | **9. Bộ 16 bài tập phân tầng Bloom** | 16 thư mục Markdown + Code | `<Session>/Bài tập/<1..16>_*/` | 16 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16). |
-| | **10. Tiêu chí chấm điểm Rubric 100 điểm** | `tieu_chi_danh_gia.md` | `<Session>/Bài tập/` | Bảng Rubric 100 điểm phân chia theo 5 tiêu chuẩn đánh giá minh bạch ở thư mục gốc bài tập. |
-| | **11. Bài thực hành Lab & Mini Project** | `practical_lab.md`, `.json`, `.html` | `<Lesson>/Bài thực hành/` | Bố cục 3 phần chuẩn hóa: Mục tiêu -> Các bước thực hiện tuần tự -> Bảng checklist định lượng `[ ]` cho học viên tự đánh giá. |
-| **IV. Khảo Thí & Quizz Trắc Nghiệm** | **12. Quizz trắc nghiệm bài học** | `Quizz_SessionXX_LessonYY.xlsx` & `quiz.json` | `<Lesson>/Quizz lesson/` | 5 câu hỏi trắc nghiệm/lesson phân tầng theo thang nhận thức Bloom. |
-| | **13. Quiz đầu giờ 45 câu (Entrance Quiz)** | `Session XX._Quizz_Dau_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm (30 câu ôn tập kiến thức Session cũ + 15 câu gợi mở chủ đề mới), chuẩn định dạng import LMS. |
-| | **14. Quiz cuối giờ 45 câu (Exit Quiz)** | `Session XX._Quizz_Cuoi_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm mới 100% đánh giá mức độ tiếp thu trọng tâm buổi học, chuẩn định dạng import LMS. |
-| **V. Trực Quan Hóa** | **15. Mô phỏng cơ chế trực quan tương tác** | `index.html` | `<Session>/Visualizer/` | DOM Canvas trực quan hóa cơ chế hoạt động của thuật toán, mô hình bộ nhớ RAM và luồng thực thi dữ liệu từng bước (Step-by-step debugger). |
-| **VI. Đóng Gói LMS & Quản Trị Tri Thức** | **16. Gói xuất bản SCORM 1.2 LMS** | `scorm_package.zip` | `<Session>/` hoặc `output/` | Gói nén chuẩn SCORM 1.2 quốc tế (`imsmanifest.xml`, CSS/JS bundle) import trực tiếp vào Moodle, Canvas, Blackboard. |
-| | **17. Đồ thị tri thức Obsidian Vault** | Mạng lưới Markdown Notes | `obsidian_vault/` | Vault đồ thị tri thức 2 chiều với thẻ tri thức wikilinks `[[...]]`. |
+| | **2. Bản thiết kế bài học** | `lesson_blueprint.json` | `<Lesson>/Blueprint/` | Bản đặc tả kiến trúc bài học, phân bổ thời gian, cấu trúc nội dung và liên kết chuẩn đầu ra CLO/PLO. |
+| | **3. Câu hỏi đọc hiểu sâu** | `reading_questions.md` & `.json` | `<Lesson>/Câu hỏi bài đọc/` | Bộ câu hỏi kiểm tra đọc hiểu sâu, thiết kế chống AI shortcut và bắt buộc bám sát dữ liệu/kịch bản cụ thể trong bài. |
+| **II. Giảng Dạy & Trình Chiếu** | **4. Slide PowerPoint chính thức** | `Slide_Bai_Giang_Session_XX.pptx` | `<Session>/Slide bài giảng/` | Master Slide PowerPoint chuẩn nhận diện Rikkei Education, bố cục Bento Grid, nguyên tắc 3-30-300 typography, phân màu thẻ kỹ thuật. |
+| | **5. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Slide bài giảng/` | Bản trình chiếu Web HTML đa nền tảng, hỗ trợ phím điều hướng và trình chiếu trực quan trên trình duyệt. |
+| | **6. Dàn ý sư phạm cho giảng viên** | `outline_bai_giang.md` | `<Session>/Slide bài giảng/` | Kịch bản giảng dạy chi tiết theo từng slide kèm phân bổ thời gian (timecode) và gợi ý sư phạm cho giảng viên. |
+| | **7. Báo cáo kiểm định slide** | `slide_deck_review_report.md` | `<Session>/Slide bài giảng/` | Báo cáo đánh giá chất lượng slide theo thang đo tiêu chuẩn của hệ thống. |
+| **III. Bài Tập & Đánh Giá Thực Hành** | **8. Bộ 16 bài tập phân tầng Bloom** | 16 thư mục Markdown + Code | `<Session>/Bài tập/<1..16>_*/` | 16 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16). |
+| | **9. Tiêu chí chấm điểm Rubric 100 điểm** | `tieu_chi_danh_gia.md` | `<Session>/Bài tập/` | Bảng Rubric 100 điểm phân chia theo 5 tiêu chuẩn đánh giá minh bạch ở thư mục gốc bài tập. |
+| | **10. Bài thực hành Lab & Mini Project** | `practical_lab.md`, `.json`, `.html` | `<Lesson>/Bài thực hành/` | Bố cục 3 phần chuẩn hóa: Mục tiêu -> Các bước thực hiện tuần tự -> Bảng checklist định lượng `[ ]` cho học viên tự đánh giá. |
+| **IV. Khảo Thí & Quizz Trắc Nghiệm** | **11. Quizz trắc nghiệm bài học** | `Quizz_SessionXX_LessonYY.xlsx` & `quiz.json` | `<Lesson>/Quizz lesson/` | 5 câu hỏi trắc nghiệm/lesson phân tầng theo thang nhận thức Bloom. |
+| | **12. Quiz đầu giờ 45 câu (Entrance Quiz)** | `Session XX._Quizz_Dau_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm (30 câu ôn tập kiến thức Session cũ + 15 câu gợi mở chủ đề mới), chuẩn định dạng import LMS. |
+| | **13. Quiz cuối giờ 45 câu (Exit Quiz)** | `Session XX._Quizz_Cuoi_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm mới 100% đánh giá mức độ tiếp thu trọng tâm buổi học, chuẩn định dạng import LMS. |
+| **V. Trực Quan Hóa** | **14. Mô phỏng cơ chế trực quan tương tác** | `index.html` | `<Session>/Visualizer/` | DOM Canvas trực quan hóa cơ chế hoạt động của thuật toán, mô hình bộ nhớ RAM và luồng thực thi dữ liệu từng bước (Step-by-step debugger). |
+| **VI. Đóng Gói LMS & Quản Trị Tri Thức** | **15. Gói xuất bản SCORM 1.2 LMS** | `scorm_package.zip` | `<Session>/` hoặc `output/` | Gói nén chuẩn SCORM 1.2 quốc tế (`imsmanifest.xml`, CSS/JS bundle) import trực tiếp vào Moodle, Canvas, Blackboard. |
+| | **16. Đồ thị tri thức Obsidian Vault** | Mạng lưới Markdown Notes | `obsidian_vault/` | Vault đồ thị tri thức 2 chiều với thẻ tri thức wikilinks `[[...]]`. |
 
 ### 3.2. Quy Chuẩn Đặc Tả Bộ 16 Bài Tập Phân Tầng Thang Đo Bloom
 
