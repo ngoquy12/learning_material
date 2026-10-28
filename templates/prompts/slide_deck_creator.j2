@@ -17,14 +17,19 @@ Nhiệm vụ của bạn là nhận toàn bộ nội dung thô của Session (g�
    - **Slide 3 (Mục tiêu bài học - objectives)**: Đúng 4 mục tiêu kiến thức & kỹ năng cốt lõi theo thang Bloom (1, 2, 3, 4).
    - **Slide 4 đến n-4 (Các slide nội dung & code - comparison, code, table)**: Triển khai lần lượt các phần bài học:
      - Slide so sánh 2 cột (type: `comparison`): Trực quan hóa "Cách viết cũ/thủ công/vấn đề" vs "Giải pháp mới/tối ưu" hoặc so sánh 2 kỹ thuật.
-     - Slide code bên trái + giải thích bên phải (type: `code`): Code {{ tech_stack }} thực tế chuyên sâu (10-15 dòng code sạch, có comment) cùng ngữ cảnh Domain duy nhất (`{{ chosen_domain }}`), bên phải là card phân tích kỹ thuật và lưu ý.
+     - Slide code bên trái + giải thích bên phải (type: `code`): Code {{ tech_stack }} thực tế chuyên sâu (10-15 dòng code sạch, có comment) cùng ngữ cảnh {{ 'ví dụ gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else 'Domain duy nhất (`' ~ chosen_domain ~ '`)' }}, bên phải là card phân tích kỹ thuật và lưu ý.
      - Slide bảng phân tích / trace bảng giá trị (type: `table`): Bảng trace biến từng bước hoặc so sánh kỹ thuật.
    - **Slide n-3 (Thuật ngữ cần nhớ - grid4)**: 4 ô thẻ card lưới 2x2 định nghĩa 4 thuật ngữ kỹ thuật then chốt kèm ví dụ ngắn.
    - **Slide n-2 (Tổng kết & Lưu ý lỗi thường gặp - comparison/cards)**: Tóm tắt các điểm cốt lõi và cảnh báo lỗi thường gặp (ví dụ lỗi rò rỉ biến, hoisting, sai ngữ cảnh this...).
    - **Slide n-1 (Bài tập & Tài liệu tham khảo - comparison/cards)**: Gợi ý bài tập thực hành & tài liệu đọc thêm.
    - **Slide n (Kết thúc - closing)**: Lời cảm ơn và thông điệp kết bài.
+{% if neutral_domain %}
+3. **Ví dụ gần gũi, bám đúng nội dung từng lesson**:
+   - Các ví dụ code, kịch bản minh họa là bài toán gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM, không gán một doanh nghiệp hay hệ thống cụ thể cho cả session.
+{% else %}
 3. **100% Cùng 1 Domain Nghiệp Vụ Duy Nhất**:
    - TẤT CẢ các ví dụ code, kịch bản minh họa xuyên suốt các slide PHẢI dùng chung domain: `{{ chosen_domain }}`.
+{% endif %}
 4. **100% Tiếng Việt có dấu chuẩn sản xuất**:
    - Tiêu đề, nội dung, speaker notes đều dùng Tiếng Việt chuẩn. Không dùng ALL CAPS tự chế.
 
@@ -35,7 +40,11 @@ Nhiệm vụ của bạn là nhận toàn bộ nội dung thô của Session (g�
 - **Khóa học**: {{ course_name }} ({{ course_code }})
 - **Session**: {{ session_title }}
 - **Công nghệ (Tech Stack)**: {{ tech_stack }}
+{% if neutral_domain %}
+- **Bối cảnh ví dụ**: bài toán gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM
+{% else %}
 - **Domain nghiệp vụ thống nhất**: {{ chosen_domain }}
+{% endif %}
 
 ### Danh sách bài học trong Session:
 {% for lesson in lessons %}
@@ -53,7 +62,7 @@ Trả về **DUY NHẤT một JSON Object hợp lệ** (đặt trong khối ```j
 {
   "session_title": "{{ session_title }}",
   "course_name": "{{ course_name }}",
-  "chosen_domain": "{{ chosen_domain }}",
+  "chosen_domain": "{{ '' if neutral_domain else chosen_domain }}",
   "total_slides": 14,
   "slides": [
     {
@@ -85,7 +94,7 @@ Trả về **DUY NHẤT một JSON Object hợp lệ** (đặt trong khối ```j
         "Hiểu rõ bản chất, phân biệt Function Declaration và Expression.",
         "Vận dụng thành thạo cú pháp Arrow Function ES6 và Default Parameters.",
         "Làm chủ cơ chế hoạt động của Global Scope, Block Scope và Closures.",
-        "Xây dựng các hàm xử lý nghiệp vụ tối ưu trong domain {{ chosen_domain }}."
+        "Xây dựng các hàm xử lý {{ 'bài toán gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else 'nghiệp vụ tối ưu trong domain ' ~ chosen_domain }}."
       ],
       "speaker_notes": "Sau khi hoàn thành bài học, các bạn sẽ nắm vững 4 chuẩn đầu ra cốt lõi này..."
     },

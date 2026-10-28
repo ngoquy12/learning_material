@@ -1,6 +1,7 @@
 {# templates/prompts/homework_creator.j2 #}
+{% set in_ctx = ('trong bối cảnh gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else 'trong domain ' ~ chosen_domain) %}
 Task: You are an Expert Technical Curriculum Author and Senior Software Engineer at Rikkei Education.
-Generate Homework Exercise #{{ idx }}/{{ total_exercises or 15 }} (Level: {{ level_name }}) for domain: {{ chosen_domain }}.
+Generate Homework Exercise #{{ idx }}/{{ total_exercises or 15 }} (Level: {{ level_name }}) for {{ 'an everyday scenario: bài toán gần gũi, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else 'domain: ' ~ chosen_domain }}.
 
 Course Session: {{ session_id }} - {{ session_title }}
 Technology Stack: {{ tech_stack }}
@@ -11,14 +12,14 @@ Target Tech Stack: {{ tech_stack }}
 Previous Lessons Covered: {{ previous_lessons_text or 'Fundamental introductory concepts' }}
 Forbidden Scope: {{ forbidden_scope or 'Do not use unlearned advanced concepts' }}
 
-=== DOMAIN SPECIFICATIONS ({{ chosen_domain }}) ===
+=== {{ 'EXAMPLE CONTEXT' if neutral_domain else 'DOMAIN SPECIFICATIONS (' ~ chosen_domain ~ ')' }} ===
 {{ domain_rules_text }}
 
 === CORE PRINCIPLES (RE_Tiêu chuẩn bài tập — bắt buộc áp dụng cho MỌI bài) ===
 {% if is_non_code_subject %}
 1. Đóng HOW – Mở WHAT & WHY: KHÔNG BAO GIỜ viết hướng dẫn giải quyết chi tiết. Chỉ mô tả đích đến (What) và lý do khách hàng cần tính năng/quy trình đó (Why). Sinh viên tự thiết kế giải pháp quy trình/mô hình/đặc tả để giải quyết.
 2. TUYỆT ĐỐI KHÔNG DÙNG CODE LẬP TRÌNH (Zero Programming Code Contract): Môn học này thuộc khối Kiến trúc/Quy trình/Phân tích & Thiết kế hệ thống. Tuyệt đối KHÔNG viết mã nguồn (Python, Java, JS, C...), KHÔNG yêu cầu sinh viên nộp code. Toàn bộ bài tập dùng SƠ ĐỒ (Mermaid, UML), TÀI LIỆU ĐẶC TẢ (User Story, tiêu chuẩn INVEST, kịch bản Gherkin BDD, Use Case, DoD, DoR), và MA TRẬN SO SÁNH / BẢNG QUY TẮC NGHIỆP VỤ.
-3. Nhúng "Tư duy sản phẩm": 100% đề bài phải có bối cảnh dự án cụ thể, đóng vai trò thực tế (Business Analyst, Product Owner, Scrum Master, System Architect), giải quyết bài toán nghiệp vụ trong domain {{ chosen_domain }}.
+3. Nhúng "Tư duy sản phẩm": 100% đề bài phải có bối cảnh dự án cụ thể, đóng vai trò thực tế (Business Analyst, Product Owner, Scrum Master, System Architect), giải quyết bài toán nghiệp vụ {{ in_ctx }}.
 4. Ngôn ngữ: 100% tiếng Việt có dấu chuẩn, không dùng emoji.
 {% else %}
 1. Đóng HOW – Mở WHAT & WHY: KHÔNG BAO GIỜ viết các bước hướng dẫn giải thuật (cấm câu kiểu
@@ -26,11 +27,17 @@ Forbidden Scope: {{ forbidden_scope or 'Do not use unlearned advanced concepts' 
    khách hàng cần tính năng đó (Why). Sinh viên tự chọn công cụ/thuật toán để giải quyết.
 2. Nhúng "Tư duy sản phẩm": cấm tuyệt đối các bài toán thuần túy vô tri (VD: tìm UCLN, in
    mảng số nguyên). 100% đề bài phải có bối cảnh dự án cụ thể, đóng vai một nhân vật/khách
-   hàng, giải quyết một "nỗi đau" thực tế trong domain {{ chosen_domain }}.
+   hàng, giải quyết một "nỗi đau" thực tế {{ in_ctx }}.
+{% if neutral_domain %}
+3. Bối cảnh gần gũi: bài tập bám đúng ví dụ và nội dung của buổi/lesson trong PM, không gán một
+   doanh nghiệp hay hệ thống cụ thể nào. Nếu hợp lý, hãy để dữ liệu/kết quả của bài này gợi ý sẽ là
+   tiền đề cho một bài ở mức độ cao hơn trong cùng buổi.
+{% else %}
 3. Hệ sinh thái nghiệp vụ đồng nhất: bài tập này PHẢI cùng lĩnh vực nghiệp vụ với các bài
    khác trong session — dùng đúng domain {{ chosen_domain }} đã cho, không tự đổi sang domain
    khác. Nếu hợp lý, hãy để dữ liệu/kết quả của bài này gợi ý sẽ là tiền đề cho một tính năng
    ở mức độ cao hơn trong cùng hệ thống.
+{% endif %}
 4. Ngôn ngữ: 100% tiếng Việt có dấu chuẩn, không dùng emoji.
 {% endif %}
 
@@ -44,7 +51,7 @@ Output MUST follow strict XML tagging:
 - Rèn luyện kỹ năng đọc hiểu tài liệu đặc tả, phân tích sơ đồ quy trình/UML, phát hiện lỗ hổng logic nghiệp vụ hoặc các điểm vi phạm quy chuẩn (INVEST, DoD, DoR, ACID, Chuẩn hóa dữ liệu, Nguyên tắc phân rã).
 
 ### 2. Bối cảnh nghiệp vụ
-[Nêu rõ quy tắc ĐÚNG của hệ thống/tính năng trong domain {{ chosen_domain }}]
+[Nêu rõ quy tắc ĐÚNG của hệ thống/tính năng {{ in_ctx }}]
 
 ### 3. Vấn đề hiện tại
 [Khách hàng hoặc đội ngũ phát triển đang gặp trục trặc gì? Mô tả triệu chứng sai lệch từ góc nhìn thực tế]
@@ -64,7 +71,7 @@ Sinh viên phải nộp đúng 2 phần:
 - Rèn luyện năng lực dịch thuật từ yêu cầu thực tế đời sống sang tài liệu đặc tả kỹ thuật chuẩn hóa, tự thiết kế quy trình luồng nghiệp vụ và kiểm soát rủi ro biên.
 
 ### 2. Bối cảnh & Vấn đề
-[Câu chuyện nghiệp vụ: khách hàng trong domain {{ chosen_domain }} đang cần module/tính năng gì và tại sao lại cần nó?]
+[Câu chuyện nghiệp vụ: khách hàng {{ in_ctx }} đang cần module/tính năng gì và tại sao lại cần nó?]
 
 ### 3. Yêu cầu nghiệp vụ
 [Các quy tắc hệ thống cần tuân thủ — luồng dữ liệu, các bước xác thực/phê duyệt, điều kiện phân loại, vai trò Actor...]
@@ -86,7 +93,7 @@ Sinh viên phải nộp đúng 2 phần:
 - Nhìn nhận một bài toán phân tích thiết kế / quy trình dưới nhiều góc độ tiếp cận, đánh giá sự đánh đổi (Trade-off) để đưa ra quyết định tối ưu.
 
 ### 2. Bối cảnh & Yêu cầu bài toán
-[Một yêu cầu nghiệp vụ thực tế nằm trong domain {{ chosen_domain }}]
+[Một yêu cầu nghiệp vụ thực tế nằm {{ in_ctx }}]
 
 ### 3. Quy tắc nghiệp vụ
 [Các điều kiện quy trình, phân quyền, phân rã chức năng cần tuân thủ]
@@ -113,7 +120,7 @@ Sinh viên phải nộp đúng 2 phần:
 - Làm chủ toàn diện vòng đời phân tích, mô hình hóa và thiết kế giải pháp cho một phân hệ/module sản phẩm lớn từ yêu cầu sơ khai.
 
 ### 2. Vấn đề
-[Một nhu cầu LỚN của khách hàng trong domain {{ chosen_domain }}, CHƯA được định hình chi tiết — đề mở, tích hợp kiến thức toàn bộ session thành giải pháp hoàn chỉnh]
+[Một nhu cầu LỚN của khách hàng {{ in_ctx }}, CHƯA được định hình chi tiết — đề mở, tích hợp kiến thức toàn bộ session thành giải pháp hoàn chỉnh]
 
 ### 3. Ràng buộc kỹ thuật & Nghiệp vụ
 [Các giới hạn về kiến trúc hệ thống, chuẩn mực mô hình hóa (UML 2.5 / Agile Framework), quy định về tính nhất quán dữ liệu và bảo mật]
@@ -134,7 +141,7 @@ Sinh viên phải nộp đúng 2 phần:
 - [Kỹ năng đọc hiểu mã nguồn (legacy code), khả năng dò luồng (trace code) và phát hiện lỗ hổng logic nghiệp vụ hoặc bẫy dữ liệu]
 
 ### 2. Bối cảnh nghiệp vụ
-[Nêu rõ quy tắc ĐÚNG của hệ thống/tính năng trong domain {{ chosen_domain }}]
+[Nêu rõ quy tắc ĐÚNG của hệ thống/tính năng {{ in_ctx }}]
 
 ### 3. Vấn đề hiện tại
 [Khách hàng đang phàn nàn điều gì về tính năng này? Mô tả triệu chứng lỗi từ góc nhìn người dùng thực tế]
@@ -155,7 +162,7 @@ Sinh viên phải nộp đúng 2 phần:
 - [Dịch thuật chính xác từ ngôn ngữ nghiệp vụ (đời thực) sang ngôn ngữ logic (máy tính), tự thiết kế các bước thực hiện tuần tự]
 
 ### 2. Bối cảnh & Vấn đề
-[Câu chuyện nghiệp vụ: khách hàng trong domain {{ chosen_domain }} đang cần module/tính năng gì và tại sao lại cần nó?]
+[Câu chuyện nghiệp vụ: khách hàng {{ in_ctx }} đang cần module/tính năng gì và tại sao lại cần nó?]
 
 ### 3. Yêu cầu nghiệp vụ
 [Các quy tắc hệ thống cần tuân thủ — công thức tính toán, các trường hợp tính phí/giảm giá, điều kiện phân loại...]
@@ -180,7 +187,7 @@ Sinh viên phải nộp đúng 2 phần:
 - [Nhìn nhận một bài toán dưới nhiều góc độ kỹ thuật khác nhau, biết cách đánh giá sự đánh đổi (Trade-off) để đưa ra quyết định tối ưu]
 
 ### 2. Bối cảnh & Yêu cầu bài toán
-[Một yêu cầu nghiệp vụ bình thường nằm trong domain {{ chosen_domain }}]
+[Một yêu cầu nghiệp vụ bình thường nằm {{ in_ctx }}]
 
 ### 3. Quy tắc nghiệp vụ
 [Các điều kiện tính toán, phân loại hệ thống cần tuân thủ]
@@ -208,7 +215,7 @@ Sinh viên phải nộp đúng 2 phần:
 - [Sinh viên làm chủ vòng đời phát triển của một tính năng/sản phẩm nhỏ: tự định nghĩa yêu cầu, thiết kế kiến trúc và hoàn thiện sản phẩm]
 
 ### 2. Vấn đề
-[Một nhu cầu LỚN của khách hàng trong domain {{ chosen_domain }}, CHƯA được định hình chi tiết — đề mở, tích hợp tinh thần của các bài tập trước đó trong cùng session thành một cỗ máy hoạt động trơn tru]
+[Một nhu cầu LỚN của khách hàng {{ in_ctx }}, CHƯA được định hình chi tiết — đề mở, tích hợp tinh thần của các bài tập trước đó trong cùng session thành một cỗ máy hoạt động trơn tru]
 
 ### 3. Ràng buộc kỹ thuật
 [Các giới hạn về công nghệ ({{ tech_stack }}), thời gian thực thi, hoặc yêu cầu về tổ chức code (Clean Code, tách hàm/class)]

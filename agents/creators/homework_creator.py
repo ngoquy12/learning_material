@@ -148,15 +148,38 @@ def sanitize_homework_markdown(content: str, level_name: str = "") -> str:
         content = re.sub(r'\n(#{1,4}\s+)', r'\n\n\1', content)
         return content.strip()
 
+_NEUTRAL_CONTEXT = "bám đúng ví dụ và nội dung của buổi/lesson trong PM"
+
+
+def _domain_phrase(chosen_domain: str) -> str:
+    """Cụm 'trong hệ thống X'; với domain trung tính (--domain none) là 'trong bài toán gần gũi, ...'."""
+    from core.domain_knowledge import is_neutral_domain
+
+    if is_neutral_domain(chosen_domain):
+        return f"trong bài toán gần gũi, {_NEUTRAL_CONTEXT}"
+    return f"trong hệ thống {chosen_domain}"
+
+
+def _exercise_title(idx: int, chosen_domain: str, level_name: str) -> str:
+    from core.domain_knowledge import is_neutral_domain
+
+    if is_neutral_domain(chosen_domain):
+        return f"Bài tập {idx} ({level_name})"
+    return f"Bài tập {idx}: {chosen_domain} ({level_name})"
+
+
 def _fallback_de_bai(pdf_level: str, tech_stack: str, chosen_domain: str, idx: int, is_non_code: bool = False) -> str:
     """Level-specific fallback đề bài, used only if the LLM response fails to parse."""
+    # --domain none: lời văn trung tính, không nhắc doanh nghiệp/hệ thống cụ thể.
+    of_system = _domain_phrase(chosen_domain)
+    in_system = of_system[0].upper() + of_system[1:]
     if is_non_code:
         if pdf_level == "co_ban":
             return f"""### 1. Mục tiêu bài tập
 - Rèn kỹ năng đọc hiểu tài liệu đặc tả, phát hiện lỗi logic nghiệp vụ hoặc vi phạm quy chuẩn quy trình/UML.
 
 ### 2. Bối cảnh nghiệp vụ
-Trong hệ thống {chosen_domain}, quy tắc đúng của quy trình/tính năng #{idx} cần được tuân thủ nghiêm ngặt.
+{in_system}, quy tắc đúng của quy trình/tính năng #{idx} cần được tuân thủ nghiêm ngặt.
 
 ### 3. Vấn đề hiện tại
 Khách hàng hoặc nhóm phát triển đang phản ánh tài liệu đặc tả/sơ đồ quy trình bị sai lệch logic và mâu thuẫn yêu cầu.
@@ -176,7 +199,7 @@ Tài liệu đặc tả hiện có mô tả luồng nghiệp vụ với các ti�
 - Dịch thuật chính xác từ ngôn ngữ nghiệp vụ sang tài liệu đặc tả kỹ thuật chuẩn hóa, tự thiết kế luồng xử lý và kiểm soát rủi ro.
 
 ### 2. Bối cảnh & Vấn đề
-Trong hệ thống {chosen_domain}, khách hàng cần xây dựng tài liệu phân tích và đặc tả cho module/tính năng mới #{idx}.
+{in_system}, khách hàng cần xây dựng tài liệu phân tích và đặc tả cho module/tính năng mới #{idx}.
 
 ### 3. Yêu cầu nghiệp vụ
 - Các quy tắc hệ thống cần tuân thủ (vai trò Actor, điều kiện phân quyền, luồng phê duyệt...).
@@ -199,7 +222,7 @@ Trong hệ thống {chosen_domain}, khách hàng cần xây dựng tài liệu p
 - Nhìn nhận bài toán phân tích thiết kế dưới nhiều góc độ tiếp cận, đánh giá trade-off để ra quyết định tối ưu.
 
 ### 2. Bối cảnh & Yêu cầu bài toán
-Trong hệ thống {chosen_domain}, cần phân tích và đề xuất giải pháp kiến trúc/quy trình cho tính năng #{idx}.
+{in_system}, cần phân tích và đề xuất giải pháp kiến trúc/quy trình cho tính năng #{idx}.
 
 ### 3. Quy tắc nghiệp vụ
 - Các điều kiện quy trình, phân quyền, phân rã chức năng cần tuân thủ.
@@ -227,7 +250,7 @@ Trong hệ thống {chosen_domain}, cần phân tích và đề xuất giải ph
 - Làm chủ toàn diện vòng đời phân tích, mô hình hóa và thiết kế giải pháp cho một phân hệ sản phẩm lớn.
 
 ### 2. Vấn đề
-Một nhu cầu lớn của khách hàng trong hệ thống {chosen_domain} chưa được định hình chi tiết.
+Một nhu cầu lớn của khách hàng {of_system} chưa được định hình chi tiết.
 
 ### 3. Ràng buộc kỹ thuật & Nghiệp vụ
 - Giới hạn kiến trúc, chuẩn mực mô hình hóa (UML 2.5 / Agile Framework), quy định nhất quán dữ liệu.
@@ -248,7 +271,7 @@ Một nhu cầu lớn của khách hàng trong hệ thống {chosen_domain} chư
 - Rèn kỹ năng đọc hiểu mã nguồn, dò luồng (trace code) và phát hiện lỗ hổng logic nghiệp vụ.
 
 ### 2. Bối cảnh nghiệp vụ
-Trong hệ thống {chosen_domain}, quy tắc đúng của tính năng #{idx} cần được tuân thủ nghiêm ngặt.
+{in_system}, quy tắc đúng của tính năng #{idx} cần được tuân thủ nghiêm ngặt.
 
 ### 3. Vấn đề hiện tại
 Khách hàng đang phản ánh tính năng hoạt động sai kết quả trong một số trường hợp.
@@ -270,7 +293,7 @@ Khách hàng đang phản ánh tính năng hoạt động sai kết quả trong 
 - Dịch thuật chính xác từ ngôn ngữ nghiệp vụ sang ngôn ngữ logic, tự thiết kế các bước thực hiện.
 
 ### 2. Bối cảnh & Vấn đề
-Trong hệ thống {chosen_domain}, khách hàng cần một module/tính năng mới #{idx}.
+{in_system}, khách hàng cần một module/tính năng mới #{idx}.
 
 ### 3. Yêu cầu nghiệp vụ
 - Các quy tắc hệ thống cần tuân thủ (công thức tính toán, trường hợp tính phí/giảm giá...).
@@ -296,7 +319,7 @@ Trong hệ thống {chosen_domain}, khách hàng cần một module/tính năng 
 - Nhìn nhận bài toán dưới nhiều góc độ kỹ thuật, biết đánh giá đánh đổi (trade-off).
 
 ### 2. Bối cảnh & Yêu cầu bài toán
-Trong hệ thống {chosen_domain}, cần triển khai tính năng #{idx} nằm trong phạm vi kiến thức đã học.
+{in_system}, cần triển khai tính năng #{idx} nằm trong phạm vi kiến thức đã học.
 
 ### 3. Quy tắc nghiệp vụ
 - Các điều kiện tính toán, phân loại hệ thống cần tuân thủ.
@@ -325,7 +348,7 @@ Trong hệ thống {chosen_domain}, cần triển khai tính năng #{idx} nằm 
 - Làm chủ vòng đời phát triển của một tính năng/sản phẩm nhỏ: tự định nghĩa yêu cầu, thiết kế kiến trúc, hoàn thiện sản phẩm.
 
 ### 2. Vấn đề
-Một nhu cầu lớn của khách hàng trong hệ thống {chosen_domain} chưa được định hình chi tiết.
+Một nhu cầu lớn của khách hàng {of_system} chưa được định hình chi tiết.
 
 ### 3. Ràng buộc kỹ thuật
 - Giới hạn công nghệ ({tech_stack}), thời gian thực thi, yêu cầu tổ chức code (Clean Code, tách hàm/class).
@@ -525,7 +548,7 @@ def generate_homework_exercise(
             "chosen_domain": chosen_domain,
             "de_bai_content": raw_payload["de_bai_content"],
             "tieu_chi_content": raw_payload["tieu_chi_content"],
-            "title": f"Bài tập {idx}: {chosen_domain} ({level_name})"
+            "title": _exercise_title(idx, chosen_domain, level_name)
         }
 
     return {
@@ -534,7 +557,7 @@ def generate_homework_exercise(
         "chosen_domain": validated_obj.chosen_domain,
         "de_bai_content": validated_obj.de_bai_content,
         "tieu_chi_content": validated_obj.tieu_chi_content,
-        "title": f"Bài tập {idx}: {chosen_domain} ({level_name})"
+        "title": _exercise_title(idx, chosen_domain, level_name)
     }
 
 
@@ -551,6 +574,18 @@ def generate_inclass_synthesis_exercise(
     following session_inclass_exercise_generator skill.
     """
     is_non_code = is_non_code_subject(tech_stack=tech_stack, session_title=session_title)
+    from core.domain_knowledge import is_neutral_domain
+    if is_neutral_domain(chosen_domain):
+        # --domain none: không gán doanh nghiệp/hệ thống cụ thể cho bài tổng hợp.
+        domain_line = f"Bối cảnh: bài toán gần gũi, {_NEUTRAL_CONTEXT}"
+        problem_label = "Tên bài toán gần gũi"
+        module_label = session_title
+        context_phrase = f"Trong bài toán gần gũi, {_NEUTRAL_CONTEXT}"
+    else:
+        domain_line = f"Lĩnh vực nghiệp vụ doanh nghiệp: {chosen_domain}"
+        problem_label = f"Tên bài toán nghiệp vụ {chosen_domain}"
+        module_label = f"Mô-đun {chosen_domain} cho {session_title}"
+        context_phrase = f"Trong hệ thống {chosen_domain}"
 
     if is_non_code:
         system_prompt = (
@@ -564,11 +599,11 @@ def generate_inclass_synthesis_exercise(
 - Khóa học/Buổi: {session_id} - {session_title}
 - Công nghệ/Chuyên đề: {tech_stack} (Môn lý thuyết/quy trình/phân tích - KHÔNG CODE)
 - Các nội dung trọng tâm đã học: {previous_lessons_text or 'Kiến thức cốt lõi của Session'}
-- Lĩnh vực nghiệp vụ doanh nghiệp: {chosen_domain}
+- {domain_line}
 - Phạm vi kiến thức bị cấm: {forbidden_scope or 'Không sử dụng kiến thức chưa học'}
 
 Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
-# Bài tập tổng hợp trên lớp: [Tên bài toán nghiệp vụ {chosen_domain}]
+# Bài tập tổng hợp trên lớp: [{problem_label}]
 
 ## 1. Mục tiêu bài tập
 - [2-3 gạch đầu dòng mục tiêu kỹ năng tổng hợp phân tích, đặc tả, vẽ sơ đồ]
@@ -608,11 +643,11 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
 - Khóa học/Buổi: {session_id} - {session_title}
 - Công nghệ: {tech_stack}
 - Các nội dung trọng tâm đã học: {previous_lessons_text or 'Kiến thức cốt lõi của Session'}
-- Lĩnh vực nghiệp vụ doanh nghiệp: {chosen_domain}
+- {domain_line}
 - Phạm vi kiến thức bị cấm: {forbidden_scope or 'Không sử dụng kiến thức chưa học'}
 
 Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
-# Bài tập tổng hợp trên lớp: [Tên bài toán nghiệp vụ {chosen_domain}]
+# Bài tập tổng hợp trên lớp: [{problem_label}]
 
 ## 1. Mục tiêu bài tập
 - [2-3 gạch đầu dòng mục tiêu kỹ năng tổng hợp]
@@ -658,14 +693,14 @@ Yêu cầu xuất ra định dạng Markdown chuẩn 4 phần như sau:
             content = content[:-3]
         return sanitize_homework_markdown(content)
 
-    return f"""# Bài tập tổng hợp trên lớp: Xây dựng Mô-đun {chosen_domain} cho {session_title}
+    return f"""# Bài tập tổng hợp trên lớp: Xây dựng {module_label}
 
 ## 1. Mục tiêu bài tập
 - Vận dụng tổng hợp toàn bộ kiến thức trong {session_title} để giải quyết bài toán phần mềm thực tế.
 - Triển khai chức năng nghiệp vụ hoàn chỉnh trên nền tảng {tech_stack}.
 
 ## 2. Mô tả bối cảnh & Yêu cầu bài toán (Input / Output)
-- **Bối cảnh doanh nghiệp**: Trong hệ thống {chosen_domain}, cần xây dựng mô-đun xử lý dữ liệu tích hợp theo các bài học đã học.
+- **Bối cảnh doanh nghiệp**: {context_phrase}, cần xây dựng mô-đun xử lý dữ liệu tích hợp theo các bài học đã học.
 - **Dữ liệu đầu vào (Input)**: Dữ liệu đối tượng và tham số đầu vào hợp lệ.
 - **Kết quả đầu ra (Output)**: Kết quả tính toán hoặc cập nhật giao diện chính xác.
 
