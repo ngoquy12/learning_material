@@ -321,6 +321,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
         {
             "tech_stack": tech_stack,
             "enforce_word_budget": True,
+            "enforce_code_style": True,
             "lesson_title": _lesson_title,
             "lesson_details": _lesson_details,
             "lesson_type": _session_kind,

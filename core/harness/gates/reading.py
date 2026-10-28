@@ -86,6 +86,7 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
         "lesson_title": path.parent.parent.name,
         "is_orientation": False,
         "enforce_word_budget": True,
+        "enforce_code_style": True,
     }
     _, validator_errors = validate_reading_material(html, metadata)
     sim = has_section3_simulator(html)

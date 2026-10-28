@@ -1009,6 +1009,15 @@ def execute_course_workflow(args):
                     "review_count": 0,
                 })
 
+    # Chuẩn hóa nhãn ngôn ngữ và thụt lề của các khối mã trong tệp .md (core/code_style.py).
+    try:
+        from core.code_style import normalize_markdown_tree
+        fixed_md = normalize_markdown_tree(course_dir, tech_stack)
+        if fixed_md:
+            print(f"  [Chuẩn mã nguồn] Đã chuẩn hóa nhãn ngôn ngữ/thụt lề khối mã trong {len(fixed_md)} tệp .md")
+    except Exception as style_err:
+        print(f"  ⚠️ [Chuẩn mã nguồn] Bỏ qua bước chuẩn hóa fence: {style_err}")
+
     # Đánh số phiên bản TRƯỚC khi dựng trang rà soát: trang rà soát chỉ là công cụ
     # quản trị, không phải học liệu, nên nó không được tính vào ảnh chụp phiên bản.
     stamp_course_version(course_dir.name, course_dir)

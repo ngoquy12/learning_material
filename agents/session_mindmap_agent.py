@@ -70,6 +70,7 @@ def generate_session_mindmap(
             "mindmap_skill": mindmap_skill,
             "image_skill": image_skill,
             "chosen_domain": active_domain,
+            "tech_stack": tech_stack,
             "domain_prompt_block": domain_prompt_block,
             "forbidden_scope": forbidden_scope,
             "allowed_scope": allowed_scope

@@ -4,6 +4,7 @@ Programmatic Validation Layer for Reading Materials.
 Checks HTML structure, JS syntax, Mermaid diagram syntax, and pedagogical standards using BeautifulSoup AST.
 """
 
+import html
 import re
 from typing import Tuple, List, Dict, Any, Union
 from bs4 import BeautifulSoup
@@ -234,6 +235,17 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
         elif word_count < lower:
             errors.append(
                 f"Bài đọc quá ngắn ({word_count} từ), thiếu chiều sâu so với mức {READING_WORD_MIN}-{READING_WORD_MAX} từ."
+            )
+
+    # 5c. Định danh trong khối mã phải bằng tiếng Anh (core/code_style.py)
+    if metadata.get("enforce_code_style") and not is_non_code and not is_orientation:
+        from core.code_style import find_non_english_identifiers_in_html
+        bad_names = find_non_english_identifiers_in_html(content)
+        if bad_names:
+            errors.append(
+                "Mã nguồn đặt tên biến/hàm bằng tiếng Việt: " + ", ".join(f"`{n}`" for n in bad_names[:12])
+                + ". Đổi toàn bộ định danh sang tiếng Anh đúng quy ước ngôn ngữ (ví dụ `calculate_total`, `items`, `score`); "
+                "lời văn, chú thích và chuỗi in ra vẫn là tiếng Việt có dấu."
             )
 
     # 6. Minimum length check

@@ -95,6 +95,7 @@ Tệp giữ chỗ chưa sinh hiển thị `failed`/`missing`: bình thường ch
 | `Bài đọc quá dài (đang N từ ...)` lặp 3 lần | Pipeline hết lượt thử và xuất bản bản cuối kèm cảnh báo. Ghi số từ, báo người duyệt. |
 | `REJECTED (Quiz Referral Audit failed)` | Quiz tự sinh lại; chỉ báo nếu lần cuối vẫn lỗi. |
 | `WinError 123`/lỗi đường dẫn dài | Báo ngay, kèm tên thư mục. |
+| `Mã nguồn đặt tên biến/hàm bằng tiếng Việt: ...` | Chuẩn mã nguồn (core/code_style.py): định danh phải bằng tiếng Anh. Bài đọc tự được sinh lại; nếu hết lượt thử vẫn lỗi, ghi tên định danh và báo người duyệt. |
 | Lệnh chạy lại sau khi bị ngắt | Chạy lại đúng lệnh cũ (không `--force`); pipeline dùng lại những gì có thể, xem log để biết lesson nào bị sinh lại. |
 
 ## 5. Quy tắc cho agent chạy lệnh

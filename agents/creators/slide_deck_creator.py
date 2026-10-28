@@ -167,6 +167,10 @@ class SlideDeckCreatorAgent:
             domain_context=domain_context,
             lessons=lessons,
         )
+        from core.code_style import code_style_prompt_block
+        style_block = code_style_prompt_block(tech_stack)
+        if style_block:
+            prompt_text = f"{prompt_text}\n\n{style_block}\n"
         raw = self.llm.complete(prompt_text)
         return self._parse_json(raw, stage="Stage1-ContentIntake")
 

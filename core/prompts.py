@@ -15,6 +15,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATES_PROMPT_DIR = BASE_DIR / "templates" / "prompts"
 TEMPLATES_PROMPT_DIR.mkdir(parents=True, exist_ok=True)
 
+# Prompt sinh ra mã nguồn: được gắn thêm chuẩn đặt tên / thụt lề / fence (core/code_style.py).
+CODE_PRODUCING_PROMPTS = frozenset({
+    "reading_master_prompt.j2",
+    "homework_creator.j2",
+    "practical_lab_creator.j2",
+    "session_mindmap.j2",
+    "classroom_lecture.j2",
+    "classroom_lecture_section.j2",
+    "quiz_creator.j2",
+    "reading_questions_system.j2",
+})
+
+
 class PromptManager:
     """
     Centralized Prompt Manager that loads, caches, and renders Jinja2 prompt templates.
@@ -78,7 +91,13 @@ class PromptManager:
                 else:
                     raise e
 
-        return self._cache[template_name].render(**context)
+        rendered = self._cache[template_name].render(**context)
+        if os.path.basename(template_name) in CODE_PRODUCING_PROMPTS and context.get("tech_stack"):
+            from core.code_style import code_style_prompt_block
+            block = code_style_prompt_block(str(context["tech_stack"]))
+            if block:
+                rendered = f"{rendered}\n\n{block}\n"
+        return rendered
 
     def render_from_string(self, template_string: str, context: Optional[Dict[str, Any]] = None) -> str:
         """Renders an arbitrary string as a Jinja2 template."""
