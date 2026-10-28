@@ -433,7 +433,13 @@ def pipeline_reading_questions_production(state: AgentState) -> AgentState:
 
     # Import inside function to avoid circular imports
     from agents.creator_agents import reading_questions_creator_agent
-    state = reading_questions_creator_agent(state)
+    try:
+        state = reading_questions_creator_agent(state)
+    except Exception as err:
+        # Bộ sinh câu hỏi bài đọc không còn dự phòng cứng: lỗi phải hiện ra, không được ghi nhận là đã duyệt.
+        print(f"  [Reading Questions] Không sinh được câu hỏi bài đọc: {err}")
+        state.setdefault("artifacts_status", {})["reading_questions"] = ArtifactStatus.FAILED
+        return state
     state.setdefault("artifacts_status", {})["reading_questions"] = ArtifactStatus.APPROVED
     write_state_artifacts_to_disk(state)
     save_state_checkpoint(state)

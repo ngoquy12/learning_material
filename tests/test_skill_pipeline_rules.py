@@ -66,7 +66,6 @@ def test_danh_sach_tu_cam_chung_gom_du_ban_nghiem_nhat():
         assert w in BANNED_WORDS
 
 
-@pytest.mark.xfail(strict=False, reason="slide_deck, slide_html và vài skill khác còn danh sách riêng; các nhóm G1 sửa rồi bỏ xfail")
 def test_skill_neu_danh_sach_tu_cam_thi_phai_bang_danh_sach_chung():
     """Chống lệch: dòng `Banned words:` trong SKILL.md (nếu có) phải trùng đúng danh sách mã."""
     for skill in sorted(SKILLS.glob("*/SKILL.md")):
@@ -84,7 +83,7 @@ def test_skill_neu_danh_sach_tu_cam_thi_phai_bang_danh_sach_chung():
             assert phrases == set(BANNED_PHRASES), f"{skill.parent.name}: cụm sáo rỗng lệch {phrases ^ set(BANNED_PHRASES)}"
 
 
-@pytest.mark.xfail(strict=False, reason="đang chuyển từng skill sang khối PIPELINE-RULES (G1); bỏ xfail khi xong")
+@pytest.mark.xfail(strict=False, reason="exercise_generator và lab_generator chuyển sang khối PIPELINE-RULES ở G2; bỏ xfail khi xong")
 def test_moi_skill_duoc_anh_xa_deu_co_khoi_quy_tac():
     for skill in sorted(set(prompts_module.SKILL_RULES_FOR_PROMPT.values())):
         assert load_pipeline_rules(skill), f"skills/{skill}/SKILL.md chưa có khối {RULES_BEGIN}"

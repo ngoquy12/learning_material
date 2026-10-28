@@ -767,7 +767,9 @@ def execute_course_workflow(args):
                             tech_stack=tech_stack,
                             target_dir=slide_deck_dir,
                             session_dir=session_dir,
-                            chosen_domain=session_domain_id
+                            chosen_domain=session_domain_id,
+                            allowed_scope=session.get("allowed_scope", ""),
+                            forbidden_scope=session_forbidden_scope
                         )
                     except Exception as e_slide:
                         print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
@@ -872,6 +874,23 @@ def execute_course_workflow(args):
                         chosen_domain=sess_domain.get("domain_id")
                     )
                     if "slide" in requested_parts:
+                        # Buổi không có lesson con cũng đi qua bước Slide bài giảng trước: outline của nó là đầu vào của slides.html.
+                        try:
+                            from agents.creators.slide_deck_creator import generate_session_slide_deck
+                            _run_session_asset(
+                                summary, session_id, "Slide bài giảng", generate_session_slide_deck,
+                                lock="slide", course_key=course_key_from_pm(excel_path), force=args.force,
+                                session_title=session_title,
+                                course_name=course_clean,
+                                tech_stack=tech_stack,
+                                target_dir=session_dir / "Slide bài giảng",
+                                session_dir=session_dir,
+                                chosen_domain=sess_domain.get("domain_id"),
+                                allowed_scope=session.get("allowed_scope", ""),
+                                forbidden_scope=session_forbidden_scope
+                            )
+                        except Exception as e_slide:
+                            print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
                         from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
                         _run_session_asset(summary, session_id, "Bài giảng trên lớp", classroom_lecture_generator_agent.generate_lecture,
                             lock="lecture", course_key=course_key_from_pm(excel_path), force=args.force,
