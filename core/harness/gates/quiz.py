@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from core.code_style import find_code_style_issues
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
@@ -209,11 +210,14 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
     questions: list[QuizQuestion] = []
     if md is not None:
         try:
-            questions = parse_quiz_md(md.read_text(encoding="utf-8"))
+            md_text = md.read_text(encoding="utf-8")
+            questions = parse_quiz_md(md_text)
         except (OSError, UnicodeDecodeError) as exc:
             result.findings.append(Finding("error", gate, f"Không đọc được md: {exc}", md.name))
         else:
             _check_md(questions, expected_n, gate, result, md.name, lesson)
+            for issue in find_code_style_issues(md_text):
+                result.findings.append(Finding("error", gate, issue, md.name))
     if xlsx is not None:
         rows = _read_rows(xlsx, LESSON_SHEET if lesson else SESSION_SHEET, gate, result)
         if rows is not None and _check_headers(rows, headers, gate, result, xlsx.name):

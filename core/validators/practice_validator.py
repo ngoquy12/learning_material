@@ -60,4 +60,11 @@ def validate_practice_exercise(lab_data: Dict[str, Any], metadata: Dict[str, Any
         except SyntaxError as se:
             errors.append(f"Mã nguồn lời giải mẫu bị lỗi cú pháp Python (AST SyntaxError): Line {se.lineno} - {se.msg}")
             
+    # 4. Chuẩn mã nguồn: định danh tiếng Anh, nhãn fence đúng ngôn ngữ
+    from core.code_style import find_code_style_issues, find_non_english_identifiers
+    errors.extend(find_code_style_issues(str(lab_data.get("content", "")) + "\n" + str(lab_data.get("description", ""))))
+    if solution_code and find_non_english_identifiers(solution_code):
+        names = ", ".join(f"`{n}`" for n in find_non_english_identifiers(solution_code)[:12])
+        errors.append(f"Mã nguồn lời giải đặt tên biến/hàm bằng tiếng Việt: {names}. Đổi sang tiếng Anh đúng quy ước ngôn ngữ.")
+
     return len(errors) == 0, errors

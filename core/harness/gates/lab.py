@@ -5,6 +5,7 @@ import re
 import time
 from pathlib import Path
 
+from core.code_style import find_code_style_issues
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
@@ -82,6 +83,8 @@ def check_lab(path: Path, opts: VerifyOptions) -> GateResult:
         err("Thiếu mục `## Tổng kết`")
     if not any(t.startswith("rubric") for t in norms):
         err("Thiếu mục `## Rubric`")
+    for issue in find_code_style_issues(text):
+        err(issue)
     result.detail["minutes"] = minutes
     result.detail["labs"] = len(labs)
     result.duration_s = time.perf_counter() - start

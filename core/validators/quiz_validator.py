@@ -58,6 +58,14 @@ def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict
         if re.search(r"```[a-z]*[\s\S]+?```[a-z]+", question) or any(re.search(r"```[a-z]*[\s\S]+?```[a-z]+", opt) for opt in options):
             errors.append(f"Câu {i}: Vi phạm Cú pháp - Thẻ đóng code block bị lỗi nhầm thành ```python thay vì ```")
 
+        # Check 4b: chuẩn mã nguồn (định danh tiếng Anh, nhãn fence đúng ngôn ngữ)
+        from core.code_style import find_code_style_issues
+        style_issues = []
+        for field in [question, *options, explanation]:
+            style_issues += [m for m in find_code_style_issues(str(field)) if m not in style_issues]
+        for issue in style_issues:
+            errors.append(f"Câu {i}: {issue}")
+
         # Check 5: Instant Feedback Quality Check for E-Learning
         instant_fb = item.get("instant_feedback")
         if instant_fb is not None and not str(instant_fb).strip():

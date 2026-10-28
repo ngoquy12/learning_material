@@ -181,6 +181,13 @@ def review_session_homework(
             has_de_bai = (folder / "de_bai_bai_tap.md").exists()
             if not has_de_bai:
                 errors.append(f"Thư mục {folder.name} thiếu file đề bài chuẩn (de_bai_bai_tap.md)")
+            else:
+                from core.code_style import find_code_style_issues
+                try:
+                    for issue in find_code_style_issues((folder / "de_bai_bai_tap.md").read_text(encoding="utf-8")):
+                        errors.append(f"Thư mục {folder.name}: {issue}")
+                except (OSError, UnicodeDecodeError):
+                    pass
             # Check tieu_chi_cham_diem_ai.md
             has_tieu_chi = (folder / "tieu_chi_cham_diem_ai.md").exists()
             if not has_tieu_chi:

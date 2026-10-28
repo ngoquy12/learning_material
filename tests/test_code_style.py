@@ -153,3 +153,75 @@ def test_chuan_hoa_ca_cay_thu_muc_markdown(tmp_path):
     assert other.read_text(encoding="utf-8").startswith("```text")
     assert normalize_markdown_tree(tmp_path, "python/core") == []
     assert normalize_markdown_tree(tmp_path, "git") == []
+
+
+def test_van_ban_markdown_bao_dinh_danh_tieng_viet_va_fence_sai_nhan():
+    from core.code_style import find_code_style_issues
+
+    md = (
+        "```python\ndef tinh_tong(danh_sach):\n    return 0\n```\n\n"
+        "```python\ndef ok(items):\n    return items\n```\n\n"
+        "```text\ndef g():\n    pass\n```\n"
+    )
+    issues = find_code_style_issues(md)
+    assert any("tiếng Việt" in m and "tinh_tong" in m and "danh_sach" in m for m in issues)
+    assert any("```text" in m for m in issues)
+
+
+def test_van_ban_markdown_sach_khong_co_van_de():
+    from core.code_style import find_code_style_issues
+
+    md = "Giải thích bằng tiếng Việt.\n\n```python\ndef find_card(cards, target):\n    return -1\n```\n\n```\nKết quả: 3\n```\n"
+    assert find_code_style_issues(md) == []
+
+
+def test_quiz_validator_bao_dinh_danh_tieng_viet_trong_cau_hoi():
+    from core.validators.quiz_validator import validate_quiz_json
+
+    quiz = [{
+        "question": "Xét hàm:\n\n```python\ndef nhan_he_so_diem(danh_sach):\n    return danh_sach\n```\n\nKết quả là gì?",
+        "options": ["A", "B", "C", "D"], "explanation": "x", "instant_feedback": "y",
+    }]
+    ok, errors = validate_quiz_json(quiz)
+    assert not ok and any("Câu 1" in e and "tiếng Việt" in e for e in errors)
+
+
+def test_cong_harness_lab_va_quiz_bao_dinh_danh_tieng_viet(tmp_path):
+    from core.harness.gates.lab import check_lab
+    from core.harness.options import VerifyOptions
+
+    lab = tmp_path / "practical_lab.md"
+    lab.write_text("## Lab 1 - Dem buoc (10 phút)\n\n```text\ndef tinh_tong(danh_sach):\n    return 0\n```\n\n**Kết quả mong đợi:** 0\n", encoding="utf-8")
+    messages = [f.message for f in check_lab(lab, VerifyOptions()).findings]
+    assert not any("tinh_tong" in m for m in messages)  # fence `text` không phải ngôn ngữ nên chưa đủ căn cứ
+
+    lab.write_text("## Lab 1 - Dem buoc (10 phút)\n\n```python\ndef tinh_tong(danh_sach):\n    return 0\n```\n\n**Kết quả mong đợi:** 0\n", encoding="utf-8")
+    messages = [f.message for f in check_lab(lab, VerifyOptions()).findings]
+    assert any("tiếng Việt" in m and "tinh_tong" in m for m in messages)
+
+
+def test_reviewer_bai_tap_va_validator_bai_thuc_hanh():
+    from core.validators.practice_validator import validate_practice_exercise
+
+    ok, errors = validate_practice_exercise(
+        {"title": "t", "steps": ["a"], "checklist": ["b"], "rubric": [{"points": 100}], "solution_code": "def tinh_tong(danh_sach):\n    return 0"},
+        {"tech_stack": "python/core"},
+    )
+    assert not ok and any("tiếng Việt" in e for e in errors)
+
+
+def test_quiz_validator_bat_ma_nam_cuoi_cau_hoi():
+    from core.validators.quiz_validator import validate_quiz_json
+
+    quiz = [{"question": "Xét hàm:\n```python\ndef dem_buoc_chia_doi(n):\n    return n\n```", "options": ["A", "B", "C", "D"], "explanation": "x", "instant_feedback": "y"}]
+    ok, errors = validate_quiz_json(quiz)
+    assert not ok and any("dem_buoc_chia_doi" in e for e in errors)
+
+
+def test_the_dong_fence_gan_nhan_bi_bao_va_van_doc_duoc_ma():
+    from core.code_style import find_code_style_issues
+
+    md = "Xét:\n\n```python\ndef nhan_he_so_diem(danh_sach):\n    return danh_sach\n```python\nKết quả?"
+    issues = find_code_style_issues(md)
+    assert any("thẻ đóng" in m.lower() for m in issues)
+    assert any("nhan_he_so_diem" in m for m in issues)

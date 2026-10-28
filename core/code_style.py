@@ -62,6 +62,8 @@ _CODE_HINT = {
     "css": re.compile(r"^\s*[.#]?[\w-]+\s*\{", re.M),
 }
 
+_FENCE_ALIASES = {"py": "python", "js": "javascript", "ts": "typescript", "c++": "cpp", "cs": "csharp"}
+
 _LOOSE_TAGS = {"", "text", "txt", "plain", "plaintext", "code"}
 
 
@@ -147,6 +149,60 @@ def _retab(body: str, width: int) -> str:
         lead = re.match(r"[ \t]*", line).group(0)
         out.append(lead.replace("\t", " " * width) + line[len(lead):])
     return "\n".join(out)
+
+
+def _scan_fences(markdown: str):
+    """Tách các khối ``` theo dòng: ([(nhãn, nội dung)], [nhãn của thẻ đóng sai]).
+
+    Một dòng ```nhãn xuất hiện khi đang trong khối được coi là thẻ đóng gắn nhãn sai (lỗi hay gặp của LLM).
+    """
+    blocks, bad_close = [], []
+    tag, body, inside = "", [], False
+    for line in markdown.split("\n"):
+        stripped = line.strip()
+        if not stripped.startswith("```"):
+            if inside:
+                body.append(line)
+            continue
+        label = stripped[3:].strip().lower()
+        if not inside:
+            tag, body, inside = label, [], True
+            continue
+        if label:
+            bad_close.append(label)
+        blocks.append((_FENCE_ALIASES.get(tag, tag), "\n".join(body)))
+        inside = False
+    return blocks, bad_close
+
+
+def find_code_style_issues(markdown: str) -> List[str]:
+    """Các lỗi chuẩn mã nguồn trong một văn bản markdown: định danh tiếng Việt và fence mã gắn sai nhãn.
+
+    Chỉ xét fence gắn nhãn một ngôn ngữ lập trình; ngôn ngữ chủ đạo suy ra từ chính các fence đó.
+    """
+    issues: List[str] = []
+    labeled, bad_close = _scan_fences(markdown)
+    if bad_close:
+        issues.append("Thẻ đóng khối mã bị gắn nhãn ngôn ngữ (```" + bad_close[0] + "); thẻ đóng phải là ``` trơn.")
+    labeled = [(_FENCE_ALIASES.get(tag, tag), body) for tag, body in labeled]
+    languages = [tag for tag, _ in labeled if tag in _CODE_HINT]
+    names: List[str] = []
+    for tag, body in labeled:
+        if tag in _CODE_HINT:
+            names += [n for n in find_non_english_identifiers(body) if n not in names]
+    if names:
+        issues.append(
+            "Mã nguồn đặt tên biến/hàm bằng tiếng Việt: " + ", ".join(f"`{n}`" for n in names[:12])
+            + ". Đổi sang tiếng Anh đúng quy ước ngôn ngữ (ví dụ `calculate_total`, `items`, `score`); "
+            "lời văn, chú thích và chuỗi in ra vẫn là tiếng Việt có dấu."
+        )
+    if languages:
+        dominant = max(set(languages), key=languages.count)
+        for tag, body in labeled:
+            if tag in _LOOSE_TAGS and tag and _CODE_HINT[dominant].search(body):
+                issues.append(f"Khối mã {dominant} đang gắn nhãn ```{tag}; phải gắn ```{dominant}.")
+                break
+    return issues
 
 
 def normalize_markdown_tree(root, tech_stack: str) -> list:
