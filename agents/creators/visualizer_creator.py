@@ -1,3 +1,7 @@
+"""CHỈ DÀNH CHO NGƯỜI VẬN HÀNH: không bước nào của workflow tự động gọi `visualizer_generator_agent`.
+Thư mục `Visualizer/` do `generate_interactive_visualizer_html` (agents/classroom_lecture_generator_agent.py) ghi.
+Module này chỉ được xuất lại trong agents/creators; giữ cho người vận hành dựng bộ trực quan thủ công (skills/visualizer_generator).
+"""
 import json
 from typing import Dict, Any
 from core.schemas.llm_schemas import VisualizerPayloadSchema

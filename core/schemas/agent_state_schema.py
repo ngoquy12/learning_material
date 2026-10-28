@@ -44,9 +44,6 @@ class AgentStateSchema(BaseModel):
     # Tier 2: Lesson-level Core Artifacts
     html_content: Optional[str] = None
     quiz_json: Optional[Any] = None
-    practical_lab_markdown: Optional[str] = None
-    practical_lab_html: Optional[str] = None
-    lab_json: Optional[Any] = None
     reading_questions_markdown: Optional[str] = None
     reading_questions_json: Optional[Any] = None
 

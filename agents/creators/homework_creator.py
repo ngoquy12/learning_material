@@ -21,7 +21,6 @@ from core.prompts import render_prompt
 from core.domain_adapters import get_domain_rules
 from core.domain_knowledge import (
     BUSINESS_DOMAINS,
-    select_random_domain,
     get_domain_for_session,
     get_domain_blueprint,
     format_domain_rules_for_prompt

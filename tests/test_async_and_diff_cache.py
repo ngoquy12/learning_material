@@ -88,26 +88,22 @@ def test_merge_branch_states_preserves_every_lesson_artifact():
     """
     Mọi artifact cấp lesson sinh ra ở nhánh song song đều phải sống sót qua merge.
 
-    Regression guard: practical_lab_html từng bị BỎ SÓT trong _merge_sub_state (bản copy
+    Regression guard: một field artifact từng bị BỎ SÓT trong _merge_sub_state (bản copy
     tay từng tên field, nay đã xoá) dù đã có trong AgentState và STATE_REDUCERS. Hậu quả
-    là nhánh PracticalLab gọi LLM sinh HTML xong thì bị vứt bỏ lúc merge, rồi
-    write_state_artifacts_to_disk phải render lại từ lab_json — tốn token cho một
+    là artifact do LLM sinh ở nhánh song song bị vứt bỏ lúc merge, tốn token cho một
     artifact không bao giờ được dùng.
     """
     main_state = {"artifacts_status": {}}
     sub_state = {
         "html_content": "<html>reading</html>",
         "quiz_json": [{"q": 1}],
-        "lab_json": {"title": "Lab 1"},
-        "practical_lab_markdown": "# Lab",
-        "practical_lab_html": "<html>lab</html>",
         "reading_questions_markdown": "# Câu hỏi",
         "reading_questions_json": {"questions": []},
         "video_script_markdown": "# Kịch bản",
         "slide_markdown": "# Slide",
     }
 
-    merged = merge_branch_states(main_state, {"PracticalLab": sub_state})
+    merged = merge_branch_states(main_state, {"Branch": sub_state})
 
     for field, expected in sub_state.items():
         assert merged.get(field) == expected, f"Artifact '{field}' bị mất khi merge"
@@ -122,18 +118,18 @@ def test_merge_branch_states_combines_multiple_branches():
             "artifacts_status": {"html": "Approved"},
             "review_logs": [{"source": "HtmlReviewer"}],
         },
-        "PracticalLab": {
-            "practical_lab_html": "<html>lab</html>",
-            "artifacts_status": {"practical_lab": "Approved"},
-            "review_logs": [{"source": "LabReviewer"}],
+        "Quiz": {
+            "quiz_json": [{"q": 1}],
+            "artifacts_status": {"quiz": "Approved"},
+            "review_logs": [{"source": "QuizReviewer"}],
         },
     }
 
     merged = merge_branch_states(base, branches)
 
     assert merged["html_content"] == "<html>reading</html>"
-    assert merged["practical_lab_html"] == "<html>lab</html>"
-    assert merged["artifacts_status"] == {"html": "Approved", "practical_lab": "Approved"}
+    assert merged["quiz_json"] == [{"q": 1}]
+    assert merged["artifacts_status"] == {"html": "Approved", "quiz": "Approved"}
     assert len(merged["review_logs"]) == 2
 
 

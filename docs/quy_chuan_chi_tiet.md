@@ -141,16 +141,17 @@ Reading Material serves as the **Single Source of Truth (SSOT)** for the entire 
 
 ---
 
-## 2. EXERCISE STANDARD (6 REAL-WORLD EXERCISES)
+## 2. EXERCISE STANDARD (15 TIERED EXERCISES + 1 IN-CLASS SYNTHESIS)
 
-The 6-exercise suite is designed around real enterprise project roles (LMS, Attendance, Assessment Tool...), NOT dry algorithm exercises (like printing star pyramids or factorials).
+The suite is designed around real enterprise project roles (LMS, Attendance, Assessment Tool...), NOT dry algorithm exercises (like printing star pyramids or factorials). Folders are named `N_<level>_K_<slug>` (for example `1_co_ban_1_...`, `7_nang_cao_1_...`); the gate and the reviewer only need the leading number.
 
-### 2.1. Bloom Cognitive Taxonomy Distribution (6 Exercises)
+### 2.1. Bloom Cognitive Taxonomy Distribution (15 Exercises + Exercise 16)
 
-- **I. BASIC APPLICATION (Exercise 1 & 2)**: Provide legacy code containing logic bugs/flaws ➔ Students trace code, build testcase tables, and fix bugs.
-- **II. ADVANCED APPLICATION (Exercise 3 & 4)**: Roleplay as Backend Dev taking new tasks ➔ Handle complex business rules and edge cases (provide sample I/O data).
-- **III. ANALYSIS (Exercise 5)**: Optimize legacy system workflow ➔ Students propose at least 2 solutions, compare trade-offs (Trade-off table), and draw flowcharts before coding.
-- **IV. CREATIVE (Exercise 6 / Tiered Exercise 5)**: Design complete Mini Project / Feature Module ➔ **MAXIMUM STUDENT AUTONOMY**: FORBIDDEN to give fixed I/O samples or fixed JSON schemas. Students MUST: (1) Design I/O schemas, (2) Deduce and list edge case error scenarios, (3) Draw Data Flow Diagrams (DFD), (4) Implement source code from personal blueprints.
+- **I. BASIC APPLICATION (Exercises 1-6)**: Provide legacy code containing logic bugs/flaws ➔ Students trace code, build testcase tables, and fix bugs.
+- **II. ADVANCED APPLICATION (Exercises 7-9)**: Roleplay as Backend Dev taking new tasks ➔ Handle complex business rules and edge cases (provide sample I/O data).
+- **III. ANALYSIS (Exercises 10-12)**: Optimize legacy system workflow ➔ Students propose at least 2 solutions, compare trade-offs (Trade-off table), and draw flowcharts before coding.
+- **IV. CREATIVE (Exercises 13-15)**: Design complete Mini Project / Feature Module ➔ **MAXIMUM STUDENT AUTONOMY**: FORBIDDEN to give fixed I/O samples or fixed JSON schemas. Students MUST: (1) Design I/O schemas, (2) Deduce and list edge case error scenarios, (3) Draw Data Flow Diagrams (DFD), (4) Implement source code from personal blueprints.
+- **Exercise 16 (in-class synthesis)**: The instructor's live demo of about 30 minutes. Only a brief and a rubric (`de_bai_bai_tap.md`, `tieu_chi_cham_diem_ai.md`); no starter, no reference solution. There is no exercise 17.
 
 ### 2.2. Markdown Output & Grading Rubric Separation
 
@@ -161,15 +162,15 @@ The 6-exercise suite is designed around real enterprise project roles (LMS, Atte
 
 ---
 
-## 3. LAB & MINI PROJECT STANDARD
+## 3. LAB STANDARD (ONE `lab_guide.md` PER SESSION)
 
-Practical Labs serve as the backbone for hands-on skill development and component accumulation for capstone projects.
+The hands-on guide is ONE file per session, `Bài thực hành/lab_guide.md`, built from the finished readings of the session (there is no per-lesson lab any more). The rules for the model live in `skills/lab_generator/SKILL.md`; the gate is `python -m core.harness verify <path> --kind lab`.
 
-### 3.1. Standard 3-Part Structure
+### 3.1. Structure
 
-1. **Objectives**: State 2-3 specific skills mastered + expected deliverables.
-2. **Description & Step-by-Step Procedure**: State input resources + numbered step list (Step 1, Step 2, Step 3...) in actionable sequence.
-3. **Quantitative Evaluation Checklist**: Checkbox `[ ]` list for student self-verification.
+1. **3 to 6 Labs**, each headed `## Lab N - <short name> (K minutes)` with ascending, non-repeating numbers; the minutes add up to the session length minus the closing summary.
+2. **Each Lab** states what to do step by step, an **Expected result** ("Kết quả mong đợi") outside code blocks, check points and common mistakes.
+3. **Closing sections**: `## Tổng kết (5 phút)` and `## Rubric chấm lab (10 điểm)`.
 
 ---
 

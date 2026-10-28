@@ -32,33 +32,18 @@ HIGH_REASONING_PRO_AGENTS = {
 
 # Task/Agent Mapping Registry
 AGENT_TIER_REGISTRY: Dict[str, str] = {
-    # Tier 1: Validation, Linters, Summaries
-    "quiz_validator": TIER_1_FAST,
-    "reading_validator": TIER_1_FAST,
-    "slide_validator": TIER_1_FAST,
-    "practice_validator": TIER_1_FAST,
-    "project_validator": TIER_1_FAST,
-    "syntax_linter": TIER_1_FAST,
-    "html_ux_reviewer": TIER_1_FAST,
+    # Tier 1 (validator, linter, normalizer, summary) KHÔNG cần khóa riêng: classify_agent_tier nhận diện theo từ khóa tên.
     
     # Tier 3: High Context & Complex Code (gemini-3.8-flash-high / gemini-3.1-pro)
     "enterprise_code_section_3": TIER_3_DEEP_CONTEXT,
     
     # Tier 2: Standard & Pro Pedagogical Creators (gemini-3.8-flash-high / gemini-3.1-pro)
     "reading_creator": TIER_2_REASONING,
-    "html_writer_agent": TIER_2_REASONING,
-    "classroom_lecture_generator": TIER_2_REASONING,
-    "classroom_lecture_creator": TIER_2_REASONING,
     "classroom_lecture_agent": TIER_2_REASONING,
-    "slide_creator": TIER_2_REASONING,
-    "slide_agent": TIER_2_REASONING,
-    "quiz_creator": TIER_2_REASONING,
     "quiz_agent": TIER_2_REASONING,
-    "practical_lab_creator": TIER_2_REASONING,
     "visualizer_creator": TIER_2_REASONING,
     "prerequisite_guard": TIER_2_REASONING,
     "prerequisite_guard_agent": TIER_2_REASONING,
-    "scope_calculator": TIER_2_REASONING,
     "objective_architect": TIER_2_REASONING,
     "objective_reviewer": TIER_2_REASONING,
     "pm_generator": TIER_2_REASONING,

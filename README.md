@@ -101,7 +101,7 @@ flowchart TD
 
 ## 3. Các Loại Học Liệu Hệ Thống Sinh Tự Động
 
-Hệ thống tự động sinh toàn diện **17 loại tài nguyên học liệu và kiểm định** cho từng bài học (Lesson) và từng buổi học (Session), được tổ chức thành 6 nhóm chuyên biệt:
+Hệ thống tự động sinh toàn diện **16 loại tài nguyên học liệu và kiểm định** cho từng bài học (Lesson) và từng buổi học (Session), được tổ chức thành 6 nhóm chuyên biệt:
 
 ### 3.1. Bảng Tổng Hợp Tài Nguyên Học Liệu Đầu Ra
 
@@ -111,12 +111,12 @@ Hệ thống tự động sinh toàn diện **17 loại tài nguyên học liệ
 | | **2. Bản thiết kế bài học** | `lesson_blueprint.json` | `<Lesson>/Blueprint/` | Bản đặc tả kiến trúc bài học, phân bổ thời gian, cấu trúc nội dung và liên kết chuẩn đầu ra CLO/PLO. |
 | | **3. Câu hỏi đọc hiểu sâu** | `reading_questions.md` & `.json` | `<Lesson>/Câu hỏi bài đọc/` | Bộ câu hỏi kiểm tra đọc hiểu sâu, thiết kế chống AI shortcut và bắt buộc bám sát dữ liệu/kịch bản cụ thể trong bài. |
 | **II. Giảng Dạy & Trình Chiếu** | **4. Slide PowerPoint chính thức** | `Slide_Bai_Giang_Session_XX.pptx` | `<Session>/Slide bài giảng/` | Master Slide PowerPoint chuẩn nhận diện Rikkei Education, bố cục Bento Grid, nguyên tắc 3-30-300 typography, phân màu thẻ kỹ thuật. |
-| | **5. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Slide bài giảng/` | Bản trình chiếu Web HTML đa nền tảng, hỗ trợ phím điều hướng và trình chiếu trực quan trên trình duyệt. |
+| | **5. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Bài giảng trên lớp/` (bản sao ở `Slide bài giảng/`) | Dựng từ `outline_bai_giang.md` vào khung `slides_frame.html`, hỗ trợ phím điều hướng; nghiệm thu bằng cổng `slide_html` của `core.harness`. Chưa có dàn ý thì không dựng. |
 | | **6. Dàn ý sư phạm cho giảng viên** | `outline_bai_giang.md` | `<Session>/Slide bài giảng/` | Kịch bản giảng dạy chi tiết theo từng slide kèm phân bổ thời gian (timecode) và gợi ý sư phạm cho giảng viên. |
 | | **7. Báo cáo kiểm định slide** | `slide_deck_review_report.md` | `<Session>/Slide bài giảng/` | Báo cáo đánh giá chất lượng slide theo thang đo tiêu chuẩn của hệ thống. |
 | **III. Bài Tập & Đánh Giá Thực Hành** | **8. Bộ 16 bài tập phân tầng Bloom** | 16 thư mục Markdown + Code | `<Session>/Bài tập/<1..16>_*/` | 16 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16). |
 | | **9. Tiêu chí chấm điểm Rubric 100 điểm** | `tieu_chi_danh_gia.md` | `<Session>/Bài tập/` | Bảng Rubric 100 điểm phân chia theo 5 tiêu chuẩn đánh giá minh bạch ở thư mục gốc bài tập. |
-| | **10. Bài thực hành Lab & Mini Project** | `practical_lab.md`, `.json`, `.html` | `<Lesson>/Bài thực hành/` | Bố cục 3 phần chuẩn hóa: Mục tiêu -> Các bước thực hiện tuần tự -> Bảng checklist định lượng `[ ]` cho học viên tự đánh giá. |
+| | **10. Hướng dẫn thực hành (Lab)** | `lab_guide.md` | `<Session>/Bài thực hành/` | MỘT tệp cấp buổi, 3 đến 6 Lab (`## Lab N - <tên> (K phút)`) dựng từ các bài đọc của buổi; mỗi Lab có Kết quả mong đợi, Điểm kiểm tra, Lỗi hay gặp; cuối tệp có Tổng kết và Rubric. Nghiệm thu bằng cổng `lab`; hết lượt sinh mà còn lỗi thì ghi `can_duyet_tay.md` cạnh tệp. |
 | **IV. Khảo Thí & Quizz Trắc Nghiệm** | **11. Quizz trắc nghiệm bài học** | `Quizz_SessionXX_LessonYY.xlsx` & `quiz.json` | `<Lesson>/Quizz lesson/` | 5 câu hỏi trắc nghiệm/lesson phân tầng theo thang nhận thức Bloom. |
 | | **12. Quiz đầu giờ 45 câu (Entrance Quiz)** | `Session XX._Quizz_Dau_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm (30 câu ôn tập kiến thức Session cũ + 15 câu gợi mở chủ đề mới), chuẩn định dạng import LMS. |
 | | **13. Quiz cuối giờ 45 câu (Exit Quiz)** | `Session XX._Quizz_Cuoi_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm mới 100% đánh giá mức độ tiếp thu trọng tâm buổi học, chuẩn định dạng import LMS. |
@@ -237,7 +237,8 @@ python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --approve-
 # Sinh toàn bộ khóa học (tất cả các buổi học):
 python main.py --pm "documents/PM_Python.xlsx" --session all --approve-pm
 
-# Chỉ sinh một số thành phần cụ thể (ví dụ Bài đọc và Slide):
+# Chỉ sinh một số thành phần cụ thể (ví dụ Bài đọc và Slide). Giá trị của --parts:
+# html, quiz, practical_lab (bước lab_guide.md cấp buổi), slide, video_script, video, homework hoặc all:
 python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts html,slide --approve-pm
 
 # Chạy xử lý bất đồng bộ song song nhiều luồng (Parallel Batch Mode):
@@ -249,7 +250,7 @@ python main.py --pm "documents/PM_Python.xlsx" --scaffold
 
 ### 7.2. Chạy kiểm thử tự động (Test Suite)
 
-Thực thi toàn bộ **571 bài kiểm thử** tự động đã được kiểm chứng:
+Thực thi toàn bộ bộ kiểm thử tự động của dự án:
 
 ```bash
 # Chạy toàn bộ test suite:
@@ -326,7 +327,7 @@ Dự án tích hợp sẵn 2 pipeline tự động hóa chuẩn doanh nghiệp t
 
 1. **CI Pipeline ([.github/workflows/ci.yml](file:///.github/workflows/ci.yml))**:
    - **Kiểm tra cú pháp (Linting)**: Tự động kiểm tra chất lượng mã nguồn bằng `ruff` và `flake8`.
-   - **Kiểm thử ma trận đa phiên bản**: Tự động chạy toàn bộ 159 tests trên 3 phiên bản Python `3.10`, `3.11`, và `3.12` song song với môi trường `Node.js 18`.
+   - **Kiểm thử ma trận đa phiên bản**: Tự động chạy toàn bộ bộ kiểm thử trên 3 phiên bản Python `3.10`, `3.11`, và `3.12` song song với môi trường `Node.js 18`.
    - **Kiểm định Docker Build**: Kiểm tra tính khả thi của quá trình đóng gói container từ `Dockerfile`.
 2. **CD Pipeline ([.github/workflows/cd.yml](file:///.github/workflows/cd.yml))**:
    - Tự động đóng gói gói cài đặt Python Wheel Package (`.whl`) khi gắn tag phiên bản (`v*.*.*`).
@@ -352,6 +353,7 @@ Learning-Material/
 │   └── prompts.yaml              # Persona & System Prompts
 ├── core/                         # Động cơ Hạ tầng Lõi (Core Infrastructure)
 │   ├── dag_engine.py             # Asynchronous DAG Engine & State Machine
+│   ├── harness/                  # Cổng kiểm chứng học liệu (python -m core.harness)
 │   ├── graph.py                  # Multi-Agent Workflow Orchestrator
 │   ├── llm.py                    # LLM Interface (Gemini Native & OpenAI Proxy)
 │   ├── llm_router.py             # Antigravity Dynamic Model Router
@@ -362,10 +364,14 @@ Learning-Material/
 │   ├── schemas/                  # Pydantic Declarative Data Schemas
 │   ├── renderers/                # Bộ Render HTML, PPTX, CSS, SVG
 │   └── validators/               # Master Programmatic Validators & PQM Engine
+├── docs/                         # Kiến trúc, harness, hướng dẫn sử dụng, đặc tả (docs/specs)
 ├── documents/                    # Tài liệu hướng dẫn nghiệp vụ & vận hành
+├── skills/                       # Nguồn chuẩn duy nhất của quy tắc từng loại học liệu (SKILL.md, khối PIPELINE-RULES)
+├── goi_ky_nang_hoc_lieu/         # Gói skill phân phối, đồng bộ từ skills/ bằng scripts/sync_skill_package.py
+├── scripts/                      # Công cụ vận hành (scaffold môn học, đồng bộ gói skill)
 ├── obsidian_vault/               # Vault đồ thị liên kết tri thức 2 chiều
 ├── templates/                    # Jinja2 Templates (Prompts, HTML, CSS, PPTX)
-├── tests/                        # Bộ kiểm thử Unit, Integration & Eval Tests (159 tests)
+├── tests/                        # Bộ kiểm thử Unit, Integration & Eval Tests
 ├── .env.example                  # File mẫu cấu hình biến môi trường an toàn
 ├── .gitignore                    # Bộ lọc bảo mật & chặn rác/output
 ├── Dockerfile                    # Containerization Manifest

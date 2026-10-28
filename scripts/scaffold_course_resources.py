@@ -11,6 +11,9 @@ import sys
 from pathlib import Path
 import openpyxl
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy trực tiếp: tìm được gói agents
+from agents.creators.homework_creator import LEVEL_PREFIXES  # noqa: E402
+
 try:
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
@@ -133,32 +136,18 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
             create_empty_file(quizz_session_dir / "quizz_dau_gio.json", "[]\n")
             create_empty_file(quizz_session_dir / "quizz_cuoi_gio.md", f"# Quizz cuối giờ: {session_folder_name}\n")
             create_empty_file(quizz_session_dir / "quizz_cuoi_gio.json", "[]\n")
-            total_files_created += 7
+            # Bài thực hành: MỘT lab_guide.md cấp buổi (không còn bài thực hành theo lesson)
+            create_empty_file(session_dir / "Bài thực hành" / "lab_guide.md", f"# Hướng dẫn thực hành: {session_folder_name}\n")
+            total_files_created += 8
 
-            # Homework exercises (16 folders: 15 tiered + 1 in-class synthesis + 1 root aggregated rubric)
+            # Bài tập: 15 bài theo cấp độ + bài 16 tổng hợp trên lớp (chỉ đề + tiêu chí) + tiêu chí tổng hợp ở gốc
             hw_dir = session_dir / "Bài tập"
             hw_dir.mkdir(parents=True, exist_ok=True)
             create_empty_file(hw_dir / "tieu_chi_danh_gia.md", f"# Bảng tiêu chí đánh giá tổng hợp: {session_folder_name}\n")
             total_files_created += 1
 
-            hw_slugs = [
-                (1, "1_van_dung_co_ban_1"),
-                (2, "2_van_dung_co_ban_2"),
-                (3, "3_van_dung_co_ban_3"),
-                (4, "4_van_dung_co_ban_4"),
-                (5, "5_van_dung_co_ban_5"),
-                (6, "6_van_dung_co_ban_6"),
-                (7, "7_van_dung_nang_cao_1"),
-                (8, "8_van_dung_nang_cao_2"),
-                (9, "9_van_dung_nang_cao_3"),
-                (10, "10_phan_tich_1"),
-                (11, "11_phan_tich_2"),
-                (12, "12_phan_tich_3"),
-                (13, "13_sang_tao_1"),
-                (14, "14_sang_tao_2"),
-                (15, "15_sang_tao_3"),
-                (16, "16_tong_hop_demo_giang_vien_tren_lop"),
-            ]
+            # Tiền tố thư mục bài lấy từ một nguồn duy nhất của bộ sinh: `N_co_ban_K_...`, bài 16 là bài tổng hợp trên lớp.
+            hw_slugs = sorted(LEVEL_PREFIXES.items())
             for hw_idx, hw_slug in hw_slugs:
                 sub_hw = hw_dir / hw_slug
                 create_empty_file(sub_hw / "de_bai_bai_tap.md", f"# Đề bài tập {hw_idx}: {session_folder_name}\n")
@@ -166,7 +155,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 total_files_created += 2
                 total_dirs_created += 1
 
-            # Lesson-level files (4 folders chuẩn: Bài đọc, Câu hỏi bài đọc, Quizz lesson, Bài thực hành)
+            # Lesson-level files (3 thư mục chuẩn: Bài đọc, Câu hỏi bài đọc, Quizz lesson)
             for l_idx, lesson_title in enumerate(lessons, 1):
                 lesson_clean = sanitize_name(lesson_title)
                 if not lesson_clean.lower().startswith("lesson"):

@@ -72,6 +72,14 @@ class TestAntigravityLLMRouter(unittest.TestCase):
             else:
                 os.environ.pop("FORCE_GEMINI_MODEL", None)
 
+    def test_khong_con_khoa_cua_agent_da_xoa(self):
+        """Khóa định tuyến của agent đã bị xóa không còn; Tier 1 vẫn nhận diện theo từ khóa tên."""
+        from core.llm_router import AGENT_TIER_REGISTRY
+        for dead in ("practice_validator", "practical_lab_creator", "project_validator"):
+            self.assertNotIn(dead, AGENT_TIER_REGISTRY)
+        self.assertEqual(AntigravityLLMRouter.classify_agent_tier("practice_validator"), TIER_1_FAST)
+        self.assertEqual(AntigravityLLMRouter.classify_agent_tier("Lab_Guide_Creator"), TIER_2_REASONING)
+
     def test_fallback_candidates(self):
         """Verify fallback candidate listing works correctly."""
         fallbacks = AntigravityLLMRouter.get_fallback_candidates("quiz_validator", "gemini-1.5-flash")

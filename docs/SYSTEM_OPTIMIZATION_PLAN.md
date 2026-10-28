@@ -106,7 +106,7 @@ Nhằm tinh gọn hệ thống và tập trung vào thế mạnh cốt lõi, ph�
   │   ├── reading_creator.py
   │   ├── slide_creator.py
   │   ├── quiz_creator.py
-  │   ├── practical_lab_creator.py
+  │   ├── lab_guide_creator.py
   │   ├── reading_questions_creator.py
   │   └── visualizer_creator.py
   ├── reviewers/

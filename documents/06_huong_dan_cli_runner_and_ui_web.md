@@ -39,13 +39,20 @@ python main.py --pm "documents/PM_Python.xlsx" --session all --approve-pm
 ```
 
 ### 2.3. Sinh Chọn Lọc Từng Loại Học Liệu (Selective Generation)
-Sử dụng cờ `--parts` với danh sách phân tách bằng dấu phẩy (`html`, `slide`, `quiz`, `practical_lab`):
+Sử dụng cờ `--parts` với danh sách phân tách bằng dấu phẩy. Giá trị hợp lệ: `html`, `quiz`, `practical_lab` (bước `lab_guide.md` cấp buổi), `slide`, `video_script`, `video`, `homework`; bỏ cờ hoặc dùng `all` để sinh đủ:
 ```bash
 # Chỉ sinh Bài đọc HTML và Slide bài giảng:
 python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts html,slide --approve-pm
 
-# Chỉ sinh Bài tập và Bộ Quiz trắc nghiệm 45 câu:
+# Chỉ sinh Quiz và hướng dẫn thực hành (lab_guide.md) của buổi:
 python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts quiz,practical_lab --approve-pm
+
+# Chỉ sinh bộ bài tập về nhà (15 bài + bài 16 tổng hợp trên lớp):
+python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts homework --approve-pm
+
+# Kiểm chứng học liệu đã sinh bằng cổng harness (xem docs/harness.md):
+python -m core.harness verify "output/pms/<Khóa>"
+python -m core.harness init|plan|status|next <thư mục môn hoặc course_spec.yaml>
 ```
 
 ### 2.4. Chạy Xử Lý Bất Đồng Bộ Song Song (Async Parallel Batch Mode)

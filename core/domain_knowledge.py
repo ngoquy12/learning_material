@@ -196,10 +196,6 @@ BUSINESS_DOMAINS: Dict[str, Dict[str, Any]] = {
 import hashlib
 import re
 
-def get_available_domain_ids() -> List[str]:
-    """Returns list of all available domain identifiers."""
-    return list(BUSINESS_DOMAINS.keys())
-
 # Domain "trung tính": dùng khi chạy với `--domain none`. Môn không hợp với một bối cảnh
 # doanh nghiệp cố định (ví dụ cần ví dụ đời thường riêng cho từng lesson) thì không bị ép
 # vào một domain xoay vòng theo số session.

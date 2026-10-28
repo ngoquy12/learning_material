@@ -85,8 +85,6 @@ class TestReducerStrategyCorrectness:
         for field_name in (
             "html_content",
             "quiz_json",
-            "practical_lab_markdown",
-            "practical_lab_html",
             "reading_questions_markdown",
             "video_script_markdown",
         ):

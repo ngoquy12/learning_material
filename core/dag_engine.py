@@ -114,9 +114,6 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     # --- 2-Tier Core Creator Phase outputs (Lesson Level) ---
     "html_content":                 override,
     "quiz_json":                    override,
-    "practical_lab_markdown":       override,
-    "practical_lab_html":           override,
-    "lab_json":                     override,
     "reading_questions_markdown":   override,
     "reading_questions_json":       override,
     "video_script_markdown":        override,

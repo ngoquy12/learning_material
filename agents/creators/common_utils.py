@@ -36,35 +36,6 @@ def log_agent_tokens(agent_name: str, state: AgentState, output_text: str):
     savings = int(total_tokens * 0.4)
     print(f"  [Optimizer] {agent_name} Token Cost: {total_tokens} tokens (Input: {input_tokens}, Output: {output_tokens}) | Saved: {savings} tokens via local rules")
 
-def get_base_topic_key(session_id: str) -> str:
-    s_id = session_id.upper()
-    if "SESSION 01" in s_id: return "orientation"
-    elif "SESSION 02" in s_id or "SESSION 03" in s_id: return "intro"
-    elif "SESSION 04" in s_id: return "validation"
-    elif "SESSION 05" in s_id or "SESSION 06" in s_id or "SESSION 07" in s_id or "SESSION 08" in s_id or "SESSION 09" in s_id: return "crud"
-    elif "SESSION 10" in s_id or "SESSION 11" in s_id or "SESSION 12" in s_id or "SESSION 13" in s_id: return "database"
-    elif "SESSION 14" in s_id or "SESSION 15" in s_id: return "structure"
-    elif "SESSION 16" in s_id or "SESSION 17" in s_id: return "relationship"
-    elif "SESSION 18" in s_id or "SESSION 19" in s_id or "SESSION 20" in s_id: return "security"
-    elif "SESSION 21" in s_id or "SESSION 22" in s_id: return "middleware"
-    elif "SESSION 23" in s_id or "SESSION 24" in s_id: return "upload"
-    elif "SESSION 25" in s_id: return "testing"
-    return "fallback"
-
-def get_base_topic_key_for_core(session_id: str) -> str:
-    s_id = session_id.upper()
-    if "SESSION 01" in s_id: return "core_intro"
-    elif "SESSION 02" in s_id: return "core_operators"
-    elif "SESSION 03" in s_id: return "core_loops"
-    elif "SESSION 04" in s_id: return "core_practice"
-    elif "SESSION 05" in s_id: return "core_strings"
-    elif "SESSION 06" in s_id: return "core_lists"
-    elif "SESSION 07" in s_id: return "core_dicts"
-    elif "SESSION 08" in s_id: return "core_functions"
-    elif "SESSION 09" in s_id: return "core_advanced"
-    elif "SESSION 10" in s_id: return "core_midterm"
-    return "core_fallback"
-
 def determine_visualization_strategy(lesson_title: str, lesson_details: str, tech_stack: str) -> Dict[str, str]:
     title_lower = (lesson_title or "").lower()
     details_lower = (lesson_details or "").lower()
@@ -824,8 +795,6 @@ def generate_image_api(prompt_text: str, image_path) -> bool:
 __all__ = [
     "estimate_tokens",
     "log_agent_tokens",
-    "get_base_topic_key",
-    "get_base_topic_key_for_core",
     "determine_visualization_strategy",
     "generate_offline_master_content",
     "get_lesson_content",

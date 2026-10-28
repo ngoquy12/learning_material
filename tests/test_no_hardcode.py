@@ -70,3 +70,14 @@ class TestPmUpdaterImport(unittest.TestCase):
         out = apply_smart_pedagogical_rule_fixes(json.dumps([{"title": "S", "lessons": []}]), "Python")
         self.assertIsInstance(out, str)
         self.assertIsInstance(json.loads(out), list)
+
+
+def test_khong_con_ham_chon_chu_de_theo_so_buoi_cung():
+    """Bảng cứng 'số buổi -> chủ đề' (chỉ hợp một khóa học) đã bị gỡ khỏi gói agents."""
+    import agents.creator_agents as creator_agents
+    import agents.creators as creators
+    import agents.creators.common_utils as common_utils
+
+    for module in (creator_agents, creators, common_utils):
+        assert not hasattr(module, "get_base_topic_key")
+        assert not hasattr(module, "get_base_topic_key_for_core")

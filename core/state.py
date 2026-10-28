@@ -21,9 +21,6 @@ class AgentState(TypedDict, total=False):
     # Tier 2: Lesson-level Core Artifacts
     html_content: str                   # Mã nguồn Bài đọc HTML (reading.html)
     quiz_json: Dict[str, Any]           # Dữ liệu Quizz trắc nghiệm Lesson (quiz.json)
-    practical_lab_markdown: str         # Nội dung Bài thực hành Lab (practical_lab.md)
-    practical_lab_html: str             # Mã nguồn HTML Bài thực hành Lab
-    lab_json: Dict[str, Any]            # Cấu trúc JSON bài thực hành
     reading_questions_markdown: str     # Nội dung Câu hỏi bài đọc (reading_questions.md)
     reading_questions_json: Dict[str, Any] # Cấu trúc JSON câu hỏi bài đọc
     

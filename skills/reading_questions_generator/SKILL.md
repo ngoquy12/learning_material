@@ -207,12 +207,10 @@ When the loop ends with errors left, the file is still written and a marker `rea
 📁 Lesson XX - [Tên Bài Học]/
 ├── 📂 Bài đọc/
 │   └── 📄 reading.html
-├── 📂 Bài thực hành/
-│   ├── 📄 practical_lab.md
-│   └── 📄 practical_lab.html
 ├── 📂 Câu hỏi bài đọc/
 │   └── 📄 reading_questions.md
-├── 📂 Câu hỏi Quizz/
+├── 📂 Quizz lesson/
+│   ├── 📄 quiz.md
 │   └── 📄 quiz.json
 └── 📂 Video/
     └── 📄 SCRIPT.md

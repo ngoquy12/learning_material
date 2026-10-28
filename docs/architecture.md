@@ -245,18 +245,21 @@ Python code is defined in the codebase modules `core/state.py` and `core/graph.p
 ### 5.5. Quy ước cấu trúc thư mục Output đầu ra (Artifacts Target)
 
 Khi Agent Compiler kết xuất dữ liệu, cấu trúc thư mục vật lý được phân tách tự động trên server như sau:
-output/
-└── [Course_Name]/ # Tên môn học lấy từ Excel Sheet (ví dụ: IT215_K25_Python_web_services)
-└── [session_xx]/ # Thư mục Session dạng chữ thường (ví dụ: session_02)
-└── [lesson_yy]/ # Thư mục Lesson dạng chữ thường (ví dụ: lesson_01)
-├── Bài đọc/
-│ └── reading.html # Tài liệu tự học HTML
-├── Bài giảng/
-│ └── slides.html # Slide bài giảng Marp Markdown
-├── Bài tập/
-│ └── quiz.json # Trắc nghiệm + Hands-on Lab
-└── Kịch bản video/
-└── video_script.md # Kịch bản kịch nói giảng viên
+```text
+output/pms/<Tên_Khóa_Học>/
+└── Session NN - <Tên buổi>/
+    ├── Lesson NN - <Tên bài>/
+    │   ├── Bài đọc/            reading.html, reading.md
+    │   ├── Câu hỏi bài đọc/    reading_questions.md, reading_questions.json
+    │   ├── Quizz lesson/       quiz.md, quiz.json
+    │   └── Video/              SCRIPT.md
+    ├── Bài thực hành/          lab_guide.md (MỘT tệp cấp buổi, 3-6 Lab)
+    ├── Bài giảng trên lớp/     slides.html (dựng từ outline_bai_giang.md)
+    ├── Slide bài giảng/        .pptx, outline_bai_giang.md
+    ├── Visualizer/             index.html
+    ├── Quizz session/          bộ đầu giờ và cuối giờ (.md, .xlsx)
+    └── Bài tập/                15 thư mục N_<cấp>_K_<slug> + 16_tong_hop_demo_giang_vien_tren_lop
+```
 
 ---
 
@@ -276,3 +279,16 @@ Kiến trúc lõi của hệ thống được module hóa hoàn toàn, tách bi�
 
 - **Đối với ngành Quản trị Kinh doanh số (Digital Business)**: Hệ thống ngắt kết nối với E2B Sandbox. `Quiz_Lab_Agent` chuyển sang tạo các bài tập phân tích tình huống (Case Study) và bảng dữ liệu tài chính giả định. `Academic_Reviewer` sử dụng ma trận tiêu chí kinh tế để chấm điểm bài luận và kiểm tra tính logic của các chỉ số mô phỏng (ROI, CAC, LTV) dựa trên số liệu cập nhật từ Exa MCP.
 - **Đối với ngành Ngoại ngữ (Languages)**: Hệ thống kích hoạt sâu các mô hình LLM chuyên về ngôn ngữ học (Grammar Core). `HTML_Writer_Agent` tích hợp mã JavaScript vào bài viết để biến các khối chữ thành ô điền từ hoặc hộp kéo thả (Drag and Drop) tương tác. Hệ thống tự động đẩy kịch bản hội thoại sang ElevenLabs API để xuất bản file âm thanh nghe hiểu đính kèm bài đọc HTML, đồng bộ từ chữ viết cho đến ngữ âm phát âm của bài học.
+
+---
+
+## 8. Một nguồn chuẩn (Single Source of Truth cho quy tắc học liệu)
+
+Quy tắc của từng loại học liệu chỉ có MỘT bản, nằm trong `skills/<tên>/SKILL.md`. Mã không chép lại quy tắc; mã chỉ nạp và kiểm.
+
+- **Khối PIPELINE-RULES.** Phần dành cho model của một skill nằm giữa hai dấu `<!-- PIPELINE-RULES:BEGIN -->` và `<!-- PIPELINE-RULES:END -->`; phần còn lại của skill là quy trình cho người vận hành, không vào prompt. `core/skills.py::load_pipeline_rules` đọc khối này, thay `{{BANNED_WORDS}}` và `{{BANNED_PHRASES}}` bằng danh sách duy nhất của `core/harness/text_rules.py`.
+- **Gắn vào prompt.** `core/prompts.py` có hai bảng: `SKILL_RULES_FOR_PROMPT` (prompt -> skill, `render_prompt` gắn khối quy tắc vào cuối prompt) và `CODE_PRODUCING_PROMPTS` (prompt sinh mã, được gắn thêm khối chuẩn mã của `core/code_style.py`: định danh tiếng Anh, thụt lề 4 khoảng trắng, riêng JavaScript, TypeScript, HTML, CSS, JSON, YAML là 2 khoảng trắng). Test `tests/test_skill_pipeline_rules.py` kiểm mọi skill trong bảng có khối quy tắc, mọi prompt trong bảng còn tệp, và danh sách từ cấm trong skill khớp mã.
+- **Cổng harness trong vòng sinh.** Bộ sinh ghi bản nháp, chạy chính cổng của `core.harness` (`python -m core.harness verify <đường dẫn> --kind <loại>`), trả lỗi cụ thể cho model và chỉ sinh lại phần lỗi, tối đa 3 lần với bộ sinh lab (`agents/creators/lab_guide_creator.py`, cổng `lab`). Hết lượt mà còn lỗi thì giữ bản cuối và ghi tệp cần duyệt tay (`can_duyet_tay.md` cạnh `lab_guide.md` hoặc trong `Bài tập/tai_lieu_giang_vien/`, `reading_questions.needs_review.json`), không xuất bản im lặng. Nghiệm thu độc lập của người vận hành dùng chính các cổng đó: `python -m core.harness verify|init|plan|status|next` (xem `docs/harness.md`).
+- **Khóa duyệt.** Tên phần `practical_lab` (cờ `--parts practical_lab`, khóa `--approve "<Buổi>/practical_lab"`) nay chỉ thuộc bước `lab_guide.md` cấp buổi. Checkpoint SQLite cũ còn các khóa `practical_lab_markdown`, `practical_lab_html`, `lab_json` vẫn nạp được; khóa lạ bị bỏ qua (`tests/test_legacy_checkpoint_keys.py`).
+- **Gói phân phối.** `goi_ky_nang_hoc_lieu/` chỉ là bản sao: sau khi sửa `skills/`, `.agents/AGENTS.md` hoặc các tài liệu chuẩn, chạy `python scripts/sync_skill_package.py`, rồi `python scripts/sync_skill_package.py --check`.
+- **Kế hoạch và đặc tả.** Thiết kế thống nhất skill và agent: `docs/specs/2026-10-28-skill-agent-unification-plan.md` và `docs/specs/2026-10-28-pipeline-claude-standard.md`.

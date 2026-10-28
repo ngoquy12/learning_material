@@ -86,3 +86,10 @@ def test_skill_neu_danh_sach_tu_cam_thi_phai_bang_danh_sach_chung():
 def test_moi_skill_duoc_anh_xa_deu_co_khoi_quy_tac():
     for skill in sorted(set(prompts_module.SKILL_RULES_FOR_PROMPT.values())):
         assert load_pipeline_rules(skill), f"skills/{skill}/SKILL.md chưa có khối {RULES_BEGIN}"
+
+
+def test_bang_prompt_chi_chua_tep_prompt_con_ton_tai():
+    """Dòng chết trong CODE_PRODUCING_PROMPTS / SKILL_RULES_FOR_PROMPT (prompt đã xóa) không được quay lại."""
+    prompt_dir = Path(prompts_module.TEMPLATES_PROMPT_DIR)
+    for name in sorted(set(prompts_module.CODE_PRODUCING_PROMPTS) | set(prompts_module.SKILL_RULES_FOR_PROMPT)):
+        assert (prompt_dir / name).is_file(), f"{name} có trong bảng của core/prompts.py nhưng không còn tệp"

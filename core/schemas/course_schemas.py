@@ -44,26 +44,6 @@ class LessonQuizSuiteSchema(BaseModel):
 
 
 # =============================================================================
-# 2. Enhanced Practical Lab Schemas
-# =============================================================================
-class LabDescriptionSchema(BaseModel):
-    inputs: str = Field(default="Môi trường phát triển và tài nguyên thực hành.", description="Tài nguyên và môi trường đầu vào")
-    steps: List[str] = Field(default_factory=list, description="Các bước thực hiện tuần tự")
-
-class LabEvaluationSchema(BaseModel):
-    checklist: List[str] = Field(default_factory=list, description="Checklist đánh giá kết quả")
-
-class EnhancedPracticalLabSchema(BaseModel):
-    title: str = Field(..., description="Tiêu đề bài thực hành")
-    objectives: List[str] = Field(default_factory=list, description="Danh sách mục tiêu cần đạt")
-    problem_statement: Optional[str] = Field(default="", description="Mô tả bài toán nghiệp vụ")
-    description: LabDescriptionSchema = Field(default_factory=LabDescriptionSchema, description="Mô tả chi tiết các bước")
-    code_demo: Optional[str] = Field(default="", description="Mã nguồn tham khảo")
-    reference_code: Optional[str] = Field(default="", description="Alias cho mã nguồn tham khảo")
-    evaluation: LabEvaluationSchema = Field(default_factory=LabEvaluationSchema, description="Đánh giá kết quả")
-
-
-# =============================================================================
 # 3. Enhanced Homework Schemas
 # =============================================================================
 class EnhancedHomeworkExerciseSchema(BaseModel):

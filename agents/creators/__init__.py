@@ -5,8 +5,6 @@ agents/creators package — Facade for reading, slide, quiz, and media generatio
 from agents.creators.common_utils import (
     estimate_tokens,
     log_agent_tokens,
-    get_base_topic_key,
-    get_base_topic_key_for_core,
     determine_visualization_strategy,
     fix_raw_newlines_in_json_strings,
     robust_json_parse,
@@ -78,8 +76,6 @@ from agents.creators.slide_deck_creator import (
 __all__ = [
     "estimate_tokens",
     "log_agent_tokens",
-    "get_base_topic_key",
-    "get_base_topic_key_for_core",
     "determine_visualization_strategy",
     "fix_raw_newlines_in_json_strings",
     "robust_json_parse",

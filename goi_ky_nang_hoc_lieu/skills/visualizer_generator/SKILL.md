@@ -5,6 +5,8 @@ description: Generate dynamic, topic-specific interactive visualizers (HTML/JS/C
 
 # Interactive Visualizer Generator Skill — Rikkei Education Standards
 
+> **Operator-only (dành cho người vận hành).** Skill này KHÔNG được nạp vào prompt của pipeline và không bước nào của workflow tự động gọi `visualizer_generator_agent`. Thư mục `Visualizer/` của buổi do `generate_interactive_visualizer_html` (bài giảng trên lớp) ghi.
+
 ## 1. Objective
 
 This skill instructs the AI Agent to build "Interactive Visualizer" components that dynamically adapt to **any lesson topic** (not hardcoded strictly to Stack/Heap). Based on `lesson_title` and `tech_stack`, the Agent automatically designs Canvas layouts, Legends, Realtime Stats, and a JavaScript State Machine Engine.

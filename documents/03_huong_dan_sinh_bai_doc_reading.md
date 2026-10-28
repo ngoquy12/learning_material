@@ -1,4 +1,4 @@
-# TÀI LIỆU HƯỚNG DẪN 03: BƯỚC 2 - SINH BÀI ĐỌC HTML VÀ MASTER HUB
+# TÀI LIỆU HƯỚNG DẪN 03: BƯỚC 2 - SINH BÀI ĐỌC HTML
 
 ## 1. Mục Đích
 Tạo ra các tệp bài đọc `reading.html` theo chuẩn giao diện nền sáng hiện đại, tích hợp trình chạy Python trực tiếp trên trình duyệt (Pyodide Wasm Sandbox), sơ đồ Mermaid và các câu hỏi tự đánh giá (Interactive Self-Test).
@@ -21,14 +21,5 @@ Tạo ra các tệp bài đọc `reading.html` theo chuẩn giao diện nền s�
 
 ---
 
-## 3. Quy Trình Biên Dịch Master Reading Hub (`reading_all.html`)
-
-Sau khi sinh xong các bài đọc thành phần, `compile_session_html` sẽ gộp toàn bộ thành tệp Master Dashboard:
-```bash
-python -c "from pathlib import Path; from core.session_compilers import compile_session_html; compile_session_html(Path(r'output/pms/PM_Python/Session 01'), 'Session 01 - Giới thiệu Python')"
-```
-
-### Đặc Điểm Của `reading_all.html`:
-- Thanh Header cố định chứa Logo chính thức Rikkei Education.
-- Sticky Left Sidebar chứa tab chuyển đổi mượt mà giữa các bài học.
-- Đạt 100% DOM & JavaScript Isolation Verified.
+## 3. Nghiệm thu
+`python -m core.harness verify "<Lesson>/Bài đọc/reading.html" --kind reading` chạy cổng bài đọc (cấu trúc 5 mục, từ cấm, emoji, ngân sách từ). Trang tổng hợp bài đọc cả buổi (`reading_all.html`) đã bị gỡ, không còn được sinh.
