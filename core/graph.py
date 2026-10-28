@@ -440,7 +440,11 @@ def pipeline_reading_questions_production(state: AgentState) -> AgentState:
         print(f"  [Reading Questions] Không sinh được câu hỏi bài đọc: {err}")
         state.setdefault("artifacts_status", {})["reading_questions"] = ArtifactStatus.FAILED
         return state
-    state.setdefault("artifacts_status", {})["reading_questions"] = ArtifactStatus.APPROVED
+    # Hết lượt thử mà câu hỏi vẫn vi phạm cổng: giữ bản nháp nhưng chờ người duyệt, không ghi nhận đã duyệt.
+    needs_review = state.get("reading_questions_needs_review")
+    state.setdefault("artifacts_status", {})["reading_questions"] = (
+        ArtifactStatus.PENDING_HUMAN_REVIEW if needs_review else ArtifactStatus.APPROVED
+    )
     write_state_artifacts_to_disk(state)
     save_state_checkpoint(state)
     return state

@@ -91,3 +91,28 @@ def test_feedback_lists_all_errors_not_only_the_first(lesson_dir, monkeypatch):
     rqc.reading_questions_creator_agent(_state())
     feedback = prompts[1].split("Lỗi của lần sinh trước", 1)[1]
     assert feedback.count("\n- ") >= 4
+
+
+def test_cau_hoi_can_duyet_tay_khong_duoc_ghi_nhan_la_da_duyet(monkeypatch):
+    import core.graph as graph
+    from core.artifact_status import ArtifactStatus
+
+    def fake_creator(state):
+        state["reading_questions_needs_review"] = ["Câu 2: mã trích không có trong bài đọc"]
+        return state
+
+    monkeypatch.setattr("agents.creator_agents.reading_questions_creator_agent", fake_creator)
+    monkeypatch.setattr(graph, "write_state_artifacts_to_disk", lambda state: None)
+    monkeypatch.setattr(graph, "save_state_checkpoint", lambda state: None)
+    monkeypatch.setattr(graph, "skip_part_for_session_kind", lambda state, part: False)
+    monkeypatch.setattr(graph, "skip_if_locked", lambda state, part: False)
+    state = graph.pipeline_reading_questions_production({"requested_parts": ["all"]})
+    assert state["artifacts_status"]["reading_questions"] == ArtifactStatus.PENDING_HUMAN_REVIEW
+
+    def clean_creator(state):
+        state.pop("reading_questions_needs_review", None)
+        return state
+
+    monkeypatch.setattr("agents.creator_agents.reading_questions_creator_agent", clean_creator)
+    state = graph.pipeline_reading_questions_production({"requested_parts": ["all"]})
+    assert state["artifacts_status"]["reading_questions"] == ArtifactStatus.APPROVED
