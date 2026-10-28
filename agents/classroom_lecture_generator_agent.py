@@ -189,8 +189,8 @@ class ClassroomLectureGeneratorAgent:
             outline_md = session_dir / "outline_bai_giang.md"
 
         if outline_md.exists():
-            from core.renderers.lecture.outline_deck_compiler import compile_outline_to_html
-            compile_outline_to_html(outline_md, out_html_file, module_name=tech_stack)
+            from core.renderers.lecture.frame_deck_compiler import compile_outline_to_frame_html
+            compile_outline_to_frame_html(outline_md, out_html_file, module_name=tech_stack)
             # Also sync to Slide bài giảng/slides.html if folder exists
             slide_bg_dir = session_dir / "Slide bài giảng"
             if slide_bg_dir.exists():

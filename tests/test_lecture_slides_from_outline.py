@@ -65,7 +65,7 @@ def test_bai_giang_tren_lop_dung_outline_khi_co(tmp_path, monkeypatch):
     agent.generate_lecture("Session 01", "Tổng quan", str(tmp_path), "python/core", "", lessons_data=[{"lesson_id": "Lesson 01", "lesson_title": "A", "summary_text": ""}])
 
     html = (tmp_path / "Bài giảng trên lớp" / "slides.html").read_text(encoding="utf-8")
-    assert "DASHBOARD" not in html and html.count("<section") >= 4
+    assert "DASHBOARD" not in html and html.count("<section") == 3  # bìa, so sánh, kết thúc; mục lục nằm ở bìa
 
 
 def test_thieu_outline_thi_canh_bao_ro(tmp_path, monkeypatch, capsys):
