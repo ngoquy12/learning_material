@@ -44,6 +44,20 @@ def _normalize_review(result: Any, reviewer: str) -> Dict[str, Any]:
     return result
 
 
+# Số lỗi tối đa gửi lại cho mô hình ở mỗi lần thử. Trước đây chỉ 2 lỗi đầu nên mỗi vòng sửa được rất ít;
+# 8 đủ để sửa một lượt mà không làm loãng phản hồi.
+MAX_FEEDBACK_ERRORS = 8
+_ALWAYS_SHOWN_PREFIXES = ("Bài đọc quá dài", "Bài đọc quá ngắn")
+
+
+def select_feedback_errors(errors, limit: int = MAX_FEEDBACK_ERRORS) -> list:
+    """Tối đa `limit` lỗi đầu; lỗi độ dài (thường nằm cuối danh sách) luôn được giữ để mô hình biết phải cắt/thêm bao nhiêu."""
+    errors = list(errors)
+    shown = errors[:limit]
+    shown += [e for e in errors[limit:] if str(e).startswith(_ALWAYS_SHOWN_PREFIXES)]
+    return shown
+
+
 def check_syntax_errors(html_text: str) -> str:
     """
     Programmatically lints HTML and JS syntax to prevent Unexpected Token
@@ -53,7 +67,7 @@ def check_syntax_errors(html_text: str) -> str:
         return ""
     is_valid, errors = lint_html_syntax(html_text)
     if not is_valid:
-        return f"Lỗi cú pháp HTML/JS không hợp lệ (Linter Error): {'; '.join(errors[:2])}"
+        return f"Lỗi cú pháp HTML/JS không hợp lệ (Linter Error): {'; '.join(select_feedback_errors(errors))}"
     return ""
 
 def check_forbidden_keywords(text: str, tech_stack: str, forbidden_scope: set = None) -> str:
@@ -332,10 +346,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
         },
     )
     if not is_valid_master:
-        # Lỗi độ dài luôn được đưa vào phản hồi: nó thường nằm cuối danh sách và bị cắt
-        # mất khi chỉ lấy 2 lỗi đầu, khiến LLM không biết phải rút gọn bao nhiêu.
-        shown = list(master_errs[:2])
-        shown += [e for e in master_errs[2:] if e.startswith(("Bài đọc quá dài", "Bài đọc quá ngắn"))]
+        shown = select_feedback_errors(master_errs)
         master_fb = f"Lỗi kiểm định lập trình tự động (Master Validator Error): {'; '.join(shown)}"
         print(f"  - Result: REJECTED (Master Validator check failed). Feedback: '{master_fb}'")
         return {"status": "REJECTED", "feedback": master_fb}
