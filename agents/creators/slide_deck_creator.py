@@ -27,6 +27,8 @@ from agents.reviewers.slide_deck_reviewer import review_session_slide_deck
 
 logger = logging.getLogger(__name__)
 
+SLIDES_DATA_FILE = "slides_data.json"
+
 
 class DefaultLLMClient:
     """Default adapter wrapping core.llm.call_llm."""
@@ -138,6 +140,9 @@ class SlideDeckCreatorAgent:
         # Also output outline markdown
         outline_md_path = output_path.parent / "outline_bai_giang.md"
         self._write_outline_markdown(slides_data, outline_md_path, session_title)
+        # Nguồn của cả .pptx, outline và slides.html: sửa đúng chỗ trong tệp này rồi chạy scripts/rebuild_slides.py, không cần gọi model.
+        (output_path.parent / SLIDES_DATA_FILE).write_text(
+            json.dumps({"session_title": session_title, "slides": slides_data}, ensure_ascii=False, indent=2), encoding="utf-8")
 
         # Stage 4: nghiệm thu bằng cổng harness slide_pptx (thẩm quyền duy nhất); lỗi còn sót ở vòng sinh bị ghi nhận, không xuất bản im lặng
         logger.info("[SlideDeckCreator] Stage 4 — Cổng slide_pptx...")
