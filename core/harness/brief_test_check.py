@@ -30,7 +30,11 @@ def asserted_items(test_sources: Iterable[str]) -> Dict[str, List[str]]:
     """{"keys": [...], "messages": [...]} mà test khẳng định."""
     keys: List[str] = []
     messages: List[str] = []
-    for code in test_sources:
+    sources = list(test_sources)
+    # Chuỗi xuất hiện ở dòng không phải assert là dữ liệu đầu vào của test (đưa vào rồi so lại ở đầu ra), đề không cần nêu.
+    data_text = "\n".join(line for code in sources for line in code.splitlines()
+                          if not line.strip().startswith("assert") and "match=" not in line)
+    for code in sources:
         for line in code.splitlines():
             stripped = line.strip()
             for m in _MATCH_RE.finditer(stripped):
@@ -46,6 +50,8 @@ def asserted_items(test_sources: Iterable[str]) -> Dict[str, List[str]]:
                 lit = (m.group(1) or m.group(2) or "").strip()
                 if len(lit) >= 12 and " " in lit and lit not in messages:
                     messages.append(lit)
+    keys = [k for k in keys if not re.search(rf"""["']{re.escape(k)}["']\s*:""", data_text)]
+    messages = [m for m in messages if m not in data_text]
     return {"keys": keys, "messages": messages}
 
 

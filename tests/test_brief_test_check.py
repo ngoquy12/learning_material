@@ -41,3 +41,15 @@ def test_de_thieu_thi_bao_de_du_thi_khong():
 def test_match_dang_regex_duoc_bo_ky_tu_thoat():
     code = 'def t():\n    with pytest.raises(ValueError, match=r"Kích thước phải lớn hơn 0\\.") :\n        f()\n'
     assert asserted_items([code])["messages"] == ["Kích thước phải lớn hơn 0."]
+
+
+def test_du_lieu_dau_vao_cua_test_khong_bi_doi_neu_trong_de():
+    code = '''def test_echo():
+    song = {"title": "Giai điệu mùa thu", "length": 3}
+    result = add_song([], song)
+    assert result[0]["title"] == "Giai điệu mùa thu"
+    assert result[0]["status"] == "Đã thêm vào danh sách phát"
+'''
+    items = asserted_items([code])
+    assert items["keys"] == ["status"]
+    assert items["messages"] == ["Đã thêm vào danh sách phát"]
