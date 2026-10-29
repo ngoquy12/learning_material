@@ -13,3 +13,17 @@ def test_moi_lan_nap_ban_da_xuat_ban_deu_bo_qua_ghi_dia():
     for m in re.finditer(r"\n(\s*)written = write_state_artifacts_to_disk\(final_state", SRC):
         before = SRC[: m.start()].rstrip().splitlines()[-1].strip()
         assert before == "else:", before
+
+
+def test_pham_vi_cam_gom_noi_dung_moi_buoi_sau():
+    from cli.commands.workflow_cmd import forbidden_with_future_sessions
+
+    sessions = [
+        {"session_id": "Session 01", "title": "Nhập môn", "lessons": []},
+        {"session_id": "Session 02", "title": "Mảng", "lessons": [{"title": "List", "details": "append, pop"}]},
+        {"session_id": "Session 03", "title": "Hàng đợi", "lessons": [{"title": "Queue", "details": "enqueue, FIFO"}]},
+    ]
+    out = forbidden_with_future_sessions("CẤM: Heap", sessions, "Session 02")
+    assert out.startswith("CẤM: Heap") and "Hàng đợi" in out and "enqueue, FIFO" in out
+    assert "append, pop" not in out  # nội dung của chính buổi này không bị cấm
+    assert forbidden_with_future_sessions("CẤM: Heap", sessions, "Session 03") == "CẤM: Heap"

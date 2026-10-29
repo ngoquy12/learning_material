@@ -45,6 +45,25 @@ from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import detect_session_type
 
 
+def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 6000) -> str:
+    """Phạm vi cấm của PM cộng nội dung (tiêu đề, tiêu đề và chi tiết lesson) của MỌI buổi sau: kỹ thuật của buổi sau chưa được dùng.
+
+    Dùng chung cho bài tập (lý thuyết, thực hành, mini project) và lab; trước đây bài tập lý thuyết chỉ nhận danh sách cấm cố định nên
+    dạy trước kiểu dữ liệu của buổi sau, còn buổi thực hành bị cắt ở 25 mục."""
+    idx = next((i for i, s in enumerate(sessions) if s.get("session_id") == session_id), len(sessions))
+    items = []
+    for s in sessions[idx + 1:]:
+        if s.get("title"):
+            items.append(s["title"])
+        for lesson in s.get("lessons", []):
+            items += [lesson[k] for k in ("title", "details") if lesson.get(k)]
+    combined = forbidden_scope or ""
+    if items:
+        future = "; ".join(dict.fromkeys(items))[:max_chars]
+        combined = f"{combined}; CÁC KIẾN THỨC BUỔI SAU TUYỆT ĐỐI CHƯA ĐƯỢC DÙNG: {future}".strip("; ")
+    return combined
+
+
 def course_roadmap_text(sessions: list) -> str:
     """Danh sách mọi session của PM (số, loại, tiêu đề): bài định hướng chỉ được nêu lộ trình có trong danh sách này."""
     return "\n".join(f"- {s.get('session_id', '')} ({s.get('session_type', '')}): {s.get('title', '')}" for s in sessions)
@@ -403,29 +422,7 @@ def execute_course_workflow(args):
                         for l in s.get("lessons", []):
                             previous_lessons_text += f"- {l['lesson_id']}: {l['title']} ({l.get('details', '')})\n"
                 
-                future_sessions = []
-                current_found = False
-                for s in all_sessions:
-                    if current_found:
-                        future_sessions.append(s)
-                    elif s.get("session_id") == session_id:
-                        current_found = True
-
-                future_forbidden_items = []
-                for s in future_sessions:
-                    if s.get("title"):
-                        future_forbidden_items.append(s["title"])
-                    for l in s.get("lessons", []):
-                        if l.get("title"):
-                            future_forbidden_items.append(l["title"])
-                        if l.get("details"):
-                            future_forbidden_items.append(l["details"])
-
-                combined_forbidden = session.get("forbidden_scope", "") or ""
-                if future_forbidden_items:
-                    # Đủ mọi buổi sau (trước đây cắt ở 25 mục nên kỹ thuật của các buổi xa lọt vào bài tập); giới hạn theo ký tự.
-                    future_str = "; ".join(dict.fromkeys(future_forbidden_items))[:6000]
-                    combined_forbidden = f"{combined_forbidden}; CÁC KIẾN THỨC BUỔI SAU TUYỆT ĐỐI CHƯA ĐƯỢC DÙNG: {future_str}".strip("; ")
+                combined_forbidden = forbidden_with_future_sessions(session.get("forbidden_scope", ""), all_sessions, session_id)
 
                 session_payload = dict(session)
                 session_payload["forbidden_scope"] = combined_forbidden
@@ -817,7 +814,7 @@ def execute_course_workflow(args):
                 from agents.homework_agents import generate_session_homework
                 
                 print(f"\n  ---> [Session Generator] Tự động sinh Bài giảng trên lớp & Bộ Bài tập Session cho {session_id} theo Domain [{session_domain_name}]...")
-                session_forbidden_scope = session.get("forbidden_scope", "")
+                session_forbidden_scope = forbidden_with_future_sessions(session.get("forbidden_scope", ""), all_sessions, session_id)
                 _run_session_asset(summary, session_id, "Bài tập về nhà", generate_session_homework,
                     lock="homework", course_key=course_key_from_pm(excel_path), force=args.force,
                     part="homework", requested_parts=requested_parts,
@@ -948,7 +945,7 @@ def execute_course_workflow(args):
                     
                     from agents.homework_agents import generate_session_homework
                     
-                    session_forbidden_scope = session.get("forbidden_scope", "")
+                    session_forbidden_scope = forbidden_with_future_sessions(session.get("forbidden_scope", ""), all_sessions, session_id)
                     
                     from core.domain_knowledge import get_domain_for_session
                     sess_domain = get_domain_for_session(session_id, session_title)
