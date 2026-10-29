@@ -607,6 +607,17 @@ def _signature_findings(solution_root: Path, shared_base: Optional[Dict[str, str
     return errors
 
 
+def _brief_test_findings(folder: Path) -> List[str]:
+    """Khóa trả về và thông báo lỗi mà test khẳng định phải có trong đề (core/harness/brief_test_check.py)."""
+    from core.harness.brief_test_check import brief_test_mismatches
+
+    brief = folder / "de_bai_bai_tap.md"
+    tests = [p.read_text(encoding="utf-8", errors="replace") for p in sorted((folder / "starter").rglob("test_*.py"))]
+    if not brief.is_file() or not tests:
+        return []
+    return brief_test_mismatches(brief.read_text(encoding="utf-8"), tests)
+
+
 def verify_exercise_package(
     homework_dir,
     folder_name: str,
@@ -633,6 +644,7 @@ def verify_exercise_package(
             warnings.append(f"Chưa kiểm runtime: {result.skipped_reason}")
         warnings += [f.message for f in result.findings if f.severity == "warning"]
     constructs = forbidden_constructs(forbidden_scope, allowed_scope, language)
+    errors += _brief_test_findings(folder)
     errors += _source_findings(folder / "starter", "starter")
     errors += _scope_findings(folder / "starter", "starter", language, constructs)
     try:

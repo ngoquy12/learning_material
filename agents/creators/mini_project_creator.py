@@ -165,6 +165,11 @@ def verify_package(folder: Path, *, language: str, forbidden_scope: str, allowed
     errors = [f.message for f in result.findings if f.severity == "error"]
     if result.skipped_reason:
         errors.append(f"Chưa kiểm runtime: {result.skipped_reason}")
+    from core.harness.brief_test_check import brief_test_mismatches
+
+    tests = [p.read_text(encoding="utf-8", errors="replace")
+             for root in (folder / gate.STARTER, folder / gate.TEACHER / gate.HIDDEN) for p in sorted(root.rglob("test_*.py"))]
+    errors += brief_test_mismatches((folder / gate.BRIEF).read_text(encoding="utf-8"), tests)
     constructs = forbidden_constructs(forbidden_scope, allowed_scope, language)
     for root, label in ((folder / gate.STARTER, "starter"), (folder / gate.TEACHER / gate.SOLUTION, "dap_an_mau")):
         errors += _source_findings(root, label)
