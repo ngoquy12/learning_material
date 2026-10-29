@@ -7,6 +7,7 @@ GOOD = {"has_text": False, "has_chart_or_diagram": False, "is_scene": True}
 
 def test_ly_do_khong_dat():
     assert len(image_problems(BAD)) == 3 and image_problems(GOOD) == [] and image_problems(None) == []
+    assert image_problems(dict(GOOD, is_dramatic=True)) and "kịch tính" in image_problems(dict(GOOD, is_dramatic=True))[0]
 
 
 def test_sinh_lai_den_khi_dat(tmp_path):

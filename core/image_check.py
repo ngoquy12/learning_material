@@ -17,7 +17,8 @@ NO_TEXT_SUFFIX = ("Absolutely no text, no letters, no numbers, no code, no chart
 _SYSTEM = "You inspect an illustration for a lesson. Answer with ONE JSON object only."
 _USER = ('Return {"has_text": true/false (any letters, words, numbers or code visible), "has_chart_or_diagram": true/false '
          '(charts, graphs, flow diagrams, code editors, infographics), "is_scene": true/false (people, places or objects in a real '
-         'situation), "description": "one short sentence"}')
+         'situation), "is_dramatic": true/false (smoke, fire, explosions, broken or crashing machines, alarm signs), '
+         '"description": "one short sentence"}')
 
 Inspector = Callable[[Path], Optional[dict]]
 
@@ -42,6 +43,8 @@ def image_problems(report: Optional[dict]) -> list:
         problems.append("ảnh có chữ, số hoặc mã")
     if report.get("has_chart_or_diagram"):
         problems.append("ảnh là biểu đồ, sơ đồ hoặc giao diện mã")
+    if report.get("is_dramatic"):
+        problems.append("ảnh kịch tính hóa sự cố (khói, cháy nổ, máy hỏng); vẽ tình huống đời thường bình tĩnh")
     if report.get("is_scene") is False:
         problems.append("ảnh không phải một cảnh có người, nơi chốn, đồ vật")
     return problems
