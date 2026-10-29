@@ -451,6 +451,7 @@ def generate_exercise_package(
     shared_base: Optional[Dict[str, str]] = None,
     label: Optional[str] = None,
     exercise_kind: str = "Homework Exercise",
+    session_requirements: str = "",
 ) -> ExercisePackage:
     """Một lần sinh gói bài tập. `llm(system_prompt, user_prompt) -> str`; mặc định gọi `core.llm.call_llm`.
 
@@ -464,7 +465,7 @@ def generate_exercise_package(
     user_prompt = render_prompt(PROMPT_TEMPLATE, {
         "submission_folder": folder, "shared_base": render_shared_base(shared_base, language),
         "idx": idx, "level_name": level_name, "pdf_level": pdf_level, "level_label": label or level_label(idx, pdf_level),
-        "exercise_kind": exercise_kind,
+        "exercise_kind": exercise_kind, "session_requirements": session_requirements,
         "session_id": session_id, "session_title": session_title, "tech_stack": tech_stack, "language": language,
         "previous_lessons_text": previous_lessons_text, "forbidden_scope": forbidden_scope,
         "allowed_scope": allowed_scope, "chosen_domain": chosen_domain,
@@ -673,6 +674,7 @@ def build_verified_package(
     shared_base: Optional[Dict[str, str]] = None,
     label: Optional[str] = None,
     exercise_kind: str = "Homework Exercise",
+    session_requirements: str = "",
 ) -> ExercisePackage:
     """Sinh -> ghi thư mục tạm -> cổng `exercise` + phạm vi + chữ ký -> trả lỗi cụ thể cho model, tối đa `max_attempts` lần.
 
@@ -689,7 +691,7 @@ def build_verified_package(
             session_id, session_title, tech_stack, previous_lessons_text, idx, level_name, pdf_level,
             forbidden_scope, allowed_scope=allowed_scope, chosen_domain=chosen_domain, llm=llm,
             previous_json=previous_json, previous_errors=previous_errors, shared_base=shared_base,
-            label=label, exercise_kind=exercise_kind,
+            label=label, exercise_kind=exercise_kind, session_requirements=session_requirements,
         )
         errors = list(pkg.issues)
         warnings: List[str] = []

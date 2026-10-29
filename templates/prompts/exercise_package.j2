@@ -12,6 +12,11 @@ Allowed Scope (the ONLY constructs students may need): {{ allowed_scope or previ
 Forbidden Scope (never use or require): {{ forbidden_scope or 'Do not use unlearned advanced concepts' }}
 Business Domain: {{ 'everyday scenario, bám đúng ví dụ và nội dung của buổi/lesson trong PM' if neutral_domain else chosen_domain }}
 Submission folder name to use in the "submission" field: {{ submission_folder }}
+{% if session_requirements %}
+
+=== SESSION REQUIREMENTS FROM THE PM (mandatory) ===
+{{ session_requirements }}
+{% endif %}
 {% if shared_base %}
 
 === BASE CODE (reference-solution code of earlier exercises of this session) ===
@@ -50,7 +55,7 @@ Return EXACTLY ONE valid JSON object (no text outside the JSON) with these keys:
   "title": "Tiêu đề bài tập bằng tiếng Việt có dấu, không chứa tiền tố [Cơ bản ...]",
   "slug": "ten_ngan_khong_dau",
   "objectives": ["2-4 kỹ năng cụ thể gắn với bài học đã học"],
-  "context": "Câu chuyện nghiệp vụ và nỗi đau của khách hàng, 80-150 từ, tiếng Việt có dấu",
+  "context": "{{ 'Tình huống đời thường và vấn đề người trong tình huống gặp phải' if neutral_domain else 'Câu chuyện nghiệp vụ và nỗi đau của khách hàng' }}, 80-150 từ, tiếng Việt có dấu",
   "rules_or_legacy_code": "Quy tắc nghiệp vụ đúng bằng lời văn (không khối mã, không tiêu đề #)",
   "requirements": ["Yêu cầu đánh số, tiếng Việt có dấu, theo đúng cấp độ"],
   "submission": "Hướng dẫn nộp bài và quy ước đặt tên thư mục repository",

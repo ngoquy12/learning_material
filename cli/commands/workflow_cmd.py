@@ -423,7 +423,8 @@ def execute_course_workflow(args):
 
                 combined_forbidden = session.get("forbidden_scope", "") or ""
                 if future_forbidden_items:
-                    future_str = "; ".join(dict.fromkeys(future_forbidden_items[:25]))
+                    # Đủ mọi buổi sau (trước đây cắt ở 25 mục nên kỹ thuật của các buổi xa lọt vào bài tập); giới hạn theo ký tự.
+                    future_str = "; ".join(dict.fromkeys(future_forbidden_items))[:6000]
                     combined_forbidden = f"{combined_forbidden}; CÁC KIẾN THỨC BUỔI SAU TUYỆT ĐỐI CHƯA ĐƯỢC DÙNG: {future_str}".strip("; ")
 
                 session_payload = dict(session)
@@ -448,6 +449,7 @@ def execute_course_workflow(args):
                         forbidden_scope=combined_forbidden,
                         allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
                         chosen_domain=project_practice_domain_id,
+                        session_requirements=session.get("details", ""),
                         archive_root=Path("storage") / "archive" / "mini_project_cu",
                     )
                 elif is_project_or_hackathon:
@@ -475,6 +477,7 @@ def execute_course_workflow(args):
                         forbidden_scope=combined_forbidden,
                         allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
                         chosen_domain=project_practice_domain_id,
+                        session_requirements=session.get("details", ""),
                         archive_root=Path("storage") / "archive" / "bai_tap_thuc_hanh_cu",
                     )
                 elif is_practice:

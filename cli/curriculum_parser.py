@@ -237,6 +237,9 @@ def parse_all_sessions(excel_path: str):
                     "forbidden_scope": forbidden_val,
                     "allowed_scope": allowed_val,
                     "tech_stack_convention": tech_val,
+                    # Dòng của chính session (buổi không có lesson: thực hành, mini project...): yêu cầu và sản phẩm của buổi.
+                    "details": details_val if not lesson_val.startswith("Lesson") else "",
+                    "expected_output": output_val if not lesson_val.startswith("Lesson") else "",
                     "lessons": []
                 }
                 sessions.append(current_session)

@@ -164,3 +164,21 @@ def test_bo_mini_project_cu_duoc_chuyen_ra_kho_luu_tru(tmp_path):
     mpc.generate_mini_project_package(ARGS["session_id"], ARGS["session_title"], tmp_path, ARGS["tech_stack"],
                                       llm=fake_llm(payload(hidden_tests={})), archive_root=tmp_path / "archive")
     assert not old.exists() and list((tmp_path / "archive").rglob("bai_kiem_tra_01"))
+
+
+def test_prompt_mini_project_mang_yeu_cau_cua_pm():
+    llm = fake_llm(payload(hidden_tests={}))
+    mpc.build_mini_project(**ARGS, llm=llm, max_attempts=1, session_requirements="nộp nhật ký phản biện AI-2")
+    assert "SESSION REQUIREMENTS FROM THE PM" in llm.calls[0] and "nhật ký phản biện AI-2" in llm.calls[0]
+
+
+def test_session_khong_co_lesson_giu_noi_dung_chi_tiet_cua_pm():
+    from pathlib import Path
+    from cli.curriculum_parser import parse_all_sessions
+
+    pm = Path("output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx")
+    if not pm.is_file():
+        import pytest
+        pytest.skip("không có PM mẫu trên máy này")
+    sessions = {s["session_id"]: s for s in parse_all_sessions(str(pm))}
+    assert "AI" in sessions["Session 02"]["details"] and sessions["Session 01"]["details"] == ""

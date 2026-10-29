@@ -32,6 +32,7 @@ Bài tập/
 
 ## 2. Rules specific to a practice session
 
+- The PM column "Nội dung chi tiết" of the practice session lists its requirements (for example an exercise that checks an AI-produced analysis by measurement, or an AI-use level). They are mandatory for the set: requirement k goes to the exercises k, k+n, ... in round robin (`requirements_for`), and when a requirement asks to check or fix what an AI produced, the brief shows that AI output verbatim with its mistakes.
 - The 5 exercises practise the theory session right before it (`latest theory session` in the PM). Nothing outside the allowed scope; nothing from later sessions.
 - They are generated in order. Exercise N receives the reference solutions of exercises 1 to N-1 as BASE CODE and keeps their function names and signatures, so the class builds one small code base during the session.
 - Course run with `--domain none`: no business domain is imposed; every exercise uses an everyday scenario that fits the session topic. The old practice generator rotated five fixed domains; that path is kept only for stacks without a test runner.

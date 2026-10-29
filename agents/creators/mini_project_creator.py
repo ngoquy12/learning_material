@@ -183,6 +183,7 @@ def build_mini_project(
     session_hours: int = 4,
     llm: Optional[LLMFn] = None,
     max_attempts: int = MAX_ATTEMPTS,
+    session_requirements: str = "",
 ) -> MiniProjectPackage:
     """Sinh -> ghi thư mục tạm -> cổng mini_project + định danh + phạm vi -> trả lỗi cho model, tối đa `max_attempts` lần."""
     if not package_supported(tech_stack, session_title):
@@ -198,6 +199,7 @@ def build_mini_project(
             "session_hours": session_hours, "previous_lessons_text": previous_lessons_text,
             "forbidden_scope": forbidden_scope, "allowed_scope": allowed_scope, "chosen_domain": domain,
             "neutral_domain": not domain, "submission_folder": submission_folder_name(session_id),
+            "session_requirements": session_requirements,
             "previous_json": (previous_json or "")[:16000], "previous_errors": previous_errors or [],
         })
         pkg = _package_from_response(llm(SYSTEM_PROMPT, user_prompt), language=language, session_id=session_id)
@@ -230,10 +232,11 @@ def generate_mini_project_package(
     chosen_domain: str = "",
     llm: Optional[LLMFn] = None,
     archive_root: Optional[Path] = None,
+    session_requirements: str = "",
 ) -> MiniProjectPackage:
     """Sinh và ghi `<session_dir>/Mini project/`; bộ mini project dạng cũ (nếu có) được chuyển sang `archive_root`."""
     pkg = build_mini_project(session_id, session_title, tech_stack, previous_lessons_text, forbidden_scope,
-                             allowed_scope, chosen_domain, llm=llm)
+                             allowed_scope, chosen_domain, llm=llm, session_requirements=session_requirements)
     target = Path(session_dir) / PROJECT_DIR
     if archive_root is not None:
         legacy = [Path(session_dir) / d for d in (PROJECT_DIR, "Bài kiểm tra đầu giờ", "Tài liệu đặc tả SRS")]

@@ -8,6 +8,7 @@ skills/exercise_generator/SKILL.md (khối PIPELINE-RULES) và skills/practice_s
 """
 from __future__ import annotations
 
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +44,19 @@ def folder_name(idx: int, prefix: str, pkg: ExercisePackage) -> str:
     return f"{idx}_{prefix}_{slug}"
 
 
+def requirements_for(session_requirements: str, idx: int, total: int) -> str:
+    """Yêu cầu của PM cho cả bộ, và yêu cầu mà bài `idx` phải đảm nhận (chia vòng tròn để mọi yêu cầu có ít nhất một bài)."""
+    items = [p.strip(" .") for p in re.split(r"[;\n]", session_requirements or "") if p.strip(" .")]
+    if not items:
+        return ""
+    focus = items[(idx - 1) % len(items)]
+    lines = [f"- {item}" for item in items]
+    return ("The 5 exercises of this practice session together cover every requirement below:\n" + "\n".join(lines)
+            + f"\nThis exercise ({idx} of {total}) must cover: {focus}. When a requirement asks to check or fix what an AI "
+            "produced, the brief shows that AI output (code or analysis) verbatim, with its mistakes, and the task is to verify "
+            "it with tests or measurements and correct it.")
+
+
 def archive_legacy_exercises(exercise_dir: Path, archive_root: Path) -> Optional[Path]:
     """Chuyển bộ bài tập dạng cũ (chỉ đề + tiêu chí, không starter) ra khỏi thư mục học liệu; trả nơi lưu."""
     if not exercise_dir.is_dir() or not any(exercise_dir.iterdir()):
@@ -64,6 +78,7 @@ def generate_practice_suite(
     chosen_domain: str = "",
     llm_factory: Optional[LLMFactory] = None,
     archive_root: Optional[Path] = None,
+    session_requirements: str = "",
 ) -> List[Dict[str, object]]:
     """Sinh và ghi 5 gói bài tập vào `<session_dir>/Bài tập/`; bài chưa đạt cổng được liệt kê trong `can_duyet_tay.md`.
 
@@ -87,6 +102,7 @@ def generate_practice_suite(
             session_id, session_title, tech_stack, previous_lessons_text, idx, LEVEL_NAMES[pdf_level], pdf_level,
             forbidden_scope, allowed_scope=allowed_scope, chosen_domain=domain, llm=llm,
             shared_base=dict(base) or None, label=label, exercise_kind="Practice Exercise (in-class practice session)",
+            session_requirements=requirements_for(session_requirements, idx, len(PRACTICE_LEVELS)),
         )
         if not (pkg.brief_md and pkg.criteria_md and pkg.starter_files and pkg.solution_files):
             review_items.append({"idx": idx, "title": pkg.title or label, "issues": pkg.issues or ["Gói rỗng"], "warnings": pkg.warnings})

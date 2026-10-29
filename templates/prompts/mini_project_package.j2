@@ -13,6 +13,11 @@ Allowed Scope (the ONLY constructs students may need): {{ allowed_scope or previ
 Forbidden Scope (never use or require): {{ forbidden_scope or 'Do not use unlearned advanced concepts' }}
 Scenario: {{ 'everyday scenario, bám đúng chủ đề của buổi trong PM, không gán bối cảnh doanh nghiệp cố định' if neutral_domain else chosen_domain }}
 Submission folder name to use in the "submission" field: {{ submission_folder }}
+{% if session_requirements %}
+
+=== SESSION REQUIREMENTS FROM THE PM (mandatory: every deliverable named here appears in "submission" and in the rubric) ===
+{{ session_requirements }}
+{% endif %}
 
 === PROJECT RULES (pytest) ===
 - Put every code file in starter_files / solution_files / hidden_tests with a relative path using `/`. Allowed suffixes: .py .md .txt .json. No absolute path, no `..`.

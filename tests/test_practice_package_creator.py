@@ -53,3 +53,22 @@ def test_bo_bai_tap_dang_cu_duoc_chuyen_ra_kho_luu_tru(tmp_path):
 def test_stack_khong_co_bo_chay_test_thi_bao_loi(tmp_path):
     with pytest.raises(ValueError):
         ppc.generate_practice_suite("Session 02", "Luyện tập", tmp_path, "javascript/react")
+
+
+def test_yeu_cau_cua_pm_chia_vong_tron_cho_cac_bai():
+    reqs = "Có bài kiểm chứng phân tích Big-O do AI đưa ra bằng đo thực nghiệm; phần nhận diện độ phức tạp làm ở mức AI-0"
+    first = ppc.requirements_for(reqs, 1, 5)
+    second = ppc.requirements_for(reqs, 2, 5)
+    third = ppc.requirements_for(reqs, 3, 5)
+    assert "must cover: Có bài kiểm chứng phân tích Big-O" in first and "must cover: phần nhận diện" in second
+    assert "must cover: Có bài kiểm chứng" in third and "AI output" in first
+    assert ppc.requirements_for("", 1, 5) == ""
+
+
+def test_prompt_bai_tap_mang_yeu_cau_cua_pm():
+    from core.prompts import render_prompt
+
+    out = render_prompt("exercise_package.j2", {"idx": 1, "tech_stack": "python/core", "language": "python",
+                                                 "session_requirements": "YÊU CẦU PM XYZ", "neutral_domain": True})
+    assert "SESSION REQUIREMENTS FROM THE PM" in out and "YÊU CẦU PM XYZ" in out
+    assert "Tình huống đời thường" in out and "nỗi đau của khách hàng" not in out

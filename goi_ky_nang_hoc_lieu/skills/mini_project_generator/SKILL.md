@@ -39,6 +39,9 @@ The pipeline builds it with `agents/creators/mini_project_creator.py`: generate 
 - Submission: repository folder `[Tên Lớp]_[Môn Học]_SessionXX_MiniProject`, README.md with the answers of section 4, at least 5 commits that follow the milestones.
 - Never write square-bracket tags such as [NOTE] or [TIP]; use plain labels like "Lưu ý:". Never write words or lines in ALL CAPS of 10 or more letters outside code.
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+- The PM requirements of the session (given in the prompt) are mandatory: every deliverable they name (for example an AI review log, a table of structures and complexities) appears in the submission field and has a rubric item; the AI-use level they set for each part is stated in the brief.
+- The starter never imports, instantiates or names the structure the student must choose for a part (no ready-made `deque`, no pre-wired class); it only defines the public classes and functions with `raise NotImplementedError`. Library parts built in earlier practice sessions are reused, not replaced by a built-in.
+- The brief states every return key, error message and counting rule that a public or hidden test checks.
 <!-- PIPELINE-RULES:END -->
 
 ## 3. Manual procedure
