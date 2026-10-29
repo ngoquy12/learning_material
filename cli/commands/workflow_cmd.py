@@ -608,8 +608,14 @@ def execute_course_workflow(args):
                     session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
                     lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
                     lesson_dir.mkdir(parents=True, exist_ok=True)
-                    
-                    written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
+
+                    loaded_published = any(final_state is done for done in already_completed_states)
+                    if loaded_published:
+                        # Đã xuất bản: giữ nguyên tệp trên đĩa (có thể đã sửa đúng chỗ), không ghi lại từ checkpoint.
+                        written = {"html": str(lesson_dir / "Bài đọc" / "reading.html"),
+                                   "quiz": str(lesson_dir / "Quizz lesson"), "video_script": "Skipped"}
+                    else:
+                        written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
                     html_path = written["html"]
                     quiz_reported_path = written["quiz"]
                     video_script_path = written["video_script"]
