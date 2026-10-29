@@ -45,21 +45,20 @@ from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import detect_session_type
 
 
-def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 6000) -> str:
+def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
     """Phạm vi cấm của PM cộng nội dung (tiêu đề, tiêu đề và chi tiết lesson) của MỌI buổi sau: kỹ thuật của buổi sau chưa được dùng.
 
     Dùng chung cho bài tập (lý thuyết, thực hành, mini project) và lab; trước đây bài tập lý thuyết chỉ nhận danh sách cấm cố định nên
     dạy trước kiểu dữ liệu của buổi sau, còn buổi thực hành bị cắt ở 25 mục."""
     idx = next((i for i, s in enumerate(sessions) if s.get("session_id") == session_id), len(sessions))
-    items = []
-    for s in sessions[idx + 1:]:
-        if s.get("title"):
-            items.append(s["title"])
-        for lesson in s.get("lessons", []):
-            items += [lesson[k] for k in ("title", "details") if lesson.get(k)]
+    later = sessions[idx + 1:]
+    # Tiêu đề buổi và tiêu đề lesson của MỌI buổi sau đứng trước (ngắn, đủ nhận ra kỹ thuật); chi tiết lesson thêm sau nếu còn chỗ.
+    titles = [s["title"] for s in later if s.get("title")] + [l["title"] for s in later for l in s.get("lessons", []) if l.get("title")]
+    details = [l["details"] for s in later for l in s.get("lessons", []) if l.get("details")]
     combined = forbidden_scope or ""
+    items = list(dict.fromkeys(titles + details))
     if items:
-        future = "; ".join(dict.fromkeys(items))[:max_chars]
+        future = "; ".join(items)[:max_chars]
         combined = f"{combined}; CÁC KIẾN THỨC BUỔI SAU TUYỆT ĐỐI CHƯA ĐƯỢC DÙNG: {future}".strip("; ")
     return combined
 

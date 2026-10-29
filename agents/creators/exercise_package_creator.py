@@ -172,10 +172,26 @@ def _strip_marker(item: str) -> str:
     return re.sub(r"^\s*(?:\d+[.)]|[-*])\s*", "", item).strip()
 
 
+def sentence_case_title(title: str) -> str:
+    """Tiêu đề viết hoa từng chữ ("Phân Tích Giải Thuật Đệ Quy") -> viết hoa kiểu câu; giữ từ viết tắt (AI) và tên có chữ hoa
+    ở giữa (DynamicArray). Tiêu đề đã viết hoa kiểu câu thì giữ nguyên."""
+    words = title.split()
+    rest = [w for w in words[1:] if w[:1].isalpha()]
+    if len(rest) < 3 or sum(w[:1].isupper() for w in rest) < 0.6 * len(rest):
+        return title
+
+    def lower(word: str) -> str:
+        if word.isupper() or any(c.isupper() for c in word[1:]):
+            return word
+        return word[:1].lower() + word[1:]
+
+    return " ".join([words[0]] + [lower(w) for w in words[1:]])
+
+
 def _clean_title(raw) -> str:
     title = re.sub(r"</?center>", "", str(raw or ""))
     title = re.sub(r"^[\s#]*(?:\[[^\]]*\]\s*)?", "", title)
-    return re.sub(r"\s+", " ", title).strip()
+    return sentence_case_title(re.sub(r"\s+", " ", title).strip())
 
 
 def _flatten_headings(text: str) -> str:

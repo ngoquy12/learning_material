@@ -27,3 +27,14 @@ def test_pham_vi_cam_gom_noi_dung_moi_buoi_sau():
     assert out.startswith("CẤM: Heap") and "Hàng đợi" in out and "enqueue, FIFO" in out
     assert "append, pop" not in out  # nội dung của chính buổi này không bị cấm
     assert forbidden_with_future_sessions("CẤM: Heap", sessions, "Session 03") == "CẤM: Heap"
+
+
+def test_tieu_de_buoi_xa_khong_bi_cat_mat():
+    from cli.commands.workflow_cmd import forbidden_with_future_sessions
+
+    sessions = [{"session_id": "Session 01", "title": "A", "lessons": []}]
+    sessions += [{"session_id": f"Session {n:02d}", "title": f"Buổi {n}",
+                  "lessons": [{"title": f"Bài {n}", "details": "chi tiết rất dài " * 40}]} for n in range(2, 30)]
+    sessions.append({"session_id": "Session 30", "title": "Buổi xa", "lessons": [{"title": "Kỹ thuật hai con trỏ", "details": "x"}]})
+    out = forbidden_with_future_sessions("", sessions, "Session 01", max_chars=1500)
+    assert "Kỹ thuật hai con trỏ" in out and "Buổi xa" in out

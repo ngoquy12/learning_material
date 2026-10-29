@@ -471,3 +471,11 @@ def test_session_suite_python_falls_back_to_legacy_when_model_returns_nothing(tm
     assert [e["idx"] for e in suite] == [1, 2]
     review = (session_dir / "Bài tập" / "tai_lieu_giang_vien" / "can_duyet_tay.md").read_text(encoding="utf-8")
     assert "Bài 1" in review and "Bài 2" in review
+
+
+def test_tieu_de_viet_hoa_tung_chu_duoc_chuan_hoa_kieu_cau():
+    from agents.creators.exercise_package_creator import sentence_case_title
+
+    assert sentence_case_title("Phân Tích Giải Thuật Đệ Quy Ghép Khoản Tiền Mừng") == "Phân tích giải thuật đệ quy ghép khoản tiền mừng"
+    assert sentence_case_title("Mở Rộng Mảng Động DynamicArray Và Kiểm Thử AI") == "Mở rộng mảng động DynamicArray và kiểm thử AI"
+    assert sentence_case_title("Sửa lỗi hàm đệ quy trong tủ đồ Python") == "Sửa lỗi hàm đệ quy trong tủ đồ Python"
