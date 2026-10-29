@@ -43,6 +43,11 @@ from cli.publisher import (
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import detect_session_type
+
+
+def course_roadmap_text(sessions: list) -> str:
+    """Danh sách mọi session của PM (số, loại, tiêu đề): bài định hướng chỉ được nêu lộ trình có trong danh sách này."""
+    return "\n".join(f"- {s.get('session_id', '')} ({s.get('session_type', '')}): {s.get('title', '')}" for s in sessions)
 from agents.creators.exercise_package_creator import package_supported as _package_supported
 
 
@@ -540,6 +545,7 @@ def execute_course_workflow(args):
                         "lesson_title": lesson_title,
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
                         "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
+                        "course_roadmap": course_roadmap_text(sessions),
                         "time_reference": {"weeks": 1, "hours_per_week": 10},
                         "learning_outcomes": {},
                         "program_structure": {},
@@ -651,6 +657,7 @@ def execute_course_workflow(args):
                         "lesson_title": lesson_title,
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
                         "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
+                        "course_roadmap": course_roadmap_text(sessions),
                         "time_reference": {
                             "weeks": 1,
                             "hours_per_week": 10
@@ -853,6 +860,7 @@ def execute_course_workflow(args):
                 "lesson_id": "",
                 "pm_input": json.dumps(session, ensure_ascii=False),
                 "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
+                "course_roadmap": course_roadmap_text(sessions),
                 "time_reference": {"weeks": 1, "hours_per_week": 10},
                 "learning_outcomes": {},
                 "program_structure": {},
@@ -1027,6 +1035,12 @@ def execute_course_workflow(args):
                     break
 
             previous_topics_context_str = "; ".join(previous_topics_context_list)
+            # Nội dung của chính buổi này: nhóm "bài cũ" không được dùng; nhóm "bài mới" và bộ cuối giờ chỉ hỏi điều bài đọc đã dạy.
+            current_session_scope = "; ".join(
+                f"{l.get('title', '')} ({l.get('details', '')})" if l.get("details") else str(l.get("title", ""))
+                for l in all_sessions[s_idx].get("lessons", [])) or current_topic
+            from core.lesson_summary import session_reading_digest
+            reading_digest = session_reading_digest(session_dir)
 
             from core.scope_calculator import calculate_lesson_scope_contract
             syllabus_data = {"sessions": all_sessions}
@@ -1054,7 +1068,9 @@ def execute_course_workflow(args):
                             previous_topics_context=previous_topics_context_str,
                             tech_stack=tech_stack,
                             forbidden_scope=forbidden_scope_str,
-                            allowed_scope=allowed_scope_str
+                            allowed_scope=allowed_scope_str,
+                            current_session_scope=current_session_scope,
+                            reading_digest=reading_digest,
                         )
                     else:
                         print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
@@ -1066,7 +1082,8 @@ def execute_course_workflow(args):
                         current_topic=current_topic,
                         tech_stack=tech_stack,
                         forbidden_scope=forbidden_scope_str,
-                        allowed_scope=allowed_scope_str
+                        allowed_scope=allowed_scope_str,
+                        reading_digest=reading_digest,
                     )
             
                     if entrance_qs is not None:

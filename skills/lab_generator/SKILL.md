@@ -21,7 +21,7 @@ This skill produces ONE file per session: `Bài thực hành/lab_guide.md`. Ther
 - Difficulty rises: lab 1 is the simplest (one value, one rule, no branching), each later lab adds exactly one new idea of its readings, and the last lab is the most complete. Step 1 of a lab never needs an idea its readings have not introduced.
 - Labs build on each other: the code of a later lab reuses the variables, files and functions of the earlier labs, copied verbatim. Never rewrite a helper that an earlier lab already wrote.
 - Every checkpoint in `**Điểm kiểm tra Lab N:**` states the input value and the expected result (for example "với 3 đêm, kết quả in ra 1350000"). Remarks like "code sạch", "chạy tốt" or "hiểu bài" are forbidden.
-- Use only the concepts of the allowed scope given in the prompt. Anything in the forbidden scope is never required, hinted at or used, even as an optional extra; move it to "Tự học thêm".
+- Use only the concepts of the allowed scope given in the prompt. Anything in the forbidden scope is never required, hinted at or used, even as an optional extra; "Tự học thêm" only names at most 5 such topics, one line each, without explanation, formula or code.
 - Keep one business domain for the whole guide (the domain given in the prompt) so the labs read as one continuous project.
 - The opening part (before the first lab) has the title `# Session NN - Thực hành: <tên kịch bản>`, a line for duration, prerequisites and tools, the rule on allowed concepts, the storyline, a table `Lab | Phần của mô-đun | Bài đọc liên quan`, how to organise the files, the code conventions, and the shared data and business rules as tables. It has no `##` heading.
 - The closing part is, in order: `## Tổng kết (5 phút)`, `## Rubric chấm lab (10 điểm)` (a table whose points add up to exactly 10, one row per lab plus one row for code quality), `## Tự học thêm (không kiểm tra, không đưa vào lab)`, `## Phụ lục - Danh sách tệp theo từng lab` (a table: lab, file, what it holds).
@@ -29,6 +29,7 @@ This skill produces ONE file per session: `Bài thực hành/lab_guide.md`. Ther
 - Adapt to the tech_stack of the course. Never hardcode a specific technology, subject or business name.
 - Non-code subject (the prompt says so): no programming code at all. A lab step shows a diagram (```mermaid), acceptance criteria (```gherkin), or a table; "Kết quả mong đợi" then describes the exact artifact the student must have (named boxes, scenario lines, table rows).
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+- Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
 <!-- PIPELINE-RULES:END -->
 
 ---

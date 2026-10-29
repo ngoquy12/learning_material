@@ -91,6 +91,21 @@ def static_errors(html: str) -> List[str]:
             "Mã nguồn trong slide đặt tên biến/hàm bằng tiếng Việt: " + ", ".join(f"`{n}`" for n in bad_names[:12])
             + ". Định danh phải bằng tiếng Anh đúng quy ước ngôn ngữ."
         )
+    out += quiz_answer_errors(html)
+    return out
+
+
+def quiz_answer_errors(html: str) -> List[str]:
+    """Slide câu hỏi nhanh (nút gọi quizPick) phải có `data-correct` là một chữ cái phương án của chính slide đó."""
+    out: List[str] = []
+    soup = _soup_without(html, [])
+    for el in soup.find_all(attrs={"data-correct": True}):
+        letters = sorted(set(re.findall(r"quizPick\([^)]*,\s*'([A-Z])'\)", str(el))))
+        correct = str(el.get("data-correct") or "").strip()
+        if letters and correct not in letters:
+            name = el.get("id") or "?"
+            out.append(f"Slide câu hỏi `{name}`: data-correct='{correct}' không phải một phương án ({', '.join(letters)}); "
+                       "chọn đúng sẽ vẫn báo sai. Ghi rõ chữ cái đáp án đúng trong dòng đáp án của outline")
     return out
 
 

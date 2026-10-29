@@ -68,3 +68,28 @@ def approved_reading_text(state: Dict[str, Any], max_chars: int = READING_CONTEX
         tag.extract()
     lines = [line.strip() for line in soup.get_text(separator="\n").splitlines() if line.strip()]
     return "\n".join(lines)[:max_chars]
+
+
+def session_reading_digest(session_dir: Any, max_chars: int = 6000) -> str:
+    """Đề mục + câu mở đầu của mọi bài đọc trong buổi (đọc từ đĩa), chia đều ngân sách ký tự cho từng lesson.
+
+    Dùng làm "nguồn sự thật" cho quiz đầu/cuối giờ: câu hỏi chỉ được hỏi điều bài đọc đã dạy.
+    """
+    from pathlib import Path
+
+    readings = sorted(Path(session_dir).glob("Lesson*/Bài đọc/reading.html"))
+    if not readings:
+        return ""
+    budget = max(400, max_chars // len(readings))
+    blocks: List[str] = []
+    for path in readings:
+        try:
+            html = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if any(marker in html for marker in _PLACEHOLDER_MARKERS):
+            continue
+        body = _from_html(html, budget)
+        if body:
+            blocks.append(f"{path.parent.parent.name}:\n{body}")
+    return "\n\n".join(blocks)[:max_chars]

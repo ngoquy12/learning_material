@@ -48,6 +48,7 @@ Illustrations and technical hygiene
 
 Truth
 - Every printed value, status code and result in the text and in the simulator is the real result of the code shown. The self-test answers use those same results.
+- Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
 <!-- PIPELINE-RULES:END -->
 
 ## 0. How to work (operator)

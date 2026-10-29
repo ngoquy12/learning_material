@@ -97,6 +97,30 @@ def code_style_prompt_block(tech_stack: str) -> str:
 =================================================="""
 
 
+# Từ tiếng Việt thông dụng khi viết không dấu: một chú thích ASCII có từ 2 từ trong tập này là tiếng Việt thiếu dấu.
+_UNACCENTED_VI = frozenset(
+    "khong cua va cho duoc trong neu thi danh sach truong hop tra ve phan tu chuoi gia tri ham kiem tra "
+    "tinh tong voi mot hai lan buoc dung sai loi nhap xuat nguoi dung bang theo khi la co".split()
+)
+_COMMENT_RE = re.compile(r"(?:^|\s)#\s?(.*)$")
+
+
+def find_unaccented_vietnamese_comments(code: str, min_hits: int = 2) -> List[str]:
+    """Chú thích `#` viết tiếng Việt không dấu (vd. `# Truong hop co so khi danh sach rong`)."""
+    found: List[str] = []
+    for line in str(code or "").splitlines():
+        m = _COMMENT_RE.search(line)
+        if not m:
+            continue
+        text = m.group(1).strip()
+        if not text or not text.isascii():
+            continue
+        words = re.findall(r"[a-z]+", text.lower())
+        if len(words) >= 3 and sum(w in _UNACCENTED_VI for w in words) >= min_hits:
+            found.append(text)
+    return found
+
+
 def _strip_strings_and_comments(code: str) -> str:
     code = re.sub(r"(\"\"\".*?\"\"\"|'''.*?''')", " ", code, flags=re.S)
     code = re.sub(r"/\*.*?\*/", " ", code, flags=re.S)

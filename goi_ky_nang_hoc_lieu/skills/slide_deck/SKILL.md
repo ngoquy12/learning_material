@@ -93,6 +93,7 @@ NGÔN NGỮ
 - Không viện dẫn tài liệu khác ("trong slide trước", "theo bài đọc", "nhìn vào slide 3").
 - Banned words: nhé, bẫy lập trình, bẫy cú pháp, bẫy logic, bẫy lỗi, thần thánh, bí kíp, tất tần tật, bảo bối, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời, chinh phục, bứt phá, làm chủ, giải mã, hành trình.
 - Banned fluff: "hãy cùng", "như vậy chúng ta thấy", "thú vị là".
+- Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
 <!-- PIPELINE-RULES:END -->
 
 ## 5. Builder limits (do not fight them)

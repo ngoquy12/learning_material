@@ -233,3 +233,18 @@ def test_cong_slide_html_bao_dinh_danh_tieng_viet(tmp_path):
     assert any("tiếng Việt" in m and "tinh_tong" in m for m in messages)
     ok = '<section class="slide"><div class="codecard"><pre>def total(items):\n    return 0</pre></div></section>'
     assert not any("tiếng Việt" in f.message for f in static_html_findings(ok))
+
+
+def test_chu_thich_tieng_viet_khong_dau_bi_bat():
+    from core.code_style import find_unaccented_vietnamese_comments
+
+    code = (
+        "def total(items):\n"
+        "    # Truong hop co so: danh sach rong\n"
+        "    if not items:\n"
+        "        return 0  # tra ve tong bang 0\n"
+        "    # Trường hợp cơ sở đã xử lý ở trên\n"
+        "    # TODO: refactor later\n"
+        "    return items[0] + total(items[1:])\n"
+    )
+    assert find_unaccented_vietnamese_comments(code) == ["Truong hop co so: danh sach rong", "tra ve tong bang 0"]

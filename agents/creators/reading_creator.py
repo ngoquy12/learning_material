@@ -324,7 +324,9 @@ def generate_reading_html(
 PM CONTENT TO COVER (every point, none skipped): {lesson_details}
 1. Map the content onto the 5 rendered sections: Section 1 = why this course matters and the roadmap; Section 2 = the PM concepts above explained conceptually (2.1, 2.2, 2.3) plus learning method and AI-usage policy; Section 3 = the final product of the course and learning milestones (3.1, 3.2, 3.3) using tables, timelines or flowcharts; Section 4 = key takeaways and common study mistakes.
 2. ABSOLUTELY NO code blocks, NO code demo, NO sandbox. "interactive_visualizer" MUST be {{"is_applicable": false}} and "example_code" MUST be empty.
-3. Stay within {READING_WORD_MIN}-{READING_WORD_MAX} words: one main message, no side examples."""
+3. Stay within {READING_WORD_MIN}-{READING_WORD_MAX} words: one main message, no side examples.
+4. COURSE ROADMAP FROM THE PM (the ONLY source for session numbers, session types, milestones and the final product; never invent a product, a schedule, grading weights or sessions that are not listed; if the PM says a topic is decided later, say so):
+{state.get("course_roadmap") or "(không có danh sách session: không nêu số buổi cụ thể)"}"""
 
     user_prompt = f"""{blueprint_context}
 Author focused reading material content (total {READING_WORD_MIN}-{READING_WORD_MAX} words, {READING_TARGET_MINUTES} minutes of reading) for:

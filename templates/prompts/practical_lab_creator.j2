@@ -38,7 +38,7 @@ Write the OPENING of the guide only: everything before the first `## Lab` headin
 {% elif stage == 'lab' %}
 Write ONLY Lab {{ slot.n }} ({{ slot.minutes }} phút), covering: {{ slot.lessons | join('; ') }}. Start with the line `## Lab {{ slot.n }} - <tên ngắn> ({{ slot.minutes }} phút)` and stop after its "Lỗi hay gặp" table. {% if slot.n == 1 %}This is the simplest lab: one value, one rule, no branching.{% elif slot.n == plan | length %}This is the last and most complete lab: it assembles the earlier labs.{% else %}Reuse the files and names of the earlier labs verbatim and add exactly one new idea.{% endif %}
 {% else %}
-Write ONLY the closing sections of the guide, in this order: `## Tổng kết (5 phút)`, `## Rubric chấm lab (10 điểm)`, `## Tự học thêm (không kiểm tra, không đưa vào lab)`, `## Phụ lục - Danh sách tệp theo từng lab`. The rubric table has one row per lab of the plan plus a code-quality row, and the points add up to exactly 10. "Tự học thêm" lists the forbidden-scope topics for self study.
+Write ONLY the closing sections of the guide, in this order: `## Tổng kết (5 phút)`, `## Rubric chấm lab (10 điểm)`, `## Tự học thêm (không kiểm tra, không đưa vào lab)`, `## Phụ lục - Danh sách tệp theo từng lab`. The rubric table has one row per lab of the plan plus a code-quality row, and the points add up to exactly 10. "Tự học thêm" lists ONLY the names of at most 5 forbidden-scope topics for self study, one line each, with no explanation, no definition, no formula and no code.
 {% endif %}
 
 OUTPUT: plain Markdown only. No JSON, no surrounding code fence, no explanation before or after.

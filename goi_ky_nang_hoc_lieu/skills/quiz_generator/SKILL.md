@@ -29,6 +29,7 @@ This skill guides the design of the 5-question lesson quiz (`Quizz lesson`). The
 - Every code snippet, query, status code and output in a question must be real: the correct option matches the real result and each wrong option produces a different real result.
 - Adapt to the tech_stack of the course. Never hardcode a specific technology, subject or business name.
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
+- Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
 <!-- PIPELINE-RULES:END -->
 
 ---

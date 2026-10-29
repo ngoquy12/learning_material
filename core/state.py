@@ -43,6 +43,7 @@ class AgentState(TypedDict, total=False):
     pm_approved: NotRequired[bool]
     requested_parts: NotRequired[List[str]]
     full_curriculum: NotRequired[str]
+    course_roadmap: NotRequired[str]            # Mọi session của PM (số, loại, tiêu đề) cho bài định hướng
     prerequisite_data: NotRequired[Dict[str, Any]]
     prerequisite_checked: NotRequired[bool]
     self_test_markdown: NotRequired[str]

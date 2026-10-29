@@ -257,12 +257,32 @@ def build_code(sid, label, title, sub, b, slide) -> List[str]:
     return [head(label, title, sub) + f'<div class="grid grid-cols-1 md:grid-cols-5 gap-3 mt-2">{left_card}{right}</div>']
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"[\s`*]+", "", str(text or "")).lower()
+
+
+def infer_correct_letter(answer_text: str, options) -> str:
+    """Dòng đáp án ghi nội dung thay vì chữ cái (`T(n) = 2 + 3n. Vì ...`): chọn phương án có nội dung khớp dài nhất."""
+    m = re.search(r"(?:phương án|đáp án)\s*([A-D])\b", answer_text or "", re.I)
+    if m:
+        return m.group(1).upper()
+    answer = _norm(answer_text)
+    best, best_len = "", 0
+    for letter, text in options:
+        opt = _norm(text)
+        if opt and opt in answer and len(opt) > best_len:
+            best, best_len = letter, len(opt)
+    return best
+
+
 def build_interactive(sid, label, title, sub, b, slide) -> List[str]:
     question = kv_get(b, "Câu hỏi") or " ".join(b["paras"])
     code = b["codes"][0]["text"] if b["codes"] else ""
     answer_text = b["answer"]
     match = re.match(r"^Đáp án\s*([A-D])\s*[.:]?\s*(.*)$", answer_text, re.S)
     correct, explain = (match.group(1), match.group(2).strip()) if match else ("", answer_text)
+    if not correct:
+        correct = infer_correct_letter(answer_text, b["options"])
     opts = ""
     for letter, text in b["options"]:
         opts += (

@@ -179,7 +179,9 @@ def generate_quiz_batch_via_llm(
     forbidden_scope: str = "",
     allowed_scope: str = "",
     extra_context: str = "",
-    bloom: str = ""
+    bloom: str = "",
+    exclude_scope: str = "",
+    reading_digest: str = "",
 ) -> List[Dict[str, Any]]:
     """Generates a batch of quiz questions via LLM using RAG content from local Vector DB and dynamic PM scope constraints.
 
@@ -215,6 +217,15 @@ def generate_quiz_batch_via_llm(
         scope_prompt_rules.append("TUYỆT ĐỐI CẤM đưa bất kỳ khái niệm, cú pháp, đối tượng, phương thức hay thư viện nào thuộc PHẠM VI CẤM DÙNG trên vào câu hỏi, đáp án hay phần giải thích.")
     if extra_context:
         scope_prompt_rules.append(f"BỐI CẢNH CÁC BUỔI HỌC LÝ THUYẾT TRƯỚC ĐÓ (đã học, có thể dùng làm nền để ra câu hỏi 'bài cũ'): {extra_context}.")
+    if exclude_scope:
+        # Nhóm "bài cũ" chạy TRƯỚC buổi học: học viên chưa học nội dung của buổi này.
+        scope_prompt_rules.append(
+            f"NHÓM CÂU NÀY KIỂM TRA BÀI CŨ, LÀM TRƯỚC BUỔI HỌC: TUYỆT ĐỐI KHÔNG dùng khái niệm, kỹ thuật hay mã mẫu của buổi hiện tại "
+            f"({exclude_scope}). Câu hỏi, mã mẫu và lời giải chỉ dùng kiến thức của các buổi trước.")
+    if reading_digest:
+        scope_prompt_rules.append(
+            "NỘI DUNG BÀI ĐỌC CỦA BUỔI (nguồn sự thật): chỉ hỏi khái niệm, thuật ngữ và kỹ thuật có trong phần dưới đây; không hỏi "
+            "kỹ thuật bài đọc không dạy; dùng đúng thuật ngữ và đúng kết luận của bài đọc." + chr(10) + reading_digest)
     scope_prompt_rules.append(
         "TUYỆT ĐỐI CẤM: (1) hỏi bất kỳ kiến thức nào chưa được dạy trong môn học (nằm ngoài ALLOWED SCOPE/bối cảnh các buổi học đã liệt kê ở trên); "
         "(2) hỏi kiến thức ngoài chương trình/giáo trình của môn học (kiến thức phổ thông chung chung, công nghệ/thư viện không liên quan đến khóa học)."
@@ -302,7 +313,8 @@ def generate_quiz_batch_via_llm(
     return questions
 
 
-def _generate_from_plan(plan, topic_for, tech_stack: str, forbidden_scope: str, allowed_scope: str, ctx_for) -> List[Dict[str, Any]]:
+def _generate_from_plan(plan, topic_for, tech_stack: str, forbidden_scope: str, allowed_scope: str, ctx_for,
+                        exclude_for=lambda cat: "", digest_for=lambda cat: "") -> List[Dict[str, Any]]:
     questions: List[Dict[str, Any]] = []
     for count, diff, cat, bloom in plan:
         start_stt = len(questions) + 1
@@ -319,6 +331,8 @@ def _generate_from_plan(plan, topic_for, tech_stack: str, forbidden_scope: str, 
             allowed_scope=allowed_scope,
             extra_context=ctx_for(cat),
             bloom=bloom,
+            exclude_scope=exclude_for(cat),
+            reading_digest=digest_for(cat),
         )
         if q_batch:
             questions.extend(q_batch)
@@ -335,7 +349,9 @@ def generate_entrance_quiz(
     tech_stack: str,
     forbidden_scope: str = "",
     allowed_scope: str = "",
-    previous_topics_context: str = ""
+    previous_topics_context: str = "",
+    current_session_scope: str = "",
+    reading_digest: str = "",
 ) -> List[Dict[str, Any]]:
     """
     Generates a 45-question Entrance Quiz dynamically via LLM Agent under PM dynamic scope constraints.
@@ -353,6 +369,8 @@ def generate_entrance_quiz(
         topic_for=lambda cat: previous_topic if cat == "BÀI CŨ" else current_topic,
         tech_stack=tech_stack, forbidden_scope=forbidden_scope, allowed_scope=allowed_scope,
         ctx_for=lambda cat: previous_topics_context if cat == "BÀI CŨ" else "",
+        exclude_for=lambda cat: (current_session_scope or current_topic) if cat == "BÀI CŨ" else "",
+        digest_for=lambda cat: "" if cat == "BÀI CŨ" else reading_digest,
     )
 
 
@@ -361,7 +379,8 @@ def generate_exit_quiz(
     current_topic: str,
     tech_stack: str,
     forbidden_scope: str = "",
-    allowed_scope: str = ""
+    allowed_scope: str = "",
+    reading_digest: str = "",
 ) -> List[Dict[str, Any]]:
     """Generates a 45-question Exit Quiz dynamically via LLM Agent under PM dynamic scope constraints (EXIT_PLAN)."""
     if not tech_stack or not str(tech_stack).strip():
@@ -372,4 +391,5 @@ def generate_exit_quiz(
         topic_for=lambda cat: current_topic,
         tech_stack=tech_stack, forbidden_scope=forbidden_scope, allowed_scope=allowed_scope,
         ctx_for=lambda cat: "",
+        digest_for=lambda cat: reading_digest,
     )

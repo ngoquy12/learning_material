@@ -216,3 +216,22 @@ def test_deck_qua_cong_chay_that_neu_co_trinh_duyet(deck):
     if any("Playwright" in m or "Chrome" in m or "không chạy được" in m.lower() for m in messages):
         pytest.skip("không có Playwright/Chrome")
     assert [f.message for f in result.findings if f.severity == "error"] == []
+
+
+def test_suy_ra_chu_cai_dap_an_khi_dong_dap_an_chi_ghi_noi_dung():
+    from core.renderers.lecture.frame_deck_compiler import infer_correct_letter
+
+    options = [("A", "T(n) = 2 + 3n"), ("B", "T(n) = 5n"), ("C", "T(n) = 3 + 2n"), ("D", "T(n) = 2 * 3^n")]
+    assert infer_correct_letter("T(n) = 2 + 3n. Vì có 2 thao tác ngoài vòng lặp", options) == "A"
+    assert infer_correct_letter("Phương án C đúng vì ...", options) == "C"
+    assert infer_correct_letter("Không khớp phương án nào", options) == ""
+
+
+def test_cong_bat_slide_cau_hoi_khong_co_dap_an_dung():
+    from core.harness.gates._skill_loader import load_skill_script
+
+    mod = load_skill_script("slide_html", "check_slides_html")
+    bad = ('<section id="s6" class="slide" data-correct=""><button onclick="quizPick(\'s6\',this,\'A\')">A</button>'
+           '<button onclick="quizPick(\'s6\',this,\'B\')">B</button></section>')
+    assert any("data-correct" in e for e in mod.quiz_answer_errors(bad))
+    assert mod.quiz_answer_errors(bad.replace('data-correct=""', 'data-correct="B"')) == []

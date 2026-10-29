@@ -20,8 +20,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Union
 
-from core.code_style import fence_language, find_non_english_identifiers, normalize_code_fences
+from core.code_style import (
+    fence_language,
+    find_non_english_identifiers,
+    find_unaccented_vietnamese_comments,
+    normalize_code_fences,
+)
 from core.course_nature import is_non_code_subject
+from core.domain_knowledge import is_neutral_domain
 from core.llm import call_llm
 from core.prompts import render_prompt
 from core.sanitizers.json_recoverer import robust_json_parse
@@ -462,7 +468,7 @@ def generate_exercise_package(
         "session_id": session_id, "session_title": session_title, "tech_stack": tech_stack, "language": language,
         "previous_lessons_text": previous_lessons_text, "forbidden_scope": forbidden_scope,
         "allowed_scope": allowed_scope, "chosen_domain": chosen_domain,
-        "neutral_domain": None if chosen_domain else True,
+        "neutral_domain": True if (not chosen_domain or is_neutral_domain(chosen_domain)) else None,
         "previous_json": (previous_json or "")[:12000], "previous_errors": previous_errors or [],
     })
     response = (llm or _default_llm(session_id, idx))(SYSTEM_PROMPT, user_prompt)
@@ -530,6 +536,10 @@ def _source_findings(root: Path, label: str) -> List[str]:
             code = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        unaccented = find_unaccented_vietnamese_comments(code)
+        if unaccented:
+            errors.append(f"{rel}: {len(unaccented)} chú thích tiếng Việt viết không dấu, ví dụ `{unaccented[0][:60]}`; "
+                          "chú thích, docstring và chuỗi in ra phải là tiếng Việt có dấu")
         names = find_non_english_identifiers(code)
         if names:
             errors.append(f"{rel}: định danh tiếng Việt " + ", ".join(f"`{n}`" for n in names[:8])
