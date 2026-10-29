@@ -733,7 +733,9 @@ def execute_course_workflow(args):
                             print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Loading from database...")
                             final_state = cached_state
                             final_states.append(final_state)
+                            loaded_published = True
                         else:
+                            loaded_published = False
                             if cached_state and not args.force:
                                 print(f"  [Checkpoint] Found intermediate checkpoint for {lesson_id}. Resuming...")
                                 state = merge_resume_state(cached_state, state)
@@ -744,7 +746,13 @@ def execute_course_workflow(args):
                         lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
                         lesson_dir.mkdir(parents=True, exist_ok=True)
 
-                        written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
+                        if loaded_published:
+                            # Lesson đã xuất bản: tệp trên đĩa là bản chuẩn (có thể đã được sửa đúng chỗ sau khi xuất bản).
+                            # Không ghi lại từ checkpoint, nếu không mọi chỉnh sửa trên đĩa bị trả về bản cũ.
+                            written = {"html": str(lesson_dir / "Bài đọc" / "reading.html"),
+                                       "quiz": str(lesson_dir / "Quizz lesson"), "video_script": "Skipped"}
+                        else:
+                            written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
                         html_path = written["html"]
                         quiz_reported_path = written["quiz"]
                         video_script_path = written["video_script"]
@@ -889,7 +897,9 @@ def execute_course_workflow(args):
                     print(f"  [Checkpoint] Session {session_id} is already PUBLISHED. Loading from database...")
                     final_state = cached_state
                     final_states.append(final_state)
+                    loaded_published = True
                 else:
+                    loaded_published = False
                     if cached_state and not args.force:
                         print(f"  [Checkpoint] Found intermediate checkpoint for {session_id}. Resuming...")
                         state = merge_resume_state(cached_state, state)
@@ -898,8 +908,12 @@ def execute_course_workflow(args):
                 session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
                 session_dir.mkdir(parents=True, exist_ok=True)
 
-                # Session không có lesson con: artifact ghi thẳng vào thư mục session.
-                written = write_state_artifacts_to_disk(final_state, lesson_dir=session_dir)
+                # Session không có lesson con: artifact ghi thẳng vào thư mục session (bản đã xuất bản thì giữ nguyên tệp trên đĩa).
+                if loaded_published:
+                    written = {"html": str(session_dir / "Bài đọc" / "reading.html"),
+                               "quiz": str(session_dir / "Câu hỏi Quizz"), "video_script": "Skipped"}
+                else:
+                    written = write_state_artifacts_to_disk(final_state, lesson_dir=session_dir)
                 html_path = written["html"]
                 quiz_reported_path = written["quiz"]
                 video_script_path = written["video_script"]
