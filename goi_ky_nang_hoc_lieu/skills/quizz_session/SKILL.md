@@ -28,6 +28,7 @@ Design and structure 2 flat-structured multiple-choice decks per session: the En
 - Output a raw JSON array of the 13 keys STT, question_content, answer_1, explanation_answer_1, answer_2, explanation_answer_2, answer_3, explanation_answer_3, answer_4, explanation_answer_4, isCorrect, difficulty, category. No markdown wrapper.
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
 - Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
+- "Enterprise Application" means applying the concept to a realistic task, not a business setting: use everyday situations that fit the session topic, and never name a company, a bank, a brand or a business sector unless the prompt gives a business domain.
 <!-- PIPELINE-RULES:END -->
 
 ## 3. Content & Question Allocation (45 Questions)
