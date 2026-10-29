@@ -802,6 +802,40 @@ def render_suite_contract(session_id: str, session_title: str, tech_stack: str, 
     return "\n".join(lines)
 
 
+def resolve_signature_drift(packages: Dict[int, ExercisePackage], language: str) -> List[str]:
+    """Hai nhóm bài sinh song song định nghĩa cùng tên hàm với chữ ký khác nhau: giữ chữ ký của bài có số nhỏ nhất, đổi tên
+    hàm ở các bài còn lại (tất định, không gọi model) trong starter, đáp án, đề, tiêu chí và hướng dẫn. Trả danh sách ghi chú."""
+    sigs: Dict[str, Dict[str, set]] = {}
+    for idx, pkg in packages.items():
+        for rel, code in pkg.solution_files.items():
+            if not rel.endswith(".py") or re.match(r"^(tests/)?test_[^/]+\.py$", rel):
+                continue
+            for name, params in collect_function_signatures(code, language).items():
+                sigs.setdefault(name, {}).setdefault(params, set()).add(idx)
+    taken = set(sigs)
+    notes: List[str] = []
+    for name, variants in sorted(sigs.items()):
+        if len(variants) < 2:
+            continue
+        keep = min(variants, key=lambda params: min(variants[params]))
+        for params, ids in sorted(variants.items()):
+            if params == keep:
+                continue
+            first = re.sub(r"\W+", "_", params.split(",")[0].split("=")[0].split(":")[0].strip()) or "v2"
+            new = f"{name}_by_{first}"
+            while new in taken:
+                new += "_2"
+            taken.add(new)
+            pattern = re.compile(rf"\b{re.escape(name)}\b")
+            for idx in ids:
+                pkg = packages[idx]
+                pkg.starter_files = {k: pattern.sub(new, v) for k, v in pkg.starter_files.items()}
+                pkg.solution_files = {k: pattern.sub(new, v) for k, v in pkg.solution_files.items()}
+                pkg.brief_md, pkg.criteria_md, pkg.guide_md = (pattern.sub(new, t) for t in (pkg.brief_md, pkg.criteria_md, pkg.guide_md))
+            notes.append(f"`{name}({params})` ở bài {', '.join(str(i) for i in sorted(ids))} đổi tên thành `{new}` (bài {min(variants[keep])} giữ chữ ký `({keep})`)")
+    return notes
+
+
 def suite_signature_issues(packages: Dict[int, ExercisePackage], language: str) -> Dict[int, List[str]]:
     """Lệch chữ ký hàm giữa các bài của bộ (find_signature_drift trên đáp án mẫu); trả {số bài: danh sách lỗi}."""
     files: Dict[str, str] = {}
@@ -964,8 +998,14 @@ def generate_session_homework_suite(
 
     exercises_data.sort(key=lambda x: x.get("idx", 0))
 
-    # Lệch chữ ký hàm giữa các bài: ghi vào danh sách cần duyệt tay của các bài lệch
+    # Lệch chữ ký hàm giữa các nhóm sinh song song: đổi tên tất định trước, phần còn lệch mới ghi vào danh sách cần duyệt tay
     if packages:
+        for note in resolve_signature_drift(packages, fence_language(tech_stack)):
+            print(f"  [Homework Creator] Lệch chữ ký đã tự xử lý: {note}")
+        for ex in exercises_data:
+            pkg = packages.get(ex.get("idx"))
+            if pkg is not None:
+                ex["de_bai_content"], ex["tieu_chi_content"] = pkg.brief_md, pkg.criteria_md
         by_idx = {ex["idx"]: ex for ex in exercises_data}
         for idx, msgs in suite_signature_issues(packages, fence_language(tech_stack)).items():
             if idx in by_idx:

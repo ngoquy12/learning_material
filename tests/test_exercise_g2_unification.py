@@ -222,7 +222,7 @@ def test_bo_bai_tap_sinh_theo_nhom_va_ghi_hop_dong_chung(tmp_path):
 
 
 @needs_pytest
-def test_bo_bai_tap_lech_chu_ky_giua_cac_bai_vao_can_duyet_tay(tmp_path):
+def test_bo_bai_tap_lech_chu_ky_giua_cac_bai_duoc_doi_ten_tat_dinh(tmp_path):
     from agents.creators import homework_creator as hc
 
     drifted = SOLUTION_OK.replace("quantity: int) -> int:", "quantity: int, note: str = \"\") -> int:")
@@ -250,8 +250,12 @@ def test_bo_bai_tap_lech_chu_ky_giua_cac_bai_vao_can_duyet_tay(tmp_path):
             session_id="Session 02", session_title="Hàm", tech_stack="python/core", previous_lessons_text="Hàm",
             chosen_domain="Quản lý kho", session_dir_path=session_dir, total_exercises=2,
         )
-    review = (session_dir / "Bài tập" / "tai_lieu_giang_vien" / "can_duyet_tay.md").read_text(encoding="utf-8")
-    assert "Bài 2" in review and "reserve_stock" in review and "chữ ký" in review
+    teacher = session_dir / "Bài tập" / "tai_lieu_giang_vien"
+    review = teacher / "can_duyet_tay.md"
+    assert not review.exists() or "chữ ký" not in review.read_text(encoding="utf-8")
+    assert "def reserve_stock(" in (teacher / "dap_an_mau" / "bai_1" / "stock.py").read_text(encoding="utf-8")
+    renamed = (teacher / "dap_an_mau" / "bai_2" / "stock.py").read_text(encoding="utf-8")
+    assert "def reserve_stock_by_" in renamed and "def reserve_stock(" not in renamed
 
 
 def test_suite_signature_issues_gan_vao_bai_sau_khong_gan_vao_bai_goc():
