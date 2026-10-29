@@ -35,7 +35,7 @@ READING_QUESTIONS_MD = """# Bộ câu hỏi kiểm tra bài đọc (Reading Comp
 
 
 def build_valid_course(root: Path) -> Path:
-    """Cây môn nhỏ đủ 8 loại, mỗi tài nguyên hợp lệ với cổng tĩnh tương ứng."""
+    """Cây môn nhỏ đủ 9 loại, mỗi tài nguyên hợp lệ với cổng tĩnh tương ứng."""
     s = root / SESSION
     reading = s / "Lesson 01 - Mo dau" / "Bai doc"
     reading.mkdir(parents=True)
@@ -67,4 +67,16 @@ def build_valid_course(root: Path) -> Path:
     sol.mkdir(parents=True)
     (sol / "index.js").write_text("y", encoding="utf-8")
     (base / "tai_lieu_giang_vien" / "huong_dan_bai_1.md").write_text("hd", encoding="utf-8")
+    build_valid_mini_project(s / "Mini project")
     return root
+
+
+def build_valid_mini_project(folder: Path) -> Path:
+    """Gói mini project hợp lệ với cổng `mini_project` (tĩnh và runtime)."""
+    import json
+
+    from agents.creators import mini_project_creator as mpc
+    from tests.test_mini_project_creator import payload
+
+    pkg = mpc._package_from_response(json.dumps(payload(), ensure_ascii=False), language="python", session_id="Session 01")
+    return mpc.write_package(pkg, folder)

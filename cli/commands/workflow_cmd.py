@@ -428,7 +428,24 @@ def execute_course_workflow(args):
                 from core.domain_knowledge import get_domain_for_session as _get_domain_for_session
                 project_practice_domain_id = _get_domain_for_session(session_id, session_title).get("domain_id", "")
 
-                if is_project_or_hackathon:
+                is_mini_project = (str(session.get("session_code", "")).strip().upper() == "MINI_PROJECT"
+                                   or str(session.get("session_type", "")).strip().lower() == "mini project")
+                if is_mini_project and _package_supported(tech_stack, session_title):
+                    # Môn có bộ chạy test: một gói mini project (starter + test công khai, đáp án, test ẩn) qua cổng mini_project.
+                    print(f"  [Mini project] Sinh gói mini project có kiểm thử cho: {session_title}")
+                    from agents.creators.mini_project_creator import generate_mini_project_package
+                    generate_mini_project_package(
+                        session_id=session_id,
+                        session_title=session_title,
+                        session_dir=session_dir,
+                        tech_stack=tech_stack,
+                        previous_lessons_text=previous_lessons_text,
+                        forbidden_scope=combined_forbidden,
+                        allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
+                        chosen_domain=project_practice_domain_id,
+                        archive_root=Path("storage") / "archive" / "mini_project_cu",
+                    )
+                elif is_project_or_hackathon:
                     print(f"  [Project/Hackathon] Generating Mini Project templates via Agent for: {session_title}")
                     from agents.project_agents import generate_mini_project_session
                     generate_mini_project_session(

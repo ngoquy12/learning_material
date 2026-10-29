@@ -19,7 +19,7 @@ from core.harness.spec_init import write_spec
 from core.harness.verify import _summary, verify_path
 
 _STATUS_ORDER = ("done", "missing", "failed", "blocked_tool")
-_RUNTIME_GATES = {"exercise", "slide_html"}
+_RUNTIME_GATES = {"exercise", "slide_html", "mini_project"}
 _EXISTENCE_NOTE = "Cổng tồn tại: đạt khi tệp đích tồn tại và không rỗng; không có lệnh verify riêng"
 
 

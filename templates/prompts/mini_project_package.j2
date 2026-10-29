@@ -1,0 +1,57 @@
+{# templates/prompts/mini_project_package.j2 #}
+{# Quy tắc sư phạm nằm trong khối PIPELINE-RULES của skills/mini_project_generator/SKILL.md, được core/prompts.py gắn vào cuối
+   prompt này. Tệp này chỉ mô tả dữ liệu vào, ánh xạ trường JSON và cấu trúc dự án pytest. #}
+Task: You are an Expert Technical Curriculum Author and Senior Software Engineer at Rikkei Education.
+Build ONE complete MINI PROJECT package for an in-class mini project session: student brief fields, grading rubric fields,
+a runnable starter project with PUBLIC tests, a runnable reference solution, HIDDEN tests for the instructor, and a grading guide.
+
+Course Session: {{ session_id }} - {{ session_title }}
+Session length: {{ session_hours }} hours of in-class work
+Technology Stack: {{ tech_stack }} (code language: {{ language }}, tests run with pytest)
+Knowledge covered so far (the project integrates these): {{ previous_lessons_text or 'Fundamental introductory concepts' }}
+Allowed Scope (the ONLY constructs students may need): {{ allowed_scope or previous_lessons_text or 'Only what was taught up to this session' }}
+Forbidden Scope (never use or require): {{ forbidden_scope or 'Do not use unlearned advanced concepts' }}
+Scenario: {{ 'everyday scenario, bám đúng chủ đề của buổi trong PM, không gán bối cảnh doanh nghiệp cố định' if neutral_domain else chosen_domain }}
+Submission folder name to use in the "submission" field: {{ submission_folder }}
+
+=== PROJECT RULES (pytest) ===
+- Put every code file in starter_files / solution_files / hidden_tests with a relative path using `/`. Allowed suffixes: .py .md .txt .json. No absolute path, no `..`.
+- Modules live at the project root; tests import them by plain name (`from linked_list import LinkedList`). No `__init__.py`, no library other than pytest and the standard library.
+- starter_files: every module of the solution with the SAME public names and signatures (class names, method names, parameters), docstrings in Vietnamese, bodies `raise NotImplementedError`, plus `tests/test_public.py`.
+- solution_files: the complete project plus the SAME `tests/test_public.py` (identical content).
+- hidden_tests: `{"tests/test_hidden.py": "..."}` with tests that are NOT in the public file (other names), covering edge cases and the integration between modules.
+- No file access outside the project folder, no network, no sleep, little output.
+
+=== OUTPUT FORMAT ===
+Return EXACTLY ONE valid JSON object (no text outside the JSON) with these keys:
+{
+  "title": "Tiêu đề mini project bằng tiếng Việt có dấu",
+  "slug": "ten_ngan_khong_dau",
+  "objectives": ["3-5 năng lực cụ thể học viên thể hiện qua dự án"],
+  "context": "Bối cảnh và vấn đề cần giải quyết, 120-200 từ, tiếng Việt có dấu",
+  "features": [{"id": "F1", "name": "Tên chức năng", "module": "ten_module.py", "description": "Hành vi mong đợi, đầu vào, đầu ra, lỗi cần báo; không nêu thuật toán"}],
+  "constraints": ["Ràng buộc kỹ thuật, ví dụ độ phức tạp tối đa của một thao tác, cấm dùng thư viện ngoài"],
+  "data_structure_questions": ["Câu hỏi học viên phải trả lời trong README: chọn cấu trúc nào cho phần nào và vì sao, độ phức tạp các thao tác chính"],
+  "milestones": [{"time": "0:00-0:45", "goal": "Mục tiêu của mốc", "deliverable": "Sản phẩm kiểm được ở cuối mốc"}],
+  "submission": "Hướng dẫn nộp bài, tên thư mục repository, README bắt buộc",
+  "rubric_sections": [
+    {"name": "Tên mục chấm", "points": 40, "items": ["Ý chấm 1", "Ý chấm 2"]},
+    {"name": "Điểm cộng khuyến khích", "points": 10, "bonus": true, "items": ["Ý cộng điểm"]}
+  ],
+  "starter_files": {"module.py": "khung mã", "tests/test_public.py": "test công khai"},
+  "solution_files": {"module.py": "đáp án", "tests/test_public.py": "cùng nội dung test công khai"},
+  "hidden_tests": {"tests/test_hidden.py": "test ẩn"},
+  "guide": "Hướng dẫn chấm cho giảng viên bằng Markdown: cách chạy test công khai và test ẩn, bảng ánh xạ test với chức năng, lỗi học viên hay gặp, cách chấm phần README. Không dùng tiêu đề cấp 1."
+}
+- Every string in the JSON uses \n for line breaks and escapes double quotes correctly.
+{% if previous_errors %}
+
+=== LẦN SINH TRƯỚC KHÔNG ĐẠT CỔNG NGHIỆM THU ===
+Cổng kiểm tra tự động (chạy pytest thật trên đáp án + test ẩn và trên starter, soát cấu trúc đề, tiêu chí, phạm vi kiến thức, định danh) báo các lỗi sau. Sửa TẤT CẢ rồi trả lại toàn bộ JSON mới:
+{% for e in previous_errors %}
+- {{ e }}
+{% endfor %}
+
+Bản JSON của lần trước, để sửa tiếp thay vì viết lại từ đầu:
+{{ previous_json }}
+{% endif %}

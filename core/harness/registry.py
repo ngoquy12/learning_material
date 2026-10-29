@@ -12,7 +12,7 @@ from pathlib import Path
 
 KINDS = (
     "reading", "reading_questions", "slide_pptx", "slide_html",
-    "quiz_lesson", "quiz_session", "exercise", "lab",
+    "quiz_lesson", "quiz_session", "exercise", "lab", "mini_project",
 )
 
 SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vien"})
@@ -32,6 +32,10 @@ def _quiz_dir_kind(directory: Path) -> str | None:
     return _QUIZ_DIR_KIND.get(normalize_name(directory.name))
 
 
+def _is_mini_project_dir(path: Path) -> bool:
+    return normalize_name(path.name) == "mini project" and (path / "de_bai_mini_project.md").is_file()
+
+
 def _is_exercise_dir(path: Path) -> bool:
     return bool(_EXERCISE_RE.match(path.name)) and normalize_name(path.parent.name) == "bai tap"
 
@@ -42,6 +46,8 @@ def detect_kind(path: Path) -> str | None:
     if path.is_dir():
         if _is_exercise_dir(path):
             return "exercise"
+        if _is_mini_project_dir(path):
+            return "mini_project"
         return _quiz_dir_kind(path)
     name = normalize_name(path.name)
     if name.startswith("~$"):
@@ -87,6 +93,9 @@ def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
             child = current / d
             if _is_exercise_dir(child):
                 found.append(("exercise", child))
+                continue
+            if _is_mini_project_dir(child):
+                found.append(("mini_project", child))
                 continue
             quiz_kind = _quiz_dir_kind(child)
             if quiz_kind and _has_quiz_files(child):

@@ -15,3 +15,5 @@ from core.harness.gates import lab, exercise  # noqa: E402,F401  (dang ky lab, e
 from core.harness.gates import slide_pptx, slide_html  # noqa: E402,F401  (dang ky slide_pptx, slide_html)
 
 from core.harness.gates import reading_questions  # noqa: E402,F401  (dang ky reading_questions)
+
+from core.harness.gates import mini_project  # noqa: E402,F401  (dang ky mini_project)
