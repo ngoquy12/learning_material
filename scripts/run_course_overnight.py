@@ -113,6 +113,21 @@ def _wait_for_proxy(cfg: Config, io) -> bool:
     return False
 
 
+def build_quiz_regen_command(cfg: Config, n: int, lesson: int) -> List[str]:
+    """Sinh lại riêng quiz của một lesson (bài đọc trên đĩa giữ nguyên và là nguồn cho câu hỏi)."""
+    return _base(cfg, n) + ["--lesson", str(lesson), "--parts", "quiz", "--force"] + _tail(cfg)
+
+
+def missing_quiz_lessons(results: Sequence[dict]) -> List[int]:
+    numbers = set()
+    for r in results:
+        if r.get("kind") == "quiz_lesson" and any("hiện có 0" in f.get("message", "") for f in r.get("findings", [])):
+            m = re.search(r"Lesson\s*0*(\d+)", str(r.get("path", "")), re.I)
+            if m:
+                numbers.add(int(m.group(1)))
+    return sorted(numbers)
+
+
 def _quiz_failing(results: Sequence[dict]) -> bool:
     return any(r.get("kind") == "quiz_lesson" and any(f.get("severity") == "error" for f in r.get("findings", [])) for r in results)
 
@@ -171,6 +186,8 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
                 if k not in regens:
                     io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
                     regens.append(k)
+            for k in missing_quiz_lessons(io.verify(sdir, False)):  # lesson chưa có quiz: sinh riêng quiz
+                io.run(build_quiz_regen_command(cfg, n, k), f"{sid}_quiz_{k}", cfg.regen_timeout_s)
             if _quiz_failing(io.verify(sdir, False)):  # sửa đúng câu quiz sai, không sinh lại lesson
                 io.repair(sdir)
             status = _status(io.verify(sdir, cfg.runtime_checks))

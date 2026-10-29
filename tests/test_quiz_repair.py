@@ -121,3 +121,12 @@ def test_the_dong_khoi_ma_gan_nhan_duoc_sua_bang_code_khong_goi_model():
     calls = []
     repaired, remaining = repair_quiz(quiz, lambda item, messages: calls.append(item) or item)
     assert remaining == [] and calls == []
+
+
+def test_quiz_rong_bao_thieu_khong_bao_dat(tmp_path):
+    from core.quiz_repair import repair_quiz_dir
+
+    folder = tmp_path / "Quizz lesson"
+    folder.mkdir()
+    (folder / "quiz.json").write_text("[]", encoding="utf-8")
+    assert repair_quiz_dir(folder, lambda item, messages: item)["status"] == "missing"

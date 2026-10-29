@@ -212,3 +212,28 @@ def test_quiz_lesson_loi_thi_sua_theo_cau_roi_kiem_lai_khong_sinh_lai_lesson(tmp
     assert [l for l in io.logs if l[0] == "repair"] == [("repair", "Session 01 - A")]
     assert [c for c in io.commands if "--lesson" in c] == []
     assert "quiz_lesson=pass" in summary["sessions"][0]["status"]
+
+
+def test_lesson_khong_co_quiz_thi_sinh_lai_rieng_quiz(tmp_path):
+    mod = load()
+    sdir = tmp_path / "Session 01 - A"
+    (sdir / "Lesson 02 - b" / "Quizz lesson").mkdir(parents=True)
+    sessions = [{"session_id": "Session 01", "session_type": "Lý thuyết", "lessons": [1, 2]}]
+    state = {"made": False}
+
+    class IO(FakeIO):
+        def verify(self, directory, runtime):
+            errors = [] if state["made"] else ["Quiz phải có đúng 5 câu, hiện có 0"]
+            return [result("quiz_lesson", str(sdir / "Lesson 02 - b" / "Quizz lesson"), errors)]
+
+        def run(self, cmd, log_path, timeout):
+            if "--lesson" in cmd:
+                state["made"] = True
+            return super().run(cmd, log_path, timeout)
+
+    io = IO()
+    summary = mod.run_course(mod.Config(pm="PM.xlsx", course_dir=str(tmp_path), python="py", first=1, last=1), sessions, io)
+    quiz_only = [c for c in io.commands if "--lesson" in c]
+    assert len(quiz_only) == 1 and quiz_only[0][quiz_only[0].index("--parts") + 1] == "quiz"
+    assert quiz_only[0][quiz_only[0].index("--lesson") + 1] == "2" and "--force" in quiz_only[0]
+    assert "quiz_lesson=pass" in summary["sessions"][0]["status"]

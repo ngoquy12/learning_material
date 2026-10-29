@@ -573,7 +573,10 @@ def node_generate_master_content(state: AgentState) -> AgentState:
     try:
         lesson_dir = get_lesson_dir(state)
         html_path = lesson_dir / "Bài đọc" / "reading.html"
-        if not state.get("force_rebuild", False) and html_path.exists() and html_path.stat().st_size > 300:
+        # --force chỉ bỏ bản trên đĩa khi bài đọc cũng được sinh lại; sinh lại riêng quiz/câu hỏi thì phải bám bài đọc đã có.
+        parts = state.get("requested_parts") or ["all"]
+        reading_kept = "all" not in parts and "html" not in parts
+        if (not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300:
             with open(html_path, "r", encoding="utf-8") as f:
                 disk_html = f.read()
             if "Empty outline" not in disk_html and "ĐANG KHỞI TẠO" not in disk_html:

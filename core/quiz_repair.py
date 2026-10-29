@@ -107,6 +107,8 @@ def repair_quiz_dir(quiz_dir: Any, rewrite: Rewrite, max_rounds: int = 2) -> Dic
         return {"status": "missing", "fixed": [], "remaining": []}
     data = json.loads(json_path.read_text(encoding="utf-8"))
     items = _items_of(data)
+    if not items:  # tệp giữ chỗ: chưa sinh được quiz, phải sinh lại chứ không sửa được
+        return {"status": "missing", "fixed": [], "remaining": []}
     repaired, remaining = repair_quiz(items, rewrite, max_rounds)
     changed = [i + 1 for i, (a, b) in enumerate(zip(items, repaired)) if a != b]
     if remaining:

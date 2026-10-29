@@ -260,3 +260,21 @@ class TestBranchIsolation:
         assert len(original["review_logs"]) <= 1, (
             f"State gốc bị các nhánh ghi trực tiếp: {len(original['review_logs'])} bản ghi"
         )
+
+
+@pytest.mark.parametrize("parts,expect_disk", [(["quiz"], True), (["html", "quiz"], False), (["all"], False)])
+def test_force_chi_bo_bai_doc_tren_dia_khi_sinh_lai_bai_doc(tmp_path, monkeypatch, parts, expect_disk):
+    import agents.creator_agents as ca
+
+    reading = tmp_path / "Bài đọc"
+    reading.mkdir()
+    disk_html = "<html><body>" + "bài đọc đã duyệt " * 40 + "</body></html>"
+    (reading / "reading.html").write_text(disk_html, encoding="utf-8")
+    monkeypatch.setattr(ca, "get_lesson_dir", lambda state: tmp_path)
+    monkeypatch.setattr(graph, "generate_master_content", lambda state: state, raising=False)
+    state = dict(_base_state(), force_rebuild=True, requested_parts=parts, tech_stack="python/core")
+    try:
+        out = graph.node_generate_master_content(state)
+    except Exception:  # các bước sau (LLM) không thuộc phạm vi test: chỉ xét bước nạp đĩa
+        out = state
+    assert (out.get("html_content") == disk_html) is expect_disk
