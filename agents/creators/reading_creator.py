@@ -444,7 +444,10 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
             print(f"  [Reading Creator Warning] No usable visualizer data (interactive_visualizer/visualizer_spec/section2_4_html all empty) for {session_id} - {lesson_id}: Section 2.4 will be omitted.")
 
         if section2_4:
-            know_html = know_html + "\n" + clean_stray_chars(inject_subheading_ids(section2_4))
+            # clean_stray_chars xóa mọi <script> (chặn script do model viết); script `window.vizSteps` do bộ dựng tạo từ dữ liệu
+            # đã làm sạch phải giữ lại, nếu không khối mô phỏng chỉ chạy chế độ dự phòng, không có trạng thái biến.
+            viz_scripts = re.findall(r"<script>window\.vizSteps = .*?</script>", section2_4, flags=re.DOTALL) if viz_spec else []
+            know_html = know_html + "\n" + clean_stray_chars(inject_subheading_ids(section2_4)) + "".join(viz_scripts)
 
     ex_text = clean_stray_chars(inject_subheading_ids(guard_mermaid_syntax(ensure_html(data.get("example_html") or data.get("example_text", "")))))
     ex_text = _guard_inline_svgs(_strip_stray_images(ex_text))
