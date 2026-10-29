@@ -206,6 +206,10 @@ def robust_parse_llm_json(raw: str) -> dict:
 
     return result
 
+IMAGE_NO_TEXT_SUFFIX = ("Absolutely no text, no letters, no numbers, no code, no charts, no graphs, no formulas and no labels "
+                        "anywhere in the image; show only the people, places and objects of the scene.")
+
+
 def _strip_stray_images(html_str: str) -> str:
     """Removes any LLM-inserted <img> tags (with or without the my-6/text-center wrapper div).
     Section 1 already had this governance; Sections 2-4 previously had none at all, letting the
@@ -396,6 +400,8 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
                 has_image_on_disk = True
             else:
                 image_prompt = data.get("image_prompt") or f"Clean 2D Flat Vector Technical Infographic Illustration, 16:9 widescreen, depicting {lesson_title} real-world problem scenario in {tech_stack}, clean vector icons, professional corporate palette navy slate emerald, no text overlays, minimalist."
+                # Chữ, số, mã và biểu đồ trong ảnh sinh ra hay sai (nhãn đường cong, mã vô nghĩa): ảnh chỉ vẽ cảnh của Mục 1.
+                image_prompt = f"{image_prompt.rstrip('. ')}. {IMAGE_NO_TEXT_SUFFIX}"
                 if generate_image_api(image_prompt, image_file):
                     has_image_on_disk = True
         except Exception as e:
