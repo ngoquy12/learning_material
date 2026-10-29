@@ -28,3 +28,17 @@ def test_doi_ten_nhom_sau_va_het_lech():
 def test_khong_lech_thi_khong_doi():
     packages = {1: pkg(1, "def points(step):\n    return step\n"), 2: pkg(2, "def points(step):\n    return 1\n")}
     assert resolve_signature_drift(packages, "python") == []
+
+
+def test_dung_lai_bang_tieu_chi_tong_hop_tu_tung_bai(tmp_path):
+    from agents.creators.homework_creator import rebuild_rubric_summary
+
+    for n, title in ((2, "Bài hai"), (1, "Bài một"), (10, "Bài mười")):
+        d = tmp_path / f"{n}_co_ban_{n}_x"
+        d.mkdir()
+        (d / "de_bai_bai_tap.md").write_text(f"## <center>[Cơ bản {n}] {title}</center>\n", encoding="utf-8")
+        (d / "tieu_chi_cham_diem_ai.md").write_text(f"Tiêu chí của {title}", encoding="utf-8")
+    out = rebuild_rubric_summary(tmp_path, "Session 03 - Đệ quy").read_text(encoding="utf-8")
+    assert out.startswith("# BẢNG TIÊU CHÍ ĐÁNH GIÁ TỔNG HỢP (100đ) - Session 03 - Đệ quy")
+    assert out.index("Bài một") < out.index("Bài hai") < out.index("Bài mười")
+    assert "## [Cơ bản 1] Bài một\n\nTiêu chí của Bài một" in out

@@ -802,6 +802,28 @@ def render_suite_contract(session_id: str, session_title: str, tech_stack: str, 
     return "\n".join(lines)
 
 
+def rebuild_rubric_summary(homework_dir: Union[str, Path], session_title: str) -> Optional[Path]:
+    """Dựng lại `tieu_chi_danh_gia.md` từ tiêu chí của từng bài (nguồn duy nhất), để bản tổng hợp không lệch sau khi sửa một bài."""
+    root = Path(homework_dir)
+    folders = sorted((p for p in root.iterdir() if p.is_dir() and re.match(r"^\d+_", p.name)), key=lambda p: int(p.name.split("_")[0]))
+    if not folders:
+        return None
+    parts = [f"# BẢNG TIÊU CHÍ ĐÁNH GIÁ TỔNG HỢP (100đ) - {session_title}\n"]
+    for folder in folders:
+        rubric = folder / "tieu_chi_cham_diem_ai.md"
+        brief = folder / "de_bai_bai_tap.md"
+        if not rubric.is_file():
+            continue
+        title = folder.name
+        if brief.is_file():
+            m = re.search(r"^##\s*<center>(.*?)</center>", brief.read_text(encoding="utf-8"), flags=re.M)
+            title = m.group(1).strip() if m else title
+        parts.append(f"## {title}\n\n{rubric.read_text(encoding='utf-8').strip()}\n\n---\n")
+    out = root / "tieu_chi_danh_gia.md"
+    out.write_text("\n".join(parts), encoding="utf-8")
+    return out
+
+
 def resolve_signature_drift(packages: Dict[int, ExercisePackage], language: str) -> List[str]:
     """Hai nhóm bài sinh song song định nghĩa cùng tên hàm với chữ ký khác nhau: giữ chữ ký của bài có số nhỏ nhất, đổi tên
     hàm ở các bài còn lại (tất định, không gọi model) trong starter, đáp án, đề, tiêu chí và hướng dẫn. Trả danh sách ghi chú."""
@@ -1112,13 +1134,8 @@ def generate_session_homework_suite(
             with open(folder_16 / "tieu_chi_cham_diem_ai.md", "w", encoding="utf-8") as f:
                 f.write(rubric_16)
 
-        # 4. Save aggregated tieu_chi_danh_gia.md for all exercises (tùy chọn; reviewer không còn đòi tệp này)
-        with open(target_homework_dir / "tieu_chi_danh_gia.md", "w", encoding="utf-8") as f:
-            f.write(f"# BẢNG TIÊU CHÍ ĐÁNH GIÁ TỔNG HỢP (100đ) - {session_title}\n\n")
-            for ex in exercises_data:
-                f.write(f"## {ex['title']}\n\n{ex['tieu_chi_content']}\n\n---\n\n")
-            if inclass_ex_content and rubric_16:
-                f.write(f"## Bài 16: Tổng hợp Demo Giảng viên Trên lớp\n\n{rubric_16}\n\n---\n\n")
+        # 4. tieu_chi_danh_gia.md: bản tổng hợp dựng từ tiêu chí của từng bài (nguồn duy nhất, không lệch khi sửa một bài)
+        rebuild_rubric_summary(target_homework_dir, session_title)
 
         # 5. Post-generation Review & Auto-Cleanup Pipeline
         try:
