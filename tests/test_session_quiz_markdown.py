@@ -9,11 +9,33 @@ from core.quiz_excel import export_quiz_to_excel, write_session_quiz_markdown
 EXIT_DIFFICULTY = [d for d, _ in plan_sequence(EXIT_PLAN)]
 
 
+SCENES = [
+    "Lan cộng điểm các bài kiểm tra", "Minh đếm số bước đi bộ mỗi ngày", "Câu lạc bộ cờ tổng hợp số ván thắng",
+    "Một nhóm bạn chia tiền ăn sáng", "Thư viện lớp thống kê sách mượn", "Đội bóng tính tổng bàn thắng mùa giải",
+    "Bạn Hà ghi lại số trang sách đọc", "Lớp học tính tổng số buổi vắng", "Gia đình cộng tiền điện các tháng",
+    "Nhóm học tập tổng hợp thời gian ôn bài", "Một vườn rau đếm số cây đã trồng", "Bạn Nam cộng quãng đường đạp xe",
+    "Câu lạc bộ nhảy tính số buổi tập", "Ban văn nghệ cộng số tiết mục", "Bạn Mai tổng hợp số bức ảnh đã chụp",
+]
+
+
+WORDS = ("sách", "vở", "bút", "điểm", "lớp", "bạn", "nhóm", "giờ", "ngày", "tuần", "bước", "trang", "cây", "hoa", "quả",
+         "bóng", "cờ", "đàn", "ảnh", "vé", "xe", "đường", "phòng", "bàn", "ghế", "tủ", "áo", "giày", "mũ", "nước")
+
+
+def _distinct_question(i: int) -> str:
+    import random
+
+    rnd = random.Random(i)
+    words = " ".join(rnd.sample(WORDS, 20))
+    return f"{rnd.choice(SCENES)} với {words}?"
+
+
 def make_questions(n: int = 45):
     qs = []
     for i in range(1, n + 1):
         qs.append({
-            "question_content": f"Câu hỏi số {i}:\n\n```python\ndef total(items):\n    return sum(items)\n```\n\nKết quả là gì?",
+            # Mỗi câu một tình huống và một đoạn mã khác hẳn (cổng quiz_session bắt câu gần trùng).
+            "question_content": _distinct_question(i),
             "answer_1": "Tổng các phần tử", "explanation_answer_1": "Đúng vì sum cộng mọi phần tử.",
             "answer_2": "Số phần tử", "explanation_answer_2": "Sai vì len mới đếm phần tử.",
             "answer_3": "Phần tử lớn nhất", "explanation_answer_3": "Sai vì max mới lấy lớn nhất.",
