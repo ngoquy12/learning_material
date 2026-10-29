@@ -99,6 +99,25 @@ def normalize_quiz_markdown_code_formatting(quiz_items: List[Dict[str, Any]], la
         processed.append(new_item)
     return processed
 
+
+def build_item_rewriter(system_prompt: str, lang_tag: str, session_id: str, lesson_id: str):
+    """Hàm `rewrite(item, messages)` cho core.quiz_repair: một lần gọi model nhỏ để sửa đúng một câu theo danh sách lỗi."""
+    from core.utils.llm_parser import extract_json_from_response
+
+    def rewrite_one(item, messages):
+        repair_prompt = (
+            "Fix ONLY the problems listed below in this one quiz question. Keep the question idea, the options' meaning, "
+            "the correct option text and `correct_option_index` unchanged unless a listed problem requires a change. "
+            "Return the corrected question as one JSON object with the same keys.\n\n"
+            "Problems:\n" + "\n".join(f"- {m}" for m in messages) + "\n\nQuestion JSON:\n" + json.dumps(item, ensure_ascii=False)
+        )
+        raw = call_llm(system_prompt, repair_prompt, json_mode=True, agent_name="Quiz_Repair_Agent", session_id=session_id, lesson_id=lesson_id)
+        fixed = extract_json_from_response(raw)
+        return normalize_quiz_markdown_code_formatting([fixed], lang_tag)[0] if isinstance(fixed, dict) else fixed
+
+    return rewrite_one
+
+
 def quiz_agent(state: AgentState) -> AgentState:
     """
     Quiz Agent (Tuân thủ chuẩn RE_Tiêu chuẩn quizz.pdf & Định dạng Code Markdown):
@@ -240,6 +259,16 @@ Place the correct option at any index; the system rebalances positions after gen
 
     is_valid, quiz_errors = validate_quiz_json(quiz_data, require_feedback=True)
     if not is_valid:
+        # Sửa đúng những câu sai (một lần gọi nhỏ cho mỗi câu) thay vì bỏ cả bộ 5 câu rồi sinh lại từ đầu.
+        from core.quiz_repair import repair_quiz
+
+        rewrite_one = build_item_rewriter(system_prompt, lang_tag, session_id, lesson_id)
+
+        print(f"  [Quiz_Agent] {len(quiz_errors)} lỗi ở các câu {sorted({int(e.split()[1].rstrip(':')) for e in quiz_errors if e.startswith('Câu ')})}: sửa riêng từng câu.")
+        quiz_data, quiz_errors = repair_quiz(quiz_data, rewrite_one)
+        is_valid = not quiz_errors
+    if not is_valid:
+        print("  [Quiz_Agent] Sau khi sửa theo câu vẫn còn lỗi:\n" + "\n".join(f"    - {e}" for e in quiz_errors[:10]))
         raise GenerationError("Quiz_Agent: bộ 5 câu vi phạm quy tắc quiz, sửa các lỗi sau:\n" + "\n".join(f"- {e}" for e in quiz_errors[:15]))
 
     # Dàn đều vị trí đáp án đúng sau khi sinh (mô hình hay đặt đáp án ở vài vị trí cố định).

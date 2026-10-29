@@ -488,3 +488,25 @@ def test_ke_hoach_session_dung_ma_tran():
     assert [c for c, *_ in ENTRANCE_PLAN] == [12, 9, 9, 6, 6, 3] and sum(c for c, *_ in ENTRANCE_PLAN) == 45
     assert [d for _, d, *_ in ENTRANCE_PLAN] == [4, 6, 8, 5, 7, 9]
     assert [c for c, *_ in EXIT_PLAN] == [18, 15, 12] and [d for _, d, *_ in EXIT_PLAN] == [6, 10, 11]
+
+
+def test_quiz_agent_sua_rieng_tung_cau_sai_thay_vi_bo_ca_bo(monkeypatch):
+    import agents.creators.quiz_creator as qc
+
+    items = [lesson_item(stt=i + 1) for i in range(5)]
+    items[2]["instant_feedback"] = "Chưa chính xác! Xem lại Mục 2.1."
+    calls = []
+
+    def fake_llm(system_prompt, user_prompt, **kwargs):
+        calls.append(kwargs.get("agent_name"))
+        if kwargs.get("agent_name") == "Quiz_Repair_Agent":
+            fixed = dict(items[2], instant_feedback="Chưa chính xác! Hãy ôn lại cách đếm số bước của một vòng lặp.")
+            return json.dumps(fixed)
+        return json.dumps(items)
+
+    monkeypatch.setattr(qc, "call_llm", fake_llm)
+    state = {"session_id": "Session 01", "lesson_id": "L1", "tech_stack": "python/core", "lesson_content": {"problem": "x"},
+             "core_ssot": {"lesson_title": "Biến"}}
+    out = qc.quiz_agent(state)["quiz_json"]
+    assert calls == ["Quiz_Agent", "Quiz_Repair_Agent"]  # đúng một lần sửa, cho đúng một câu
+    assert len(out) == 5 and all("Mục" not in q["instant_feedback"] for q in out)
