@@ -59,3 +59,37 @@ def test_muc_cam_co_gach_noi_khong_bi_cat_thanh_tu_le():
     assert not any("vi phạm khái niệm cấm" in e for e in errors), errors
     q2 = dict(q, question_content="Dùng tracemalloc để đo bộ nhớ")
     assert any("tracemalloc" in e for e in quiz_engine._batch_errors([q2], "big-ω, tracemalloc"))
+
+
+def test_cac_lo_xoay_vong_qua_lesson_va_nho_cau_da_co(monkeypatch):
+    calls = []
+
+    def fake_batch(**kwargs):
+        calls.append(kwargs)
+        return [{"question_content": f"Câu về {kwargs['topic_name']} số {len(calls)}-{i}"} for i in range(kwargs["count"])]
+
+    monkeypatch.setattr(quiz_engine, "generate_quiz_batch_via_llm", fake_batch)
+    monkeypatch.setattr(quiz_engine, "balance_session_answers", lambda qs: None)
+    qs = quiz_engine.generate_exit_quiz("Session 03", "Đệ quy", "python/core", current_lessons=["L1", "L2", "L3", "L4"])
+    assert len(qs) == 45 and all(c["count"] <= 3 for c in calls)
+    topics = [c["topic_name"] for c in calls]
+    assert {"L1", "L2", "L3", "L4"} <= set(topics) and max(topics.count(t) for t in set(topics)) - min(topics.count(t) for t in set(topics)) <= 1
+    assert calls[0]["avoid_questions"] == [] and len(calls[-1]["avoid_questions"]) == 42
+
+
+def test_bai_cu_xoay_qua_lesson_cua_buoi_truoc(monkeypatch):
+    calls = capture(monkeypatch)
+    quiz_engine.generate_entrance_quiz("Session 03", "Đệ quy", "Độ phức tạp không gian", "python/core",
+                                       previous_lessons=["A", "B", "C", "D"], current_lessons=["X", "Y"])
+    old = {c["topic_name"] for c in calls if c["category"] == "BÀI CŨ"}
+    new = {c["topic_name"] for c in calls if c["category"] != "BÀI CŨ"}
+    assert old == {"A", "B", "C", "D"} and new == {"X", "Y"}
+
+
+def test_cong_bat_cau_gan_trung():
+    from core.harness.quiz_rules import near_duplicate_pairs
+
+    base = "Một lập trình viên cài đặt phương thức chèn phần tử insert_at cho lớp mảng động như sau, kết quả in ra là gì?"
+    stems = [base, base.replace("insert_at", "insert"), "Độ phức tạp thời gian của việc truy cập phần tử theo chỉ số trong list là bao nhiêu?"]
+    pairs = near_duplicate_pairs(stems, threshold=0.6)
+    assert [(i, j) for i, j, _ in pairs] == [(0, 1)]

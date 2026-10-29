@@ -119,3 +119,31 @@ def needs_review_path(xlsx_path) -> Path:
     """Tệp đánh dấu bộ quiz session cần giảng viên duyệt tay, nằm cạnh tệp xlsx."""
     p = Path(xlsx_path)
     return p.with_name(p.stem + NEEDS_REVIEW_SUFFIX)
+
+
+def question_text(stem: str) -> str:
+    """Phần đề của một câu (bỏ phương án A-D và phần sau), đã chuẩn hóa khoảng trắng và chữ thường."""
+    import re as _re
+
+    head = _re.split(r"(?m)^[A-D]\.\s", stem or "", maxsplit=1)[0]
+    return _re.sub(r"\s+", " ", head).strip().lower()
+
+
+def near_duplicate_pairs(stems, threshold: float = 0.85):
+    """Các cặp (i, j, tỉ lệ) có phần đề giống nhau từ `threshold` trở lên (chỉ số từ 0). Câu ngắn hơn 40 ký tự bỏ qua."""
+    from difflib import SequenceMatcher
+
+    texts = [question_text(s) for s in stems]
+    pairs = []
+    for i in range(len(texts)):
+        for j in range(i + 1, len(texts)):
+            a, b = texts[i], texts[j]
+            if len(a) < 40 or len(b) < 40:
+                continue
+            matcher = SequenceMatcher(None, a, b)
+            if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
+                continue
+            ratio = matcher.ratio()
+            if ratio >= threshold:
+                pairs.append((i, j, ratio))
+    return pairs

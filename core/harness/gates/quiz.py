@@ -269,6 +269,15 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
         else:
             _check_md(questions, expected_n, gate, result, md.name, lesson)
             _check_distribution(questions, gate, result, md.name, lesson)
+            if not lesson:
+                from core.harness.quiz_rules import near_duplicate_pairs
+
+                # So chữ: từ 75% là lỗi; 60-75% thường là cùng một lỗi viết lại bằng mã khác, chỉ cảnh báo để người duyệt xem.
+                for i, j, ratio in near_duplicate_pairs([q.stem for q in questions], threshold=0.6):
+                    result.findings.append(Finding(
+                        "error" if ratio >= 0.75 else "warning", gate,
+                        f"Câu {questions[j].number} gần trùng câu {questions[i].number} (giống {ratio:.0%} phần đề); "
+                        "mỗi tình huống, đoạn mã hay lỗi chỉ hỏi một lần", md.name))
             for issue in find_code_style_issues(md_text):
                 result.findings.append(Finding("error", gate, issue, md.name))
     if xlsx is not None:

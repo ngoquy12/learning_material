@@ -1041,6 +1041,7 @@ def execute_course_workflow(args):
 
             previous_topic = "Tổng quan"
             previous_topics_context_list: list = []
+            previous_lesson_titles: list = []
             for back_idx in range(s_idx - 1, -1, -1):
                 cand = all_sessions[back_idx]
                 if not _is_theory_session(cand):
@@ -1049,6 +1050,9 @@ def execute_course_workflow(args):
                 cand_topic = cand_lessons[-1]["title"] if cand_lessons else cand.get("title", "")
                 if not previous_topics_context_list:
                     previous_topic = cand_topic  # bài học gần nhất — trọng số chính
+                    # Nhóm "bài cũ" xoay vòng qua MỌI lesson của buổi lý thuyết gần nhất (trước đây chỉ lesson cuối nên
+                    # 30 câu cùng xoay quanh một chủ đề).
+                    previous_lesson_titles = [l.get("title", "") for l in cand_lessons if l.get("title")]
                 previous_topics_context_list.append(cand_topic)
                 if len(previous_topics_context_list) >= 8:  # đủ ngữ cảnh, tránh prompt phình to
                     break
@@ -1090,6 +1094,8 @@ def execute_course_workflow(args):
                             allowed_scope=allowed_scope_str,
                             current_session_scope=current_session_scope,
                             reading_digest=reading_digest,
+                            previous_lessons=previous_lesson_titles,
+                            current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
                         )
                     else:
                         print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
@@ -1103,6 +1109,7 @@ def execute_course_workflow(args):
                         forbidden_scope=forbidden_scope_str,
                         allowed_scope=allowed_scope_str,
                         reading_digest=reading_digest,
+                        current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
                     )
             
                     if entrance_qs is not None:

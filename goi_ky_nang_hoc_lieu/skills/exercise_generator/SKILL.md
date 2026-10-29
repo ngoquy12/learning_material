@@ -77,7 +77,7 @@ Root causes of past defects were process gaps, not individual exercises: exercis
 - Never write square-bracket tags such as [NOTE] or [TIP]; use plain labels like "Lưu ý:". Never write words or lines in ALL CAPS of 10 or more letters outside code.
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
 - The brief states every function name, parameter, return key, error message, counting rule and exact number that a test checks; a student who follows the brief exactly passes every test. Tests check exact values; a test that only checks a type, `>= 0` or `> 0` does not count. When the exercise is about cost, tests check exact step counts or how the count grows when n doubles, and the reference solution has no hidden quadratic cost (deleting from the front or the middle of a list inside a loop).
-- A built-in container that the allowed scope teaches may be used as a plain container, but when the forbidden scope lists a technique (for example hash tables), the exercise never relies on the property that technique gives (constant-time lookup or counting) as its key idea, and no text claims that property.
+- Built-in containers that the allowed scope teaches (for example sets and dictionaries) may be used for lookup and counting even when their internal technique (for example hashing) is taught in a later session. Never explain that internal technique and never claim an average-case bound ("trung bình O(1)"): describe the lookup as fast and say its mechanism comes in a later session. Do not replace such a container by a list scan when that makes the solution quadratic.
 <!-- PIPELINE-RULES:END -->
 
 ---

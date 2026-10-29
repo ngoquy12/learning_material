@@ -182,6 +182,7 @@ def generate_quiz_batch_via_llm(
     bloom: str = "",
     exclude_scope: str = "",
     reading_digest: str = "",
+    avoid_questions: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Generates a batch of quiz questions via LLM using RAG content from local Vector DB and dynamic PM scope constraints.
 
@@ -232,6 +233,7 @@ def generate_quiz_batch_via_llm(
     )
 
     scope_prompt_formatted = "\n".join(scope_prompt_rules)
+    avoid = list(avoid_questions or [])
 
     questions = []
     remaining = count
@@ -242,10 +244,15 @@ def generate_quiz_batch_via_llm(
         sub_count = min(max_sub_batch, remaining)
         sub_qs = []
 
+        memory = ""
+        if avoid:
+            # Câu đã có của cả bộ 45 câu: lô mới không hỏi lại cùng tình huống, đoạn mã hay lỗi.
+            memory = ("\nCÁC CÂU ĐÃ CÓ TRONG BỘ (KHÔNG hỏi lại cùng tình huống, cùng đoạn mã, cùng lỗi hay cùng ý; chọn khía cạnh khác):\n"
+                      + "\n".join(f"- {q}" for q in avoid[-40:]))
         system_prompt = _build_session_system_prompt(
             tech_stack, sub_count=sub_count, topic_name=topic_name, current_stt=current_stt,
             difficulty=difficulty, category=category, bloom=bloom or "n/a",
-            scope_prompt_formatted=scope_prompt_formatted,
+            scope_prompt_formatted=scope_prompt_formatted + memory,
         )
 
         base_user_prompt = f"Hãy tạo đúng {sub_count} câu hỏi trắc nghiệm định dạng JSON chuẩn xác dựa trên ngữ cảnh kiến thức sau:\n{rag_context}"
@@ -307,35 +314,59 @@ def generate_quiz_batch_via_llm(
                 return []
 
         questions.extend(sub_qs)
+        avoid += [_question_summary(q) for q in sub_qs]
         remaining -= sub_count
         current_stt += sub_count
 
     return questions
 
 
+def _question_summary(q: Dict[str, Any]) -> str:
+    text = str(q.get("question_content") or q.get("question") or "")
+    return re.sub(r"\s+", " ", text).strip()[:220]
+
+
+def _topic_chunks(count: int, topics: List[str], size: int = 3) -> List[tuple]:
+    """Chia `count` câu thành các lô tối đa `size` câu, xoay vòng qua `topics` để mọi lesson đều được hỏi."""
+    chunks, i = [], 0
+    while count > 0:
+        n = min(size, count)
+        chunks.append((n, topics[i % len(topics)]))
+        count -= n
+        i += 1
+    return chunks
+
+
 def _generate_from_plan(plan, topic_for, tech_stack: str, forbidden_scope: str, allowed_scope: str, ctx_for,
-                        exclude_for=lambda cat: "", digest_for=lambda cat: "") -> List[Dict[str, Any]]:
+                        exclude_for=lambda cat: "", digest_for=lambda cat: "", topics_for=None) -> List[Dict[str, Any]]:
     questions: List[Dict[str, Any]] = []
+    rotation: Dict[str, int] = {}
     for count, diff, cat, bloom in plan:
-        start_stt = len(questions) + 1
-        topic = topic_for(cat)
-        print(f"    -> Agent generating {count} questions (Diff {diff}, {bloom}) for '{topic}'...")
-        q_batch = generate_quiz_batch_via_llm(
-            topic_name=str(topic),
-            tech_stack=tech_stack,
-            count=count,
-            difficulty=diff,
-            category=cat,
-            start_stt=start_stt,
-            forbidden_scope=forbidden_scope,
-            allowed_scope=allowed_scope,
-            extra_context=ctx_for(cat),
-            bloom=bloom,
-            exclude_scope=exclude_for(cat),
-            reading_digest=digest_for(cat),
-        )
-        if q_batch:
-            questions.extend(q_batch)
+        topics = [t for t in (topics_for(cat) if topics_for else []) if t] or [topic_for(cat)]
+        # Vị trí xoay vòng nối tiếp giữa các dòng kế hoạch: không nhóm nào dồn vào lesson đầu tiên.
+        offset = rotation.get(cat, 0) % len(topics)
+        chunks = _topic_chunks(count, topics[offset:] + topics[:offset])
+        rotation[cat] = rotation.get(cat, 0) + len(chunks)
+        for n, topic in chunks:
+            start_stt = len(questions) + 1
+            print(f"    -> Agent generating {n} questions (Diff {diff}, {bloom}) for '{topic}'...")
+            q_batch = generate_quiz_batch_via_llm(
+                topic_name=str(topic),
+                tech_stack=tech_stack,
+                count=n,
+                difficulty=diff,
+                category=cat,
+                start_stt=start_stt,
+                forbidden_scope=forbidden_scope,
+                allowed_scope=allowed_scope,
+                extra_context=ctx_for(cat),
+                bloom=bloom,
+                exclude_scope=exclude_for(cat),
+                reading_digest=digest_for(cat),
+                avoid_questions=[_question_summary(q) for q in questions],
+            )
+            if q_batch:
+                questions.extend(q_batch)
     balance_session_answers(questions)
     for idx, q in enumerate(questions, 1):
         q["STT"] = idx
@@ -352,6 +383,8 @@ def generate_entrance_quiz(
     previous_topics_context: str = "",
     current_session_scope: str = "",
     reading_digest: str = "",
+    previous_lessons: Optional[List[str]] = None,
+    current_lessons: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Generates a 45-question Entrance Quiz dynamically via LLM Agent under PM dynamic scope constraints.
@@ -371,6 +404,7 @@ def generate_entrance_quiz(
         ctx_for=lambda cat: previous_topics_context if cat == "BÀI CŨ" else "",
         exclude_for=lambda cat: (current_session_scope or current_topic) if cat == "BÀI CŨ" else "",
         digest_for=lambda cat: "" if cat == "BÀI CŨ" else reading_digest,
+        topics_for=lambda cat: list(previous_lessons or []) if cat == "BÀI CŨ" else list(current_lessons or []),
     )
 
 
@@ -381,6 +415,7 @@ def generate_exit_quiz(
     forbidden_scope: str = "",
     allowed_scope: str = "",
     reading_digest: str = "",
+    current_lessons: Optional[List[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Generates a 45-question Exit Quiz dynamically via LLM Agent under PM dynamic scope constraints (EXIT_PLAN)."""
     if not tech_stack or not str(tech_stack).strip():
@@ -392,4 +427,5 @@ def generate_exit_quiz(
         tech_stack=tech_stack, forbidden_scope=forbidden_scope, allowed_scope=allowed_scope,
         ctx_for=lambda cat: "",
         digest_for=lambda cat: reading_digest,
+        topics_for=lambda cat: list(current_lessons or []),
     )
