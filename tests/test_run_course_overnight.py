@@ -49,12 +49,12 @@ def test_lesson_nao_rot_cong_cap_lesson():
     mod = load()
     results = [
         result("reading", r"X\Lesson 01 - a\Bài đọc\reading.html"),
-        result("quiz_lesson", r"X\Lesson 01 - a\Quizz lesson", ["Câu 1: lỗi"]),
+        result("quiz_lesson", r"X\Lesson 01 - a\Quizz lesson", ["Câu 1: lỗi"]),  # quiz sai thì sửa theo câu, không tính vào sinh lại lesson
         result("reading", r"X\Lesson 03 - c\Bài đọc\reading.html", ["từ cấm"]),
         result("exercise", r"X\Bài tập\1_co_ban", ["lỗi bài tập"]),
         result("reading_questions", r"X\Lesson 02 - b\Câu hỏi bài đọc\reading_questions.md"),
     ]
-    assert mod.failing_lessons(results) == [1, 3]
+    assert mod.failing_lessons(results) == [3]
 
 
 def test_so_lan_chet_lien_tiep_dung_toan_bo():
@@ -112,6 +112,9 @@ class FakeIO:
 
     def is_done(self, n):
         return n in getattr(self, "finished", set())
+
+    def repair(self, directory):
+        self.logs.append(("repair", Path(directory).name))
 
     def wait_pid(self, pid):
         self.logs.append(("wait", pid))
@@ -186,3 +189,26 @@ def test_session_nhan_nuoi_cho_tien_trinh_cu_roi_chi_chay_phan_sau(tmp_path):
     assert ("wait", 4242) in io.logs
     assert [c for c in io.commands if "--lesson" not in c] == []  # không chạy main.py lại
     assert summary["sessions"][0]["session"] == "Session 03" and summary["sessions"][0]["returncode"] == 0
+
+
+def test_quiz_lesson_loi_thi_sua_theo_cau_roi_kiem_lai_khong_sinh_lai_lesson(tmp_path):
+    mod = load()
+    sdir = tmp_path / "Session 01 - A"
+    (sdir / "Lesson 01 - a" / "Quizz lesson").mkdir(parents=True)
+    sessions = [{"session_id": "Session 01", "session_type": "Lý thuyết", "lessons": [1]}]
+    state = {"fixed": False}
+
+    class IO(FakeIO):
+        def verify(self, directory, runtime):
+            errors = [] if state["fixed"] else ["Câu 1: viện dẫn nguồn 'Mục N'"]
+            return [result("quiz_lesson", str(sdir / "Lesson 01 - a" / "Quizz lesson"), errors)]
+
+        def repair(self, directory):
+            state["fixed"] = True
+            super().repair(directory)
+
+    io = IO()
+    summary = mod.run_course(mod.Config(pm="PM.xlsx", course_dir=str(tmp_path), python="py", first=1, last=1), sessions, io)
+    assert [l for l in io.logs if l[0] == "repair"] == [("repair", "Session 01 - A")]
+    assert [c for c in io.commands if "--lesson" in c] == []
+    assert "quiz_lesson=pass" in summary["sessions"][0]["status"]

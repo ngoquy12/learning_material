@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 PROXY_URL = "http://127.0.0.1:8045/v1/models"
-LESSON_KINDS = ("reading", "reading_questions", "quiz_lesson")
+LESSON_KINDS = ("reading", "reading_questions")  # rớt thì sinh lại cả lesson; quiz lesson rớt thì sửa theo câu (xem _repair_quizzes)
 THEORY_PARTS = "html,quiz,practical_lab,homework,slide"
 
 
@@ -113,6 +113,10 @@ def _wait_for_proxy(cfg: Config, io) -> bool:
     return False
 
 
+def _quiz_failing(results: Sequence[dict]) -> bool:
+    return any(r.get("kind") == "quiz_lesson" and any(f.get("severity") == "error" for f in r.get("findings", [])) for r in results)
+
+
 def _status(results: Sequence[dict]) -> str:
     kinds: Dict[str, List[bool]] = {}
     for r in results:
@@ -167,6 +171,8 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
                 if k not in regens:
                     io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
                     regens.append(k)
+            if _quiz_failing(io.verify(sdir, False)):  # sửa đúng câu quiz sai, không sinh lại lesson
+                io.repair(sdir)
             status = _status(io.verify(sdir, cfg.runtime_checks))
         elif kind == "other":
             status = "đã sinh (chưa có cổng)" if produced else "không sinh được tệp nào"
@@ -290,6 +296,16 @@ class RealIO:
         except (subprocess.TimeoutExpired, ValueError):
             return []
         return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def repair(self, directory) -> None:
+        log = self.log_dir / f"{Path(directory).name[:10].strip()}_repair_{datetime.now():%Y%m%d_%H%M%S}.log"
+        cmd = [self.cfg.python, "scripts/repair_course.py", str(directory), "--tech-stack", self.cfg.tech_stack]
+        with open(log, "w", encoding="utf-8") as fh:
+            try:
+                subprocess.run(cmd, stdout=fh, stderr=subprocess.STDOUT, cwd=REPO, timeout=3600,
+                               env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"))
+            except subprocess.TimeoutExpired:
+                fh.write("\n[điều phối] sửa quiz quá thời gian\n")
 
     def write_log(self, line: str) -> None:
         with open(self.run_log, "a", encoding="utf-8") as fh:
