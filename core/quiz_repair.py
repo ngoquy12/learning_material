@@ -25,6 +25,32 @@ def failing_question_numbers(errors: List[str]) -> Dict[int, List[str]]:
     return found
 
 
+def fix_closing_fences(text: str) -> str:
+    """Thẻ đóng khối mã phải là ``` trơn: dòng ```nhãn nằm trong khối đang mở được đổi về ``` (sửa bằng code, không gọi model)."""
+    out, is_open = [], False
+    for line in str(text).split("\n"):
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            if is_open:
+                line, is_open = line[: len(line) - len(line.lstrip())] + "```", False
+            else:
+                is_open = True
+        out.append(line)
+    return "\n".join(out)
+
+
+def _mechanical_fix(item: Any) -> Any:
+    if not isinstance(item, dict):
+        return item
+    fixed = dict(item)
+    for key in ("question", "explanation", "instant_feedback"):
+        if isinstance(fixed.get(key), str):
+            fixed[key] = fix_closing_fences(fixed[key])
+    if isinstance(fixed.get("options"), list):
+        fixed["options"] = [fix_closing_fences(o) if isinstance(o, str) else o for o in fixed["options"]]
+    return fixed
+
+
 def _correct_text(item: Dict[str, Any]) -> Tuple[int, str]:
     options = item.get("options") or []
     idx = item.get("correct_option_index")
@@ -39,7 +65,7 @@ def _keeps_answer(before: Dict[str, Any], after: Any) -> bool:
 def repair_quiz(quiz: List[Dict[str, Any]], rewrite: Rewrite, max_rounds: int = 2, **validate_kwargs: Any) -> Tuple[List[Dict[str, Any]], List[str]]:
     """Trả (quiz đã sửa, lỗi còn lại). Chỉ thay những câu bị báo lỗi; lỗi khi gọi model không làm mất bộ quiz."""
     validate_kwargs.setdefault("require_feedback", True)
-    repaired = copy.deepcopy(quiz)
+    repaired = [_mechanical_fix(item) for item in copy.deepcopy(quiz)]
     _, errors = validate_quiz_json(repaired, **validate_kwargs)
     for _ in range(max_rounds):
         failing = failing_question_numbers(errors)
@@ -53,6 +79,7 @@ def repair_quiz(quiz: List[Dict[str, Any]], rewrite: Rewrite, max_rounds: int = 
                 after = rewrite(copy.deepcopy(before), messages)
             except Exception:  # noqa: BLE001 - lỗi mạng/model: giữ bản cũ, vòng sau thử lại hoặc trả lỗi còn lại
                 continue
+            after = _mechanical_fix(after)
             if _keeps_answer(before, after):
                 repaired[number - 1] = after
         _, errors = validate_quiz_json(repaired, **validate_kwargs)

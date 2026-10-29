@@ -109,3 +109,15 @@ def test_sua_thu_muc_khong_hoan_tat_thi_khong_ghi_de(tmp_path):
     before = (folder / "quiz.json").read_text(encoding="utf-8")
     assert repair_quiz_dir(folder, lambda item, messages: item)["status"] == "unresolved"
     assert (folder / "quiz.json").read_text(encoding="utf-8") == before
+
+
+def test_the_dong_khoi_ma_gan_nhan_duoc_sua_bang_code_khong_goi_model():
+    from core.quiz_repair import fix_closing_fences
+
+    broken = "Đoạn mã:\n```python\nfor i in range(3):\n    print(i)\n```python\nKết quả là gì?"
+    assert fix_closing_fences(broken) == "Đoạn mã:\n```python\nfor i in range(3):\n    print(i)\n```\nKết quả là gì?"
+    quiz = [question(n) for n in range(1, 6)]
+    quiz[2]["question"] = broken
+    calls = []
+    repaired, remaining = repair_quiz(quiz, lambda item, messages: calls.append(item) or item)
+    assert remaining == [] and calls == []

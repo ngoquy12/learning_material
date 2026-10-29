@@ -50,6 +50,8 @@ def main(argv=None) -> int:
         result = repair_quiz_dir(folder, rewrite)
         summary[result["status"]] += 1
         print(f"{label}: {result['status']}" + (f", đã sửa câu {result['fixed']}" if result["fixed"] else "") + (f", còn {len(result['remaining'])} lỗi" if result["remaining"] else ""))
+        for message in result["remaining"][:6]:
+            print(f"    - {message}")
     if not args.dry_run:
         print(summary)
     return 0
