@@ -50,3 +50,12 @@ def test_tom_tat_bai_doc_cua_buoi_tu_dia(tmp_path):
     digest = session_reading_digest(tmp_path)
     assert "Lesson 01 - Tư duy đệ quy" in digest and "Call stack mục chính" in digest
     assert session_reading_digest(tmp_path / "khong_co") == ""
+
+
+def test_muc_cam_co_gach_noi_khong_bi_cat_thanh_tu_le():
+    q = {"question_content": "Độ phức tạp Big-O của vòng lặp đơn là gì?", "answer_1": "O(n)", "answer_2": "O(1)",
+         "answer_3": "O(n^2)", "answer_4": "O(log n)"}
+    errors = quiz_engine._batch_errors([q], "big-ω, big-θ, định nghĩa hình thức big-o, tracemalloc")
+    assert not any("vi phạm khái niệm cấm" in e for e in errors), errors
+    q2 = dict(q, question_content="Dùng tracemalloc để đo bộ nhớ")
+    assert any("tracemalloc" in e for e in quiz_engine._batch_errors([q2], "big-ω, tracemalloc"))

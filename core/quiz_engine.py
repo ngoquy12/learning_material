@@ -146,7 +146,7 @@ def _batch_errors(qs: List[Dict[str, Any]], forbidden_scope: str) -> List[str]:
     from core.validators.quiz_validator import validate_quiz_json
 
     errors: List[str] = []
-    forbidden_set = set(item.strip() for item in re.split(r'[,;\n/•\-]', forbidden_scope) if item.strip()) if forbidden_scope else set()
+    forbidden_set = set(item.strip() for item in re.split(r'[,;\n•]', forbidden_scope) if item.strip()) if forbidden_scope else set()
     for k, q in enumerate(qs, 1):
         if not isinstance(q, dict):
             errors.append(f"Câu {k}: không phải đối tượng JSON")
