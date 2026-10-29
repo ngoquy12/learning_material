@@ -100,6 +100,7 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     "program_structure":    override,
     "core_ssot":            merge_dict,
     "full_curriculum":      override,
+    "course_roadmap":       override,
     "prerequisite_data":    override,
     "prerequisite_checked": override,
 
