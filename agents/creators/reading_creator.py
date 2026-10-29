@@ -206,10 +206,6 @@ def robust_parse_llm_json(raw: str) -> dict:
 
     return result
 
-IMAGE_NO_TEXT_SUFFIX = ("Absolutely no text, no letters, no numbers, no code, no charts, no graphs, no formulas and no labels "
-                        "anywhere in the image; show only the people, places and objects of the scene.")
-
-
 def _strip_stray_images(html_str: str) -> str:
     """Removes any LLM-inserted <img> tags (with or without the my-6/text-center wrapper div).
     Section 1 already had this governance; Sections 2-4 previously had none at all, letting the
@@ -399,11 +395,16 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
             if image_file.exists() and image_file.stat().st_size > 1000:
                 has_image_on_disk = True
             else:
-                image_prompt = data.get("image_prompt") or f"Clean 2D Flat Vector Technical Infographic Illustration, 16:9 widescreen, depicting {lesson_title} real-world problem scenario in {tech_stack}, clean vector icons, professional corporate palette navy slate emerald, no text overlays, minimalist."
-                # Chữ, số, mã và biểu đồ trong ảnh sinh ra hay sai (nhãn đường cong, mã vô nghĩa): ảnh chỉ vẽ cảnh của Mục 1.
-                image_prompt = f"{image_prompt.rstrip('. ')}. {IMAGE_NO_TEXT_SUFFIX}"
-                if generate_image_api(image_prompt, image_file):
+                scene = data.get("image_prompt") or f"people facing the real-world problem of the lesson '{lesson_title}'"
+                # Chữ, số, mã và biểu đồ trong ảnh sinh ra hay sai (nhãn đường cong, mã vô nghĩa): ảnh chỉ vẽ cảnh của Mục 1,
+                # được model đọc ảnh kiểm và sinh lại tối đa 3 lần (core/image_check.py); không đạt thì không dùng ảnh.
+                from core.image_check import generate_checked_image
+
+                checked = generate_checked_image(scene, image_file, generate=generate_image_api)
+                if checked["ok"]:
                     has_image_on_disk = True
+                else:
+                    print(f"  [Image Gate] Ảnh minh họa chưa đạt sau {checked['attempts']} lần: {checked['problems']}; bỏ ảnh.")
         except Exception as e:
             print(f"  [Image Generator Notice] Skipped scene image generation: {e}")
 

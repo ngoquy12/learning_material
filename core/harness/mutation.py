@@ -42,11 +42,23 @@ def _is_docstring(node: ast.AST, parents: dict) -> bool:
     return isinstance(parent, ast.Expr) and isinstance(parents.get(parent), (ast.FunctionDef, ast.ClassDef, ast.Module, ast.AsyncFunctionDef))
 
 
-def _sites(tree: ast.AST) -> List[Tuple[ast.AST, str]]:
-    """Các chỗ có thể đổi, theo thứ tự xuất hiện: (nút, loại)."""
+def _enclosing_names(node: ast.AST, parents: dict) -> List[str]:
+    names = []
+    while node in parents:
+        node = parents[node]
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.append(node.name)
+    return names
+
+
+def _sites(tree: ast.AST, only: Optional[set] = None) -> List[Tuple[ast.AST, str]]:
+    """Các chỗ có thể đổi, theo thứ tự xuất hiện: (nút, loại). `only`: chỉ lấy chỗ nằm trong hàm/lớp có tên thuộc tập này
+    (hàm mà test gọi tới), để không đổi mã nền dùng chung mà bài này không kiểm."""
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     found: List[Tuple[ast.AST, str]] = []
     for node in ast.walk(tree):
+        if only is not None and not set(_enclosing_names(node, parents)) & only:
+            continue
         if isinstance(node, ast.Compare) and len(node.ops) == 1 and type(node.ops[0]) in _CMP_SWAP:
             found.append((node, "cmp"))
         elif isinstance(node, (ast.BinOp, ast.AugAssign)) and type(node.op) in _BIN_SWAP:
@@ -61,10 +73,10 @@ def _sites(tree: ast.AST) -> List[Tuple[ast.AST, str]]:
     return sorted(found, key=lambda s: (getattr(s[0], "lineno", 0), getattr(s[0], "col_offset", 0)))
 
 
-def _apply(source: str, index: int) -> Optional[Tuple[int, str, str]]:
+def _apply(source: str, index: int, only: Optional[set] = None) -> Optional[Tuple[int, str, str]]:
     """Đổi chỗ thứ `index`; trả (dòng, mô tả, mã mới) hoặc None."""
     tree = ast.parse(source)
-    sites = _sites(tree)
+    sites = _sites(tree, only)
     if index >= len(sites):
         return None
     node, kind = sites[index]
@@ -89,17 +101,44 @@ def _apply(source: str, index: int) -> Optional[Tuple[int, str, str]]:
     return line, desc, ast.unparse(tree)
 
 
+def _is_test_file(path: Path, rel: str) -> bool:
+    return path.name.startswith("test_") or path.name == "conftest.py" or "/tests/" in f"/{rel}"
+
+
+def _tested_names(project: Path) -> Optional[set]:
+    """Tên (hàm, lớp, phương thức) xuất hiện trong các tệp test; None nếu không đọc được test nào."""
+    names: set = set()
+    found = False
+    for path in Path(project).rglob("*.py"):
+        if not _is_test_file(path, path.relative_to(project).as_posix()):
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        found = True
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name):
+                names.add(node.id)
+            elif isinstance(node, ast.Attribute):
+                names.add(node.attr)
+            elif isinstance(node, ast.alias):
+                names.add(node.asname or node.name)
+    return names if found else None
+
+
 def generate_mutants(project: Path, max_mutants: int = DEFAULT_MAX_MUTANTS) -> List[Mutant]:
-    """Tối đa `max_mutants` bản cài sai rải đều trên các chỗ có thể đổi của mọi tệp mã (không tính tệp test)."""
+    """Tối đa `max_mutants` bản cài sai rải đều trên các chỗ có thể đổi, chỉ trong hàm/lớp mà test gọi tới (không tính tệp test)."""
     candidates: List[Tuple[str, int]] = []
     sources = {}
+    tested = _tested_names(Path(project))
     for path in sorted(Path(project).rglob("*.py")):
         rel = path.relative_to(project).as_posix()
         if path.name.startswith("test_") or path.name == "conftest.py" or "/tests/" in f"/{rel}":
             continue
         try:
             text = path.read_text(encoding="utf-8")
-            count = len(_sites(ast.parse(text)))
+            count = len(_sites(ast.parse(text), tested))
         except (SyntaxError, UnicodeDecodeError):
             continue
         sources[rel] = text
@@ -110,7 +149,7 @@ def generate_mutants(project: Path, max_mutants: int = DEFAULT_MAX_MUTANTS) -> L
     picked = candidates[::step][:max_mutants]
     mutants: List[Mutant] = []
     for rel, index in picked:
-        applied = _apply(sources[rel], index)
+        applied = _apply(sources[rel], index, tested)
         if applied:
             line, desc, new_source = applied
             mutants.append(Mutant(rel, line, desc, new_source))
@@ -125,7 +164,7 @@ def _killed(project: Path, mutant: Mutant) -> bool:
         (proj / mutant.file).write_text(mutant.source, encoding="utf-8")
         try:
             proc = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=proj,
-                                  capture_output=True, text=True, timeout=MUTANT_TIMEOUT_S,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=MUTANT_TIMEOUT_S,
                                   env={**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1"})
         except subprocess.TimeoutExpired:
             return True

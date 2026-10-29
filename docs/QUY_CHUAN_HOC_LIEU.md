@@ -126,7 +126,7 @@ Với mỗi session, người review đánh dấu từng mục:
 | Bài thực hành, mini project thiếu yêu cầu AI và sản phẩm nộp của PM | `curriculum_parser` giữ "Nội dung chi tiết" của session; `requirements_for`; prompt mini project |
 | Bài định hướng bịa lộ trình, sản phẩm cuối môn | `course_roadmap` trong state, prompt bài định hướng |
 | Lab trình bày chi tiết chủ đề cấm ở "Tự học thêm" | skill `lab_generator`, prompt `practical_lab_creator.j2` |
-| Ảnh minh họa có nhãn và mã sai | `reading_creator.IMAGE_NO_TEXT_SUFFIX`, skill `reading_generator` |
+| Ảnh minh họa có nhãn và mã sai | `core/image_check.py` (model đọc ảnh kiểm, sinh lại tối đa 3 lần), `scripts/regen_scene_images.py`, skill `reading_generator` |
 | Chạy lại pipeline ghi đè bản đã sửa của lesson đã xuất bản | `workflow_cmd` (`loaded_published`), test `test_published_not_rewritten.py` |
 
 ## 8. Kết quả của bộ mẫu (29/10)
