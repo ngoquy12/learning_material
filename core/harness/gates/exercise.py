@@ -340,6 +340,13 @@ def _runtime_findings(path: Path, result: GateResult) -> None:
             continue
         detail[key] = {k: r.get(k) for k in ("runner", "passed", "failed", "total")}
         _judge(label, is_sol, r, result, str(proj))
+        if is_sol and runner == "pytest" and r.get("ok"):
+            # Độ mạnh của bộ test: phải bắt được phần lớn bản cài sai sinh từ đáp án (core/harness/mutation.py).
+            from core.harness.mutation import mutation_findings
+
+            weak, mutation = mutation_findings(proj)
+            detail["mutation"] = {k: mutation.get(k) for k in ("total", "killed")}
+            result.findings += [Finding("error", GATE, msg, str(proj)) for msg in weak]
         if r.get("cleanup_warning"):
             result.findings.append(Finding("warning", GATE, f"{label}: {r['cleanup_warning']}", str(proj)))
         if sandbox is not None and not getattr(sandbox, "cleanup_ok", True):

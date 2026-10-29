@@ -70,6 +70,10 @@ def _sites(tree: ast.AST, only: Optional[set] = None) -> List[Tuple[ast.AST, str
         elif (isinstance(node, ast.Constant) and type(node.value) is int and not _is_docstring(node, parents)
               and not isinstance(parents.get(node), ast.arguments)):
             found.append((node, "int"))
+        elif (isinstance(node, (ast.Assign, ast.AugAssign, ast.Expr)) and not _is_docstring(getattr(node, "value", None), parents)
+              and isinstance(parents.get(node), (ast.FunctionDef, ast.AsyncFunctionDef, ast.For, ast.While, ast.If, ast.With))
+              and not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))):
+            found.append((node, "stmt"))  # bỏ sót một câu lệnh (quên cập nhật trạng thái, quên gọi hàm)
     return sorted(found, key=lambda s: (getattr(s[0], "lineno", 0), getattr(s[0], "col_offset", 0)))
 
 
@@ -96,6 +100,12 @@ def _apply(source: str, index: int, only: Optional[set] = None) -> Optional[Tupl
                 elif isinstance(value, list) and node in value:
                     value[value.index(node)] = node.operand
         desc = "bỏ `not`"
+    elif kind == "stmt":
+        for parent in ast.walk(tree):
+            for field, value in ast.iter_fields(parent):
+                if isinstance(value, list) and node in value:
+                    value[value.index(node)] = ast.Pass()
+        desc = f"bỏ câu lệnh `{ast.unparse(node)[:50]}`"
     else:
         desc = f"hằng số {node.value} thành {node.value + 1}"; node.value = node.value + 1
     return line, desc, ast.unparse(tree)

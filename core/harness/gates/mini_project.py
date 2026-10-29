@@ -28,6 +28,7 @@ BRIEF, CRITERIA, STARTER, TEACHER = "de_bai_mini_project.md", "tieu_chi_cham_die
 SOLUTION, HIDDEN, GUIDE = "dap_an_mau", "test_an", "huong_dan_cham.md"
 SECTIONS = ("mục tiêu", "bối cảnh", "yêu cầu chức năng", "cấu trúc dữ liệu", "kế hoạch", "nộp bài")
 PUBLIC_MIN, HIDDEN_MIN = 6, 8
+MUTANTS, MUTATION_THRESHOLD = 14, 0.8
 _H3_RE = re.compile(r"^###\s+(.*)$")
 _TEST_FN_RE = re.compile(r"^def (test_\w+)\s*\(", re.MULTILINE)
 _POINTS_RE = re.compile(r"^####\s+.*?(\d+(?:[.,]\d+)?)\s*điểm\W*$", re.IGNORECASE)
@@ -121,6 +122,18 @@ def runtime_findings(folder: Path) -> list[str]:
     elif not full["ok"]:
         errors.append(f"Đáp án mẫu chưa đạt {full['failed']}/{full['total']} test (công khai + ẩn): "
                       + ", ".join(full["failed_tests"][:8]))
+    else:
+        # Test chấm thật nên chặt hơn bài tập: bắt được ít nhất 80% bản cài sai (core/harness/mutation.py).
+        from core.harness.mutation import mutation_findings
+
+        merged = Path(tempfile.mkdtemp(prefix="mini_project_mut_"))
+        try:
+            shutil.copytree(teacher / SOLUTION, merged / "p")
+            shutil.copytree(teacher / HIDDEN, merged / "p", dirs_exist_ok=True)
+            weak, _ = mutation_findings(merged / "p", max_mutants=MUTANTS, threshold=MUTATION_THRESHOLD)
+        finally:
+            shutil.rmtree(merged, ignore_errors=True)
+        errors += weak
     starter = pytest_runner.run_pytest(folder / STARTER)
     if starter.get("error") or starter.get("suite_errors"):
         errors.append("Starter không chạy được test công khai (lỗi import/cú pháp): "

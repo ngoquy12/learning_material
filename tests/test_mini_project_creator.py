@@ -51,11 +51,110 @@ QUEUE_STUB = '''class TaskQueue:
         raise NotImplementedError
 '''
 
-PUBLIC = "import pytest\n\nfrom task_queue import TaskQueue\n\n" + "\n\n".join(
-    f"def test_public_{i}():\n    q = TaskQueue()\n    q.push('a{i}')\n    assert q.size() == 1" for i in range(6)) + "\n"
-HIDDEN = "import pytest\n\nfrom task_queue import TaskQueue\n\n" + "\n\n".join(
-    f"def test_hidden_{i}():\n    q = TaskQueue()\n    for n in range({i + 1}):\n        q.push(f't{{n}}')\n    assert q.pop() == 't0'"
-    for i in range(7)) + "\n\n\ndef test_hidden_empty_pop():\n    with pytest.raises(IndexError):\n        TaskQueue().pop()\n"
+PUBLIC = """import pytest
+
+from task_queue import TaskQueue
+
+
+def test_new_queue_is_empty():
+    assert TaskQueue().size() == 0
+
+
+def test_push_increases_size_one_by_one():
+    q = TaskQueue()
+    q.push("a")
+    assert q.size() == 1
+    q.push("b")
+    assert q.size() == 2
+
+
+def test_pop_returns_first_pushed():
+    q = TaskQueue()
+    q.push("a")
+    q.push("b")
+    assert q.pop() == "a"
+
+
+def test_pop_decreases_size():
+    q = TaskQueue()
+    q.push("a")
+    q.push("b")
+    q.pop()
+    assert q.size() == 1
+
+
+def test_empty_task_rejected():
+    with pytest.raises(ValueError):
+        TaskQueue().push("")
+
+
+def test_pop_empty_raises():
+    with pytest.raises(IndexError):
+        TaskQueue().pop()
+"""
+HIDDEN = """import pytest
+
+from task_queue import TaskQueue
+
+
+def test_fifo_order_three():
+    q = TaskQueue()
+    for t in ("x", "y", "z"):
+        q.push(t)
+    assert [q.pop(), q.pop(), q.pop()] == ["x", "y", "z"]
+
+
+def test_size_zero_after_all_popped():
+    q = TaskQueue()
+    q.push("x")
+    q.pop()
+    assert q.size() == 0
+
+
+def test_pop_after_empty_raises_again():
+    q = TaskQueue()
+    q.push("x")
+    q.pop()
+    with pytest.raises(IndexError):
+        q.pop()
+
+
+def test_interleaved_push_pop():
+    q = TaskQueue()
+    q.push("a")
+    q.push("b")
+    assert q.pop() == "a"
+    q.push("c")
+    assert q.pop() == "b"
+    assert q.pop() == "c"
+
+
+def test_size_after_interleaving():
+    q = TaskQueue()
+    q.push("a")
+    q.push("b")
+    q.pop()
+    q.push("c")
+    assert q.size() == 2
+
+
+def test_none_task_rejected():
+    with pytest.raises(ValueError):
+        TaskQueue().push(None)
+
+
+def test_many_items_keep_order():
+    q = TaskQueue()
+    for n in range(50):
+        q.push(f"t{n}")
+    assert q.pop() == "t0" and q.size() == 49
+
+
+def test_single_item_roundtrip():
+    q = TaskQueue()
+    q.push("only")
+    assert q.pop() == "only" and q.size() == 0
+"""
 
 
 def payload(**over):
