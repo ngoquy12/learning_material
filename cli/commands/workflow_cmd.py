@@ -43,6 +43,7 @@ from cli.publisher import (
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import detect_session_type
+from agents.creators.exercise_package_creator import package_supported as _package_supported
 
 
 def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_key="", force=False, part=None, requested_parts=None, **kwargs):
@@ -438,6 +439,21 @@ def execute_course_workflow(args):
                         previous_lessons_text=previous_lessons_text,
                         session_info=session_payload,
                         chosen_domain=project_practice_domain_id
+                    )
+                elif is_practice and _package_supported(tech_stack, session_title):
+                    # Môn có bộ chạy test: 5 gói bài tập (starter, đáp án mẫu, pytest) qua cổng nghiệm thu, như bài tập về nhà.
+                    print(f"  [Practice] Sinh 5 gói bài tập thực hành có kiểm thử cho: {session_title}")
+                    from agents.creators.practice_package_creator import generate_practice_suite
+                    generate_practice_suite(
+                        session_id=session_id,
+                        session_title=session_title,
+                        session_dir=session_dir,
+                        tech_stack=tech_stack,
+                        previous_lessons_text=previous_lessons_text,
+                        forbidden_scope=combined_forbidden,
+                        allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
+                        chosen_domain=project_practice_domain_id,
+                        archive_root=Path("storage") / "archive" / "bai_tap_thuc_hanh_cu",
                     )
                 elif is_practice:
                     print(f"  [Practice] Generating practice exercises via Agent for: {session_title}")

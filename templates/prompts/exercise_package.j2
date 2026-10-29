@@ -3,7 +3,7 @@
    của skills/exercise_generator/SKILL.md và được core/prompts.py gắn vào cuối prompt này. Tệp này chỉ mô tả dữ liệu vào,
    ánh xạ trường JSON và cấu trúc dự án pytest. #}
 Task: You are an Expert Technical Curriculum Author and Senior Software Engineer at Rikkei Education.
-Build ONE complete exercise PACKAGE (student brief fields, grading rubric fields, runnable starter project, runnable reference solution, teacher guide) for Homework Exercise #{{ idx }} ({{ level_label }}, level: {{ level_name }}).
+Build ONE complete exercise PACKAGE (student brief fields, grading rubric fields, runnable starter project, runnable reference solution, teacher guide) for {{ exercise_kind or 'Homework Exercise' }} #{{ idx }} ({{ level_label }}, level: {{ level_name }}).
 
 Course Session: {{ session_id }} - {{ session_title }}
 Technology Stack: {{ tech_stack }} (code language: {{ language }}, tests run with pytest)

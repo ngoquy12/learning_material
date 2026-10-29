@@ -360,8 +360,8 @@ def _sync_tests(starter: Dict[str, str], solution: Dict[str, str], issues: List[
 
 
 def _package_from_response(response, *, idx: int, level_name: str, pdf_level: str, language: str,
-                           submission_folder: str = "") -> ExercisePackage:
-    label = level_label(idx, pdf_level)
+                           submission_folder: str = "", label: Optional[str] = None) -> ExercisePackage:
+    label = label or level_label(idx, pdf_level)
     issues: List[str] = []
     data = _parse_json(response)
     if data is None:
@@ -443,6 +443,8 @@ def generate_exercise_package(
     previous_json: str = "",
     previous_errors: Optional[List[str]] = None,
     shared_base: Optional[Dict[str, str]] = None,
+    label: Optional[str] = None,
+    exercise_kind: str = "Homework Exercise",
 ) -> ExercisePackage:
     """Một lần sinh gói bài tập. `llm(system_prompt, user_prompt) -> str`; mặc định gọi `core.llm.call_llm`.
 
@@ -455,7 +457,8 @@ def generate_exercise_package(
     folder = submission_folder_name(session_id, idx)
     user_prompt = render_prompt(PROMPT_TEMPLATE, {
         "submission_folder": folder, "shared_base": render_shared_base(shared_base, language),
-        "idx": idx, "level_name": level_name, "pdf_level": pdf_level, "level_label": level_label(idx, pdf_level),
+        "idx": idx, "level_name": level_name, "pdf_level": pdf_level, "level_label": label or level_label(idx, pdf_level),
+        "exercise_kind": exercise_kind,
         "session_id": session_id, "session_title": session_title, "tech_stack": tech_stack, "language": language,
         "previous_lessons_text": previous_lessons_text, "forbidden_scope": forbidden_scope,
         "allowed_scope": allowed_scope, "chosen_domain": chosen_domain,
@@ -464,7 +467,7 @@ def generate_exercise_package(
     })
     response = (llm or _default_llm(session_id, idx))(SYSTEM_PROMPT, user_prompt)
     return _package_from_response(response, idx=idx, level_name=level_name, pdf_level=pdf_level, language=language,
-                                  submission_folder=folder)
+                                  submission_folder=folder, label=label)
 
 
 # ---------------------------------------------------------------- ghi tệp
@@ -658,6 +661,8 @@ def build_verified_package(
     llm: Optional[LLMFn] = None,
     max_attempts: int = MAX_ATTEMPTS,
     shared_base: Optional[Dict[str, str]] = None,
+    label: Optional[str] = None,
+    exercise_kind: str = "Homework Exercise",
 ) -> ExercisePackage:
     """Sinh -> ghi thư mục tạm -> cổng `exercise` + phạm vi + chữ ký -> trả lỗi cụ thể cho model, tối đa `max_attempts` lần.
 
@@ -674,6 +679,7 @@ def build_verified_package(
             session_id, session_title, tech_stack, previous_lessons_text, idx, level_name, pdf_level,
             forbidden_scope, allowed_scope=allowed_scope, chosen_domain=chosen_domain, llm=llm,
             previous_json=previous_json, previous_errors=previous_errors, shared_base=shared_base,
+            label=label, exercise_kind=exercise_kind,
         )
         errors = list(pkg.issues)
         warnings: List[str] = []
