@@ -51,6 +51,10 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
         "enforce_extra_checks": False,
     }
     _, validator_errors = validate_reading_material(html, metadata)
+    from core.harness.code_run import reading_compile_findings
+
+    for msg in reading_compile_findings(html):
+        result.findings.append(Finding("error", GATE, msg))
     # Mô phỏng 2.4 không bắt buộc với môn không code và với biến thể mô phỏng ở cuối Mục 3:
     # visual_linter đã dùng cùng quy tắc nên không còn lỗi nào cần hạ mức ở đây.
     for msg in validator_errors:

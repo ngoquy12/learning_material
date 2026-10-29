@@ -460,6 +460,11 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
     notes_html = re.sub(r'^\s*<(?:h1|h2)\b[^>]*>.*?</(?:h1|h2)>\s*', '', notes_html, flags=re.DOTALL | re.IGNORECASE).strip()
 
     lang_info = resolve_language_info(tech_stack)
+    if lang_info.get("engine") == "pyodide":
+        # Khối kết quả in ra không được thành sandbox chạy được (bấm Chạy sẽ báo SyntaxError).
+        from core.renderers.reading.output_blocks import protect_output_blocks
+
+        know_html, ex_text, notes_html = (protect_output_blocks(t) for t in (know_html, ex_text, notes_html))
     know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=static_code, sb_prefix="sec2")
     ex_text = convert_code_to_live_sandbox(ex_text, lang_info, force_static=static_code, sb_prefix="sec3")
     notes_html = convert_code_to_live_sandbox(notes_html, lang_info, force_static=True, sb_prefix="sec4")

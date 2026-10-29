@@ -85,6 +85,12 @@ def check_lab(path: Path, opts: VerifyOptions) -> GateResult:
         err("Thiếu mục `## Rubric`")
     for issue in find_code_style_issues(text):
         err(issue)
+    if opts.runtime:
+        # Chạy cộng dồn các khối mã của từng lab, so với "Kết quả mong đợi" (core/harness/code_run.py).
+        from core.harness.code_run import lab_run_findings
+
+        for issue in lab_run_findings(text):
+            err(issue)
     result.detail["minutes"] = minutes
     result.detail["labs"] = len(labs)
     result.duration_s = time.perf_counter() - start
