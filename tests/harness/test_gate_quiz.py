@@ -62,11 +62,12 @@ def session_xlsx(path: Path, rows=45, headers=None, shift=0, kind="cuoi_gio"):
     plan = plan_sequence(ENTRANCE_PLAN if kind == "dau_gio" else EXIT_PLAN)
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Quiz Bank"
+    ws.title = "Template Import Quiz"
     ws.append(headers or SESSION_HEADERS)
     for i in range(1, rows + 1):
-        diff, cat = plan[i - 1] if i <= len(plan) else (6, "BÀI MỚI")
-        ws.append([i, f"q{i}", "a", "ea", "b", "eb", "c", "ec", "d", "ed", (i + shift) % 4 + 1, diff, cat])
+        diff, cat = plan[i - 1] if i <= len(plan) else ("APPLICATION", "BAI_MOI")
+        ws.append([f"q{i}", "SINGLE_CHOICE", 1, cat, diff, "a", "b", "c", "d", str((i + shift) % 4 + 1),
+                   "ea", "eb", "ec", "ed"])
     wb.save(path)
 
 
@@ -185,7 +186,7 @@ def test_session_xlsx_rows_and_mismatch(tmp_path):
 
 def test_session_header_exact(tmp_path):
     h = list(SESSION_HEADERS)
-    h[3] = "explanation_answer"
+    h[10] = "explanation"
     r = check_quiz_session(make_session(tmp_path, headers=h), OPTS)
     assert any("tiêu đề" in m for m in errs(r))
 

@@ -7,8 +7,10 @@ Cách xlsx mã hóa đáp án đúng (đo trên tệp thật của nodejs_ai_dri
 cột `isCorrect` chứa chỉ số 1-4 (1 = A ... 4 = D), có thể là số nguyên hoặc chuỗi "1".."4".
 Ở bộ lesson, các cột `right_1..right_6` luôn để trống; không dùng chúng để suy ra đáp án.
 
-Tiêu đề thật của bộ session là `explanation_answer_1..4` (không lặp một tên); tiêu đề được so khớp chính xác
-với tệp đã duyệt. Md session không có `**Giải thích:**`: lời giải từng phương án là dòng `- A: ...`.
+Bộ session theo chuẩn import session_quiz_import_template.xlsx: sheet `Template Import Quiz`, 14 cột
+(`category` BAI_CU/BAI_MOI, `difficulty` theo mã/số/nhãn của mẫu, `explanation_1..4`). Md session không có
+`**Giải thích:**`: lời giải từng phương án là dòng `- A: ...`. Bộ session còn bị kiểm chống khoanh bừa: độ dài đề,
+độ dài và độ lệch giữa 4 phương án, tỉ lệ câu có đáp án đúng là phương án dài nhất (ngưỡng ở quiz_rules).
 """
 from __future__ import annotations
 
@@ -25,28 +27,29 @@ from core.harness.options import VerifyOptions
 from core.harness.quiz_rules import (
     ENTRANCE_PLAN,
     EXIT_PLAN,
+    SESSION_IMPORT_HEADERS,
+    SESSION_IMPORT_SHEET,
     answer_position_issue,
     find_forbidden_options,
     find_referral_phrases,
+    length_bias_issues,
     needs_review_path,
+    normalize_difficulty,
+    option_length_issue,
     plan_sequence,
+    question_length_issue,
 )
 from core.harness.registry import normalize_name
 
 LESSON_QUESTIONS, SESSION_QUESTIONS = 5, 45
 LESSON_TAGS = ("SYNTAX", "EXECUTION_FLOW", "CODE_TRACE", "COMPARISON", "TRAP_PREDICTION")
-LESSON_SHEET, SESSION_SHEET = "Template Import Quiz", "Quiz Bank"
+LESSON_SHEET, SESSION_SHEET = "Template Import Quiz", SESSION_IMPORT_SHEET
 LESSON_HEADERS = (
     "question_content", "type", "points",
     "answer_1", "answer_2", "answer_3", "answer_4", "answer_5", "answer_6",
     "right_1", "right_2", "right_3", "right_4", "right_5", "right_6", "isCorrect",
 )
-SESSION_HEADERS = (
-    "STT", "question_content",
-    "answer_1", "explanation_answer_1", "answer_2", "explanation_answer_2",
-    "answer_3", "explanation_answer_3", "answer_4", "explanation_answer_4",
-    "isCorrect", "difficulty", "category",
-)
+SESSION_HEADERS = SESSION_IMPORT_HEADERS
 
 _Q_RE = re.compile(r"^###\s+Câu\s+(\d+)\s*(?:\((.+?)\))?\s*$")  # nhãn (TAG) bắt buộc ở bộ lesson, tùy chọn ở session
 _OPT_RE = re.compile(r"^([A-D])\.\s+\S")
@@ -234,11 +237,8 @@ def _check_matrix(rows: list[tuple], headers: tuple, set_label: str, gate: str, 
     """Ma trận độ khó và nhóm của bộ session phải đúng ma trận đầu giờ hoặc cuối giờ của skill quizz_session."""
     di, ci = headers.index("difficulty"), headers.index("category")
 
-    def norm(row: tuple) -> tuple[int, str]:
-        try:
-            diff = int(str(row[di]).strip())
-        except (IndexError, TypeError, ValueError):
-            diff = -1
+    def norm(row: tuple) -> tuple[str, str]:
+        diff = normalize_difficulty(row[di] if di < len(row) else None)
         return diff, str(row[ci] if ci < len(row) else "").strip().upper()
 
     actual = [norm(r) for r in rows]
@@ -251,6 +251,27 @@ def _check_matrix(rows: list[tuple], headers: tuple, set_label: str, gate: str, 
         ", ".join(f"{n} câu độ khó {d} nhóm {c}" for n, d, c, _ in plan) for plan in candidates)
     result.findings.append(Finding(
         "error", gate, f"Ma trận độ khó/nhóm (cột difficulty, category) không đúng chuẩn quizz_session ({where})", xlsx_name))
+
+
+def _check_guessing(rows: list[tuple], headers: tuple, gate: str, result: GateResult, xlsx_name: str) -> None:
+    """Chống khoanh bừa trên hàng xlsx của bộ session: đề ngắn, 4 phương án cùng cỡ, đáp án đúng không thường dài nhất."""
+    qi, ki = headers.index("question_content"), headers.index("isCorrect")
+    ai = [headers.index(f"answer_{n}") for n in range(1, 5)]
+    ei = [headers.index(f"explanation_{n}") for n in range(1, 5)]
+    cell = lambda row, i: "" if i >= len(row) or row[i] is None else str(row[i])
+    items = []
+    for n, row in enumerate(rows, 1):
+        options = [cell(row, i) for i in ai]
+        for issue in (question_length_issue(cell(row, qi)), option_length_issue(options)):
+            if issue:
+                result.findings.append(Finding("error", gate, f"Câu {n}: {issue}", xlsx_name))
+        if any(not cell(row, i).strip() for i in ei):
+            result.findings.append(Finding("warning", gate, f"Câu {n}: thiếu lời giải cho một số phương án (explanation_1..4)", xlsx_name))
+        letter = _letter(row[ki] if ki < len(row) else None)
+        if letter:
+            items.append((options, "ABCD".index(letter)))
+    for issue in length_bias_issues(items):
+        result.findings.append(Finding("error", gate, issue, xlsx_name))
 
 
 def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result: GateResult,
@@ -296,6 +317,8 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
             if not lesson and len(data) == expected_n:
                 set_kind = label or _set_token(xlsx.name) or (_set_token(md.name) if md is not None else "")
                 _check_matrix(data, headers, set_kind, gate, result, xlsx.name)
+            if not lesson:
+                _check_guessing(data, headers, gate, result, xlsx.name)
             col = headers.index("isCorrect")
             for row, q in zip(data, questions):
                 shown = row[col] if col < len(row) else None

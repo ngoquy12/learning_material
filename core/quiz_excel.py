@@ -1,12 +1,21 @@
 import json
 import openpyxl
 import os
-from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
-from openpyxl.utils import get_column_letter
+from openpyxl.styles import Font, Alignment, PatternFill
 from pathlib import Path
 from typing import List, Dict, Any
 
-from core.harness.quiz_rules import needs_review_path
+from core.harness.quiz_rules import (
+    DIFFICULTY_CODES,
+    DIFFICULTY_LABELS_VI,
+    NEW_LESSON,
+    OLD_LESSON,
+    SESSION_GUIDE_SHEET,
+    SESSION_IMPORT_HEADERS,
+    SESSION_IMPORT_SHEET,
+    needs_review_path,
+    normalize_difficulty,
+)
 
 
 def _write_needs_review_marker(questions: List[Dict[str, Any]], xlsx_path: str) -> None:
@@ -26,9 +35,40 @@ def _write_needs_review_marker(questions: List[Dict[str, Any]], xlsx_path: str) 
     print(f"[Quiz Excel] Bộ quiz CẦN DUYỆT TAY ({len(flagged)} câu còn vi phạm): {marker}")
 
 
+# Sheet hướng dẫn chép đúng sheet `Huong dan` của session_quiz_import_template.xlsx.
+_SESSION_GUIDE_ROWS = (
+    ("Cột", "Bắt buộc", "Giá trị hợp lệ"),
+    ("question_content", "Có", "Nội dung câu hỏi (text hoặc HTML)"),
+    ("type", "Không", "SINGLE_CHOICE (mặc định) | MULTIPLE_CHOICE"),
+    ("points", "Không", "Số điểm, mặc định 1"),
+    ("category", "Không", "BAI_CU | BAI_MOI | NONE (mặc định)"),
+    ("difficulty", "Không", "Nhập code, nhãn tiếng Việt (có/không dấu) hoặc số 1-11. Mặc định EASY. "
+     + " | ".join(f"{i} = {c} = {l}" for i, (c, l) in enumerate(zip(DIFFICULTY_CODES, DIFFICULTY_LABELS_VI), 1))),
+    ("answer_1..answer_4", "1,2 bắt buộc", "Nội dung đáp án; answer_3, answer_4 để trống nếu không dùng"),
+    ("isCorrect", "Có", "Số thứ tự đáp án đúng: 2 | nhiều đáp án: 1,2,3"),
+    ("explanation_1..explanation_4", "Nên điền đủ",
+     "Giải thích cho TỪNG đáp án (đúng lẫn sai) — sinh viên xem lại bài sẽ thấy giải thích của mọi đáp án"),
+)
+_LEGACY_CATEGORY = {"BÀI CŨ": OLD_LESSON, "BÀI MỚI": NEW_LESSON}
+
+
+def _session_import_row(q: Dict[str, Any]) -> List[Any]:
+    category = str(q.get("category") or NEW_LESSON).strip()
+    category = _LEGACY_CATEGORY.get(category.upper(), _LEGACY_CATEGORY.get(category, category))
+    return [
+        q.get("question_content", ""), "SINGLE_CHOICE", 1, category,
+        normalize_difficulty(q.get("difficulty")) or str(q.get("difficulty") or ""),
+        *[q.get(f"answer_{i}", "") for i in range(1, 5)],
+        str(q.get("isCorrect", 1)),
+        *[q.get(f"explanation_answer_{i}", "") for i in range(1, 5)],
+    ]
+
+
 def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
     """
-    Exports a list of quiz questions to a standardized E-learning Excel format (sheet `Quiz Bank`, 13 columns).
+    Xuất bộ quiz session theo chuẩn import LMS (session_quiz_import_template.xlsx): sheet `Template Import Quiz`, 14 cột
+    `question_content, type, points, category, difficulty, answer_1..4, isCorrect, explanation_1..4`, cùng sheet `Huong dan`.
+    `category` là BAI_CU/BAI_MOI, `difficulty` là mã độ khó của mẫu (ma trận ở core/harness/quiz_rules.py).
     Vị trí đáp án đúng đã được cân bằng ở quiz_engine (balance_session_answers); ở đây chỉ ghi tệp.
     Câu nào mang cờ `needs_review` thì ghi thêm tệp `<tên xlsx>.needs_review.json` cạnh xlsx.
     """
@@ -36,69 +76,31 @@ def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
     ws = wb.active
     if ws is None:
         raise ValueError("Workbook has no active worksheet.")
-    ws.title = "Quiz Bank"
-    
-    # Columns schema
-    headers = [
-        "STT", "question_content", 
-        "answer_1", "explanation_answer_1",
-        "answer_2", "explanation_answer_2",
-        "answer_3", "explanation_answer_3",
-        "answer_4", "explanation_answer_4",
-        "isCorrect", "difficulty", "category"
-    ]
-    
-    # Styles
-    header_font = Font(name="Arial", size=11, bold=True, color="FFFFFF")
-    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
-    center_align = Alignment(horizontal="center", vertical="center")
-    left_align = Alignment(horizontal="left", vertical="center", wrap_text=True)
-    
-    thin_border = Border(
-        left=Side(style='thin', color='D9D9D9'),
-        right=Side(style='thin', color='D9D9D9'),
-        top=Side(style='thin', color='D9D9D9'),
-        bottom=Side(style='thin', color='D9D9D9')
-    )
-    
-    # Write headers
-    for col_idx, header in enumerate(headers, 1):
+    ws.title = SESSION_IMPORT_SHEET
+
+    header_font = Font(bold=True, color="FFFFFFFF")
+    header_fill = PatternFill(start_color="FF4F46E5", end_color="FF4F46E5", fill_type="solid")
+    wrap = Alignment(vertical="top", wrap_text=True)
+    for col_idx, header in enumerate(SESSION_IMPORT_HEADERS, 1):
         cell = ws.cell(row=1, column=col_idx, value=header)
         cell.font = header_font
         cell.fill = header_fill
-        cell.alignment = center_align
-        cell.border = thin_border
-        
-    # Write rows
     for row_idx, q in enumerate(questions, 2):
-        ws.cell(row=row_idx, column=1, value=row_idx - 1).alignment = center_align # STT
-        ws.cell(row=row_idx, column=2, value=q.get("question_content", "")).alignment = left_align
-        ws.cell(row=row_idx, column=3, value=q.get("answer_1", "")).alignment = left_align
-        ws.cell(row=row_idx, column=4, value=q.get("explanation_answer_1", "")).alignment = left_align
-        ws.cell(row=row_idx, column=5, value=q.get("answer_2", "")).alignment = left_align
-        ws.cell(row=row_idx, column=6, value=q.get("explanation_answer_2", "")).alignment = left_align
-        ws.cell(row=row_idx, column=7, value=q.get("answer_3", "")).alignment = left_align
-        ws.cell(row=row_idx, column=8, value=q.get("explanation_answer_3", "")).alignment = left_align
-        ws.cell(row=row_idx, column=9, value=q.get("answer_4", "")).alignment = left_align
-        ws.cell(row=row_idx, column=10, value=q.get("explanation_answer_4", "")).alignment = left_align
-        ws.cell(row=row_idx, column=11, value=q.get("isCorrect", 1)).alignment = center_align
-        ws.cell(row=row_idx, column=12, value=q.get("difficulty", 1)).alignment = center_align
-        ws.cell(row=row_idx, column=13, value=q.get("category", "BÀI MỚI")).alignment = center_align
-        
-        for col_idx in range(1, 14):
-            ws.cell(row=row_idx, column=col_idx).border = thin_border
-            
-    # Auto-adjust column widths with safety limits
-    for col in ws.columns:
-        max_len = 0
-        for cell in col:
-            val_str = str(cell.value or '')
-            # Simple length heuristic
-            if len(val_str) > max_len:
-                max_len = len(val_str)
-        col_letter = get_column_letter(col[0].column or 1)
-        ws.column_dimensions[col_letter].width = min(max(max_len + 3, 10), 60)
-        
+        for col_idx, value in enumerate(_session_import_row(q), 1):
+            ws.cell(row=row_idx, column=col_idx, value=value).alignment = wrap
+    for letter, width in (("A", 60), ("B", 16), ("C", 8), ("D", 10), ("E", 22), ("J", 10)):
+        ws.column_dimensions[letter].width = width
+    for letter in ("F", "G", "H", "I", "K", "L", "M", "N"):
+        ws.column_dimensions[letter].width = 40
+
+    guide = wb.create_sheet(SESSION_GUIDE_SHEET)
+    for row in _SESSION_GUIDE_ROWS:
+        guide.append(list(row))
+    for cell in guide[1]:
+        cell.font = Font(bold=True)
+    for letter, width in (("A", 28), ("B", 14), ("C", 100)):
+        guide.column_dimensions[letter].width = width
+
     abs_path = os.path.abspath(file_path)
     if os.name == 'nt' and not abs_path.startswith('\\\\?\\'):
         abs_path = '\\\\?\\' + abs_path
@@ -252,19 +254,21 @@ def write_lesson_quiz_markdown(questions: List[Dict[str, Any]], file_path: str, 
 
 def write_session_quiz_markdown(questions: List[Dict[str, Any]], file_path: str, title: str) -> None:
     """
-    Ghi tệp md của bộ quiz session (13 cột xlsx của export_quiz_to_excel) theo định dạng cổng quiz_session đọc:
+    Ghi tệp md của bộ quiz session (cùng danh sách với xlsx của export_quiz_to_excel) theo định dạng cổng quiz_session đọc:
     nhóm `## Nhóm: <category>`, `### Câu N`, phương án `A. ..`, `**Đáp án đúng:**` và lời giải từng phương án `- A: ..`.
     Gọi SAU export_quiz_to_excel để md và xlsx lấy cùng một thứ tự câu và đáp án.
     """
     lines = [f"# {title}".rstrip(), "", f"Bộ ngân hàng {len(questions)} câu trắc nghiệm, mỗi câu 4 phương án.", ""]
     group = None
+    labels = {OLD_LESSON: "Bài cũ", NEW_LESSON: "Bài mới"}
     for n, q in enumerate(questions, 1):
-        category = str(q.get("category") or "").strip()
+        raw_category = str(q.get("category") or "").strip()
+        category = labels.get(_LEGACY_CATEGORY.get(raw_category, raw_category), raw_category)
         bloom = str(q.get("bloom") or "").strip()
         key = (category, bloom, q.get("difficulty") if bloom else None)
         if category and key != group:
             group = key
-            title_extra = f" - {bloom} (độ khó {q.get('difficulty')})" if bloom else ""
+            title_extra = f" - {bloom} ({q.get('difficulty')})" if bloom else ""
             lines += [f"## Nhóm: {category}{title_extra}", ""]
         lines += [f"### Câu {n}", _clean_md_field(q.get("question_content")), ""]
         answers = [" ".join(_clean_md_field(q.get(f"answer_{i}")).split()) for i in range(1, 5)]

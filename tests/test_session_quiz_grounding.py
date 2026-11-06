@@ -19,8 +19,8 @@ def test_bai_cu_cam_noi_dung_buoi_hien_tai_bai_moi_bam_bai_doc(monkeypatch):
     calls = capture(monkeypatch)
     quiz_engine.generate_entrance_quiz("Session 03", "Đệ quy", "Độ phức tạp không gian", "python/core",
                                        current_session_scope="Tư duy đệ quy; Call stack", reading_digest="TÓM TẮT BÀI ĐỌC")
-    old = [c for c in calls if c["category"] == "BÀI CŨ"]
-    new = [c for c in calls if c["category"] != "BÀI CŨ"]
+    old = [c for c in calls if c["category"] == "BAI_CU"]
+    new = [c for c in calls if c["category"] != "BAI_CU"]
     assert old and new
     assert all(c["exclude_scope"] == "Tư duy đệ quy; Call stack" and c["reading_digest"] == "" for c in old)
     assert all(c["exclude_scope"] == "" and c["reading_digest"] == "TÓM TẮT BÀI ĐỌC" for c in new)
@@ -36,7 +36,7 @@ def test_prompt_chua_lenh_cam_va_noi_dung_bai_doc(monkeypatch):
     seen = []
     monkeypatch.setenv("GEMINI_API_KEY", "test")
     monkeypatch.setattr("core.llm.call_llm", lambda **kw: seen.append(kw["system_prompt"]) or "[]")
-    quiz_engine.generate_quiz_batch_via_llm("Độ phức tạp", "python/core", 1, 4, "BÀI CŨ", 1,
+    quiz_engine.generate_quiz_batch_via_llm("Độ phức tạp", "python/core", 1, "ADVANCED_APPLICATION", "BAI_CU", 1,
                                             exclude_scope="Tư duy đệ quy", reading_digest="Mục 2: cắt lát tạo bản sao")
     assert seen and "KHÔNG dùng khái niệm" in seen[0] and "Tư duy đệ quy" in seen[0]
     assert "cắt lát tạo bản sao" in seen[0]
@@ -81,8 +81,8 @@ def test_bai_cu_xoay_qua_lesson_cua_buoi_truoc(monkeypatch):
     calls = capture(monkeypatch)
     quiz_engine.generate_entrance_quiz("Session 03", "Đệ quy", "Độ phức tạp không gian", "python/core",
                                        previous_lessons=["A", "B", "C", "D"], current_lessons=["X", "Y"])
-    old = {c["topic_name"] for c in calls if c["category"] == "BÀI CŨ"}
-    new = {c["topic_name"] for c in calls if c["category"] != "BÀI CŨ"}
+    old = {c["topic_name"] for c in calls if c["category"] == "BAI_CU"}
+    new = {c["topic_name"] for c in calls if c["category"] != "BAI_CU"}
     assert old == {"A", "B", "C", "D"} and new == {"X", "Y"}
 
 

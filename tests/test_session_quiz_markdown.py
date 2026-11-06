@@ -40,7 +40,7 @@ def make_questions(n: int = 45):
             "answer_2": "Số phần tử", "explanation_answer_2": "Sai vì len mới đếm phần tử.",
             "answer_3": "Phần tử lớn nhất", "explanation_answer_3": "Sai vì max mới lấy lớn nhất.",
             "answer_4": "Danh sách rỗng", "explanation_answer_4": "Sai vì hàm trả về một số.",
-            "isCorrect": (i % 4) + 1, "difficulty": EXIT_DIFFICULTY[i - 1], "category": "BÀI MỚI",
+            "isCorrect": (i % 4) + 1, "difficulty": EXIT_DIFFICULTY[i - 1], "category": "BAI_MOI",
         })
     return qs
 
@@ -75,11 +75,11 @@ def test_md_khop_dap_an_voi_xlsx_sau_khi_xuat(tmp_path):
 def test_nhom_theo_category(tmp_path):
     qs = make_questions(45)
     for q in qs[30:]:
-        q["category"] = "BÀI CŨ"
+        q["category"] = "BAI_CU"
     md = tmp_path / "q.md"
     write_session_quiz_markdown(qs, str(md), "T")
     text = md.read_text(encoding="utf-8")
-    assert text.index("## Nhóm: BÀI MỚI") < text.index("## Nhóm: BÀI CŨ")
+    assert text.index("## Nhóm: Bài mới") < text.index("## Nhóm: Bài cũ")
 
 
 def test_buoi_dau_khong_sinh_bo_dau_gio():

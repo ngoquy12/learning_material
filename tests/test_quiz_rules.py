@@ -262,10 +262,11 @@ def session_dir(tmp_path, kind="cuoi_gio", answers=None, plan=None, categories=N
     (d / f"quizz_{kind}.md").write_text("\n".join(out), encoding="utf-8")
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Quiz Bank"
+    ws.title = "Template Import Quiz"
     ws.append(SESSION_HEADERS)
     for i, ((diff, cat), letter) in enumerate(zip(rows, letters), 1):
-        ws.append([i, f"q{i}", "a", "ea", "b", "eb", "c", "ec", "d", "ed", "ABCD".index(letter) + 1, diff, categories[i - 1] if categories else cat])
+        ws.append([f"q{i}", "SINGLE_CHOICE", 1, categories[i - 1] if categories else cat, diff, "a", "b", "c", "d",
+                   str("ABCD".index(letter) + 1), "ea", "eb", "ec", "ed"])
     wb.save(d / f"Session01._Quizz_{kind}.xlsx")
     return d
 
@@ -277,7 +278,7 @@ def test_cong_session_dat_voi_ma_tran_dung(tmp_path):
 
 
 def test_cong_session_ma_tran_sai(tmp_path):
-    bad = [(count, diff + 1, cat, b) for count, diff, cat, b in EXIT_PLAN]
+    bad = [(count, "EASY", cat, b) for count, diff, cat, b in EXIT_PLAN]
     r = check_quiz_session(session_dir(tmp_path, plan=bad), OPTS)
     assert r.status == "fail" and any("ma trận" in m.lower() for m in msgs(r, "error"))
 
@@ -355,7 +356,7 @@ def test_skill_quiz_generator_co_muc_dinh_dang_tep():
 
 def test_skill_quizz_session_co_cot_sheet_va_buoi_dau():
     text = (ROOT / "skills" / "quizz_session" / "SKILL.md").read_text(encoding="utf-8")
-    for needle in ("Quiz Bank", "explanation_answer_1", "isCorrect", "first theory session", "needs_review"):
+    for needle in ("Template Import Quiz", "Huong dan", "explanation_1", "BAI_CU", "isCorrect", "first theory session", "needs_review"):
         assert needle in text, needle
 
 
@@ -441,7 +442,7 @@ def test_prompt_session_co_chuan_skill_va_chuan_ma_nguon(fake_env, monkeypatch):
         return json.dumps([session_item(i) for i in range(1, 4)])
 
     monkeypatch.setattr(llm, "call_llm", fake_llm)
-    out = generate_quiz_batch_via_llm("Vòng lặp", "python/core", 3, 6, "BÀI MỚI", 1, bloom="Debug & Code Fixes")
+    out = generate_quiz_batch_via_llm("Vòng lặp", "python/core", 3, "APPLICATION", "BAI_MOI", 1, bloom="Debug & Code Fixes")
     assert len(out) == 3 and not any(q.get("needs_review") for q in out)
     prompt = seen[0]
     assert "QUY TẮC CỦA SKILL quizz_session" in prompt and "CHUẨN MÃ NGUỒN" in prompt
@@ -461,7 +462,7 @@ def test_session_het_3_lan_khong_chap_nhan_im_lang(fake_env, monkeypatch, capsys
         return json.dumps([session_item(i, question_content="Theo bài giảng, hàm nào đúng?") for i in range(1, 4)])
 
     monkeypatch.setattr(llm, "call_llm", fake_llm)
-    out = generate_quiz_batch_via_llm("Vòng lặp", "python/core", 3, 6, "BÀI MỚI", 1)
+    out = generate_quiz_batch_via_llm("Vòng lặp", "python/core", 3, "APPLICATION", "BAI_MOI", 1)
     assert len(calls) == 3
     assert "bài giảng" in calls[1]  # lỗi cụ thể của lần trước được trả lại cho model
     assert len(out) == 3 and all(q["needs_review"] for q in out)
@@ -472,7 +473,7 @@ def test_session_het_3_lan_khong_chap_nhan_im_lang(fake_env, monkeypatch, capsys
 def test_xuat_xlsx_ghi_tep_can_duyet_tay(tmp_path):
     from core.quiz_excel import export_quiz_to_excel
 
-    qs = [session_item(i, difficulty=6, category="BÀI MỚI") for i in range(1, 4)]
+    qs = [session_item(i, difficulty="APPLICATION", category="BAI_MOI") for i in range(1, 4)]
     qs[1]["needs_review"] = True
     qs[1]["review_reasons"] = ["lô 1: viện dẫn"]
     x = tmp_path / "a.xlsx"
@@ -480,14 +481,16 @@ def test_xuat_xlsx_ghi_tep_can_duyet_tay(tmp_path):
     sidecar = needs_review_path(x)
     assert sidecar.exists() and "viện dẫn" in sidecar.read_text(encoding="utf-8")
     clean = tmp_path / "b.xlsx"
-    export_quiz_to_excel([session_item(1, difficulty=6, category="BÀI MỚI")], str(clean))
+    export_quiz_to_excel([session_item(1, difficulty="APPLICATION", category="BAI_MOI")], str(clean))
     assert not needs_review_path(clean).exists()
 
 
 def test_ke_hoach_session_dung_ma_tran():
     assert [c for c, *_ in ENTRANCE_PLAN] == [12, 9, 9, 6, 6, 3] and sum(c for c, *_ in ENTRANCE_PLAN) == 45
-    assert [d for _, d, *_ in ENTRANCE_PLAN] == [4, 6, 8, 5, 7, 9]
-    assert [c for c, *_ in EXIT_PLAN] == [18, 15, 12] and [d for _, d, *_ in EXIT_PLAN] == [6, 10, 11]
+    assert [d for _, d, *_ in ENTRANCE_PLAN] == [
+        "ADVANCED_APPLICATION", "ANALYSIS", "ADVANCED_ANALYSIS", "COMPREHENSION", "BASIC_APPLICATION", "BASIC_ANALYSIS"]
+    assert [c for c, *_ in EXIT_PLAN] == [18, 15, 12] and [d for _, d, *_ in EXIT_PLAN] == ["APPLICATION", "ANALYSIS", "CREATIVE"]
+    assert {cat for _, _, cat, _ in ENTRANCE_PLAN} == {"BAI_CU", "BAI_MOI"} and {cat for _, _, cat, _ in EXIT_PLAN} == {"BAI_MOI"}
 
 
 def test_quiz_agent_sua_rieng_tung_cau_sai_thay_vi_bo_ca_bo(monkeypatch):
@@ -510,3 +513,78 @@ def test_quiz_agent_sua_rieng_tung_cau_sai_thay_vi_bo_ca_bo(monkeypatch):
     out = qc.quiz_agent(state)["quiz_json"]
     assert calls == ["Quiz_Agent", "Quiz_Repair_Agent"]  # đúng một lần sửa, cho đúng một câu
     assert len(out) == 5 and all("Mục" not in q["instant_feedback"] for q in out)
+
+
+# --------------------------------------------------------------------------- chuẩn import session và chống khoanh bừa
+def test_xuat_session_dung_mau_import(tmp_path):
+    from core.harness.quiz_rules import SESSION_IMPORT_HEADERS
+    from core.quiz_excel import export_quiz_to_excel
+
+    qs = [session_item(1, difficulty="APPLICATION", category="BAI_MOI", isCorrect=3),
+          session_item(2, difficulty="ADVANCED_APPLICATION", category="BÀI CŨ")]
+    x = tmp_path / "s.xlsx"
+    export_quiz_to_excel(qs, str(x))
+    wb = openpyxl.load_workbook(x)
+    assert wb.sheetnames == ["Template Import Quiz", "Huong dan"]
+    rows = list(wb["Template Import Quiz"].iter_rows(values_only=True))
+    assert rows[0] == SESSION_IMPORT_HEADERS
+    assert rows[1][:5] == ("Tình huống 1: hàm nào trả về tổng?", "SINGLE_CHOICE", 1, "BAI_MOI", "APPLICATION")
+    assert rows[1][9] == "3" and rows[1][10] == "Cộng mọi phần tử."
+    assert rows[2][3] == "BAI_CU"  # nhãn cũ có dấu được đổi sang mã của mẫu
+
+
+@pytest.mark.parametrize("value,code", [
+    ("ANALYSIS", "ANALYSIS"), ("6", "CREATIVE"), (11, "ANALYSIS"), ("Vận dụng sơ bộ", "BASIC_APPLICATION"),
+    ("van dung so bo", "BASIC_APPLICATION"), ("thong hieu", "COMPREHENSION"), (None, "EASY"), ("12", ""), ("abc", ""),
+])
+def test_doc_ma_do_kho_theo_mau(value, code):
+    from core.harness.quiz_rules import normalize_difficulty
+
+    assert normalize_difficulty(value) == code
+
+
+def test_do_dai_de_va_phuong_an():
+    from core.harness.quiz_rules import option_length_issue, question_length_issue
+
+    assert question_length_issue("ngắn?") == ""
+    assert "đề dài" in question_length_issue("x" * 221)
+    assert question_length_issue("Đoạn mã sau in gì?\n```python\n" + "x = 1\n" * 80 + "```") == ""
+    assert option_length_issue(["`4.5:1`", "`3.0:1`", "`2.5:1`", "`7.0:1`"]) == ""
+    assert "lệch" in option_length_issue(["Có", "Không", "Chỉ khi dùng chế độ tối và đổi nền", "Tùy"])
+    assert "tối đa" in option_length_issue(["x" * 111, "y" * 100, "z" * 100, "w" * 100])
+
+
+def test_dap_an_dung_dai_nhat_qua_nhieu():
+    from core.harness.quiz_rules import length_bias_issues
+
+    long_first = (["đáp án đúng dài hơn hẳn", "nhiễu ngắn a", "nhiễu ngắn b", "nhiễu ngắn c"], 0)
+    even = (["phương án một", "phương án hai", "phương án ba", "phương án bốn"], 0)
+    assert length_bias_issues([long_first] * 2 + [even] * 8) == []
+    issues = length_bias_issues([long_first] * 4 + [even] * 6)
+    assert issues and "dài nhất ở 4/10" in issues[0]
+
+
+def test_cong_session_bat_de_dai_va_dap_an_dai_nhat(tmp_path):
+    d = session_dir(tmp_path)
+    x = next(d.glob("*.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb["Template Import Quiz"]
+    ws.cell(row=2, column=1, value="x" * 230)
+    for r in range(2, 20):  # 18/45 câu: đáp án đúng là phương án dài nhất
+        correct = int(ws.cell(row=r, column=10).value)
+        ws.cell(row=r, column=5 + correct, value="đáp án đúng dài hơn")
+    wb.save(x)
+    m = msgs(check_quiz_session(d, OPTS), "error")
+    assert any("Câu 1" in s and "đề dài 230" in s for s in m), m
+    assert any("phương án dài nhất ở 18/45" in s for s in m), m
+
+
+def test_engine_tra_loi_khi_dap_an_dung_dai_nhat_trong_lo():
+    from core.quiz_engine import _batch_errors
+
+    def item(first):
+        return session_item(1, answer_1=first, answer_2="`len(items)`", answer_3="`max(items)`", answer_4="`min(items)`")
+
+    assert not [e for e in _batch_errors([item("`sum(items)`")] * 3, "") if "dài nhất" in e]
+    errors = _batch_errors([item("`sum(items)` cộng mọi phần tử")] * 2 + [item("`sum(items)`")], "")
+    assert any("Câu 1, 2" in e and "dài nhất" in e for e in errors), errors

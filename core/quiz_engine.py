@@ -3,7 +3,15 @@ import re
 import json
 from typing import List, Dict, Any, Optional, Sequence
 
-from core.harness.quiz_rules import ENTRANCE_PLAN, EXIT_PLAN, find_referral_phrases
+from core.harness.quiz_rules import (
+    ENTRANCE_PLAN,
+    EXIT_PLAN,
+    OLD_LESSON,
+    correct_is_unique_extreme,
+    find_referral_phrases,
+    option_length_issue,
+    question_length_issue,
+)
 
 MAX_ATTEMPTS = 3
 _MAX_SAME_POSITION_RUN = 2
@@ -121,7 +129,7 @@ Return ONLY a raw JSON array containing exactly {sub_count} objects matching thi
     "answer_4": "Phương án nhiễu",
     "explanation_answer_4": "Hiểu lầm khiến phương án này sai...",
     "isCorrect": 1,
-    "difficulty": {difficulty},
+    "difficulty": "{difficulty}",
     "category": "{category}"
   }}
 ]
@@ -154,11 +162,22 @@ def _batch_errors(qs: List[Dict[str, Any]], forbidden_scope: str) -> List[str]:
         violations = validate_text_against_scope(json.dumps(q, ensure_ascii=False), forbidden_set)
         if violations:
             errors.append(f"Câu {k}: vi phạm khái niệm cấm từ PM ({', '.join(violations)})")
+        options = [str(q.get(f"answer_{i}") or "") for i in range(1, 5)]
+        for issue in (question_length_issue(str(q.get("question_content") or "")), option_length_issue(options)):
+            if issue:
+                errors.append(f"Câu {k}: {issue}")
     errors += validate_quiz_json([q for q in qs if isinstance(q, dict)])[1]
+    # Lô 3 câu: đáp án đúng (answer_1 trước khi xáo) dài nhất ở từ 2 câu trở lên thì cả bộ sẽ đoán được theo độ dài.
+    items = [([str(q.get(f"answer_{i}") or "") for i in range(1, 5)], 0) for q in qs if isinstance(q, dict)]
+    if len(items) >= 2:
+        longest = [n for n, (opts, idx) in enumerate(items, 1) if correct_is_unique_extreme(opts, idx)[0]]
+        if len(longest) >= 2:
+            errors.append(f"Câu {', '.join(map(str, longest))}: đáp án đúng là phương án dài nhất; "
+                          "viết nhiễu dài ngang hoặc dài hơn đáp án đúng")
     return errors
 
 
-def _finalize(qs: List[Dict[str, Any]], current_stt: int, difficulty: int, category: str, bloom: str) -> None:
+def _finalize(qs: List[Dict[str, Any]], current_stt: int, difficulty: str, category: str, bloom: str) -> None:
     for idx, q in enumerate(qs):
         q["STT"] = current_stt + idx
         q["difficulty"] = difficulty
@@ -173,7 +192,7 @@ def generate_quiz_batch_via_llm(
     topic_name: str,
     tech_stack: str,
     count: int,
-    difficulty: int,
+    difficulty: str,
     category: str,
     start_stt: int,
     forbidden_scope: str = "",
@@ -399,12 +418,12 @@ def generate_entrance_quiz(
     print(f"  [Quiz Engine] Generating 45-question Entrance Quiz via Agent for stack: {tech_stack}...")
     return _generate_from_plan(
         ENTRANCE_PLAN,
-        topic_for=lambda cat: previous_topic if cat == "BÀI CŨ" else current_topic,
+        topic_for=lambda cat: previous_topic if cat == OLD_LESSON else current_topic,
         tech_stack=tech_stack, forbidden_scope=forbidden_scope, allowed_scope=allowed_scope,
-        ctx_for=lambda cat: previous_topics_context if cat == "BÀI CŨ" else "",
-        exclude_for=lambda cat: (current_session_scope or current_topic) if cat == "BÀI CŨ" else "",
-        digest_for=lambda cat: "" if cat == "BÀI CŨ" else reading_digest,
-        topics_for=lambda cat: list(previous_lessons or []) if cat == "BÀI CŨ" else list(current_lessons or []),
+        ctx_for=lambda cat: previous_topics_context if cat == OLD_LESSON else "",
+        exclude_for=lambda cat: (current_session_scope or current_topic) if cat == OLD_LESSON else "",
+        digest_for=lambda cat: "" if cat == OLD_LESSON else reading_digest,
+        topics_for=lambda cat: list(previous_lessons or []) if cat == OLD_LESSON else list(current_lessons or []),
     )
 
 
