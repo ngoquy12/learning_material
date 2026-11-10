@@ -308,7 +308,7 @@ def test_skill_co_khoi_pipeline_rules_voi_mau_tieu_de_va_bien_the_khong_code():
     assert "Kết quả mong đợi" in rules and "## Rubric chấm lab (10 điểm)" in rules
     assert "Non-code subject" in rules
     assert "{{BANNED_WORDS}}" not in rules and "thần thánh" in rules  # từ cấm lấy từ text_rules
-    skill = (Path(__file__).resolve().parent.parent / "skills" / "lab_generator" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (Path(__file__).resolve().parent.parent / "goi_ky_nang_hoc_lieu" / "skills" / "lab_generator" / "SKILL.md").read_text(encoding="utf-8")
     assert "practical_lab.md" not in skill.split("## 7.")[0]  # phần quy tắc/bố cục không còn mẫu 3 mục cũ
 
 
@@ -316,5 +316,5 @@ def test_khong_emoji_o_ma_nguon_prompt_va_skill_cua_lab():
     from core.harness.text_rules import EMOJI_RE
 
     root = Path(__file__).resolve().parent.parent
-    for rel in ("agents/creators/lab_guide_creator.py", "templates/prompts/practical_lab_creator.j2", "skills/lab_generator/SKILL.md"):
+    for rel in ("agents/creators/lab_guide_creator.py", "templates/prompts/practical_lab_creator.j2", "goi_ky_nang_hoc_lieu/skills/lab_generator/SKILL.md"):
         assert not EMOJI_RE.search((root / rel).read_text(encoding="utf-8")), rel

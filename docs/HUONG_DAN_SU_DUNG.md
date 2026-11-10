@@ -9,7 +9,7 @@ Dự án có hai đường làm việc, dùng cho hai loại việc khác nhau.
 | Đường | Dùng khi | Công cụ |
 |---|---|---|
 | Pipeline Python (`main.py`) | Sinh hàng loạt bài đọc, quiz, lab, câu hỏi bài đọc, kịch bản video, bài tập session từ file PM Excel; xuất SCORM | `python main.py ...` |
-| Làm việc cùng agent trong IDE theo skill | Bài tập lập trình có chấm tự động, slide, tài liệu giảng viên, chỉnh sửa theo từng bài | Các skill trong `skills/`, workflow `/resume` và `/handoff` |
+| Làm việc cùng agent trong IDE theo skill | Bài tập lập trình có chấm tự động, slide, tài liệu giảng viên, chỉnh sửa theo từng bài | Các skill trong `goi_ky_nang_hoc_lieu/skills/`, workflow `/resume` và `/handoff` |
 
 Quy tắc chọn: việc lặp lại nhiều lần trên nhiều bài thì chạy pipeline; việc cần phán đoán sư phạm hoặc kiểm chứng bằng trình duyệt thì làm cùng agent theo skill. Hai đường dùng chung một bộ quy chuẩn.
 
@@ -151,7 +151,7 @@ Thực hành khi giao việc cho tác tử trong Antigravity:
 5. Muốn sửa mã thật sự: yêu cầu riêng, làm trên nhánh hoặc worktree riêng, commit riêng từng mục đích.
 
 Lưu ý khác:
-- Kho kinh nghiệm tự học nay ghi vào `storage/lessons_learned_auto/SKILL.md` (không theo dõi bởi Git), không còn ghi vào `skills/lessons_learned/SKILL.md`. Muốn đưa một luật vào skill chính thức, chép tay và commit.
+- Kho kinh nghiệm tự học nay ghi vào `storage/lessons_learned_auto/SKILL.md` (không theo dõi bởi Git), không còn ghi vào `goi_ky_nang_hoc_lieu/skills/lessons_learned/SKILL.md`. Muốn đưa một luật vào skill chính thức, chép tay và commit.
 - Workflow `/resume` chỉ tóm tắt và hỏi; `/handoff` mới cập nhật `docs/PROJECT_STATE.md`.
 
 ## 10. Cấu hình và kiểm tra tự động bổ sung

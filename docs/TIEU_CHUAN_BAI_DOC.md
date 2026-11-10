@@ -14,7 +14,7 @@
 >   GIỮ LẠI về tinh thần, nhưng cấu trúc 7 phần cũ đã được **thay thế** bằng cấu trúc 5 phần mới bên
 >   dưới — đây là điểm khác biệt quan trọng nhất so với bản PDF cũ).
 >
-> **Nguồn chuẩn cho model:** khối `PIPELINE-RULES` trong `skills/reading_generator/SKILL.md` (được nạp vào prompt
+> **Nguồn chuẩn cho model:** khối `PIPELINE-RULES` trong `goi_ky_nang_hoc_lieu/skills/reading_generator/SKILL.md` (được nạp vào prompt
 > `reading_master_prompt.j2`). Tài liệu này mô tả chuẩn cho người biên soạn và phải khớp khối đó; con số về số từ lấy
 > từ `core/reading_budget.py`, danh sách từ cấm lấy từ `core/harness/text_rules.py`. Khi sửa một bên phải sửa bên kia.
 >

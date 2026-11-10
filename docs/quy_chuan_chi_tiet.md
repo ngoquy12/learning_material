@@ -164,7 +164,7 @@ The suite is designed around real enterprise project roles (LMS, Attendance, Ass
 
 ## 3. LAB STANDARD (ONE `lab_guide.md` PER SESSION)
 
-The hands-on guide is ONE file per session, `Bài thực hành/lab_guide.md`, built from the finished readings of the session (there is no per-lesson lab any more). The rules for the model live in `skills/lab_generator/SKILL.md`; the gate is `python -m core.harness verify <path> --kind lab`.
+The hands-on guide is ONE file per session, `Bài thực hành/lab_guide.md`, built from the finished readings of the session (there is no per-lesson lab any more). The rules for the model live in `goi_ky_nang_hoc_lieu/skills/lab_generator/SKILL.md`; the gate is `python -m core.harness verify <path> --kind lab`.
 
 ### 3.1. Structure
 
@@ -209,7 +209,7 @@ Slides serve as a **Visual Teaching Support Tool** for 1.5-hour lectures, NOT a 
 
 ## 6. VIDEO SCRIPT STANDARD
 
-The system only produces the lesson-level video script (`Video/SCRIPT.md`); it does not render or edit video. Follow `skills/video_script_generator/SKILL.md` for the full specification.
+The system only produces the lesson-level video script (`Video/SCRIPT.md`); it does not render or edit video. Follow `goi_ky_nang_hoc_lieu/skills/video_script_generator/SKILL.md` for the full specification.
 
 - **Narration vs. screen**: Narration = full, natural spoken sentences with pedagogical lead-in (context ➔ concept ➔ example ➔ summary). Visual cue = a single short line (keyword, code card, diagram, icon).
 - **No slide numbers**: FORBIDDEN to say "Nhìn vào slide 3" or "Ở slide 4". Use natural lead-in phrases ("As shown on screen...").

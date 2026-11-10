@@ -19,7 +19,7 @@ DEAD_NAMES = (
     "deck_renderer", "slide_template.html", "sanitize_slide_text", "generate_session_deck_html",
     "session_compilers", "session_compiler_validator", "reading_all", "session_slides.html",
 )
-SCAN_DIRS = ("agents", "core", "cli", "app", "scripts", "templates", "skills")
+SCAN_DIRS = ("agents", "core", "cli", "app", "scripts", "templates", "goi_ky_nang_hoc_lieu/skills")
 
 
 @pytest.mark.parametrize("rel", REMOVED_FILES)
@@ -37,8 +37,6 @@ def test_no_source_file_references_dead_names():
             if not path.is_file() or path.suffix not in {".py", ".j2", ".html", ".md", ".json", ".jinja2", ".ps1", ".js"}:
                 continue
             if "__pycache__" in path.parts or "node_modules" in path.parts:
-                continue
-            if path.name == "sync_skill_package.py":  # liệt kê tệp mẫu cũ cần xóa khỏi gói
                 continue
             if "session_reading_compiler" in path.parts:  # skill lưu trữ, chỉ để tham khảo cho người vận hành
                 continue

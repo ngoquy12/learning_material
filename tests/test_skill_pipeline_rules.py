@@ -13,7 +13,7 @@ from core.skills import (
     with_pipeline_rules,
 )
 
-SKILLS = Path(__file__).resolve().parent.parent / "skills"
+SKILLS = Path(__file__).resolve().parent.parent / "goi_ky_nang_hoc_lieu" / "skills"
 
 
 def write_skill(root: Path, name: str, body: str) -> None:
@@ -85,7 +85,7 @@ def test_skill_neu_danh_sach_tu_cam_thi_phai_bang_danh_sach_chung():
 
 def test_moi_skill_duoc_anh_xa_deu_co_khoi_quy_tac():
     for skill in sorted(set(prompts_module.SKILL_RULES_FOR_PROMPT.values())):
-        assert load_pipeline_rules(skill), f"skills/{skill}/SKILL.md chưa có khối {RULES_BEGIN}"
+        assert load_pipeline_rules(skill), f"goi_ky_nang_hoc_lieu/skills/{skill}/SKILL.md chưa có khối {RULES_BEGIN}"
 
 
 def test_bang_prompt_chi_chua_tep_prompt_con_ton_tai():

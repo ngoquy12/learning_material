@@ -121,7 +121,7 @@ def test_next_limit_json_block(tmp_path, capsys, fake_verify):
     data = json.loads(capsys.readouterr().out)
     assert data["updated_at"] == st.load_state("demo").updated_at
     [block] = data["tasks"]
-    assert block["skill"].startswith("skills/") and block["skill"].endswith("/SKILL.md")
+    assert block["skill"].startswith("goi_ky_nang_hoc_lieu/skills/") and block["skill"].endswith("/SKILL.md")
     assert "--kind" in block["verify_command"]
     assert block["wave"] == 2  # các reading đã done, đợt 2 là đợt sẵn sàng đầu tiên
     assert os.path.isabs(block["target"])
@@ -139,7 +139,7 @@ def test_next_blocks_fields(tmp_path, capsys, fake_verify):
     assert main(["next", str(spec), "--json"]) == 0
     blocks = {b["id"]: b for b in json.loads(capsys.readouterr().out)["tasks"]}
     reading = blocks["s01/l01/reading"]
-    assert reading["skill"] == "skills/reading_generator/SKILL.md"
+    assert reading["skill"] == "goi_ky_nang_hoc_lieu/skills/reading_generator/SKILL.md"
     assert reading["allowed"] == ["biến"] and reading["forbidden"] == ["class"]
     assert reading["notes"] == str((course / "course_spec.md").resolve())
     assert reading["verify_command"].startswith("python -m core.harness verify \"")
@@ -167,7 +167,7 @@ def test_next_text_output(tmp_path, capsys, fake_verify):
     _, spec = _course(tmp_path)
     assert main(["next", str(spec), "--limit", "2"]) == 0
     out = capsys.readouterr().out
-    assert out.count("skills/") == 2 and "python -m core.harness verify" in out
+    assert out.count("goi_ky_nang_hoc_lieu/skills/") == 2 and "python -m core.harness verify" in out
     assert "Trạng thái tính lúc" in out
 
 

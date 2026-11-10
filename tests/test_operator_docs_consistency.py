@@ -15,7 +15,7 @@ def read(rel):
 
 def test_skill_van_hanh_duoc_danh_dau():
     for name in OPERATOR_ONLY:
-        assert re.search(r"operator-only", read(f"skills/{name}/SKILL.md"), re.I), name
+        assert re.search(r"operator-only", read(f"goi_ky_nang_hoc_lieu/skills/{name}/SKILL.md"), re.I), name
 
 
 def test_khong_ma_nao_nap_skill_chi_danh_cho_van_hanh_vao_prompt():
@@ -29,7 +29,7 @@ def test_khong_ma_nao_nap_skill_chi_danh_cho_van_hanh_vao_prompt():
 def test_effective_biz_theo_light_mode_va_khong_emoji():
     from core.harness.text_rules import find_emoji
 
-    text = read("skills/effective_biz_generator/SKILL.md")
+    text = read("goi_ky_nang_hoc_lieu/skills/effective_biz_generator/SKILL.md")
     assert not find_emoji(text)
     assert "html.dark" not in text.replace("no `html.dark`", "")
     assert "BUSINESS ADMINISTRATION PROGRAM" not in text
@@ -38,7 +38,7 @@ def test_effective_biz_theo_light_mode_va_khong_emoji():
 def test_agents_md_mot_ban_chuan_va_theo_skill_va_ma():
     canonical = read(".agents/AGENTS.md")
     pointer = read("goi_ky_nang_hoc_lieu/chuan/AGENTS.md")
-    # Bản trong gói là con trỏ một dòng, hoặc (sau scripts/sync_skill_package.py) bản chép y hệt bản chuẩn.
+    # Bản trong gói là con trỏ một dòng hoặc bản chép y hệt bản chuẩn.
     is_pointer = len(pointer.strip().splitlines()) == 1 and ".agents/AGENTS.md" in pointer
     assert is_pointer or pointer.replace("\r\n", "\n") == canonical.replace("\r\n", "\n")
     assert "5 lớp cảnh" not in canonical
@@ -53,7 +53,7 @@ def test_agents_md_mot_ban_chuan_va_theo_skill_va_ma():
 
 
 def test_khoi_quy_tac_video_co_mat_va_khong_chep_tay_danh_sach_tu_cam():
-    skill = read("skills/video_script_generator/SKILL.md")
+    skill = read("goi_ky_nang_hoc_lieu/skills/video_script_generator/SKILL.md")
     rules = load_pipeline_rules("video_script_generator")
     assert rules
     assert "{{BANNED_WORDS}}" in skill and "{{BANNED_PHRASES}}" in skill

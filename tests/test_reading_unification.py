@@ -11,7 +11,7 @@ from core.prompts import render_prompt
 from core.skills import load_pipeline_rules
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ROOT / "skills"
+SKILLS = ROOT / "goi_ky_nang_hoc_lieu" / "skills"
 
 
 def _prompt(**extra):

@@ -10,7 +10,7 @@ LINT = load_skill_script("slide_deck", "deck_lint")
 
 
 def example_slides() -> list[dict]:
-    return LINT.load_slides(REPO / "skills" / "slide_deck" / "reference" / "example_slides.json")
+    return LINT.load_slides(REPO / "goi_ky_nang_hoc_lieu" / "skills" / "slide_deck" / "reference" / "example_slides.json")
 
 
 def lint_errors(slides) -> list[str]:

@@ -8,7 +8,7 @@ from core.harness.text_rules import find_banned_words, find_bracket_tags, find_e
 from core.lessons_learned_loader import load_lessons_learned, matched_sections, tech_tokens
 
 ROOT = Path(__file__).resolve().parent.parent
-LL = ROOT / "skills" / "lessons_learned"
+LL = ROOT / "goi_ky_nang_hoc_lieu" / "skills" / "lessons_learned"
 
 
 def test_tach_tu_nguyen_ven():
@@ -71,7 +71,7 @@ def test_thut_le_khop_code_style():
 
 def test_skill_cua_nhom_khong_day_4_khoang_trang_cho_javascript():
     for name in ("video_script_generator", "lessons_learned", "image_prompt_standard", "effective_biz_generator", "obsidian_graph_view"):
-        for path in (ROOT / "skills" / name).rglob("*.md"):
+        for path in (ROOT / "goi_ky_nang_hoc_lieu" / "skills" / name).rglob("*.md"):
             for line in path.read_text(encoding="utf-8").splitlines():
                 low = line.lower()
                 if re.search(r"4 (spaces|khoảng trắng)", low) and re.search(r"javascript|typescript|\bjs\b|html|css", low):

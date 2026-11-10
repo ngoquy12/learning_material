@@ -5,7 +5,7 @@ Tài liệu này chốt chuẩn cho một bộ học liệu đạt chất lượ
 gắn với một môn hay một công nghệ. Ví dụ trong tài liệu lấy từ bộ mẫu chỉ để minh họa.
 
 Tài liệu này không chép lại quy tắc cho model. Quy tắc nằm ở một nơi duy nhất cho mỗi loại tài nguyên: khối `PIPELINE-RULES` trong
-`skills/<loại>/SKILL.md`, được nạp tự động vào prompt (`core/prompts.py`). Cổng kiểm (`python -m core.harness verify`) là thẩm
+`goi_ky_nang_hoc_lieu/skills/<loại>/SKILL.md`, được nạp tự động vào prompt (`core/prompts.py`). Cổng kiểm (`python -m core.harness verify`) là thẩm
 quyền nghiệm thu. Khi đổi chuẩn: sửa skill và cổng, rồi sửa tài liệu này cho khớp.
 
 ## 1. Năm nguyên tắc

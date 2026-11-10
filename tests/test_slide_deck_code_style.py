@@ -8,7 +8,7 @@ from core.harness.gates._skill_loader import load_skill_script
 
 REPO = Path(__file__).resolve().parent.parent
 LINT = load_skill_script("slide_deck", "deck_lint")
-BASE = LINT.load_slides(REPO / "skills" / "slide_deck" / "reference" / "example_slides.json")
+BASE = LINT.load_slides(REPO / "goi_ky_nang_hoc_lieu" / "skills" / "slide_deck" / "reference" / "example_slides.json")
 CODE_SLIDE = 3  # code_right_card trong bộ mẫu
 
 

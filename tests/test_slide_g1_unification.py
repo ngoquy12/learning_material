@@ -51,7 +51,7 @@ def test_chu_hoa_hien_thi_la_loi_ke_ca_css_uppercase():
 
 
 def test_khung_slides_frame_khong_con_uppercase():
-    frame = (REPO / "skills" / "slide_html" / "reference" / "slides_frame.html").read_text(encoding="utf-8")
+    frame = (REPO / "goi_ky_nang_hoc_lieu" / "skills" / "slide_html" / "reference" / "slides_frame.html").read_text(encoding="utf-8")
     assert "text-transform: uppercase" not in frame
     assert "ReactJS" not in frame
 
@@ -61,7 +61,7 @@ def test_nguong_co_chu_va_so_slide_nam_o_script():
     assert SCRIPT.SLIDE_COUNT_RANGE == (15, 20)
     assert SCRIPT.slide_count_warning(17) is None
     assert "15-20" in SCRIPT.slide_count_warning(8)
-    skill = (REPO / "skills" / "slide_html" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (REPO / "goi_ky_nang_hoc_lieu" / "skills" / "slide_html" / "SKILL.md").read_text(encoding="utf-8")
     assert "16px" in skill and "15-20" in skill
 
 
@@ -100,7 +100,7 @@ def test_skill_slide_deck_co_khoi_quy_tac_day_du():
 def test_dong_tu_cam_cua_skill_slide_khop_danh_sach_chung():
     import re
     for skill in ("slide_deck", "slide_html"):
-        text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+        text = (REPO / "goi_ky_nang_hoc_lieu" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
         m = re.search(r"Banned words:\s*([^\n]+?)\.\s", text + " ")
         assert m, skill
         listed = {w.strip().lower() for w in m.group(1).split(",") if w.strip()}

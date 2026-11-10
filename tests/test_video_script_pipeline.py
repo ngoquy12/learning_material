@@ -101,7 +101,7 @@ def test_skill_co_khoi_pipeline_rules_va_cung_khoang_thoi_luong():
     rules = load_pipeline_rules("video_script_generator")
     assert rules
     assert CLOSING_LINE in rules and "PHẦN 1" in rules
-    skill = (ROOT / "skills/video_script_generator/SKILL.md").read_text(encoding="utf-8")
+    skill = (ROOT / "goi_ky_nang_hoc_lieu/skills/video_script_generator/SKILL.md").read_text(encoding="utf-8")
     assert "3–15" not in skill and "3-15" not in skill
     for text in (rules, skill):
         assert f"{VIDEO_MIN_MINUTES}-{VIDEO_IDEAL_MAX_MINUTES}" in text.replace("–", "-")
@@ -109,7 +109,7 @@ def test_skill_co_khoi_pipeline_rules_va_cung_khoang_thoi_luong():
 
 
 def test_skill_khong_con_tu_cam_trong_cau_mau():
-    skill = (ROOT / "skills/video_script_generator/SKILL.md").read_text(encoding="utf-8")
+    skill = (ROOT / "goi_ky_nang_hoc_lieu/skills/video_script_generator/SKILL.md").read_text(encoding="utf-8")
     low = skill.lower()
     assert "nhé" not in low
     assert "```{tech_stack}" not in skill.replace("\\`", "`")

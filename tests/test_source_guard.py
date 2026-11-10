@@ -12,8 +12,8 @@ class TestSourceGuard(unittest.TestCase):
         root = Path(tmp.name)
         (root / "core").mkdir()
         (root / "core" / "a.py").write_text("x = 1\n", encoding="utf-8")
-        (root / "skills").mkdir()
-        (root / "skills" / "s.md").write_text("skill\n", encoding="utf-8")
+        (root / "goi_ky_nang_hoc_lieu" / "skills").mkdir(parents=True)
+        (root / "goi_ky_nang_hoc_lieu" / "skills" / "s.md").write_text("skill\n", encoding="utf-8")
         (root / "output").mkdir()
         (root / "output" / "bai.html").write_text("<p>1</p>", encoding="utf-8")
         (root / "main.py").write_text("print(1)\n", encoding="utf-8")
@@ -39,12 +39,12 @@ class TestSourceGuard(unittest.TestCase):
             guard = sg.SourceGuard.start(root)
             (root / "core" / "a.py").write_text("x = 2\n", encoding="utf-8")
             (root / "core" / "b.py").write_text("y = 1\n", encoding="utf-8")
-            (root / "skills" / "s.md").unlink()
+            (root / "goi_ky_nang_hoc_lieu" / "skills" / "s.md").unlink()
             (root / "main.py").write_text("print(2)\n", encoding="utf-8")
             c = guard.check()
             self.assertEqual(c.modified, ["core/a.py", "main.py"])
             self.assertEqual(c.added, ["core/b.py"])
-            self.assertEqual(c.removed, ["skills/s.md"])
+            self.assertEqual(c.removed, ["goi_ky_nang_hoc_lieu/skills/s.md"])
             self.assertIn("core/b.py", c.summary())
 
     def test_crlf_khong_tinh_la_sua(self):
@@ -75,7 +75,7 @@ class TestLessonsLearnedNoLongerWritesSkill(unittest.TestCase):
     def test_khong_ghi_vao_skills(self):
         import hashlib
 
-        skill = Path(__file__).resolve().parent.parent / "skills" / "lessons_learned" / "SKILL.md"
+        skill = Path(__file__).resolve().parent.parent / "goi_ky_nang_hoc_lieu" / "skills" / "lessons_learned" / "SKILL.md"
         before = hashlib.sha1(skill.read_bytes()).hexdigest() if skill.exists() else None
 
         import os

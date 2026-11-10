@@ -6,7 +6,7 @@ from pathlib import Path
 from core.renderers.pptx.deck_engine import build_deck
 
 REPO = Path(__file__).resolve().parent.parent
-EXAMPLE = REPO / "skills" / "slide_deck" / "reference" / "example_slides.json"
+EXAMPLE = REPO / "goi_ky_nang_hoc_lieu" / "skills" / "slide_deck" / "reference" / "example_slides.json"
 
 
 def build_deck_dir(tmp_path, mutate=None):
