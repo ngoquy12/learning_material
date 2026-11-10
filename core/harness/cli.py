@@ -233,7 +233,7 @@ def _block(t: st.TaskState, course_dir: Path, notes: str) -> dict:
     command = _verify_command(t, target)
     return {
         "id": t.id, "kind": t.kind, "wave": t.wave, "target": target, "status": t.status,
-        "skill": f"skills/{t.skill}/SKILL.md", "depends_on": list(t.depends_on), "notes": notes,
+        "skill": f"goi_ky_nang_hoc_lieu/skills/{t.skill}/SKILL.md", "depends_on": list(t.depends_on), "notes": notes,
         "allowed": list(t.allowed), "forbidden": list(t.forbidden), "first_error": t.first_error,
         "verify_command": command,
         "verify_note": _EXISTENCE_NOTE if not command else (_RENAME_NOTE if _is_pattern_missing(t) else ""),

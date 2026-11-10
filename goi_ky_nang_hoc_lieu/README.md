@@ -1,6 +1,6 @@
 # Gói kỹ năng tạo học liệu (Rikkei Education)
 
-Gói này gom MỘT chỗ toàn bộ 19 kỹ năng (skill) đang dùng để tạo học liệu: bài đọc, câu hỏi bài đọc, quiz lesson, quiz cấp buổi, bài tập, bài tập tại lớp, bài thực hành (lab), slide, bài giảng trên lớp, kịch bản video, đề thi và các thành phần hỗ trợ. Gói là bản sao nguyên văn từ `skills/` và các tài liệu chuẩn của dự án sau khi viết lại skill slide (thay `skill-1`, `skill-2`, `skill-3` bằng `slide_deck` và `slide_html`), để mang đi dùng riêng hoặc đọc nhanh mà không phải tìm trong cả kho mã. Nguồn gốc vẫn là `skills/` của dự án: khi sửa chuẩn, sửa ở đó rồi chạy lại bước đóng gói.
+Gói này gom MỘT chỗ toàn bộ 19 kỹ năng (skill) đang dùng để tạo học liệu: bài đọc, câu hỏi bài đọc, quiz lesson, quiz cấp buổi, bài tập, bài tập tại lớp, bài thực hành (lab), slide, bài giảng trên lớp, kịch bản video, đề thi và các thành phần hỗ trợ. Gói là nguồn chuẩn cho `skills/` và các tài liệu chuẩn của dự án sau khi viết lại skill slide (thay `skill-1`, `skill-2`, `skill-3` bằng `slide_deck` và `slide_html`), để mang đi dùng riêng hoặc đọc nhanh mà không phải tìm trong cả kho mã. Nguồn chuẩn là `goi_ky_nang_hoc_lieu/skills/`; `skills/` ở gốc chỉ là bản tương thích cho công cụ cũ.
 
 ## 1. Gói gồm những gì
 
@@ -71,8 +71,8 @@ Trong pipeline của dự án, các phần chọn bằng `--parts` gồm `html`,
 
 ## 5. Cách dùng gói
 
-- Dùng với agent trong IDE: đưa cho agent đường dẫn `skills/<tên>/SKILL.md` của loại học liệu cần làm cùng `chuan/AGENTS.md` và đặc tả môn; yêu cầu agent đọc skill trước khi viết.
-- Dùng trong dự án: các skill này đã nằm sẵn ở `skills/` của kho mã; gói chỉ là bản gom để đọc và chia sẻ.
+- Dùng với agent trong IDE: đưa cho agent đường dẫn `goi_ky_nang_hoc_lieu/skills/<tên>/SKILL.md` của loại học liệu cần làm cùng `chuan/AGENTS.md` và đặc tả môn; yêu cầu agent đọc skill trước khi viết.
+- Dùng trong dự án: pipeline và harness đọc trực tiếp `goi_ky_nang_hoc_lieu/skills/`.
 - Script kiểm tra trong gói (`check_reading.py`, `check_slides_html.py`, `check_deck.py`, `deck_lint.py`) nay cần `core/harness` của kho dự án: chỉ chạy được khi gói nằm trong kho (hoặc kho có trên `sys.path`).
-- Cập nhật gói: chạy `python scripts/sync_skill_package.py` ở gốc repo (chép `skills/`, `.agents/AGENTS.md` đè lên `chuan/AGENTS.md`, ba tài liệu chuẩn trong `docs/` và các mẫu trong `templates/html/`; xóa tệp thừa). `python scripts/sync_skill_package.py --check` chỉ so sánh, và `tests/test_skill_package_sync.py` thất bại khi gói lệch nguồn. Sau đó cập nhật dòng commit ở đầu tệp này.
+- Sau khi sửa skill trong gói, chạy `python scripts/sync_skill_package.py` ở gốc repo để cập nhật bản tương thích `skills/`. Lệnh này cũng chép `.agents/AGENTS.md`, ba tài liệu chuẩn trong `docs/` và các mẫu trong `templates/html/` vào gói. `python scripts/sync_skill_package.py --check` chỉ so sánh.
 - Ghi chú về `vi_du_dac_ta_mon/`: là bản mẫu, chứa đường dẫn tuyệt đối của máy đã dựng hai môn (ReactJS, NodeJS). Khi dùng cho môn mới, đổi đường dẫn và nội dung theo môn.

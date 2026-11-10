@@ -1,4 +1,7 @@
 import os
+from pathlib import Path
+
+SKILLS_DIR = Path(__file__).resolve().parents[1] / "goi_ky_nang_hoc_lieu" / "skills"
 
 def load_skill_content(skill_name: str) -> str:
     """
@@ -6,8 +9,7 @@ def load_skill_content(skill_name: str) -> str:
     stripping the YAML frontmatter if present.
     """
     # Try finding inside the local skills folder
-    base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    skill_path = os.path.join(base_path, "skills", skill_name, "SKILL.md")
+    skill_path = SKILLS_DIR / skill_name / "SKILL.md"
     
     if not os.path.exists(skill_path):
         return ""
@@ -28,7 +30,7 @@ def load_skill_content(skill_name: str) -> str:
 # Khối quy tắc dành cho model nằm ngay trong SKILL.md; phần còn lại của skill là quy trình cho người vận hành.
 RULES_BEGIN = "<!-- PIPELINE-RULES:BEGIN -->"
 RULES_END = "<!-- PIPELINE-RULES:END -->"
-_REPO_SKILLS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills")
+_REPO_SKILLS = str(SKILLS_DIR)
 
 
 def _expand_placeholders(rules: str) -> str:

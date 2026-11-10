@@ -1,6 +1,6 @@
 # Project Rules - Rikkei Education Learning Material Standards
 
-Đây là bản chuẩn DUY NHẤT của AGENTS.md (`goi_ky_nang_hoc_lieu/chuan/AGENTS.md` chỉ là con trỏ tới tệp này). Tệp chỉ dành cho agent vận hành (Claude Code, Antigravity): pipeline KHÔNG nạp nó vào prompt. Quy tắc cho model nằm trong khối `PIPELINE-RULES` của từng `skills/*/SKILL.md`; từ cấm, emoji, thẻ ngoặc vuông ở `core/harness/text_rules.py`; định danh, fence, thụt lề ở `core/code_style.py`. Khi tệp này lệch với skill hoặc mã thì skill và mã thắng, và tệp này phải được sửa theo.
+Đây là bản chuẩn DUY NHẤT của AGENTS.md (`goi_ky_nang_hoc_lieu/chuan/AGENTS.md` chỉ là con trỏ tới tệp này). Tệp chỉ dành cho agent vận hành (Claude Code, Antigravity): pipeline KHÔNG nạp nó vào prompt. Quy tắc cho model nằm trong khối `PIPELINE-RULES` của từng `goi_ky_nang_hoc_lieu/skills/*/SKILL.md`; từ cấm, emoji, thẻ ngoặc vuông ở `core/harness/text_rules.py`; định danh, fence, thụt lề ở `core/code_style.py`. Khi tệp này lệch với skill hoặc mã thì skill và mã thắng, và tệp này phải được sửa theo.
 
 ## Bắt đầu mỗi cuộc trò chuyện
 
@@ -11,7 +11,7 @@
 
 ## Ranh giới sửa đổi (quan trọng)
 
-- Khi nhiệm vụ là TẠO hoặc SỬA học liệu (bài đọc, bài tập, slide, quiz, kịch bản, tài liệu giảng viên), chỉ được ghi vào thư mục môn trong `output/` (và `storage/`, `scratch/` nếu cần tạm). Cấm sửa, tạo, xóa tệp trong: `agents/`, `core/`, `cli/`, `config/`, `skills/`, `templates/`, `scripts/`, `tests/`, `.agents/`, `.github/`, `main.py`, `requirements.txt`, `Dockerfile`, `.env.example`.
+- Khi nhiệm vụ là TẠO hoặc SỬA học liệu (bài đọc, bài tập, slide, quiz, kịch bản, tài liệu giảng viên), chỉ được ghi vào thư mục môn trong `output/` (và `storage/`, `scratch/` nếu cần tạm). Cấm sửa, tạo, xóa tệp trong: `agents/`, `core/`, `cli/`, `config/`, `skills/`, `goi_ky_nang_hoc_lieu/`, `templates/`, `scripts/`, `tests/`, `.agents/`, `.github/`, `main.py`, `requirements.txt`, `Dockerfile`, `.env.example`.
 - Gặp lỗi do mã nguồn của pipeline (hoặc validator, template, skill) khi đang tạo học liệu: KHÔNG tự sửa để vượt qua. Dừng, báo lỗi cụ thể (tệp, dòng, cách tái hiện) và đề xuất cách sửa, rồi chờ người dùng đồng ý. Có thể làm tay phần học liệu đó để không chặn công việc, ghi rõ đã làm tay.
 - Chỉ sửa mã nguồn khi người dùng yêu cầu rõ việc đó, trên nhánh/worktree riêng, mỗi mục đích một commit, và không đụng thay đổi chưa commit của người khác.
 - Trước khi giao việc dài cho tác tử: `python scripts/source_guard.py snapshot`. Sau khi xong: `python scripts/source_guard.py verify` (mã thoát 1 nghĩa là mã nguồn đã bị đổi). Lệnh `python main.py ...` tự chạy kiểm tra này ở cuối lượt.
@@ -62,7 +62,7 @@
 
 ## 2. Bài tập (bộ chuẩn 15 bài, thêm 1 bài tổng hợp)
 
-- Bộ chuẩn của pipeline và skill `exercise_generator`: 15 bài phân tầng Bloom, thêm Bài 16 (demo giảng viên trên lớp). Chi tiết từng nhóm: `skills/exercise_generator/SKILL.md` mục 2 và `README.md` mục 3.2.
+- Bộ chuẩn của pipeline và skill `exercise_generator`: 15 bài phân tầng Bloom, thêm Bài 16 (demo giảng viên trên lớp). Chi tiết từng nhóm: `goi_ky_nang_hoc_lieu/skills/exercise_generator/SKILL.md` mục 2 và `README.md` mục 3.2.
 - Dựa trên vai trò doanh nghiệp thật (LMS, giỏ hàng...), không dùng bài thuật toán khô (kim tự tháp sao, giai thừa).
 - Bloom: Bài 1-6 cơ bản: mã cũ có lỗi logic, người học đọc mã, lập bảng test, sửa lỗi. Bài 7-9 nâng cao: vai trò dev nhận việc, quy tắc nghiệp vụ và ca biên (có dữ liệu vào/ra mẫu). Bài 10-12 phân tích: tối ưu quy trình, ít nhất 2 phương án, bảng đánh đổi, lưu đồ trước khi viết mã. Bài 13-15 sáng tạo: mô-đun hoàn chỉnh, tự chủ tối đa, cấm cho sẵn mẫu vào/ra hay JSON schema; người học tự thiết kế schema, liệt kê ca lỗi biên, vẽ DFD, cài đặt theo thiết kế của mình.
 - Bộ rút gọn 6 bài (bài 1-2 cơ bản, 3-4 nâng cao, 5 phân tích, 6 sáng tạo) chỉ dùng khi yêu cầu của khóa nêu rõ, như hai môn JavaScript ôn tập và nâng cao đã tạo. Không tự đổi từ bộ 15 sang 6 bài.
@@ -94,7 +94,7 @@ Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và qu
 
 ## 6. Kịch bản video
 
-- Chỉ sản xuất kịch bản (`Video/SCRIPT.md`), không dựng hay render video. Chuẩn đầy đủ: khối `PIPELINE-RULES` của `skills/video_script_generator/SKILL.md` (3 phần Mở đầu, Nội dung chính, Kết luận; câu mở và câu kết nguyên văn; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại; lý tưởng 3-7 phút, tối đa 10 phút). Bộ kiểm: `core/validators/video_script_validator.py`, chạy trong `core/graph.py`; không đạt sau 3 lần sinh thì trạng thái là chờ duyệt tay.
+- Chỉ sản xuất kịch bản (`Video/SCRIPT.md`), không dựng hay render video. Chuẩn đầy đủ: khối `PIPELINE-RULES` của `goi_ky_nang_hoc_lieu/skills/video_script_generator/SKILL.md` (3 phần Mở đầu, Nội dung chính, Kết luận; câu mở và câu kết nguyên văn; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại; lý tưởng 3-7 phút, tối đa 10 phút). Bộ kiểm: `core/validators/video_script_validator.py`, chạy trong `core/graph.py`; không đạt sau 3 lần sinh thì trạng thái là chờ duyệt tay.
 - Lời thoại là câu nói tự nhiên đầy đủ (ngữ cảnh, khái niệm, ví dụ, tóm tắt); phần hình ảnh chỉ mô tả ngắn gọn từ khóa, thẻ mã, sơ đồ.
 - Cấm nói số slide ("Nhìn vào slide 3"); tránh so sánh nhất khoa trương ("nhất", "vô cùng", "triệt để").
 
@@ -105,9 +105,9 @@ Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và qu
 
 ## 8. Lỗi thường gặp và cách tránh
 
-Kho kinh nghiệm theo nhóm: `skills/lessons_learned/SKILL.md` (mỗi `<img>` có chú thích dưới; `<table>` bọc `div.overflow-x-auto`; đóng đủ thẻ; không placeholder chưa render; nhãn ngôn ngữ khớp công nghệ).
+Kho kinh nghiệm theo nhóm: `goi_ky_nang_hoc_lieu/skills/lessons_learned/SKILL.md` (mỗi `<img>` có chú thích dưới; `<table>` bọc `div.overflow-x-auto`; đóng đủ thẻ; không placeholder chưa render; nhãn ngôn ngữ khớp công nghệ).
 
-- Bài tập/lab môn lập trình: viết bài đọc trước, bài tập sau; trước khi giao chạy `python scripts/check_exercise_scope.py <thư mục môn> --forbid <cấu trúc chưa dạy>` và sửa tới 0 vấn đề (quy trình ở mục 8 của `skills/exercise_generator/SKILL.md`).
+- Bài tập/lab môn lập trình: viết bài đọc trước, bài tập sau; trước khi giao chạy `python scripts/check_exercise_scope.py <thư mục môn> --forbid <cấu trúc chưa dạy>` và sửa tới 0 vấn đề (quy trình ở mục 8 của `goi_ky_nang_hoc_lieu/skills/exercise_generator/SKILL.md`).
 
 ## 9. Cổng kiểm chứng
 

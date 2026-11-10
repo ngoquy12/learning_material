@@ -11,7 +11,9 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-_DEFAULT_DIR = Path(__file__).resolve().parent.parent / "skills" / "lessons_learned"
+from core.skills import SKILLS_DIR
+
+_DEFAULT_DIR = SKILLS_DIR / "lessons_learned"
 
 HEADER = "--- BÀI HỌC KINH NGHIỆM PHÒNG CHỐNG LỖI TỪ CÁC BÀI TRƯỚC (Lessons Learned) ---"
 INTRO = "Đọc kỹ các quy tắc dưới đây để không lặp lại sai lầm tương tự:"

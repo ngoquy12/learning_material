@@ -14,8 +14,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.renderers.lecture.outline_deck_compiler import parse_outline_markdown
+from core.skills import SKILLS_DIR
 
-FRAME_PATH = Path(__file__).resolve().parents[3] / "skills" / "slide_html" / "reference" / "slides_frame.html"
+FRAME_PATH = SKILLS_DIR / "slide_html" / "reference" / "slides_frame.html"
 
 ROWS_PER_TABLE_SLIDE = 8
 ITEMS_PER_SUMMARY_SLIDE = 6

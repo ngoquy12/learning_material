@@ -366,8 +366,8 @@ Learning-Material/
 │   └── validators/               # Master Programmatic Validators & PQM Engine
 ├── docs/                         # Kiến trúc, harness, hướng dẫn sử dụng, đặc tả (docs/specs)
 ├── documents/                    # Tài liệu hướng dẫn nghiệp vụ & vận hành
-├── skills/                       # Nguồn chuẩn duy nhất của quy tắc từng loại học liệu (SKILL.md, khối PIPELINE-RULES)
-├── goi_ky_nang_hoc_lieu/         # Gói skill phân phối, đồng bộ từ skills/ bằng scripts/sync_skill_package.py
+├── skills/                       # Bản tương thích, đồng bộ từ goi_ky_nang_hoc_lieu/skills/
+├── goi_ky_nang_hoc_lieu/         # Nguồn skill chuẩn được pipeline và harness nạp trực tiếp
 ├── scripts/                      # Công cụ vận hành (scaffold môn học, đồng bộ gói skill)
 ├── obsidian_vault/               # Vault đồ thị liên kết tri thức 2 chiều
 ├── templates/                    # Jinja2 Templates (Prompts, HTML, CSS, PPTX)

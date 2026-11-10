@@ -1,7 +1,7 @@
-"""Đồng bộ gói kỹ năng `goi_ky_nang_hoc_lieu/` từ nguồn thật của dự án.
+"""Đồng bộ bản tương thích `skills/` từ gói kỹ năng chuẩn.
 
 Gói chỉ là BẢN SAO để mang đi dùng riêng; nguồn thật là:
-  skills/                                 -> goi_ky_nang_hoc_lieu/skills/     (cả cây thư mục, bản sao y hệt)
+  goi_ky_nang_hoc_lieu/skills/            -> skills/     (bản tương thích)
   .agents/AGENTS.md                       -> goi_ky_nang_hoc_lieu/chuan/AGENTS.md
   docs/{TIEU_CHUAN_BAI_DOC,HUONG_DAN_SU_DUNG,quy_chuan_chi_tiet}.md -> goi_ky_nang_hoc_lieu/chuan/
   templates/html/{reading.html,reading_master.html.j2,classroom_lecture.html.j2} -> goi_ky_nang_hoc_lieu/mau/
@@ -22,8 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "goi_ky_nang_hoc_lieu"
 
-SKILLS_SRC = ROOT / "skills"
-SKILLS_DST = PACKAGE / "skills"
+SKILLS_SRC = PACKAGE / "skills"
+SKILLS_DST = ROOT / "skills"
 
 # (nguồn, đích) từng tệp lẻ.
 FILE_PAIRS: tuple[tuple[Path, Path], ...] = (
@@ -68,13 +68,13 @@ def find_differences() -> list[str]:
         if not src.is_file():
             problems.append(f"thiếu nguồn: {src.relative_to(ROOT).as_posix()}")
         elif not dst.is_file():
-            problems.append(f"gói thiếu: {shown}")
+            problems.append(f"bản tương thích thiếu: {shown}")
         elif not _same(src, dst):
-            problems.append(f"gói lệch nguồn: {shown}")
+            problems.append(f"bản tương thích lệch nguồn: {shown}")
     wanted = {rel for rel in _tree(SKILLS_SRC)}
     for rel in _tree(SKILLS_DST):
         if rel not in wanted:
-            problems.append(f"gói thừa (nguồn không còn): goi_ky_nang_hoc_lieu/skills/{rel}")
+            problems.append(f"bản tương thích thừa (nguồn không còn): skills/{rel}")
     for path in OBSOLETE:
         if path.exists():
             problems.append(f"gói thừa (nguồn không còn): {path.relative_to(ROOT).as_posix()}")
@@ -109,7 +109,7 @@ def sync() -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Đồng bộ gói goi_ky_nang_hoc_lieu từ skills/ và các tài liệu chuẩn.")
+    parser = argparse.ArgumentParser(description="Đồng bộ skills/ từ goi_ky_nang_hoc_lieu/skills/ và các tài liệu chuẩn.")
     parser.add_argument("--check", action="store_true", help="chỉ kiểm tra, không ghi; thoát 1 nếu gói lệch nguồn")
     args = parser.parse_args(argv)
     if args.check:

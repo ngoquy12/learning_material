@@ -27,6 +27,7 @@ PROTECTED_DIRS = (
     "cli",
     "config",
     "skills",
+    "goi_ky_nang_hoc_lieu",
     "templates",
     "scripts",
     "tests",
