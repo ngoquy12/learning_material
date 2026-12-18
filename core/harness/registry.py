@@ -19,6 +19,8 @@ SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vi
 _EXERCISE_RE = re.compile(r"^\d+_")
 _QUIZ_DIR_KIND = {"quizz lesson": "quiz_lesson", "quizz session": "quiz_session"}
 _QUIZ_SUFFIXES = (".md", ".xlsx")
+# Mảnh HTML mà bộ dựng bài đọc (md_to_reading_html.py) chèn vào reading.html, không phải bài đọc riêng.
+_READING_FRAGMENTS = frozenset({"sim.html"})
 
 
 def normalize_name(name: str) -> str:
@@ -54,7 +56,7 @@ def detect_kind(path: Path) -> str | None:
         return None
     parent = normalize_name(path.parent.name)
     suffix = Path(name).suffix
-    if parent == "bai doc" and suffix == ".html":
+    if parent == "bai doc" and suffix == ".html" and name not in _READING_FRAGMENTS:
         return "reading"
     if parent == "cau hoi bai doc" and name == "reading_questions.md":
         return "reading_questions"
@@ -109,12 +111,11 @@ def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
             kind = detect_kind(file_path)
             if kind:
                 found.append((kind, file_path))
-            elif (
-                f.lower().endswith(".md")
-                and f"{Path(f).stem}.html".casefold() in siblings
-                and normalize_name(current.name) == "bai doc"
+            elif normalize_name(current.name) == "bai doc" and (
+                normalize_name(f) in _READING_FRAGMENTS
+                or (f.lower().endswith(".md") and f"{Path(f).stem}.html".casefold() in siblings)
             ):
-                continue  # reading.md đi kèm reading.html
+                continue  # sim.html được chèn vào reading.html; reading.md đi kèm reading.html
             else:
                 unknown.append(file_path)
     return found, unknown

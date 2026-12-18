@@ -50,3 +50,14 @@ def test_detect_kind_none_cases(course_tree):
     assert detect_kind(next(course_tree.rglob("reading_questions.md"))) == "reading_questions"
     assert detect_kind(next(course_tree.rglob("package.json"))) is None
     assert detect_kind(next(course_tree.rglob("HOP_DONG_CHUNG.md"))) is None
+
+
+def test_sim_fragment_is_not_a_reading(course_tree):
+    html = next(course_tree.rglob("reading.html"))
+    sim = html.parent / "sim.html"
+    sim.write_text('<div class="sim">mảnh mô phỏng</div>', encoding="utf-8")
+    assert detect_kind(sim) is None
+    found, unknown = discover(course_tree)
+    assert sim not in [p for _, p in found]
+    assert sim not in unknown
+    assert html in [p for k, p in found if k == "reading"]
