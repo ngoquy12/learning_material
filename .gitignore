@@ -32,6 +32,11 @@ scratch/
 .trash/
 output/
 lecture_deck_demo/
+# Đầu ra sinh ra khi chạy pipeline, không đẩy lên git
+templates/storage/
+obsidian_vault/CLO-PLO/
+documents/PM_*_Standard.md
+documents/PM_*_Standard.xlsx
 .coverage
 .coverage.*
 coverage.xml
