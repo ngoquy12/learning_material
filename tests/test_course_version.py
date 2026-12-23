@@ -264,3 +264,16 @@ class TestCliWiring:
         source = Path("cli/commands/workflow_cmd.py").read_text(encoding="utf-8")
         assert source.index("stamp_course_version(") < source.index("write_review_dashboard(course_dir.name")
 
+
+def test_nang_cap_khong_tang_phien_ban_gia(tmp_path, monkeypatch):
+    """Ảnh chụp của bản cũ còn theo dõi báo cáo mà bản mới bỏ qua: lượt đầu sau nâng cấp không được coi là gỡ tài nguyên."""
+    from core import course_version as cv
+
+    monkeypatch.setattr("core.paths.get_knowledge_db_path", lambda: tmp_path / "k.db")
+    course = tmp_path / "mon"
+    course.mkdir()
+    (course / "reading.html").write_text("<p>x</p>", encoding="utf-8")
+    old = cv.scan_course_digests(str(course))
+    cv.record_snapshot("Mon", {**old, "structure_review_report.md": "a", "Session 01/prerequisite_report.md": "b"}, "v1.2.0")
+    result = cv.snapshot_course("Mon", str(course))
+    assert result["version"] == "v1.2.0" and result["changelog"].is_empty

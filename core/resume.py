@@ -40,6 +40,10 @@ def merge_resume_state(cached: Dict[str, Any], fresh: Dict[str, Any]) -> Dict[st
     for key in RUN_CONFIG_FIELDS:
         if key in fresh:
             merged[key] = fresh[key]
+    # Tên lesson theo PM; điểm lưu của bản cũ có thể giữ tên do model viết lại.
+    pm_title = (fresh.get("core_ssot") or {}).get("session_title")
+    if pm_title:
+        merged["core_ssot"] = {**(cached.get("core_ssot") or {}), "session_title": pm_title}
     # Chạy lại phần không được yêu cầu lần trước: trạng thái SKIPPED cũ không được
     # chặn phần giờ được yêu cầu.
     cached_status = dict(cached.get("artifacts_status") or {})

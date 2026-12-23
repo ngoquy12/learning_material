@@ -92,7 +92,6 @@ class TestLessonSummary(unittest.TestCase):
 
 
 
-
 class TestReadingBudgetValidator(unittest.TestCase):
     def _page(self, words):
         body = " ".join(["từ"] * words)
@@ -129,6 +128,18 @@ class TestReadingBudgetValidator(unittest.TestCase):
         self.assertFalse(any("khối mã nguồn" in e for e in errs))
         errs_code = validate_reading_material(html, {"tech_stack": "javascript"})[1]
         self.assertTrue(any("khối mã nguồn" in e for e in errs_code))
+
+
+
+def test_pm_title_wins_over_the_title_in_an_old_checkpoint():
+    """Điểm lưu của bản cũ giữ tên do model viết lại; chạy tiếp thì tên lesson phải theo PM, kết quả khác giữ nguyên."""
+    from core.resume import merge_resume_state
+
+    cached = {"core_ssot": {"session_title": "Tên model tự đặt", "allowed_scope": "đã sinh"}, "html_content": "<p>x</p>"}
+    merged = merge_resume_state(cached, {"core_ssot": {"session_title": "Tên theo PM", "lesson_details": ""}})
+    assert merged["core_ssot"] == {"session_title": "Tên theo PM", "allowed_scope": "đã sinh"}
+    assert cached["core_ssot"]["session_title"] == "Tên model tự đặt"
+    assert merge_resume_state(cached, {})["core_ssot"]["session_title"] == "Tên model tự đặt"
 
 
 if __name__ == "__main__":

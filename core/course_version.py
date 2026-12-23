@@ -367,7 +367,9 @@ def snapshot_course(
         return {"version": None, "changelog": None, "stale_approvals": [], "changelog_path": None}
 
     previous = get_latest_snapshot(course)
-    old_digests = previous.digests if previous else {}
+    # Ảnh chụp của bản cũ có thể còn các tệp nay đã bỏ qua: không lọc thì chúng bị tính là "gỡ bỏ" và tăng phiên bản giả.
+    old_digests = {path: digest for path, digest in (previous.digests if previous else {}).items()
+                   if path.rsplit("/", 1)[-1] not in IGNORED_NAMES}
     changes = compare_digests(old_digests, digests)
     added, modified, removed = changes
 
