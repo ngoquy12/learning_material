@@ -40,6 +40,7 @@ from datetime import datetime
 from typing import List, Dict, Optional
 
 from core.course_layout import folder_name
+from core.existing_content import is_placeholder
 
 
 # ─────────────────────────────────────────────────────
@@ -441,7 +442,7 @@ def export_scorm_package(
 
             # reading.html (nếu có)
             reading_path = _lesson_file(lesson["abs_path"], "reading", "reading.html")
-            if reading_path.exists():
+            if not is_placeholder(reading_path):
                 zf.write(reading_path, f"{base_path}/reading.html")
             else:
                 # Fallback: placeholder
@@ -450,7 +451,7 @@ def export_scorm_package(
 
             # quiz.json (nếu có)
             quiz_path = _lesson_file(lesson["abs_path"], "lesson_quiz", "quiz.json")
-            if quiz_path.exists():
+            if not is_placeholder(quiz_path):
                 zf.write(quiz_path, f"{base_path}/quiz.json")
 
             # slides.html (nếu có)
@@ -498,9 +499,10 @@ def _scan_lessons(output_dir: Path) -> List[Dict]:
                 continue
 
             # Kiểm tra có nội dung không
-            has_content = (
-                _lesson_file(lesson_dir, "reading", "reading.html").exists()
-                or _lesson_file(lesson_dir, "lesson_quiz", "quiz.json").exists()
+            # Tệp giữ chỗ lúc dựng khung không làm nên một bài học.
+            has_content = not (
+                is_placeholder(_lesson_file(lesson_dir, "reading", "reading.html"))
+                and is_placeholder(_lesson_file(lesson_dir, "lesson_quiz", "quiz.json"))
             )
             if not has_content:
                 continue

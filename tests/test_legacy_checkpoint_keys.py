@@ -68,3 +68,11 @@ def test_khoa_cu_khong_duoc_ghi_ra_dia(tmp_path):
     names = {p.name for p in lesson_dir.rglob("*") if p.is_file()}
     assert "reading.html" in names
     assert not any(n.startswith("practical_lab") for n in names)
+
+
+def test_old_checkpoint_key_not_reused():
+    from core.persistence import lesson_checkpoint_key
+
+    key = lesson_checkpoint_key("IT-301", "Session 01", "Lesson 01")
+    assert "ks26" in key and key != "IT-301_Session 01_Lesson 01"
+    assert lesson_checkpoint_key("IT-301", "Session 01", "") != "IT-301_Session 01"

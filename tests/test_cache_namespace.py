@@ -184,3 +184,7 @@ class TestWrapperWiring:
         assert "Session 05" in seen["namespace"]
         assert "Lesson 02" in seen["namespace"]
         assert "Reading Creator" in seen["namespace"]
+
+
+def test_cache_namespace_carries_standard(cache):
+    assert "ks26" in cache.build_namespace("a", "s", "l") and "ks26" in cache.build_namespace()

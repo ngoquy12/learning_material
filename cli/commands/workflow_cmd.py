@@ -14,7 +14,15 @@ from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
 from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
-from core.course_layout import file_name, folder_name
+from core.course_layout import file_name, folder_name, to_long_path
+from core.existing_content import (
+    KEPT_NOTE,
+    kept_parts,
+    missing_parts,
+    reading_path,
+    session_quizzes_on_disk,
+)
+from core.persistence import lesson_checkpoint_key
 from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.course_titles import apply_english_titles, translate_course_titles
 from cli.curriculum_parser import (
@@ -131,6 +139,25 @@ def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech
 def needs_entrance_quiz(previous_theory_topics: List[str]) -> bool:
     """Bộ đầu giờ kiểm tra bài cũ: buổi lý thuyết đầu tiên của môn (chưa có bài trước) không có bộ này."""
     return bool(previous_theory_topics)
+
+
+def _keep_existing(state: AgentState, unit_dir: Path, cached_state, force: bool) -> bool:
+    """
+    Ghi vào state những phần đã có trên đĩa phải giữ (`kept_parts`). Trả True khi không còn phần nào phải
+    sinh: khi đó không chạy workflow, state chỉ mang bài đọc đang có làm ngữ cảnh cho tài nguyên cấp buổi.
+    """
+    kept = kept_parts(unit_dir, cached_state, force)
+    state["kept_parts"] = sorted(kept)
+    if not kept:
+        return False
+    label = f"{state['session_id']} {state['lesson_id']}".strip()
+    print(f"  [Giữ bản cũ] {label}: {', '.join(sorted(kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
+    if missing_parts(state["requested_parts"], state["session_kind"], kept):
+        return False
+    if "html" in kept:
+        state["html_content"] = to_long_path(reading_path(unit_dir)).read_text(encoding="utf-8-sig", errors="replace")
+    state["artifacts_status"]["session"] = "Giữ bản cũ"
+    return True
 
 
 def execute_course_workflow(args):
@@ -277,6 +304,8 @@ def execute_course_workflow(args):
     # Một lượt dịch cho TOÀN môn (không phải danh sách đã lọc): `sessions` dùng chung dict nên cũng nhận title_en.
     apply_english_titles(all_sessions, translate_course_titles(all_sessions, course_dir))
 
+    # Ảnh chụp tệp .md có sẵn: bước chuẩn hóa cuối lượt chạy không được sửa tệp mà lượt này không ghi.
+    md_before = {p: p.read_bytes() for p in to_long_path(course_dir).rglob("*.md")}
     initialize_skeleton_structure(all_sessions, course_dir, requested_parts, args.session.strip().lower())
     project_structure_reviewer_agent(all_sessions, course_dir, requested_parts, args.session.strip().lower())
 
@@ -591,11 +620,13 @@ def execute_course_workflow(args):
                     }
                     
                     from core.persistence import load_checkpoint
-                    checkpoint_key = f"{course_dir.name}_{session_id}_{lesson_id}".strip("_")
+                    checkpoint_key = lesson_checkpoint_key(course_dir.name, session_id, lesson_id)
                     cached_state = load_checkpoint(checkpoint_key)
                     if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
                         print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Using cached state.")
                         already_completed_states.append(cached_state)
+                    elif _keep_existing(state, lesson_dir_for(session_dir_for(course_dir, session), lesson), cached_state, args.force):
+                        already_completed_states.append(state)
                     else:
                         if cached_state and not args.force:
                             state = merge_resume_state(cached_state, state)
@@ -749,7 +780,7 @@ def execute_course_workflow(args):
                     # Run the pipeline for normal lessons
                     try:
                         from core.persistence import load_checkpoint
-                        checkpoint_key = f"{course_dir.name}_{session_id}_{lesson_id}".strip("_")
+                        checkpoint_key = lesson_checkpoint_key(course_dir.name, session_id, lesson_id)
                         cached_state = load_checkpoint(checkpoint_key)
                         if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
                             print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Loading from database...")
@@ -758,11 +789,14 @@ def execute_course_workflow(args):
                             loaded_published = True
                         else:
                             loaded_published = False
-                            if cached_state and not args.force:
-                                print(f"  [Checkpoint] Found intermediate checkpoint for {lesson_id}. Resuming...")
-                                state = merge_resume_state(cached_state, state)
-                            final_state = workflow.run(state)
-                            final_states.append(final_state)
+                            if _keep_existing(state, lesson_dir_for(session_dir_for(course_dir, session), lessons_by_id[lesson_id]), cached_state, args.force):
+                                final_state = state
+                            else:
+                                if cached_state and not args.force:
+                                    print(f"  [Checkpoint] Found intermediate checkpoint for {lesson_id}. Resuming...")
+                                    state = merge_resume_state(cached_state, state)
+                                final_state = workflow.run(state)
+                                final_states.append(final_state)
                         
                         session_dir = session_dir_for(course_dir, session)
                         lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
@@ -914,7 +948,7 @@ def execute_course_workflow(args):
 
             try:
                 from core.persistence import load_checkpoint
-                checkpoint_key = f"{course_dir.name}_{session_id}".strip("_")
+                checkpoint_key = lesson_checkpoint_key(course_dir.name, session_id, "")
                 cached_state = load_checkpoint(checkpoint_key)
                 if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
                     print(f"  [Checkpoint] Session {session_id} is already PUBLISHED. Loading from database...")
@@ -923,11 +957,14 @@ def execute_course_workflow(args):
                     loaded_published = True
                 else:
                     loaded_published = False
-                    if cached_state and not args.force:
-                        print(f"  [Checkpoint] Found intermediate checkpoint for {session_id}. Resuming...")
-                        state = merge_resume_state(cached_state, state)
-                    final_state = workflow.run(state)
-                    final_states.append(final_state)
+                    if _keep_existing(state, session_dir_for(course_dir, session), cached_state, args.force):
+                        final_state = state
+                    else:
+                        if cached_state and not args.force:
+                            print(f"  [Checkpoint] Found intermediate checkpoint for {session_id}. Resuming...")
+                            state = merge_resume_state(cached_state, state)
+                        final_state = workflow.run(state)
+                        final_states.append(final_state)
                 session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1088,12 +1125,18 @@ def execute_course_workflow(args):
                 quiz_locked = True
             else:
                 quiz_locked = False
+            # Bộ đã có trên đĩa được giữ (không có điểm lưu cho quiz buổi), trừ khi --force.
+            quiz_kept = set() if args.force or quiz_locked else session_quizzes_on_disk(session_dir)
+            if quiz_kept:
+                print(f"  [Giữ bản cũ] {session_id} {', '.join(sorted(quiz_kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
             try:
                 if quiz_locked:
                     entrance_qs = exit_qs = None
                 else:
-                    entrance_qs = None
-                    if needs_entrance_quiz(previous_topics_context_list):
+                    entrance_qs = exit_qs = None
+                    if "entrance_quiz" in quiz_kept:
+                        pass
+                    elif needs_entrance_quiz(previous_topics_context_list):
                         entrance_qs = generate_entrance_quiz(
                             session_id=session_id,
                             current_topic=current_topic,
@@ -1114,23 +1157,25 @@ def execute_course_workflow(args):
                                 stale.unlink()
                         if entrance_dir.is_dir() and not any(entrance_dir.iterdir()):
                             entrance_dir.rmdir()
-                    exit_qs = generate_exit_quiz(
-                        session_id=session_id,
-                        current_topic=current_topic,
-                        tech_stack=tech_stack,
-                        forbidden_scope=forbidden_scope_str,
-                        allowed_scope=allowed_scope_str,
-                        reading_digest=reading_digest,
-                        current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
-                    )
+                    if "exit_quiz" not in quiz_kept:
+                        exit_qs = generate_exit_quiz(
+                            session_id=session_id,
+                            current_topic=current_topic,
+                            tech_stack=tech_stack,
+                            forbidden_scope=forbidden_scope_str,
+                            allowed_scope=allowed_scope_str,
+                            reading_digest=reading_digest,
+                            current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
+                        )
             
                     if entrance_qs is not None:
                         entrance_dir.mkdir(parents=True, exist_ok=True)
                         export_quiz_to_excel(entrance_qs, str(entrance_path))
                         write_session_quiz_markdown(entrance_qs, str(entrance_dir / file_name("entrance_quiz", "md")), f"Quizz đầu giờ: {session_title_str}")
-                    exit_dir.mkdir(parents=True, exist_ok=True)
-                    export_quiz_to_excel(exit_qs, str(exit_path))
-                    write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quizz cuối giờ: {session_title_str}")
+                    if exit_qs is not None:
+                        exit_dir.mkdir(parents=True, exist_ok=True)
+                        export_quiz_to_excel(exit_qs, str(exit_path))
+                        write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quizz cuối giờ: {session_title_str}")
             except Exception as quiz_err:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
                 print(f"  [Session Quiz Error] {session_id}: {quiz_err}")
@@ -1149,7 +1194,7 @@ def execute_course_workflow(args):
     # Chuẩn hóa nhãn ngôn ngữ và thụt lề của các khối mã trong tệp .md (core/code_style.py).
     try:
         from core.code_style import normalize_markdown_tree
-        fixed_md = normalize_markdown_tree(course_dir, tech_stack)
+        fixed_md = normalize_markdown_tree(to_long_path(course_dir), tech_stack, unchanged=md_before)
         if fixed_md:
             print(f"  [Chuẩn mã nguồn] Đã chuẩn hóa nhãn ngôn ngữ/thụt lề khối mã trong {len(fixed_md)} tệp .md")
     except Exception as style_err:

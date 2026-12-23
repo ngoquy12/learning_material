@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from core.course_layout import file_name, folder_name
+from core.existing_content import KEPT_NOTE
 from core.state import DEFAULT_LESSON_PARTS, AgentState
 
 
@@ -88,6 +89,11 @@ def write_state_artifacts_to_disk(
     locked = {a for a in LOCKABLE_ARTIFACTS if a != "practical_lab" and is_state_artifact_locked(state, a)}
     for a in locked:
         print(f"  [Approval Lock] '{a}' đã được giảng viên duyệt: giữ nguyên bản trên đĩa.")
+    # Học liệu đã có trên đĩa từ trước (core/existing_content.py) được bảo vệ như bản đã khóa.
+    kept = set(state.get("kept_parts") or []) - locked
+    for a in sorted(kept):
+        print(f"  [Giữ bản cũ] '{a}': {KEPT_NOTE}, không ghi lại.")
+    locked |= kept
 
     # Mỗi artifact ghi trong try riêng: một artifact lỗi không được làm chết những
     # artifact còn lại. Trước đây cả khối nằm chung 1 try — chỉ cần lab thiếu
@@ -188,5 +194,5 @@ def write_state_artifacts_to_disk(
             print(f"  [Write Disk Warning] Lỗi ghi kịch bản video: {e}")
 
     for a in locked:
-        written[a] = "Locked"
+        written[a] = "Kept" if a in kept else "Locked"
     return written

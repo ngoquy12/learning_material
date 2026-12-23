@@ -232,8 +232,10 @@ def find_code_style_issues(markdown: str) -> List[str]:
     return issues
 
 
-def normalize_markdown_tree(root, tech_stack: str) -> list:
-    """Chuẩn hóa fence trong mọi tệp .md dưới `root`; trả về danh sách tệp đã đổi (rỗng nếu không phải môn lập trình)."""
+def normalize_markdown_tree(root, tech_stack: str, unchanged: dict | None = None) -> list:
+    """Chuẩn hóa fence trong mọi tệp .md dưới `root`; trả về danh sách tệp đã đổi (rỗng nếu không phải môn lập trình).
+
+    `unchanged` là {đường dẫn: byte trước lượt chạy}: tệp còn đúng như vậy là tệp lượt này không ghi, không được sửa."""
     from pathlib import Path
 
     language = fence_language(tech_stack)
@@ -242,6 +244,8 @@ def normalize_markdown_tree(root, tech_stack: str) -> list:
     changed = []
     for path in sorted(Path(root).rglob("*.md")):
         try:
+            if unchanged and unchanged.get(path) == path.read_bytes():
+                continue
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue

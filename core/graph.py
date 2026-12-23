@@ -5,8 +5,9 @@ from typing import Dict, Any, Optional
 from core.dag_engine import Workflow, parallel, component, merge_branch_states
 from core.state import AgentState, DEFAULT_LESSON_PARTS
 from core.artifact_writer import write_state_artifacts_to_disk
-from core.course_layout import folder_name
-from core.persistence import save_checkpoint
+from core.course_layout import folder_name, to_long_path
+from core.persistence import lesson_checkpoint_key, save_checkpoint
+from core.existing_content import KEPT_NOTE, reading_path
 from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.retry_feedback import clear_retry_feedback, set_retry_feedback
 from core.exceptions import GenerationError
@@ -24,8 +25,7 @@ from agents import (
 def save_state_checkpoint(state: AgentState):
     """Helper to save checkpoint with lesson-specific key if lesson_id is present, isolated by course."""
     course = state.get("course_dir_name", "").replace("pms/", "").strip("/")
-    prefix = f"{course}_" if course else ""
-    key = f"{prefix}{state.get('session_id', 'default')}_{state.get('lesson_id', '')}".strip("_")
+    key = lesson_checkpoint_key(course, state.get('session_id', 'default'), state.get('lesson_id', ''))
     save_checkpoint(key, state)
 
 # Tái xuất để tương thích ngược: cli/commands/workflow_cmd.py và
@@ -216,6 +216,10 @@ def skip_if_locked(state: AgentState, artifact: str) -> bool:
 
     if is_state_artifact_locked(state, artifact):
         print(f"  [Approval Lock] '{artifact}' đã được giảng viên duyệt, bỏ qua sinh lại (dùng --force để sinh lại).")
+        state.setdefault("artifacts_status", {})[artifact] = ArtifactStatus.APPROVED
+        return True
+    if artifact in (state.get("kept_parts") or []):
+        print(f"  [Giữ bản cũ] '{artifact}': {KEPT_NOTE} (dùng --force để sinh lại).")
         state.setdefault("artifacts_status", {})[artifact] = ArtifactStatus.APPROVED
         return True
     return False
@@ -573,14 +577,18 @@ def node_generate_master_content(state: AgentState) -> AgentState:
     # Đồng bộ hóa Bài đọc HTML từ đĩa (nếu có và không rỗng)
     try:
         lesson_dir = get_lesson_dir(state)
-        html_path = lesson_dir / folder_name("reading") / "reading.html"
+        html_path = reading_path(lesson_dir)
+        # Bài đọc được giữ: các phần còn thiếu phải bám đúng bản trên đĩa, không điều kiện gì thêm.
+        kept = "html" in (state.get("kept_parts") or [])
+        if kept:
+            html_path = to_long_path(html_path)
         # --force chỉ bỏ bản trên đĩa khi bài đọc cũng được sinh lại; sinh lại riêng quiz/câu hỏi thì phải bám bài đọc đã có.
         parts = state.get("requested_parts") or ["all"]
         reading_kept = "all" not in parts and "html" not in parts
-        if (not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300:
+        if kept or ((not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300):
             with open(html_path, "r", encoding="utf-8") as f:
                 disk_html = f.read()
-            if "Empty outline" not in disk_html and "ĐANG KHỞI TẠO" not in disk_html:
+            if kept or ("Empty outline" not in disk_html and "ĐANG KHỞI TẠO" not in disk_html):
                 # Chỉ nạp nếu nội dung trong state trống hoặc khác với đĩa
                 if not state.get("html_content") or state["html_content"] != disk_html:
                     print(f"  [Sync] Tự động nạp file reading.html từ đĩa: {html_path} ({len(disk_html)} ký tự)")

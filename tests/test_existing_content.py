@@ -1,0 +1,255 @@
+"""Học liệu đã có trên đĩa: nhận diện nội dung thật, giữ nguyên từng byte, chỉ sinh phần thiếu."""
+from __future__ import annotations
+
+import importlib
+import zipfile
+from argparse import Namespace
+from pathlib import Path
+
+import pytest
+
+from cli.commands import workflow_cmd
+from cli.curriculum_parser import initialize_skeleton_structure
+from core.course_layout import to_long_path
+from core.existing_content import kept_parts, lesson_parts_on_disk, session_quizzes_on_disk
+from core.scorm_exporter import export_scorm_package
+from tests.test_session_quiz_markdown import make_questions
+
+# Bản cũ: LF, khối mã không nhãn (bước chuẩn hóa fence cuối lượt chạy sẽ sửa nếu không được bỏ qua).
+OLD_HTML = ('<html><body><section id="section-1"><h2>Biến</h2><p>'
+            + "Biến lưu dữ liệu của chương trình. " * 40 + "</p></section></body></html>\n")
+OLD_MD = "# Tiêu đề\n\nCâu 1?\n\n```\ndef f():\n\treturn 1\n```\n"
+OLD_QUIZ = '[{"question": "Cũ?"}]\n'
+
+
+def _write(path: Path, text: str) -> None:
+    to_long_path(path.parent).mkdir(parents=True, exist_ok=True)
+    to_long_path(path).write_bytes(text.encode("utf-8"))
+
+
+def _course():
+    return [
+        {"session_id": f"Session {n:02d}", "title": title, "details": "", "lessons": [
+            {"lesson_id": "Lesson 01", "title": lesson, "details": ""}]}
+        for n, title, lesson in ((1, "Biến", "Khai báo biến"), (2, "Vòng lặp", "Vòng lặp for"))
+    ]
+
+
+def _fill_lesson(lesson: Path, parts=("html", "reading_questions", "quiz", "video_script")) -> None:
+    if "html" in parts:
+        _write(lesson / "reading" / "reading.html", OLD_HTML)
+        _write(lesson / "reading" / "reading.md", OLD_MD)
+    if "reading_questions" in parts:
+        _write(lesson / "reading_questions" / "reading_questions.md", OLD_MD)
+    if "quiz" in parts:
+        _write(lesson / "lesson_quiz" / "quiz.json", OLD_QUIZ)
+        _write(lesson / "lesson_quiz" / "quiz.md", OLD_MD)
+    if "video_script" in parts:
+        _write(lesson / "video" / "SCRIPT.md", OLD_MD)
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_placeholders_are_not_content(tmp_path):
+    initialize_skeleton_structure(_course(), tmp_path, ["html", "quiz", "slide"], "all")
+    lesson = tmp_path / "Session 01" / "Lesson 01"
+    assert (lesson / "reading" / "reading.html").is_file()
+    assert lesson_parts_on_disk(lesson) == set()
+    assert session_quizzes_on_disk(lesson.parent) == set()
+
+
+def test_real_files_are_content(tmp_path):
+    _fill_lesson(tmp_path, ("html", "quiz"))
+    assert lesson_parts_on_disk(tmp_path) == {"html", "quiz"}
+
+
+def test_real_files_are_found_beyond_260_characters(tmp_path):
+    lesson = tmp_path / ("a" * 120) / ("b" * 120) / "Lesson 01"
+    _fill_lesson(lesson)
+    assert lesson_parts_on_disk(lesson) == {"html", "reading_questions", "quiz", "video_script"}
+
+
+def test_force_keeps_nothing(tmp_path):
+    _fill_lesson(tmp_path)
+    assert kept_parts(tmp_path, None, force=True) == set()
+
+
+def test_unfinished_ks26_checkpoint_resumes(tmp_path):
+    _fill_lesson(tmp_path)
+    assert kept_parts(tmp_path, {"artifacts_status": {"session": "Pending"}}, False) == set()
+    assert kept_parts(tmp_path, {"artifacts_status": {"session": "Pending Human Review"}}, False) == set()
+    assert kept_parts(tmp_path, {"artifacts_status": {"session": "PUBLISHED"}}, False) == lesson_parts_on_disk(tmp_path)
+
+
+def test_resumed_checkpoint_still_keeps_what_it_never_generated(tmp_path):
+    """Lượt dở từng giữ bản cũ thì lượt chạy tiếp vẫn giữ, không sinh đè lên bản đó."""
+    _fill_lesson(tmp_path, ("html",))
+    cached = {"artifacts_status": {"session": "Pending"}, "kept_parts": ["html", "quiz"]}
+    assert kept_parts(tmp_path, cached, False) == {"html"}
+
+
+# ---------------------------------------------------------------- chạy qua CLI và đồ thị thật
+
+
+def _setup(tmp_path, monkeypatch, parts, force=False):
+    """CLI thật trong thư mục tạm; mọi agent gọi LLM được thay bằng bản giả có ghi lại lời gọi."""
+    pm = tmp_path / "Mon.xlsx"
+    pm.write_bytes(b"")
+    course = tmp_path / "output" / "pms" / "Mon"
+    calls: list = []
+
+    def generator(name, **updates):
+        def fake(state, *args, **kwargs):
+            calls.append((name, state.get("session_id"), state.get("html_content", "")))
+            state.update(updates)
+            return state
+        return fake
+
+    def session_quiz(name):
+        def fake(**kwargs):
+            calls.append((name, kwargs["session_id"], ""))
+            return make_questions()
+        return fake
+
+    def lesson_dir(state):
+        return course / state["session_id"] / state["lesson_id"]
+
+    approve = lambda *a, **k: {"status": "APPROVED", "feedback": ""}
+    monkeypatch.chdir(tmp_path)
+    for name, value in (
+        ("handle_approval_command", lambda a: False), ("handle_xapi_ingest", lambda a: False),
+        ("parse_all_sessions", lambda p: _course()), ("translate_course_titles", lambda s, c, llm=None: {}),
+        ("set_cache_namespace_prefix", lambda n: None), ("stamp_course_version", lambda *a: None),
+        ("write_review_dashboard", lambda *a: None), ("is_session_asset_locked", lambda *a: False),
+    ):
+        monkeypatch.setattr(workflow_cmd, name, value)
+    for name, value in (
+        ("objective_architect_agent", lambda *a: {}), ("objective_reviewer_agent", approve),
+        ("scheduler_agent", lambda *a: {}), ("knowledge_base_agent", lambda *a: {}),
+        ("html_writer_agent", generator("html", html_content=OLD_HTML.replace("Biến", "Mới"))),
+        ("html_ux_reviewer", approve), ("sandbox_testing_agent", approve),
+        ("quiz_agent", generator("quiz", quiz_json=[
+            {"question": f"Mới {i}?", "options": ["a", "b", "c", "d"], "correct_option_index": 0,
+             "explanation": "Vì vậy."} for i in range(5)])),
+        ("knowledge_memory_agent", lambda s: s), ("lessons_learned_agent", lambda s: s),
+        ("save_checkpoint", lambda *a: None),
+    ):
+        monkeypatch.setattr(f"core.graph.{name}", value)
+    monkeypatch.setattr("agents.creator_agents.get_lesson_dir", lesson_dir)
+    monkeypatch.setattr("agents.creator_agents.get_lesson_content", lambda **k: {})
+    monkeypatch.setattr("agents.creator_agents.blueprint_creator_agent", lambda s: s)
+    monkeypatch.setattr("agents.creator_agents.reading_questions_creator_agent",
+                        generator("reading_questions", reading_questions_markdown="# Mới\n\nCâu mới?\n"))
+    monkeypatch.setattr("agents.creator_agents.video_script_creator_agent", generator("video_script"))
+    # `agents.knowledge_memory_agent` trùng tên hàm được tái xuất từ gói nên phải lấy module qua importlib.
+    monkeypatch.setattr(importlib.import_module("agents.knowledge_memory_agent"),
+                        "get_relevant_memories_for_creator", lambda **k: "")
+    monkeypatch.setattr(importlib.import_module("agents.prerequisite_guard_agent"),
+                        "run_prerequisite_check_for_pm", lambda **k: (True, {}))
+    monkeypatch.setattr("core.persistence.load_checkpoint", lambda key: None)
+    monkeypatch.setattr("core.quiz_engine.generate_entrance_quiz", session_quiz("entrance_quiz"))
+    monkeypatch.setattr("core.quiz_engine.generate_exit_quiz", session_quiz("exit_quiz"))
+    args = Namespace(pm=str(pm), cache_stats=False, scorm=False, obsidian=False, scaffold=False, parts=parts,
+                     session="all", lesson="", domain="auto", tech_stack="python", approve_pm=True, force=force,
+                     parallel=False)
+    return course, calls, args
+
+
+def _fill_session_quizzes(course: Path) -> None:
+    for session in ("Session 01", "Session 02"):
+        for kind in ("entrance_quiz", "exit_quiz"):
+            _write(course / session / kind / f"{kind}.md", OLD_MD)
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_rerun_after_migration_keeps_bytes(tmp_path, monkeypatch, capsys, parallel):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html,quiz,video_script")
+    args.parallel = parallel
+    for session in ("Session 01", "Session 02"):
+        _fill_lesson(course / session / "Lesson 01")
+    _fill_session_quizzes(course)
+    before = _snapshot(course)
+
+    class _NeverRun:
+        def run(self, state):
+            raise AssertionError("workflow.run không được gọi khi mọi phần đã có")
+
+    monkeypatch.setattr(workflow_cmd, "compile_learning_content_workflow", _NeverRun)
+    workflow_cmd.execute_course_workflow(args)
+
+    out = capsys.readouterr().out
+    assert "giữ bản cũ, chưa theo KS26" in out and "ERROR" not in out
+    assert calls == []  # kể cả bộ đầu giờ còn lại của buổi đầu: giữ, không xóa, không sinh
+    after = _snapshot(course)
+    assert {name: after[name] for name in before} == before
+
+
+def test_only_missing_part_generated(tmp_path, monkeypatch, capsys):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html,quiz")
+    lesson = course / "Session 02" / "Lesson 01"
+    args.session = "session 02"
+    _fill_lesson(lesson, ("html", "reading_questions"))
+    _fill_session_quizzes(course)
+    before = _snapshot(course)
+
+    workflow_cmd.execute_course_workflow(args)
+
+    assert [c[0] for c in calls] == ["quiz"]
+    assert calls[0][2] == OLD_HTML  # quiz được sinh từ bài đọc đang có
+    after = _snapshot(course)
+    assert {name: after[name] for name in before} == before
+    assert "Mới 0?" in (lesson / "lesson_quiz" / "quiz.json").read_text(encoding="utf-8")
+
+
+def test_missing_reading_generated_and_old_quiz_kept(tmp_path, monkeypatch):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html,quiz")
+    args.session = "session 02"
+    lesson = course / "Session 02" / "Lesson 01"
+    _fill_lesson(lesson, ("quiz",))
+    _fill_session_quizzes(course)
+    before = _snapshot(course)
+
+    workflow_cmd.execute_course_workflow(args)
+
+    assert {c[0] for c in calls} == {"html", "reading_questions"}  # bài đọc giả có thể bị sinh lại vài lượt
+    after = _snapshot(course)
+    assert {name: after[name] for name in before} == before
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_session_quiz_kept_unless_force(tmp_path, monkeypatch, force):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html,quiz", force=force)
+    for session in ("Session 01", "Session 02"):
+        _fill_lesson(course / session / "Lesson 01")
+    _write(course / "Session 01" / "entrance_quiz" / "entrance_quiz.md", OLD_MD)
+    _write(course / "Session 02" / "exit_quiz" / "exit_quiz.md", OLD_MD)
+
+    workflow_cmd.execute_course_workflow(args)
+
+    generated = {(name, session) for name, session, _ in calls if name.endswith("_quiz")}
+    expected = {("exit_quiz", "Session 01"), ("entrance_quiz", "Session 02")}
+    old_entrance = course / "Session 01" / "entrance_quiz" / "entrance_quiz.md"
+    old_exit = course / "Session 02" / "exit_quiz" / "exit_quiz.md"
+    if force:
+        assert generated == expected | {("exit_quiz", "Session 02")}
+        assert not old_entrance.exists()  # buổi lý thuyết đầu tiên không có bộ đầu giờ
+        assert old_exit.read_bytes() != OLD_MD.encode("utf-8")
+    else:
+        assert generated == expected
+        assert old_entrance.read_bytes() == old_exit.read_bytes() == OLD_MD.encode("utf-8")
+
+
+def test_scorm_skips_placeholder_lessons(tmp_path):
+    course = tmp_path / "mon"
+    initialize_skeleton_structure(_course(), course, ["html", "quiz"], "all")
+    _write(course / "Session 02" / "Lesson 01" / "lesson_quiz" / "quiz.json", OLD_QUIZ)
+    package = tmp_path / "mon.zip"
+    export_scorm_package(str(course), "Mon", str(package))
+    with zipfile.ZipFile(package) as zf:
+        names = zf.namelist()
+        assert not any(n.startswith("course/Session 01") for n in names)
+        base = "course/Session 02/Lesson 01"
+        assert "Empty outline" not in zf.read(f"{base}/reading.html").decode("utf-8")
+        assert f"{base}/quiz.json" in names

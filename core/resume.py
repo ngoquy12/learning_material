@@ -23,6 +23,7 @@ RUN_CONFIG_FIELDS = (
     "time_reference",
     "pm_approved",
     "force_rebuild",
+    "kept_parts",
 )
 
 

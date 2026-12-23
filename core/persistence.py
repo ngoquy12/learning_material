@@ -13,6 +13,15 @@ from core.paths import get_state_db_path, get_storage_dir
 # thuộc thư mục làm việc hiện tại — chạy pipeline từ đâu cũng trỏ về đúng một DB.
 STORAGE_DIR = str(get_storage_dir())
 DB_PATH = str(get_state_db_path())
+
+# Phiên bản chuẩn học liệu: nằm trong khóa điểm lưu và phạm vi bộ đệm để bản theo chuẩn cũ không bị dùng lại.
+STANDARD_VERSION = "ks26"
+
+
+def lesson_checkpoint_key(course: str, session_id: str, lesson_id: str) -> str:
+    """Khóa điểm lưu của một lesson, hoặc của buổi khi `lesson_id` rỗng."""
+    return f"{STANDARD_VERSION}_{course}_{session_id}_{lesson_id}".strip("_")
+
 _db_initialized = False
 _pool = None
 _pool_lock = threading.Lock()

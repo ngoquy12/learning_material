@@ -39,7 +39,7 @@ CACHE_ENABLED = os.getenv("SEMANTIC_CACHE_ENABLED", "true").lower() in ("true", 
 # DB Setup
 # ─────────────────────────────────────────────────────
 
-from core.persistence import get_db_pool
+from core.persistence import STANDARD_VERSION, get_db_pool
 from contextlib import contextmanager
 
 _cache_db_initialized = False
@@ -124,7 +124,7 @@ def build_namespace(agent_name: str = "", session_id: str = "", lesson_id: str =
     Thành phần agent_name cũng bắt buộc: prompt của Reading Creator và Quiz Creator
     cho cùng một bài chia sẻ rất nhiều từ vựng chung, không được phép khớp chéo.
     """
-    parts = [_NAMESPACE_PREFIX, str(agent_name or ""), str(session_id or ""), str(lesson_id or "")]
+    parts = [STANDARD_VERSION, _NAMESPACE_PREFIX, str(agent_name or ""), str(session_id or ""), str(lesson_id or "")]
     return "|".join(p.strip() for p in parts)
 
 

@@ -99,11 +99,11 @@ def test_pipeline_runs_twice_on_one_course(tmp_path, monkeypatch):
     pm = tmp_path / "Mon.xlsx"
     pm.write_bytes(b"")
     course = tmp_path / "output" / "pms" / "Mon"
-    # Bộ đầu giờ còn sót của buổi lý thuyết đầu tiên phải bị xóa cả tệp đánh dấu.
+    # Bộ đầu giờ chỉ có khung (không phải nội dung) còn sót ở buổi lý thuyết đầu tiên phải bị xóa cả tệp đánh dấu.
     stale = course / "Session 01" / "entrance_quiz"
     stale.mkdir(parents=True)
-    for name in ("entrance_quiz.md", "entrance_quiz.xlsx", "entrance_quiz.needs_review.json"):
-        (stale / name).write_text("cu", encoding="utf-8")
+    for name in ("entrance_quiz.md", "entrance_quiz.needs_review.json"):
+        (stale / name).write_text("# Quizz đầu giờ", encoding="utf-8")
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(workflow_cmd, "handle_approval_command", lambda a: False)
