@@ -7,7 +7,7 @@ from core.state import AgentState, DEFAULT_LESSON_PARTS
 from core.artifact_writer import write_state_artifacts_to_disk
 from core.course_layout import folder_name, to_long_path
 from core.persistence import lesson_checkpoint_key, save_checkpoint
-from core.existing_content import KEPT_NOTE, reading_path
+from core.existing_content import KEPT_NOTE, is_placeholder_html, reading_path
 from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.retry_feedback import clear_retry_feedback, set_retry_feedback
 from core.exceptions import GenerationError
@@ -244,7 +244,7 @@ def pipeline_html_production(state: AgentState) -> AgentState:
             
         # Nếu đây là lần đầu chạy và đã nạp sẵn html_content từ đĩa (qua sync)
         # thì ưu tiên kiểm định trực tiếp nội dung trên đĩa trước
-        if attempt == 0 and not state.get("force_rebuild", False) and state.get("html_content") and "Empty outline" not in state["html_content"] and "ĐANG KHỞI TẠO" not in state["html_content"]:
+        if attempt == 0 and not state.get("force_rebuild", False) and not is_placeholder_html(state.get("html_content") or ""):
             print("  [HTML_Production] Phát hiện nội dung bài đọc từ đĩa. Đang kiểm định trực tiếp...")
             review = html_ux_reviewer(state)
             if review["status"] == "APPROVED":
@@ -588,7 +588,7 @@ def node_generate_master_content(state: AgentState) -> AgentState:
         if kept or ((not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300):
             with open(html_path, "r", encoding="utf-8") as f:
                 disk_html = f.read()
-            if kept or ("Empty outline" not in disk_html and "ĐANG KHỞI TẠO" not in disk_html):
+            if not is_placeholder_html(disk_html):
                 # Chỉ nạp nếu nội dung trong state trống hoặc khác với đĩa
                 if not state.get("html_content") or state["html_content"] != disk_html:
                     print(f"  [Sync] Tự động nạp file reading.html từ đĩa: {html_path} ({len(disk_html)} ký tự)")

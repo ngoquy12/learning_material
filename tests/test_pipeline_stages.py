@@ -40,7 +40,8 @@ class TestStagePlan(unittest.TestCase):
 
 class TestApprovedReadingText(unittest.TestCase):
     def test_placeholder_khong_duoc_dung(self):
-        self.assertEqual(approved_reading_text({"html_content": "<!-- Empty outline -->" + "x" * 2000}), "")
+        # Tệp giữ chỗ là một chú thích đơn (dài hơn ngưỡng 1000 để không bị ngưỡng độ dài che mất).
+        self.assertEqual(approved_reading_text({"html_content": "<!-- Empty outline for " + "x" * 2000 + " -->"}), "")
         self.assertEqual(approved_reading_text({}), "")
 
     def test_lay_van_ban_hien_thi(self):

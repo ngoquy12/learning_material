@@ -7,6 +7,7 @@ from typing import Any, Dict, List
 from bs4 import BeautifulSoup
 
 from core.course_layout import folder_name
+from core.existing_content import is_placeholder_html
 from core.reading_budget import READING_CONTEXT_CHARS
 
 
@@ -38,7 +39,7 @@ def build_lesson_summary(lesson_title: str, final_state: Dict[str, Any], max_cha
     """
     summary = f"Bài học: {lesson_title}\n"
     html = str(final_state.get("html_content") or "")
-    if html and "Empty outline" not in html and "ĐANG KHỞI TẠO" not in html:
+    if not is_placeholder_html(html):
         body = _from_html(html, max_chars)
         if body:
             return summary + body
@@ -52,9 +53,6 @@ def build_lesson_summary(lesson_title: str, final_state: Dict[str, Any], max_cha
     return summary
 
 
-_PLACEHOLDER_MARKERS = ("Empty outline", "ĐANG KHỞI TẠO")
-
-
 def approved_reading_text(state: Dict[str, Any], max_chars: int = READING_CONTEXT_CHARS) -> str:
     """
     Văn bản hiển thị của bài đọc ĐÃ SINH trong state, hoặc "" nếu chưa có / chỉ là
@@ -62,7 +60,7 @@ def approved_reading_text(state: Dict[str, Any], max_chars: int = READING_CONTEX
     blueprint/master_content (có thể khác domain và ví dụ).
     """
     html = str(state.get("html_content") or "")
-    if len(html) < 1000 or any(marker in html for marker in _PLACEHOLDER_MARKERS):
+    if len(html) < 1000 or is_placeholder_html(html):
         return ""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "nav", "footer"]):
@@ -88,7 +86,7 @@ def session_reading_digest(session_dir: Any, max_chars: int = 6000) -> str:
             html = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        if any(marker in html for marker in _PLACEHOLDER_MARKERS):
+        if is_placeholder_html(html):
             continue
         body = _from_html(html, budget)
         if body:

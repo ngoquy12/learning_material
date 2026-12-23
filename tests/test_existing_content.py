@@ -12,7 +12,10 @@ from cli.commands import workflow_cmd
 from cli.curriculum_parser import initialize_skeleton_structure
 from core.course_layout import to_long_path
 from core.existing_content import kept_parts, lesson_parts_on_disk, session_quizzes_on_disk
+from core.lesson_summary import approved_reading_text, build_lesson_summary
 from core.scorm_exporter import export_scorm_package
+from scripts.scaffold_course_resources import scaffold_course_resources
+from tests.test_ks26_write_paths import _pm
 from tests.test_session_quiz_markdown import make_questions
 
 # Bản cũ: LF, khối mã không nhãn (bước chuẩn hóa fence cuối lượt chạy sẽ sửa nếu không được bỏ qua).
@@ -253,3 +256,60 @@ def test_scorm_skips_placeholder_lessons(tmp_path):
         base = "course/Session 02/Lesson 01"
         assert "Empty outline" not in zf.read(f"{base}/reading.html").decode("utf-8")
         assert f"{base}/quiz.json" in names
+
+
+# ---------------------------------------------------------------- bài đọc cũ, và các dạng tệp giữ chỗ
+
+# Sinh trước khi mẫu có neo id="section-1", hoặc được sửa tay.
+UNANCHORED_HTML = "<!-- Bài đọc: bản sửa tay -->\n<html><body><h2>Biến</h2><p>Biến lưu dữ liệu.</p></body></html>\n"
+# Bài đọc thật chỉ nhắc tới chữ đánh dấu trong phần thân.
+QUOTING_HTML = ('<html><body><h2>Trạng thái</h2><p>Màn hình hiện "ĐANG KHỞI TẠO", tệp khung ghi Empty outline.</p>'
+                + "<p>" + "Đối tượng được khởi tạo trước khi dùng. " * 40 + "</p>"
+                + "<pre><code>&lt;!-- Empty outline --&gt;</code></pre></body></html>\n")
+
+
+@pytest.mark.parametrize("html", [UNANCHORED_HTML, QUOTING_HTML], ids=["khong_section_1", "nhac_chu_danh_dau"])
+def test_old_reading_is_kept_by_rerun(tmp_path, monkeypatch, html):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html")
+    for session in ("Session 01", "Session 02"):
+        _fill_lesson(course / session / "Lesson 01")
+        _write(course / session / "Lesson 01" / "reading" / "reading.html", html)
+    before = _snapshot(course)
+
+    workflow_cmd.execute_course_workflow(args)
+
+    assert "html" not in {c[0] for c in calls}
+    after = _snapshot(course)
+    assert {name: after[name] for name in before} == before
+
+
+def test_quoting_reading_still_feeds_later_generation():
+    """Bài đọc nhắc chữ đánh dấu vẫn là nguồn cho quiz, video và tóm tắt cấp buổi."""
+    assert "Đối tượng được khởi tạo" in approved_reading_text({"html_content": QUOTING_HTML})
+    assert "Trạng thái" in build_lesson_summary("Bài", {"html_content": QUOTING_HTML})
+
+
+@pytest.mark.parametrize("text", [
+    "",
+    "  \n",
+    "<!-- Empty outline for Session 01 - Lesson 01: Khai báo biến -->\n",  # cli/curriculum_parser.py, lesson
+    "<!-- Empty outline for Session 01 -->\n",  # cli/curriculum_parser.py, buổi không có lesson
+    "<!-- Bài đọc: Lesson 01 - Khai báo biến -->\n",  # scripts/scaffold_course_resources.py
+    "<!-- Bài đọc: Lesson 01 - Khai báo biến -->",  # bản scaffold cũ
+    "<!-- [ĐANG KHỞI TẠO BÀI ĐỌC...] Hệ thống đang chạy tác nhân AI cho Session 01. Vui lòng đợi... -->\n",
+    "<!-- Empty outline for Session 01 - Lesson 01: Toán tử --> trong C -->\n",  # tiêu đề chứa dấu đóng chú thích
+], ids=["rong", "trang", "parser_lesson", "parser_buoi", "scaffold", "scaffold_cu", "dang_khoi_tao", "tieu_de_la"])
+def test_skeleton_reading_forms_stay_empty(tmp_path, text):
+    _write(tmp_path / "reading" / "reading.html", text)
+    assert lesson_parts_on_disk(tmp_path) == set()
+
+
+def test_scaffold_script_output_is_not_content(tmp_path):
+    pm = _pm(tmp_path / "PM.xlsx", [("Session 01", "Lý thuyết", "Biến", "Khai báo biến")])
+    root = tmp_path / "mon"
+    scaffold_course_resources(str(pm), str(root))
+    session = root / "Session 01 - Biến"
+    lesson = session / "Lesson 01 - Khai báo biến"
+    assert (lesson / "reading" / "reading.html").is_file()
+    assert lesson_parts_on_disk(lesson) == set()
+    assert session_quizzes_on_disk(session) == set()

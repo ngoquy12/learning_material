@@ -11,8 +11,20 @@ from core.session_types import SessionType, is_part_allowed
 
 KEPT_NOTE = "giữ bản cũ, chưa theo KS26"
 
-_PLACEHOLDER_MARKERS = ("Empty outline", "ĐANG KHỞI TẠO")
-_SECTION_1 = re.compile(r"""id=["']section-1["']""")
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
+def is_placeholder_html(html: str) -> bool:
+    """
+    HTML rỗng hoặc chỉ có chú thích: mọi dạng khung và tệp giữ chỗ đều là một chú thích đơn.
+
+    Không dò chữ đánh dấu trong thân bài: bài đọc thật có thể nhắc tới "Empty outline" hay "ĐANG KHỞI TẠO".
+    """
+    text = html.strip()
+    if not _HTML_COMMENT.sub("", text).strip():
+        return True
+    # Một dòng chú thích không có thẻ nào, dù tiêu đề lesson bên trong có chứa "-->".
+    return text.startswith("<!--") and text.endswith("-->") and "\n" not in text and "<" not in text[4:]
 
 
 def _read(path: Path) -> str | None:
@@ -24,7 +36,7 @@ def _read(path: Path) -> str | None:
 
 
 def is_placeholder(path: Path) -> bool:
-    """Tệp không có, rỗng hoặc chỉ là khung: HTML `Empty outline`, JSON rỗng, Markdown chỉ có tiêu đề."""
+    """Tệp không có, rỗng hoặc chỉ là khung: HTML chỉ có chú thích, JSON rỗng, Markdown chỉ có tiêu đề."""
     path = Path(path)
     if path.suffix == ".xlsx":  # khung không bao giờ tạo xlsx
         return not to_long_path(path).is_file()
@@ -41,7 +53,7 @@ def is_placeholder(path: Path) -> bool:
         return not (isinstance(data, list) and data)
     if path.suffix == ".md":
         return all(not line.strip() or line.lstrip().startswith(("#", "<!--")) for line in text.splitlines())
-    return any(marker in text for marker in _PLACEHOLDER_MARKERS)
+    return is_placeholder_html(text)
 
 
 def _has_quiz(folder: Path, kind: str) -> bool:
@@ -59,8 +71,8 @@ def lesson_parts_on_disk(lesson_dir: Path) -> set[str]:
     """Phần học liệu đã có nội dung thật: tập con của {"html", "reading_questions", "quiz", "video_script"}."""
     lesson_dir = Path(lesson_dir)
     parts: set[str] = set()
-    html = reading_path(lesson_dir)
-    if not is_placeholder(html) and _SECTION_1.search(_read(html)):
+    # Không đòi cấu trúc của mẫu hiện tại: bài đọc sinh trước đây hay sửa tay vẫn là nội dung.
+    if not is_placeholder(reading_path(lesson_dir)):
         parts.add("html")
     if not is_placeholder(lesson_dir / folder_name("reading_questions") / file_name("reading_questions", "md")):
         parts.add("reading_questions")
