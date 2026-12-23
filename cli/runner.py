@@ -20,6 +20,10 @@ from cli.commands import (
     execute_course_workflow,
 )
 
+from core.course_layout import LayoutError
+from core.course_migration import LegacyLayoutError
+
+
 def main_entry():
     """Main CLI execution entry point."""
     try:
@@ -63,7 +67,12 @@ def main_entry():
             return
 
         # 3. Handle main course material generation workflow
-        code = execute_course_workflow(args)
+        try:
+            code = execute_course_workflow(args)
+        except (LayoutError, LegacyLayoutError) as exc:
+            # Cây thư mục của môn cần người xử lý (hai thư mục cùng một buổi, tên cũ): nói rõ, không in traceback.
+            print(f"Lỗi: {exc}")
+            code = 1
     finally:
         guard.report()
     if code:  # đã chạy hết mọi đơn vị nhưng còn đơn vị hỏng, bị chặn hoặc chờ duyệt

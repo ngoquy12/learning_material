@@ -510,6 +510,38 @@ def test_hand_edited_quiz_survives_and_is_published_when_it_passes(tmp_path):
     assert {p.name: p.read_bytes() for p in path.parent.iterdir()} == files  # tệp đánh dấu đã gỡ, bản sửa còn nguyên
 
 
+# ---------------------------------------------------------------- dựng khung (--scaffold)
+
+
+def test_scaffold_after_a_run_keeps_the_numbered_folders(python_course, tmp_path):
+    course = python_course.clone(tmp_path / "f")
+    folders = {p.relative_to(course.course).parts[:2] for p in course.course.glob("Session*/Lesson*")}
+    before, sessions = course.files(), sorted(p.name for p in course.course.glob("Session *"))
+    course.run("--scaffold")
+    assert {p.relative_to(course.course).parts[:2] for p in course.course.glob("Session*/Lesson*")} == folders
+    assert sorted(p.name for p in course.course.glob("Session *")) == sessions
+    after = course.files()
+    assert {name: after.get(name) for name in before} == before  # không đổi tệp nào đang có
+    second = course.run(*PARTS)
+    assert not second.agents()
+
+
+def test_scaffold_refuses_a_course_with_the_old_layout(python_course, tmp_path):
+    course = python_course.clone(tmp_path / "f")
+    _to_old_layout(course)
+    before = course.files()
+    run = course.run("--scaffold", exit_code=1)
+    assert "scripts/migrate_course_to_ks26.py" in run.output and "Traceback" not in run.output
+    assert course.files() == before
+
+
+def test_two_folders_of_one_session_are_reported_without_a_traceback(python_course, tmp_path):
+    course = python_course.clone(tmp_path / "f")
+    (course.course / "Session 01 - Bản sao").mkdir()
+    run = course.run(*PARTS, exit_code=1)
+    assert "Nhiều thư mục cùng là Session 01" in run.output and "Traceback" not in run.output
+
+
 # ---------------------------------------------------------------- công nghệ của môn
 
 

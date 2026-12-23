@@ -174,6 +174,14 @@ def _keep_existing(state: AgentState, unit_dir: Path, cached_state, force: bool)
     return True
 
 
+def course_dir_for_pm(excel_path: str) -> Path:
+    """Thư mục môn của một tệp PM: PM nằm trong output/pms/<môn>/ thì là chính thư mục đó, ngược lại output/pms/<tên tệp PM>."""
+    path = Path(excel_path)
+    if "pms" in path.parent.parts and path.parent.name != "pms":
+        return path.parent
+    return Path("output") / "pms" / path.stem.replace("PM_Generated_", "").replace("_Updated", "").strip()
+
+
 def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) -> tuple:
     """
     Quyết định với lesson (hoặc buổi không có lesson con): (state, có phải chạy workflow không, kết quả nếu đã rõ).
@@ -270,7 +278,7 @@ def execute_course_workflow(args) -> int:
 
     if args.scaffold:
         from scripts.scaffold_course_resources import scaffold_course_resources
-        scaffold_course_resources(excel_path)
+        scaffold_course_resources(excel_path, str(course_dir_for_pm(excel_path)))
         return 0
 
     requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework"]
@@ -304,20 +312,7 @@ def execute_course_workflow(args) -> int:
     # Tính trên toàn bộ PM: chạy --session một buổi sau không biến nó thành lesson đầu môn.
     first_lesson = first_theory_lesson(all_sessions)
 
-    output_base_dir = Path("output") / "pms"
-    output_base_dir.mkdir(parents=True, exist_ok=True)
-
-    excel_path_obj = Path(excel_path)
-    if "pms" in excel_path_obj.parent.parts:
-        if excel_path_obj.parent.name != "pms":
-            course_dir = excel_path_obj.parent
-            course_clean = course_dir.name
-        else:
-            course_clean = excel_path_obj.stem.replace("PM_Generated_", "").replace("_Updated", "").strip()
-            course_dir = output_base_dir / course_clean
-    else:
-        course_clean = excel_path_obj.stem.replace("PM_Generated_", "").replace("_Updated", "").strip()
-        course_dir = output_base_dir / course_clean
+    course_dir = course_dir_for_pm(excel_path)
     # Kiểm trước khi tạo thư mục và trước mọi lời gọi LLM.
     try:
         ensure_ks26_layout(course_dir)
@@ -935,7 +930,7 @@ def execute_course_workflow(args) -> int:
                             summary, session_id, SLIDE_STEP, generate_session_slide_deck,
                             lock="slide", course_key=course_key_from_pm(excel_path), force=args.force,
                             session_title=session_title,
-                            course_name=course_clean,
+                            course_name=course_dir.name,
                             tech_stack=tech_stack,
                             target_dir=slide_deck_dir,
                             session_dir=session_dir,
@@ -1047,7 +1042,7 @@ def execute_course_workflow(args) -> int:
                                 summary, session_id, SLIDE_STEP, generate_session_slide_deck,
                                 lock="slide", course_key=course_key_from_pm(excel_path), force=args.force,
                                 session_title=session_title,
-                                course_name=course_clean,
+                                course_name=course_dir.name,
                                 tech_stack=tech_stack,
                                 target_dir=session_dir / folder_name("slide_pptx"),
                                 session_dir=session_dir,

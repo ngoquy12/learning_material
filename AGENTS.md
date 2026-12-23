@@ -93,7 +93,7 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 
 - Bảng tên duy nhất: `core/course_layout.py`. Thư mục của đợt 2, 3 còn giữ tên cũ (`Video/`, `Slide bài giảng/`, `Bài giảng trên lớp/`, `Bài tập/`, `Bài thực hành/`, `Mini project/`).
 - Buổi và lesson được nhận theo số; thư mục đang có được giữ nguyên tên.
-- Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì lệnh sinh học liệu của pipeline và harness dừng; `--scaffold` không qua bước kiểm này, vẫn tạo thư mục và tệp rỗng tên mới cạnh thư mục cũ (khiến bước chuyển đổi báo xung đột), nên chuyển đổi trước khi scaffold. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
+- Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì lệnh sinh học liệu của pipeline, `--scaffold` và harness đều dừng, in cách chuyển đổi. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
 - Học liệu đợt 1 đã có nội dung trên đĩa được giữ nguyên, trừ khi dùng `--force`. Lesson còn điểm lưu đang dở hoặc bản nháp thì được chạy tiếp.
 
 ## Loại buổi

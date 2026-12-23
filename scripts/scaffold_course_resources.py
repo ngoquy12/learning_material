@@ -13,7 +13,9 @@ import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy trực tiếp: tìm được gói agents
 from agents.creators.homework_creator import LEVEL_PREFIXES  # noqa: E402
-from core.course_layout import file_name, folder_name  # noqa: E402
+from cli.curriculum_parser import lesson_dir_for, session_dir_for  # noqa: E402
+from core.course_layout import LayoutError, file_name, folder_name  # noqa: E402
+from core.course_migration import LegacyLayoutError, ensure_ks26_layout  # noqa: E402
 from core.session_types import declared_session_type, session_quiz_sets  # noqa: E402
 
 try:
@@ -28,6 +30,14 @@ def sanitize_name(name: str) -> str:
     cleaned = re.sub(r'[\\/:*?"<>|]', '-', name)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned
+
+def split_numbered_title(kind: str, title: str, fallback_id: str) -> tuple[str, str]:
+    """("Lesson 01", "Biến") từ "Lesson 1: Biến"; tiêu đề không mang số thì dùng `fallback_id`."""
+    title = sanitize_name(title)
+    match = re.match(rf"^{kind}\s*(\d+)[\s:.-]*", title, re.IGNORECASE)
+    if not match:
+        return fallback_id, title
+    return f"{kind} {int(match.group(1)):02d}", title[match.end():]
 
 def create_empty_file(file_path: Path, header_comment: str = ""):
     file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,6 +103,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
         else:
             course_root = Path("output/pms") / sanitize_name(p_excel.stem)
 
+    ensure_ks26_layout(course_root)  # kiểm trước khi tạo: khung tên mới cạnh thư mục cũ làm bước chuyển đổi báo xung đột
     course_root.mkdir(parents=True, exist_ok=True)
     course_name = course_root.name
 
@@ -118,14 +129,10 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
         s_title = session["session_title"]
         lessons = session["lessons"]
 
-        # Clean session folder name
-        if not s_title.startswith("Session"):
-            session_folder_name = f"{s_num} - {s_title}"
-        else:
-            session_folder_name = s_title
-
-        session_folder_name = sanitize_name(session_folder_name)
-        session_dir = course_root / session_folder_name
+        # Cùng cách tìm thư mục với pipeline: buổi đã có thư mục đánh số thì dùng lại, không tạo thư mục thứ hai theo tên tiếng Việt.
+        _, clean_title = split_numbered_title("Session", s_title, s_num)
+        session_dir = session_dir_for(course_root, {"session_id": sanitize_name(s_num), "title_en": clean_title})
+        session_folder_name = session_dir.name
         session_dir.mkdir(parents=True, exist_ok=True)
         total_dirs_created += 1
 
@@ -174,14 +181,9 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
 
             # Lesson-level files (3 thư mục chuẩn: reading, reading_questions, lesson_quiz)
             for l_idx, lesson_title in enumerate(lessons, 1):
-                lesson_clean = sanitize_name(lesson_title)
-                if not lesson_clean.lower().startswith("lesson"):
-                    lesson_folder_name = f"Lesson {l_idx:02d} - {lesson_clean}"
-                else:
-                    # Format 'Lesson 01: ...' to 'Lesson 01 - ...'
-                    lesson_folder_name = re.sub(r"^Lesson\s*(\d+)[\s:-]+", lambda m: f"Lesson {int(m.group(1)):02d} - ", lesson_clean, flags=re.IGNORECASE)
-
-                lesson_dir = session_dir / lesson_folder_name
+                lesson_id, clean_lesson = split_numbered_title("Lesson", lesson_title, f"Lesson {l_idx:02d}")
+                lesson_dir = lesson_dir_for(session_dir, {"lesson_id": lesson_id, "title_en": clean_lesson})
+                lesson_folder_name = lesson_dir.name
                 lesson_dir.mkdir(parents=True, exist_ok=True)
                 total_dirs_created += 1
 
@@ -241,4 +243,8 @@ if __name__ == "__main__":
     excel_file = "output/pms/Phát_triển_ứng_dụng_web/PM_IT106.xlsx"
     if len(sys.argv) > 1:
         excel_file = sys.argv[1]
-    scaffold_course_resources(excel_file)
+    try:
+        scaffold_course_resources(excel_file)
+    except (LayoutError, LegacyLayoutError) as exc:
+        print(f"Lỗi: {exc}")
+        sys.exit(1)
