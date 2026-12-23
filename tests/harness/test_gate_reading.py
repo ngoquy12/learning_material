@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+
 from core.harness.gates import GATES
 from core.harness.gates.reading import check_reading
 from core.harness.options import VerifyOptions
@@ -109,3 +110,11 @@ def test_mon_thiet_ke_khong_bi_doi_khoi_ma():
     from core.course_nature import is_non_code_subject
     assert is_non_code_subject(course_name="PM IT103 UI UX Design Standard", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")
     assert not is_non_code_subject(course_name="PM IT301 Thuat toan Python", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")
+
+
+def test_logo_cua_khung_trang_khong_bi_doi_chu_thich():
+    """Logo nằm trong mọi bài đọc do khung trang đặt; ảnh minh họa trong bài vẫn phải có chú thích."""
+    from core.validators.reading_checks import extra_checks
+
+    assert extra_checks('<header><img src="Logo.png" alt="Rikkei Academy Logo"><span>x</span></header>') == ([], [])
+    assert len(extra_checks('<div><img src="logo_scene.png" alt="Ảnh"></div>')[1]) == 1

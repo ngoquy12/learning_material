@@ -36,6 +36,8 @@ def extra_checks(html: str) -> Tuple[List[str], List[str]]:
             break
 
     for img in soup.find_all("img"):
+        if img.find_parent("header"):  # logo của khung trang, có trong mọi bài đọc
+            continue
         parent = img.find_parent("figure")
         has_caption = bool(parent and parent.find("figcaption"))
         if not has_caption:
