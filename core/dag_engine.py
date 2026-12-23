@@ -170,7 +170,14 @@ def merge_branch_states(
 
         print(f"  [Parallel Merger] Gộp nhánh: {branch_name}")
         for key, branch_value in branch_state.items():
+            # Nhánh mang bản sao của cả state gốc: chỉ gộp phần nhánh đã đổi, nếu không nhánh gộp sau trả kết quả
+            # của nhánh trước về giá trị ban đầu (quiz đã duyệt hoặc đã hỏng thành Pending, bộ quiz mới thành bộ cũ).
+            base_value = base_state.get(key)
+            if key in base_state and branch_value == base_value:
+                continue
             reducer = get_reducer(key)
+            if reducer is merge_dict and isinstance(branch_value, dict) and isinstance(base_value, dict):
+                branch_value = {k: v for k, v in branch_value.items() if k not in base_value or base_value[k] != v}
             merged[key] = reducer(merged.get(key), branch_value)
 
     return merged

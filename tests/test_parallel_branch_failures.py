@@ -278,3 +278,30 @@ def test_force_chi_bo_bai_doc_tren_dia_khi_sinh_lai_bai_doc(tmp_path, monkeypatc
     except Exception:  # các bước sau (LLM) không thuộc phạm vi test: chỉ xét bước nạp đĩa
         out = state
     assert (out.get("html_content") == disk_html) is expect_disk
+
+
+@pytest.mark.parametrize("quiz_status", [ArtifactStatus.APPROVED, ArtifactStatus.FAILED])
+def test_nhanh_gop_sau_khong_ghi_de_trang_thai_cua_nhanh_truoc(quiz_status):
+    """Mỗi nhánh mang bản sao đủ mọi trạng thái: nhánh gộp sau từng trả quiz về Pending, nên quiz hỏng vẫn được PUBLISHED."""
+    from core.dag_engine import merge_branch_states
+
+    base = {"artifacts_status": {"html": ArtifactStatus.APPROVED, "quiz": ArtifactStatus.PENDING, "video_script": ArtifactStatus.PENDING}}
+
+    def branch(**changed):
+        return {"artifacts_status": {**base["artifacts_status"], **changed}}
+
+    merged = merge_branch_states(base, {
+        "Quiz": branch(quiz=quiz_status), "ReadingQuestions": branch(reading_questions=ArtifactStatus.APPROVED),
+        "VideoScript": branch(video_script=ArtifactStatus.SKIPPED)})["artifacts_status"]
+    assert merged == {"html": ArtifactStatus.APPROVED, "quiz": quiz_status, "reading_questions": ArtifactStatus.APPROVED,
+                      "video_script": ArtifactStatus.SKIPPED}
+
+
+def test_nhanh_gop_sau_khong_tra_ban_cu_cua_nhanh_truoc():
+    """Chạy tiếp từ checkpoint: state gốc còn quiz cũ, nhánh Quiz sinh bộ mới, nhánh sau vẫn cầm bản cũ."""
+    from core.dag_engine import merge_branch_states
+
+    base = {"quiz_json": ["cũ"], "review_logs": ["a"]}
+    merged = merge_branch_states(base, {"Quiz": {"quiz_json": ["mới"], "review_logs": ["a", "b"]},
+                                        "VideoScript": {"quiz_json": ["cũ"], "review_logs": ["a"]}})
+    assert merged == {"quiz_json": ["mới"], "review_logs": ["a", "b"]}
