@@ -5,6 +5,7 @@ Mọi yêu cầu được ghi vào một tệp JSONL (cả lời nhắc), để 
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import threading
@@ -33,12 +34,13 @@ def _dump(value) -> str:
 
 class FakeLLM:
     def __init__(self, answers_path: Path, log_path: Path, long_reading: bool = False,
-                 reject_quiz: bool = False, raise_for: str = ""):
+                 reject_quiz: bool = False, raise_for: str = "", kill_at: str = ""):
         self.answers = json.loads(Path(answers_path).read_text(encoding="utf-8"))
         self.log_path = Path(log_path)
         self.long_reading = long_reading
         self.reject_quiz = reject_quiz
         self.raise_for = raise_for  # "Session 01/Lesson 02": blueprint và bài đọc của lesson này hỏng vì lỗi dịch vụ
+        self.kill_at = kill_at  # "Session 01/Lesson 02/Sandbox_Agent": tiến trình chết ngay khi agent này được gọi cho lesson đó
         self._lock = threading.Lock()
 
     # -------------------------------------------------------------- cửa vào
@@ -46,6 +48,8 @@ class FakeLLM:
                  response_schema=None) -> str:
         self._record(agent_name, session_id, lesson_id, system_prompt, user_prompt)
         name = re.sub(r"_Att\d+$", "", agent_name)
+        if self.kill_at and self.kill_at == f"{session_id}/{lesson_id}/{name}":
+            os._exit(9)
         handler = getattr(self, "_on_" + re.sub(r"\W+", "_", name).lower(), None)
         if handler is None:
             self._unknown(agent_name, user_prompt)

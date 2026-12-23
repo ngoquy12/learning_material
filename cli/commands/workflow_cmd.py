@@ -55,7 +55,7 @@ from cli.publisher import (
     write_review_dashboard,
     stamp_course_version,
 )
-from core.artifact_status import ArtifactStatus, skipped
+from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.draft_guard import LESSON_DRAFTS, edited_files, replacing_draft, snapshot
 from core.exceptions import PrerequisiteBlockedError
 from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row
@@ -210,7 +210,7 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
         if published:
             _forget_missing_parts(state, missing)
         else:
-            _protect_edited_parts(state, unit_dir)
+            _protect_edited_parts(state, unit_dir, cached_state.get("edited_parts") or {})
     return state, True, None
 
 
@@ -228,6 +228,8 @@ def _record_failed_writes(final_state: AgentState, written: dict) -> None:
 
 def _forget_missing_parts(state: AgentState, missing: set) -> None:
     """Bỏ kết quả cũ của phần đã mất khỏi đĩa để nó được sinh lại thật, không phải ghi lại từ điểm lưu."""
+    # Lesson đang sửa dở thì không còn là PUBLISHED: bị ngắt giữa chừng, lượt sau phải chạy tiếp chứ không bỏ qua.
+    state["artifacts_status"]["session"] = ArtifactStatus.PENDING
     for part in missing:
         state["artifacts_status"][part] = ArtifactStatus.PENDING
         for key in PART_CONTENT[part]:
@@ -240,12 +242,21 @@ def _forget_missing_parts(state: AgentState, missing: set) -> None:
             state["artifacts_status"][part] = ArtifactStatus.PENDING
 
 
-def _protect_edited_parts(state: AgentState, unit_dir: Path) -> None:
-    """Chia các phần dở của lượt trước thành bản đã sửa tay (`edited_parts`) và bản nháp của pipeline (`replaced_drafts`)."""
+def _protect_edited_parts(state: AgentState, unit_dir: Path, to_review: dict) -> None:
+    """
+    Chia các phần dở của lượt trước thành bản đã sửa tay (`edited_parts`) và bản nháp của pipeline (`replaced_drafts`).
+    `to_review`: `edited_parts` của lượt trước; phần nào lượt đó chưa kịp kiểm lại (bị ngắt) thì vẫn chỉ kiểm lại, không sinh.
+    """
     recorded = state.get("written_hashes") or {}
     for part in sorted(lesson_parts_on_disk(unit_dir) & set(LESSON_DRAFTS) - set(state["kept_parts"])):
         changed = edited_files(unit_dir, part, recorded.get(part), state["technology_stack"])
-        if not changed:
+        if not changed and part in to_review and state["artifacts_status"].get(part) == ArtifactStatus.PENDING:
+            state["edited_parts"][part] = to_review[part]
+        elif not changed and part == "reading_questions" and "html" not in state["edited_parts"] and all(
+                is_approved(state["artifacts_status"].get(p)) for p in ("html", part)):
+            # Khác bài đọc và quiz, nhánh câu hỏi không tự bỏ qua phần đã đạt: nói rõ ở đây để không sinh lại.
+            state["edited_parts"][part] = "đã đạt ở lượt trước và bài đọc không đổi"
+        elif not changed:
             state["replaced_drafts"][part] = recorded[part]
         elif part in recorded:
             state["edited_parts"][part] = f"đã được sửa tay ({', '.join(changed)})"

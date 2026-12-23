@@ -117,7 +117,7 @@ class Factory:
                               text=True, encoding="utf-8", errors="replace", timeout=300)
 
     def run(self, *argv, exit_code: int = 0, **fake_options) -> Run:
-        """`exit_code`: mã thoát phải có; `fake_options`: long_reading, reject_quiz, raise_for của LLM giả."""
+        """`exit_code`: mã thoát phải có; `fake_options`: long_reading, reject_quiz, raise_for, kill_at của LLM giả."""
         log, config = self.box / "llm.jsonl", self.box / "run.json"
         log.write_text("", encoding="utf-8")
         config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log), **fake_options}), encoding="utf-8")
@@ -127,7 +127,7 @@ class Factory:
         strange = [c for c in calls if c["agent"] in ("UNKNOWN", "NETWORK")]
         assert not strange, f"Yêu cầu LLM chưa biết hoặc cố mở mạng: {strange[0]['system']} {strange[0]['user'][:500]}"
         assert done.returncode == exit_code, result.output[-3000:]
-        assert "Mã nguồn không bị thay đổi" in result.output
+        assert "Mã nguồn không bị thay đổi" in result.output or fake_options.get("kill_at")
         return result
 
     def verify(self) -> dict:
@@ -612,6 +612,53 @@ def test_deleted_parts_of_a_published_lesson_are_regenerated(python_course, tmp_
     assert {p: p.read_bytes() for p in kept} == kept
     assert stage_1_tree(course.course) == EXPECTED_TREE
     assert errors_of(course.verify()) == []
+
+
+def _interrupted_repair(course: Factory, tmp_path, folder: str, agent: str, mode: tuple) -> Path:
+    """Lesson đã xuất bản bị mất `folder`; tiến trình sửa chết khi gọi `agent`, lúc bản nháp đã nằm trên đĩa."""
+    lesson = to_long_path(course.course / S1 / "Lesson 02 - Next Steps")
+    shutil.rmtree(lesson / folder)
+    course.run(*PARTS, *mode, kill_at=f"Session 01/Lesson 02/{agent}", exit_code=9)
+    assert any((lesson / folder).iterdir())
+    return lesson
+
+
+@pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+@pytest.mark.parametrize("folder, agent, generated", [
+    ("reading", "UX_Reviewer", {}),  # bản nháp có sẵn được kiểm trước, đạt thì không sinh lại
+    ("reading", "Sandbox_Agent", {}),  # bài đọc đã đạt, quiz cũ chưa kịp kiểm lại
+    ("lesson_quiz", "Sandbox_Agent", {"Quiz_Agent": 1}),
+])
+def test_interrupted_repair_is_resumed(python_course, tmp_path, folder, agent, generated, mode):
+    """Lesson đang sửa dở từng vẫn mang PUBLISHED: mọi lượt sau bỏ qua, bản nháp không bao giờ được duyệt."""
+    course = python_course.clone(tmp_path / "f")
+    lesson = _interrupted_repair(course, tmp_path, folder, agent, mode)
+    kept = {p: p.read_bytes() for f in ("reading", "lesson_quiz", "reading_questions") if f != folder
+            for p in (lesson / f).iterdir() if p.is_file()}
+    run = course.run(*PARTS, *mode)
+    creators = {k: v for k, v in run.agents().items() if k in ("Reading_Creator_SSOT", "Quiz_Agent", "Reading_Questions_Agent")}
+    assert creators == generated
+    assert run.agents()["Sandbox_Agent"] == 1  # quiz được kiểm đúng một lần
+    assert {p: p.read_bytes() for p in kept} == kept
+    assert errors_of(course.verify()) == []
+    assert course.run(*PARTS, *mode).calls == []
+
+
+@pytest.mark.parametrize("folder, agent", [("reading", "UX_Reviewer"), ("lesson_quiz", "Sandbox_Agent")])
+def test_draft_edited_after_an_interrupted_repair_is_kept(python_course, tmp_path, folder, agent):
+    course = python_course.clone(tmp_path / "f")
+    lesson = _interrupted_repair(course, tmp_path, folder, agent, ())
+    if folder == "reading":
+        page = lesson / "reading" / "reading.html"
+        text = page.read_text(encoding="utf-8")
+        page.write_text(text.replace("</body>", "<!-- giảng viên sửa --></body>", 1), encoding="utf-8")
+    else:
+        page = lesson / "lesson_quiz" / "quiz.md"
+        page.write_text(page.read_text(encoding="utf-8") + "\n<!-- giảng viên sửa -->\n", encoding="utf-8")
+    edited = page.read_bytes()
+    run = course.run(*PARTS)
+    assert page.read_bytes() == edited and "sửa tay" in run.output
+    assert not {"Reading_Creator_SSOT", "Quiz_Agent"} & set(run.agents())
 
 
 def test_part_requested_after_publication_is_generated(tmp_path):
