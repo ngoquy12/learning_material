@@ -38,7 +38,8 @@ def repair_mermaid_code(raw: str) -> str:
     code = re.sub(r'\|([^|\n]*\[[^|\n]*\][^|\n]*)\|', clean_bracket_in_pipe, code)
 
     # 6. Fix placeholders like <Vai trò người dùng> inside node shapes:
-    code = re.sub(r'<(?!br\s*/?>)([A-Za-zÀ-ỹ0-9\s/_-]+)>', r'[\1]', code)
+    # `<<interface>>`, `<<abstract>>`... là khuôn mẫu của classDiagram, không phải chỗ trống: giữ nguyên.
+    code = re.sub(r'(?<!<)<(?!br\s*/?>)([A-Za-zÀ-ỹ0-9\s/_-]+)>(?!>)', r'[\1]', code)
 
     # 7. Fix unquoted parentheses in node brackets:
     def quote_parentheses_in_nodes(m):

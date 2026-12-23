@@ -107,3 +107,33 @@ class TestReadingRenderersModular(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_self_test_options_zero_and_false_are_shown():
+    from bs4 import BeautifulSoup
+
+    from core.renderers.reading_renderer import assemble_reading_html
+
+    page = assemble_reading_html(
+        {"self_test_questions": [{"question": "Giá trị của bool(0)?", "options": [0, False, None, ""], "correct_idx": 1, "explanation": 0}]},
+        {"tech_stack": "python", "lesson_title": "Kiểu bool"})
+    shown = [label.get_text(strip=True) for label in BeautifulSoup(page, "html.parser").select(".selftest-answer")]
+    assert shown == ["0", "False", "", ""]
+
+
+def test_mermaid_stereotypes_survive_the_page_cleanup():
+    import html
+
+    from core.reading_html_sanitizer import repair_mermaid_code, sanitize_reading_html
+    from core.renderers.reading import guard_mermaid_syntax
+
+    code = "classDiagram\nclass PaymentMethod {\n  <<interface>>\n  +pay()\n}\nclass Shape\n<<abstract>> Shape\n<<service bean>> Shape"
+    for source in (code, html.escape(code)):
+        repaired = repair_mermaid_code(source)
+        assert repaired == code
+        assert repair_mermaid_code(repaired) == code
+    # Chỗ trống dạng <Vai trò> trong nút vẫn được đổi như trước.
+    assert repair_mermaid_code("graph TD\nA[Là <Vai trò>]") == "graph TD\nA[Là [Vai trò]]"
+    page = f'<html><head></head><body><pre class="mermaid">{html.escape(code)}</pre></body></html>'
+    cleaned = sanitize_reading_html(guard_mermaid_syntax(page))[0]
+    assert html.escape("<<interface>>") in cleaned and html.escape("<<abstract>>") in cleaned

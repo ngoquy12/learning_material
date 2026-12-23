@@ -196,7 +196,7 @@ def escape_inline(value) -> str:
     """Một dòng chữ của mô hình (tiêu đề, câu hỏi, lời giải): giữ <code> và thẻ nhấn mạnh không thuộc tính, thẻ khác thành chữ."""
     return "".join(
         escape_markup(s.body, _is_plain_inline) if s.kind == "text" else f"<code>{escape_markup(s.body)}</code>"
-        for s in _inline_segments(str(value or "")))
+        for s in _inline_segments("" if value is None else str(value)))  # 0 và False là phương án thật
 
 
 def _inline_segments(text: str) -> Iterator[Segment]:
