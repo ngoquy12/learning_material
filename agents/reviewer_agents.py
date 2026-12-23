@@ -719,9 +719,13 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
     # Chỉ lấy khối thuộc ngôn ngữ có bộ chạy: sandbox chạy mọi ngôn ngữ lạ như Python, nên khối plaintext của môn không có
     # mã (hoặc khối kết quả) từng làm quiz bị từ chối cả ba lần.
     from core.sandbox.polyglot_runner import _RUNNERS, normalize_language
+    from core.tech_language import is_script_framework_only
 
     code_blocks = list(re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL))
-    code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS), None)
+    # Mã của React, Node... cần dự án riêng: chạy như JavaScript rời thì luôn hỏng, nên báo là chưa chạy thử thay vì từ chối quiz.
+    needs_project = ("javascript", "typescript") if is_script_framework_only(str(state.get("technology_stack") or "")) else ()
+    code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS
+                       and normalize_language(m.group(1)) not in needs_project), None)
     code = ""
     if code_match:
         # Decode HTML entities

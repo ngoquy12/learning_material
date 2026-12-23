@@ -16,8 +16,9 @@ LANGUAGE_MAPPING_REGISTRY = {
     "py": {"hljs": "language-python", "engine": "pyodide", "name": "Python"},
     "javascript": {"hljs": "language-javascript", "engine": "js_worker", "name": "JavaScript"},
     "js": {"hljs": "language-javascript", "engine": "js_worker", "name": "JavaScript"},
-    "typescript": {"hljs": "language-typescript", "engine": "js_worker", "name": "TypeScript"},
-    "ts": {"hljs": "language-typescript", "engine": "js_worker", "name": "TypeScript"},
+    # Trình duyệt không chạy được chú thích kiểu của TypeScript: thẻ mã tĩnh.
+    "typescript": {"hljs": "language-typescript", "engine": "static", "name": "TypeScript", "mark_code": "1"},
+    "ts": {"hljs": "language-typescript", "engine": "static", "name": "TypeScript", "mark_code": "1"},
     "java": {"hljs": "language-java", "engine": "code_tracker", "name": "Java"},
     "c": {"hljs": "language-c", "engine": "code_tracker", "name": "C"},
     "cpp": {"hljs": "language-cpp", "engine": "code_tracker", "name": "C++"},
@@ -180,7 +181,7 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
     counter = 0
     is_python = (lang_meta.get("engine") == "pyodide") and not force_static
     lang_name = lang_meta.get("name", "Code")
-    is_js = (lang_meta.get("engine") == "js_worker" or lang_name in ["JavaScript", "TypeScript"]) and not force_static
+    is_js = lang_meta.get("engine") == "js_worker" and not force_static
     is_executable = (is_python or is_js) and not force_static
     hljs_class = lang_meta.get("hljs", "language-python")
 

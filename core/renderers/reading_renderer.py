@@ -16,7 +16,7 @@ from core.renderers.reading.code_guard import escape_inline
 from core.renderers.reading.html_sanitizer import strip_wrapping_fence
 from core.renderers.reading.ks26_blocks import render_example_cards, render_learn_with_ai, render_orientation
 from core.renderers.reading.ks26_design import apply_ks26_design, eyebrow_text
-from core.tech_language import normalize_stack, primary_language
+from core.tech_language import is_script_framework_only, normalize_stack, primary_language
 from core.utils.text_match import has_any_term
 
 # Directory containing templates
@@ -44,7 +44,7 @@ class ReadingTemplateRenderer:
         return template.render(**context)
 
 # Bộ chạy trong trình duyệt theo ngôn ngữ; ngôn ngữ khác chỉ hiển thị tĩnh.
-_BROWSER_ENGINES = {"python": "pyodide", "javascript": "js_worker", "typescript": "js_worker"}
+_BROWSER_ENGINES = {"python": "pyodide", "javascript": "js_worker"}
 
 # Nhóm công nghệ không nêu ngôn ngữ nào, xét lần lượt, khớp theo từ nguyên vẹn.
 _STACK_GROUPS = (
@@ -80,7 +80,8 @@ def resolve_domain_engine(tech_stack: str) -> Dict[str, str]:
         return {"engine_type": "static", "hljs_languages": ["html", "css"], "visualizer_type": "concept", "name": tech_stack}
     if lang:
         # Ngôn ngữ chưa có bộ chạy trong trình duyệt: hiển thị tĩnh đúng ngôn ngữ, không có khung chạy.
-        return {"engine_type": _BROWSER_ENGINES.get(lang.key, "static"), "hljs_languages": [lang.key],
+        engine = "static" if is_script_framework_only(tech_stack) else _BROWSER_ENGINES.get(lang.key, "static")
+        return {"engine_type": engine, "hljs_languages": [lang.key],
                 "visualizer_type": "programming", "name": lang.name}
 
     text = normalize_stack(tech_stack)

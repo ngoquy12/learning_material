@@ -1,4 +1,6 @@
 """Chọn bộ chạy theo tech_stack: khớp theo từ, ngôn ngữ chính đứng trước, ngôn ngữ chưa có bộ chạy thì hiển thị tĩnh."""
+import re
+
 import pytest
 
 from core.renderers.reading.code_sandbox_renderer import convert_code_to_live_sandbox, resolve_language_info
@@ -13,8 +15,8 @@ def _engine(stack: str) -> tuple[str, str]:
 @pytest.mark.parametrize("stack,expected", [
     # Ánh xạ vốn đúng, giữ nguyên.
     ("python/core", ("pyodide", "python")), ("django", ("pyodide", "python")),
-    ("javascript", ("js_worker", "javascript")), ("react", ("js_worker", "javascript")), ("nodejs", ("js_worker", "javascript")),
-    ("react/typescript", ("js_worker", "typescript")), ("java/oop", ("static", "java")), ("java/spring boot", ("static", "java")),
+    ("javascript", ("js_worker", "javascript")), ("react", ("static", "javascript")), ("nodejs", ("static", "javascript")),
+    ("react/typescript", ("static", "typescript")), ("java/oop", ("static", "java")), ("java/spring boot", ("static", "java")),
     ("c/programming", ("static", "c")), ("c++/oop", ("static", "cpp")), ("c#/.net", ("static", "csharp")),
     ("asp.net core", ("static", "csharp")), ("php/laravel", ("static", "php")), ("golang", ("static", "go")), ("rust", ("static", "rust")),
     ("database/sql", ("sql_sim", "sql")), ("postgresql", ("sql_sim", "sql")), ("sql server", ("sql_sim", "sql")),
@@ -65,3 +67,56 @@ def test_quiz_fence_uses_the_same_language():
 
     assert [extract_lang_tag(s) for s in ("mobile/kotlin", "data_structures/c", "database/sql", "java, mysql", "css")] == [
         "kotlin", "c", "sql", "java", "css"]
+
+
+# ---------------------------------------------------------------- khung chạy: chỉ bộ chạy quyết định, không phải tên ngôn ngữ
+
+STATIC_SCRIPT = {stack: "javascript" for stack in (
+    "react", "reactjs", "react.js", "react js", "vue", "vuejs", "vue.js", "node", "nodejs", "node.js", "nodejs/express", "next", "next.js",
+    "nextjs", "express", "express.js", "expressjs", "react 18", "node.js, mysql", "jquery")}
+STATIC_SCRIPT |= {stack: "typescript" for stack in ("angular", "nestjs", "typescript", "typescript/core", "react/typescript")}
+JS_CODE = "<p>Mã.</p><pre><code>const total = 3;\nconsole.log(total);</code></pre>"
+
+
+def _page(stack: str) -> str:
+    return assemble_reading_html({"sec3_html": convert_code_to_live_sandbox(JS_CODE, resolve_language_info(stack))},
+                                 {"tech_stack": stack, "lesson_title": "Tính tổng"})
+
+
+@pytest.mark.parametrize("stack,language", STATIC_SCRIPT.items())
+def test_code_that_needs_its_own_environment_has_no_run_button(stack, language):
+    page = _page(stack)
+    assert "runJsCode" not in page and "Chạy chương trình" not in page
+    assert not re.search(r"<code[^>]*contenteditable", page)  # CSS chung của trang vẫn nhắc tới thuộc tính này
+    assert f'<code class="hljs language-{language}" data-code="1">' in page
+    assert f"languages/{language}.min.js" in page
+
+
+@pytest.mark.parametrize("stack,run", [
+    ("javascript", "runJsCode"), ("js", "runJsCode"), ("javascript/es6", "runJsCode"), ("javascript client side", "runJsCode"),
+    ("python/core", "runPythonCode"), ("python, sql", "runPythonCode")])
+def test_language_with_an_engine_keeps_its_run_frame(stack, run):
+    page = _page(stack)
+    assert page.count(f'onclick="{run}(') == 1 and f"function {run}(" in page and "data-code=" not in page
+
+
+@pytest.mark.parametrize("stack", [*STATIC_SCRIPT, "javascript", "java/oop", "database/sql", "python/core", "kotlin", "c++/oop", "vcs/git"])
+def test_the_page_and_its_code_blocks_agree_on_the_engine(stack):
+    browser = ("js_worker", "pyodide")
+    block, page = resolve_language_info(stack)["engine"], resolve_domain_engine(stack)["engine_type"]
+    assert (block in browser, page in browser) in ((True, True), (False, False)) and (block not in browser or block == page)
+
+
+@pytest.mark.parametrize("stack, runs", [("react", 0), ("node.js", 0), ("javascript", 1)])
+def test_quiz_review_does_not_run_framework_code_as_plain_javascript(monkeypatch, capsys, stack, runs):
+    """`import React` chạy thử bằng Node trần luôn hỏng: quiz của môn React sẽ bị từ chối cả ba lần."""
+    from agents import reviewer_agents
+
+    ran = []
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr("core.sandbox.execute_code_safely", lambda code, language: ran.append(language) or {"status": "SUCCESS", "engine": "x"})
+    monkeypatch.setattr(reviewer_agents, "call_llm", lambda *a, **k: '{"status": "APPROVED", "feedback": ""}')
+    reviewer_agents.sandbox_testing_agent({"session_id": "S1", "lesson_id": "L1", "technology_stack": stack, "html_content": _page(stack),
+                                           "quiz_json": [], "core_ssot": {}})
+    assert len(ran) == runs
+    assert ("Chỉ 0/1 khối mã được chạy thử" in capsys.readouterr().out) is (runs == 0)

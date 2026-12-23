@@ -22,7 +22,7 @@ _LANGUAGES: tuple[tuple[Language, str], ...] = (
     (Language("python", "Python", True), "python py django flask fastapi pandas numpy pytorch tensorflow"),
     (Language("typescript", "TypeScript", True), "typescript ts angular nestjs"),
     (Language("javascript", "JavaScript", True),
-     "javascript js es6 node nodejs react reactjs vue vuejs nextjs expressjs jquery"),
+     "javascript js es6 node nodejs react reactjs vue vuejs next nextjs express expressjs jquery"),
     (Language("java", "Java", True), "java spring springboot jsp servlet"),
     (Language("cpp", "C++", True), "c++ cpp"),
     (Language("csharp", "C#", True), "c# csharp .net dotnet aspnet"),
@@ -47,7 +47,10 @@ _LANGUAGES: tuple[tuple[Language, str], ...] = (
 
 
 # Framework cần môi trường riêng: mã của chúng không chạy được trong khung chạy của trình duyệt khi tech_stack chỉ nêu framework.
-_FRAMEWORKS = frozenset("django flask fastapi pandas pytorch tensorflow node react vue angular nestjs express".split())
+_FRAMEWORKS = frozenset("django flask fastapi pandas pytorch tensorflow node nodejs react reactjs vue vuejs angular nestjs next nextjs "
+                        "express expressjs jquery".split())
+# "node.js", "react js" là tên framework, không phải framework kèm ngôn ngữ JavaScript ("react/javascript").
+_DOT_JS = re.compile(r"\b(node|react|vue|next|nest|express)[.\s-]+js\b")
 
 
 def _pattern(alias: str) -> str:
@@ -61,7 +64,7 @@ _RULES = [(lang, re.compile(r"(?<![\w+#&])(?:" + "|".join(
 
 def normalize_stack(tech_stack: str) -> str:
     """Chữ thường; "/" và "_" ngăn cách các phần của tên miền ("system_analysis/uml") nên thành khoảng trắng."""
-    return re.sub(r"[\s/_]+", " ", str(tech_stack or "").lower()).strip()
+    return re.sub(r"[\s/_]+", " ", _DOT_JS.sub(r"\1js", str(tech_stack or "").lower())).strip()
 
 
 @lru_cache(maxsize=256)
@@ -83,6 +86,12 @@ def is_framework_only(tech_stack: str) -> bool:
         return False
     rule = next(rule for item, rule in _RULES if item.key == lang.key)
     return all(m.group(0).rstrip(".0123456789") in _FRAMEWORKS for m in rule.finditer(normalize_stack(tech_stack)))
+
+
+def is_script_framework_only(tech_stack: str) -> bool:
+    """Chỉ nêu framework JavaScript/TypeScript: mã cần dự án riêng (JSX, gói npm), không chạy được như một đoạn JavaScript rời."""
+    lang = primary_language(tech_stack)
+    return bool(lang and lang.key in ("javascript", "typescript") and is_framework_only(tech_stack))
 
 
 def is_programming_stack(tech_stack: str) -> bool:
