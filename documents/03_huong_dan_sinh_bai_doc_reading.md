@@ -22,4 +22,4 @@ Tạo ra các tệp bài đọc `reading.html` theo chuẩn giao diện nền s�
 ---
 
 ## 3. Nghiệm thu
-`python -m core.harness verify "<Lesson>/Bài đọc/reading.html" --kind reading` chạy cổng bài đọc (cấu trúc 5 mục, từ cấm, emoji, ngân sách từ). Trang tổng hợp bài đọc cả buổi (`reading_all.html`) đã bị gỡ, không còn được sinh.
+`python -m core.harness verify "<Lesson>/reading/reading.html" --kind reading` chạy cổng bài đọc (cấu trúc 5 mục, từ cấm, emoji, ngân sách từ). Trang tổng hợp bài đọc cả buổi (`reading_all.html`) đã bị gỡ, không còn được sinh.

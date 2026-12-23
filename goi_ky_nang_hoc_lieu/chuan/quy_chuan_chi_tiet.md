@@ -117,7 +117,7 @@ All Agents in the system MUST strictly follow these 15 guiding principles when c
 
 15. **Mandatory Single Unified Real-World Demo Scenario Contract**:
     - Every generated lesson MUST establish exactly **ONE unified concrete real-world business scenario** in Section 1 (e.g. ShopeeFood Order Checkout & Voucher System, E-commerce Shopping Cart, Student Scholarship Evaluation, or Banking Fraud Detection).
-    - **100% of code snippets, live sandboxes, syntax cards, and step visualizers** across Section 2 (2.1, 2.2, 2.3, 2.4) and Section 3 (3.1, 3.2, 3.3...) MUST progressively expand on THAT EXACT SAME UNIFIED SCENARIO using consistent variable names and domain logic.
+    - **100% of static code snippets, syntax cards, and step visualizers** across Section 2 (2.1, 2.2, 2.3, 2.4) and **of code snippets and live sandboxes** across Section 3 (3.1, 3.2, 3.3...) MUST progressively expand on THAT EXACT SAME UNIFIED SCENARIO using consistent variable names and domain logic.
     - **ABSOLUTELY FORBIDDEN** to switch to disjointed, random example topics (e.g., Cinema age check in 3.1, Student scholarship in 3.2, Banking Fraud in 3.3) within the same lesson!
 
 ---

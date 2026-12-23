@@ -350,7 +350,7 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 - [ ] Toàn bài dùng đúng 1 kịch bản nghiệp vụ thống nhất, khớp Domain SSOT của session.
 - [ ] Section 1 có tiêu đề tổng quát, tình huống cụ thể; hình minh họa (nếu dựng được) có chú thích.
 - [ ] Section 2: mỗi mục con 2.1–2.3 có đoạn giải thích và một minh họa (khối mã tĩnh, bảng hoặc sơ đồ), không có
-      khung chạy; cả trang tối đa 1 mô phỏng (2.4 hoặc cuối Section 3).
+      khung chạy (bài dựng tay được đặt 1 trong 3 khung chạy ở đây); cả trang tối đa 1 mô phỏng (2.4 hoặc cuối Section 3).
 - [ ] Section 3: đủ 3 ví dụ tiến triển độ khó (có câu "Áp dụng mục 2.x" và hộp "Yêu cầu bài toán"), giải quyết trọn vẹn bài toán Section 1.
 - [ ] Section 4: đủ 4.1 + 1 hoặc 2 lỗi, mỗi lỗi có Tình huống, mã sai (môn có mã), Chạy thử, Vì sao, Cách sửa.
 - [ ] Section 5: link tham khảo chính thức (URL thật) + khối "Học cùng AI" + đúng 2 câu self-test trắc nghiệm neo vào ví dụ thật.
