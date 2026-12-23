@@ -5,7 +5,8 @@
 
 Với mỗi session (theo thứ tự): chạy lệnh `main.py` đúng loại (lý thuyết có `--parts`, buổi khác không), kiểm bằng cổng
 `core.harness`, sinh lại ĐÚNG lesson rớt cổng cấp lesson một lần (`--lesson K --force`), ghi nhật ký `run_log_<môn>.md`.
-Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
+Lượt `main.py` thoát khác 0 (còn đơn vị hỏng, bị chặn hoặc chờ duyệt tay) thì session được ghi là cần duyệt tay: không tính là
+hoàn tất, không tự chạy lại, và được liệt kê ở cuối báo cáo. Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
 sinh tệp nào. Chạy lại cùng lệnh sẽ bỏ qua các session đã hoàn tất (trạng thái ở storage/run_state_<môn>.json).
 Giữ máy không ngủ trong lúc chạy (SetThreadExecutionState). Cuối cùng gọi scripts/review_course.py.
 """
@@ -28,6 +29,8 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from core.course_layout import folder_name  # noqa: E402
+from core.session_types import is_theory_session  # noqa: E402
+
 PROXY_URL = "http://127.0.0.1:8045/v1/models"
 LESSON_KINDS = ("reading", "reading_questions")  # rớt thì sinh lại cả lesson; quiz lesson rớt thì sửa theo câu (xem _repair_quizzes)
 THEORY_PARTS = "html,quiz,practical_lab,homework,slide"
@@ -72,7 +75,7 @@ def build_regen_command(cfg: Config, n: int, lesson: int) -> List[str]:
 
 
 def classify(session: dict) -> str:
-    return "theory" if str(session.get("session_type", "")).strip().lower() == "lý thuyết" and session.get("lessons") else "other"
+    return "theory" if session.get("lessons") and is_theory_session(session) else "other"
 
 
 def failing_lessons(results: Sequence[dict]) -> List[int]:
@@ -180,7 +183,8 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
             rc, produced = 0, True
         else:
             rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
-        crashed = rc != 0 and not produced
+        # main.py chạy hết mà còn đơn vị cần xử lý cũng thoát 1; chỉ là chết khi chưa in được báo cáo cuối.
+        crashed = rc != 0 and not produced and not io.log_contains(f"{sid}_main", "FINAL GENERATION REPORT")
         note = "BLOCKER" if io.log_contains(f"{sid}_main", "BLOCKER") else ""
         status = "không kiểm được"
         sdir = find_session_dir(cfg.course_dir, n)
@@ -197,7 +201,10 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
         elif kind == "other":
             status = "đã sinh (chưa có cổng)" if produced else "không sinh được tệp nào"
         elapsed = int((datetime.now() - started).total_seconds() // 60)
-        row = {"session": sid, "kind": kind, "returncode": rc, "regens": regens, "status": status, "minutes": elapsed, "note": note}
+        row = {"session": sid, "kind": kind, "returncode": rc, "regens": regens, "status": status, "minutes": elapsed, "note": note,
+               "needs_review": rc != 0 and not crashed}
+        if row["needs_review"]:
+            row["note"] = note = ", ".join(filter(None, (note, "cần duyệt tay")))
         summary["sessions"].append(row)
         io.write_log(f"| {sid} | {kind} | rc={rc} | sinh lại lesson: {regens or '-'} | {status} | {elapsed} phút | {note} |")
         io.session_done(n, row)
@@ -230,13 +237,22 @@ class RealIO:
     def completed(self) -> set:
         return {int(k) for k in self._load_state().get("done", {})}
 
+    def awaiting_review(self) -> set:
+        """Session đã chạy nhưng còn đơn vị cần người xử lý: chưa xong, và chạy lại tự động cũng không giải quyết được."""
+        return {int(k) for k in self._load_state().get("needs_review", {})}
+
     def is_done(self, n: int) -> bool:
         return n in self.completed()
 
+    def is_settled(self, n: int) -> bool:
+        return n in self.completed() | self.awaiting_review()
+
     def session_done(self, n: int, row: dict) -> None:
-        if row["returncode"] == 0 or row["status"] not in ("không kiểm được", "không sinh được tệp nào"):
+        if row["returncode"] == 0 or row.get("needs_review"):
             self.state = self._load_state()  # nhiều luồng cùng ghi: đọc lại ngay trước khi ghi
-            self.state.setdefault("done", {})[str(n)] = {"at": datetime.now().isoformat(timespec="seconds"), "status": row["status"]}
+            bucket, other = ("needs_review", "done") if row.get("needs_review") else ("done", "needs_review")
+            self.state.setdefault(other, {}).pop(str(n), None)
+            self.state.setdefault(bucket, {})[str(n)] = {"at": datetime.now().isoformat(timespec="seconds"), "status": row["status"]}
             tmp = self.state_path.with_suffix(f".{os.getpid()}.tmp")
             tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
             os.replace(tmp, self.state_path)
@@ -365,14 +381,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         cfg.adopt = {int(num): int(pid)}
     course_name = re.sub(r"\W+", "_", Path(args.course_dir).name)[:30]
     io = RealIO(cfg, course_name)
-    cfg.skip = set() if args.restart else io.completed()
+    cfg.skip = set() if args.restart else io.completed() | io.awaiting_review()
     sessions = parse_all_sessions(args.pm)
     _keep_awake()
     io.write_log(f"\nBắt đầu {datetime.now():%Y-%m-%d %H:%M}; commit: " + subprocess.run(["git", "log", "--oneline", "-1"], capture_output=True, text=True, cwd=REPO).stdout.strip())
     summary = run_course(cfg, sessions, io)
     if summary["stopped"]:
         io.write_log(f"\nDỪNG: {summary['stopped']}")
-    unfinished = [n for n in range(cfg.first, cfg.last + 1) if not io.is_done(n)]
+    unfinished = [n for n in range(cfg.first, cfg.last + 1) if not io.is_settled(n)]
     if unfinished and not summary["stopped"]:  # luồng khác còn đang chạy: luồng xong sau cùng sẽ làm báo cáo cuối
         io.write_log(f"\nLuồng này hết việc lúc {datetime.now():%H:%M}; còn session chưa xong (luồng khác): {unfinished}")
         return 0
@@ -385,6 +401,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     lines += ["| Session | Loại | Mã thoát | Sinh lại lesson | Trạng thái cổng | Phút | Ghi chú |", "|---|---|---|---|---|---|---|"]
     for r in summary["sessions"]:
         lines.append(f"| {r['session']} | {r['kind']} | {r['returncode']} | {r['regens'] or '-'} | {r['status']} | {r['minutes']} | {r['note']} |")
+    awaiting = sorted(io.awaiting_review())
+    if awaiting:
+        lines += ["", f"CHƯA XONG, cần duyệt tay: {', '.join(f'Session {n:02d}' for n in awaiting)}. Xem {Path(args.course_dir) / 'review_dashboard.html'}, "
+                      "xử lý rồi chạy lại main.py cho từng session."]
     lines += ["", f"Chi tiết cổng: {Path(args.course_dir) / 'review_toan_mon.md'}", f"Nhật ký: {io.run_log}", f"Log từng lệnh: {io.log_dir}"]
     report.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return 0 if not summary["stopped"] else 2

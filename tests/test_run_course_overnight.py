@@ -237,3 +237,47 @@ def test_lesson_khong_co_quiz_thi_sinh_lai_rieng_quiz(tmp_path):
     assert len(quiz_only) == 1 and quiz_only[0][quiz_only[0].index("--parts") + 1] == "quiz"
     assert quiz_only[0][quiz_only[0].index("--lesson") + 1] == "2" and "--force" in quiz_only[0]
     assert "quiz_lesson=pass" in summary["sessions"][0]["status"]
+
+
+# ---------------------------------------------------------------- mã thoát 1: còn đơn vị cần người xử lý
+
+
+class ReviewIO(FakeIO):
+    """main.py chạy hết, in báo cáo cuối nhưng thoát 1 và không ghi tệp mới nào."""
+
+    def run(self, cmd, log_path, timeout):
+        self.commands.append(cmd)
+        return 1, False
+
+    def log_contains(self, label, needle):
+        return needle == "FINAL GENERATION REPORT"
+
+
+def test_session_cho_duyet_khong_bi_coi_la_chet(tmp_path):
+    mod = load()
+    cfg = mod.Config(pm="PM.xlsx", course_dir=str(tmp_path), python="py", crash_limit=2)
+    sessions = [{"session_id": f"Session {n:02d}", "session_type": "Thực hành", "lessons": []} for n in (1, 2, 3)]
+    summary = mod.run_course(cfg, sessions, ReviewIO())
+    assert summary["stopped"] is None
+    assert [r["needs_review"] for r in summary["sessions"]] == [True] * 3
+    assert all("cần duyệt tay" in r["note"] for r in summary["sessions"])
+
+
+def test_session_cho_duyet_khong_ghi_la_xong_va_khong_chay_lai_mai(tmp_path, monkeypatch):
+    mod = load()
+    monkeypatch.setattr(mod, "REPO", tmp_path)
+    io = mod.RealIO(mod.Config(pm="PM.xlsx", course_dir=str(tmp_path)), "KS26")
+    io.session_done(1, {"returncode": 0, "status": "reading=pass", "needs_review": False})
+    io.session_done(2, {"returncode": 1, "status": "reading=pass", "needs_review": True})
+    io.session_done(3, {"returncode": 1, "status": "không kiểm được", "needs_review": False})
+    assert io.completed() == {1} and io.awaiting_review() == {2}
+    assert [io.is_settled(n) for n in (1, 2, 3)] == [True, True, False]
+    io.session_done(2, {"returncode": 0, "status": "reading=pass", "needs_review": False})
+    assert io.completed() == {1, 2} and io.awaiting_review() == set()
+
+
+def test_phan_loai_theo_dung_quy_tac_cua_pipeline():
+    mod = load()
+    assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "LT", "lessons": [1]}) == "theory"
+    assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "Lý thuyết ", "lessons": [1]}) == "theory"
+    assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "Lý thuyết + Thực hành", "lessons": [1]}) == "other"
