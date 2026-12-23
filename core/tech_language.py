@@ -22,7 +22,7 @@ _LANGUAGES: tuple[tuple[Language, str], ...] = (
     (Language("python", "Python", True), "python py django flask fastapi pandas numpy pytorch tensorflow"),
     (Language("typescript", "TypeScript", True), "typescript ts angular nestjs"),
     (Language("javascript", "JavaScript", True),
-     "javascript js es6 node nodejs react reactjs vue vuejs next nextjs express expressjs jquery"),
+     "javascript js es6 node nodejs react reactjs vue vuejs nextjs expressjs jquery"),
     (Language("java", "Java", True), "java spring springboot jsp servlet"),
     (Language("cpp", "C++", True), "c++ cpp"),
     (Language("csharp", "C#", True), "c# csharp .net dotnet aspnet"),
@@ -47,10 +47,14 @@ _LANGUAGES: tuple[tuple[Language, str], ...] = (
 
 
 # Framework cần môi trường riêng: mã của chúng không chạy được trong khung chạy của trình duyệt khi tech_stack chỉ nêu framework.
-_FRAMEWORKS = frozenset("django flask fastapi pandas pytorch tensorflow node nodejs react reactjs vue vuejs angular nestjs next nextjs "
-                        "express expressjs jquery".split())
+_FRAMEWORKS = frozenset("django flask fastapi pandas pytorch tensorflow node nodejs react reactjs vue vuejs angular nestjs nextjs "
+                        "expressjs jquery".split())
 # "node.js", "react js" là tên framework, không phải framework kèm ngôn ngữ JavaScript ("react/javascript").
 _DOT_JS = re.compile(r"\b(node|react|vue|next|nest|express)[.\s-]+js\b")
+
+
+# "next", "express" cũng là từ thường ("next-gen", "Visual Studio Express"): chỉ là framework khi đứng riêng trọn một mục của tech_stack.
+_BARE_ITEM = re.compile(r"(?:^|[/,;+&|])\s*(?:next|express)(?:\s+v?\d[\d.]*)?\s*(?=$|[/,;+&|])")
 
 
 def _pattern(alias: str) -> str:
@@ -60,6 +64,9 @@ def _pattern(alias: str) -> str:
 
 _RULES = [(lang, re.compile(r"(?<![\w+#&])(?:" + "|".join(
     _pattern(a) for a in sorted(aliases.split(), key=len, reverse=True)) + ")")) for lang, aliases in _LANGUAGES]
+
+
+_JAVASCRIPT = next(lang for lang, _ in _LANGUAGES if lang.key == "javascript")
 
 
 def normalize_stack(tech_stack: str) -> str:
@@ -73,7 +80,7 @@ def primary_language(tech_stack: str) -> Language | None:
     text = normalize_stack(tech_stack).replace("asp.net", "aspnet")
     found = {lang.key: (m.start(), lang) for lang, rule in _RULES if (m := rule.search(text))}
     if not found:
-        return None
+        return _JAVASCRIPT if _BARE_ITEM.search(str(tech_stack or "").lower()) else None
     first = min(found.values(), key=lambda item: item[0])[1]
     # "react, typescript" và "javascript/typescript" là mã TypeScript.
     return found["typescript"][1] if first.key == "javascript" and "typescript" in found else first

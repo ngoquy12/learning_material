@@ -120,3 +120,18 @@ def test_quiz_review_does_not_run_framework_code_as_plain_javascript(monkeypatch
                                            "quiz_json": [], "core_ssot": {}})
     assert len(ran) == runs
     assert ("Chỉ 0/1 khối mã được chạy thử" in capsys.readouterr().out) is (runs == 0)
+
+
+@pytest.mark.parametrize("stack, key", [
+    ("visual studio express c#", "csharp"), ("sql server express, c#", "csharp"), ("c#, express", "csharp"), ("express, python", "python"),
+    ("next/java", "java"), ("sql express", "sql"),
+    ("next-gen ai", None), ("next gen ai", None), ("express shipping", None), ("next steps", None), ("kỹ năng express", None),
+    ("next", "javascript"), ("Express", "javascript"), ("next 14", "javascript"), ("mongodb, express", "javascript"), ("next/express", "javascript"),
+    ("express.js", "javascript"), ("next js, mysql", "javascript"), ("nextjs", "javascript"), ("expressjs, sql", "javascript"),
+    ("next, typescript", "typescript")])
+def test_next_and_express_are_frameworks_only_as_a_whole_item(stack, key):
+    from core.tech_language import is_script_framework_only, primary_language
+
+    lang = primary_language(stack)
+    assert (lang.key if lang else None) == key
+    assert is_script_framework_only(stack) is (key == "javascript")
