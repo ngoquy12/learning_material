@@ -125,6 +125,17 @@ class TestSandboxLanguage(unittest.TestCase):
         self.assertEqual(len(self.skipped), 1, self.skipped)
         self.assertIn("không có bộ chạy cho cpp", self.skipped[0])
         self.assertIn("2 khối chưa được chạy thử (python, sql)", self.skipped[0])
+        self.assertIn("Chỉ 1/4 khối mã được chạy thử", self.skipped[0])
+
+    def test_khoi_dau_qua_ngan_khong_duoc_chay_thi_phai_bao(self):
+        """Khối chạy được đầu tiên quá ngắn nên không chạy: từng không có dòng nào nói là chưa kiểm."""
+        def block(lang, code):
+            return f'<pre><code class="language-{lang}">{code}</code></pre>'
+
+        self.assertEqual(self._languages_run(block("python", "x = 1")), [])
+        self.assertEqual(len(self.skipped), 1, self.skipped)
+        self.assertIn("Chỉ 0/1 khối mã được chạy thử", self.skipped[0])
+        self.assertIn("1 khối chưa được chạy thử (python)", self.skipped[0])
 
 
 if __name__ == "__main__":

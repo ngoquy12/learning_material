@@ -722,11 +722,18 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
 
     code_blocks = list(re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL))
     code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS), None)
+    code = ""
+    if code_match:
+        # Decode HTML entities
+        code = code_match.group(2).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&quot;", '"').replace("&#x27;", "'")
+    # Determine if there's actual code logic (at least some minimum length/content)
+    will_run = len(code.strip()) > 10 and bool(gemini_key or openai_key)
+
     # Khối kết quả và nội dung chữ không phải mã; mã của công nghệ chưa có bộ tô màu mang nhãn plaintext kèm data-code.
-    # Chỉ code_match được chạy thử: mọi khối mã còn lại phải được nói ra, không để hiểu nhầm là đã kiểm.
+    # Chỉ code_match được chạy thử (nếu đủ dài): mọi khối mã còn lại phải được nói ra, không để hiểu nhầm là đã kiểm.
     no_runner, not_run = [], []
     for block in code_blocks:
-        if block is code_match:
+        if block is code_match and will_run:
             continue
         language = block.group(1).lower()
         if language in ("plaintext", "text", "txt", "output"):
@@ -740,17 +747,12 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
     if not_run:
         unchecked.append(f"{len(not_run)} khối chưa được chạy thử ({', '.join(dict.fromkeys(not_run))})")
     if unchecked:
-        print(f"  [Sandbox] Kiểm chạy mã bị bỏ qua, chưa được tính là đạt: {'; '.join(unchecked)}.")
+        ran = int(will_run)
+        print(f"  [Sandbox] Kiểm chạy mã bị bỏ qua, chưa được tính là đạt. Chỉ {ran}/{ran + len(no_runner) + len(not_run)} "
+              f"khối mã được chạy thử: {'; '.join(unchecked)}.")
     if code_match:
         detected_lang = code_match.group(1).lower().strip()
-        raw_code = code_match.group(2)
-        # Decode HTML entities
-        code = raw_code.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&quot;", '"').replace("&#x27;", "'")
-        
-        # Determine if there's actual code logic (at least some minimum length/content)
-        has_logic = len(code.strip()) > 10
-
-        if code.strip() and has_logic and (gemini_key or openai_key):
+        if will_run:
             print(f"  [Sandbox] Found code block ({detected_lang}). Running compilation and execution check...")
             sandbox_result = execute_code_safely(code, language=detected_lang)
             if sandbox_result["status"] == "FAILED":
