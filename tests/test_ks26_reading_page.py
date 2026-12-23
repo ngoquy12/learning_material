@@ -647,3 +647,178 @@ def test_ma_sai_o_muc_4_khong_mang_nhan_cu_phap_mau(build, tmp_path):
     path.write_text(page, encoding="utf-8")
     md = convert_html_to_markdown(str(path), default_lang="python")
     assert md.count("**Mã đang có lỗi:**") == 1 and "Cú pháp mẫu" not in md
+
+
+# ---------- mã trong bài luôn là chữ ----------
+
+SNIPPETS = {
+    "script": "<script>alert(1)</script>",
+    "script_mo": "<script>",
+    "img": '<img src="x" onerror="alert(1)">',
+    "trang_html": '<div class="card" onclick="go()">\n  <h3 id="a">Tên</h3>\n  <p>Chào <span class="gia">5</span></p>\n</div>',
+    "svg": '<svg onload="alert(1)"><text>A</text></svg>',
+    "data_original": '<b data-original="abc" title="x">chữ</b>',
+    "so_sanh": "if (a < b && c > d) { go(a<b, 2 ** 3 ** 1); }",
+    "backtick": "let a = `x ${b}`; let c = `<li>${b}</li>`;",
+    "rao": 's = """```html\n<b>x</b>\n```"""',
+    "mot_dong": 'd = {"a":     1}  # số     hai',
+    "the_code": '<p>Dùng thẻ <strong onclick="x()">đậm</strong></p>\n<br>\n<iframe src="javascript:alert(1)"></iframe>',
+}
+ACTIVE_TAGS = ("script", "iframe", "object", "embed")
+
+
+def active_parts(page: str) -> list:
+    """Mọi thứ trình duyệt sẽ chạy: thẻ script, iframe và thuộc tính sự kiện, liên kết javascript."""
+    soup = soup_of(page)
+    parts = [str(tag) for tag in soup.find_all(ACTIVE_TAGS)]
+    for tag in soup.find_all(True):
+        parts += [f"{tag.name} {name}={value}" for name, value in tag.attrs.items()
+                  if name.startswith("on") or name == "srcdoc" or re.sub(r"[\x00-\x20]", "", str(value)).lower().startswith("javascript:")]
+    return sorted(parts)
+
+
+def code_page(build, stack, body, first=True):
+    """Trang có cùng một đoạn mã ở mọi chỗ của bài: khối và mã trong dòng ở Mục 1 đến 4, ô bảng, khối định hướng."""
+    lang = LANG[stack]
+    block = f'<pre><code class="language-{lang}">{body}</code></pre>'
+    inline = f"<p>Mở <code>{body}</code> đóng.</p><table><tr><td><code>{body}</code></td><td>ô sau</td></tr></table>"
+    example = "".join(f"<h3>3.{n}. Ví dụ</h3><p>Áp dụng mục 2.{n}: ý.</p>{inline}{block}" for n in (1, 2, 3))
+    return build(stack, first=first, change={
+        "problem_html": f"<p>a</p>{inline}{block}<p>cuối mục 1</p>", "knowledge_html": f"<h3>2.1. Ý</h3>{inline}{block}<p>cuối mục 2</p>",
+        "example_html": example + "<p>cuối mục 3</p>", "notes_html": f"<h3>4.1. Ý</h3>{inline}{block}<p>cuối mục 4</p>",
+        "orientation_parts": [PARTS[0] | {"html": f"<p>Đầu <code>{body}</code></p><pre>{body}</pre><p>cuối</p>"}]})
+
+
+@pytest.mark.parametrize("form", ["tho", "da_thoat"])
+@pytest.mark.parametrize("stack", ["JavaScript", "Python", "Java"])
+@pytest.mark.parametrize("name", list(SNIPPETS))
+def test_ma_trong_bai_luon_la_chu(build, name, stack, form):
+    source = SNIPPETS[name]
+    page = code_page(build, stack, source if form == "tho" else html_lib.escape(source))
+    soup = soup_of(page)
+    assert active_parts(page) == active_parts(code_page(build, stack, "x = 1"))
+    for n, blocks in ((1, 1), (2, 1), (3, 3), (4, 1)):
+        section = soup.select_one(f"#section-{n}")
+        assert [c.get_text() for c in section.select("pre code")] == [source] * blocks, n
+        assert [c.get_text() for c in section.select("p code, td code")] == [source] * blocks * 2, n
+        assert f"cuối mục {n}" in section.get_text()
+    runnable = soup.select("#section-3 code[data-original]")
+    assert len(runnable) == (0 if stack == "Java" else 3) and all(c["data-original"] == source for c in runnable)
+    assert soup.select_one("#course-orientation dialog").get_text().count(source) == 2
+
+
+def test_thuc_the_trong_ma_khong_bi_thoat_hai_lan(build):
+    page = code_page(build, "JavaScript", "a &lt;b&gt; &amp;lt; &quot;c&quot; <i>")
+    assert {c.get_text() for c in soup_of(page).select("#section-1 code, #section-3 code, #section-4 code")} == {'a <b> &lt; "c" <i>'}
+
+
+def test_the_to_mau_duoc_giu_the_khac_thanh_chu():
+    from core.renderers.reading import clean_stray_chars, ensure_html
+
+    body = ('<span class="hljs-keyword">let</span> <span class="text-blue-600 font-bold">a</span> <span class="gia">1</span>'
+            '<span class="hljs-a" onclick="x()">2</span><span class="hljs-b">3')
+    soup = soup_of(clean_stray_chars(ensure_html(f"<p>x</p><pre><code>{body}</code></pre><p>sau</p>")))
+    assert [s.get_text() for s in soup.select("pre span")] == ["let", "a"]
+    assert soup.pre.get_text() == 'let a <span class="gia">1</span><span class="hljs-a" onclick="x()">2</span><span class="hljs-b">3'
+
+
+@pytest.mark.parametrize("html, kept", [
+    ("<p>Mở <code>abc</p><script>alert(1)</script><p>giữa</p><p>x</code> sau</p>", ["giữa", "sau"]),
+    ("<p>Mở <code>abc <script>alert(1)</script> giữa <code>y</code> sau</p>", ["giữa", "y", "sau"]),
+    ("<p>Mở <code>abc</p><h3>2.2. Tiêu đề</h3><p>sau</p>", ["2.2. Tiêu đề", "sau"]),
+    ("<p>Mở</p><pre><code>abc</code><p>giữa</p><script>alert(1)</script><pre><code>y</code></pre><p>sau</p>", ["giữa", "y", "sau"]),
+    ('<div><span class="viz-code-text whitespace-pre"><script>alert(1)</script></span></div><p>sau</p>', ["alert(1)", "sau"]),
+    ("<p>Thẻ <code><script></code> nhúng mã, <code></script></code> đóng.</p><p>sau</p>", ["<script>", "nhúng mã", "</script>", "sau"]),
+    ("<p>Thẻ `<script>` và `<b>đậm</b>` nhúng mã, `</p>` đóng.</p><p>sau</p>", ["<script>", "<b>đậm</b>", "</p>", "sau"]),
+    ("<p>Thẻ `<code>` rồi `<pre>`.</p><pre><code>x</code></pre><p>sau</p>", ["<code> rồi <pre>.", "sau"]),
+    ('<p onclick="alert(1)">a</p><IMG SRC=x OnError=alert(1)><SCRIPT>alert(1)</SCRIPT ><p>sau</p>', ["a", "sau"]),
+    ('<svg/onload=alert(1)></svg><b x" onmouseover=alert(1) y=">a</b><a href="java&#9;script:alert(1)">b</a><p>sau</p>', ["a", "b", "sau"]),
+    ('<p>đầu</p><b x="<pre><code>a</code></pre><img src=x onerror=alert(1)><b x="><p>sau</p>', ["đầu", "sau"]),
+])
+def test_the_song_cua_mo_hinh_khong_ra_trang(build, html, kept):
+    base = active_parts(build(change={"knowledge_html": "<h3>2.1. Ý</h3><p>x</p>", "problem_html": "<p>x</p>", "notes_html": "<h3>4.1. Ý</h3><p>x</p>"}))
+    page = build(change={"knowledge_html": f"<h3>2.1. Ý</h3>{html}", "problem_html": html, "notes_html": f"<h3>4.1. Ý</h3>{html}"})
+    # Khối mã có nút sao chép của bộ dựng.
+    assert [p for p in active_parts(page) if "navigator.clipboard" not in p] == [p for p in base if "navigator.clipboard" not in p]
+    soup = soup_of(page)
+    for n in (1, 2, 4):
+        text = soup.select_one(f"#section-{n}").get_text()
+        assert all(piece in text for piece in kept), (n, text[:400])
+        assert not any("sau" in c.get_text() or "giữa" in c.get_text() for c in soup.select(f"#section-{n} code"))
+
+
+def test_dau_backtick_le_khong_nuot_khoi_ma(build):
+    source = "let a = `x ${b}`;\nlet c = `y`;"
+    stray = "<p>Dùng dấu ` để mở chuỗi.</p>"
+    block = f'{stray}<pre><code class="language-javascript">{source}</code></pre><p>Hết `lệnh`.</p>'
+    example = "".join(f"<h3>3.{n}. Ví dụ</h3><p>Áp dụng mục 2.{n}: ý.</p>{block}" for n in (1, 2, 3))
+    soup = soup_of(build("JavaScript", change={"problem_html": block, "knowledge_html": f"<h3>2.1. Ý</h3>{block}", "example_html": example,
+                                               "notes_html": f"<h3>4.1. Ý</h3>{block}"}))
+    assert len(soup.select("#section-3 dialog")) == 3
+    assert [c["data-original"] for c in soup.select("#section-3 code[data-original]")] == [source] * 3
+    for n in (1, 2, 4):
+        section = soup.select_one(f"#section-{n}")
+        assert section.select_one("pre code").get_text() == source and "Dùng dấu ` để mở chuỗi." in section.get_text()
+        assert "lệnh" in [c.get_text() for c in section.select("p code")]
+
+
+def test_ma_mot_dong_chi_duoc_sua_khi_chac_chan(build):
+    def shown(source, stack="Python"):
+        page = build(stack, change={"notes_html": f"<h3>4.1. Ý</h3><pre><code>{html_lib.escape(source)}</code></pre>"})
+        return soup_of(page).select_one("#section-4 pre code").get_text()
+
+    assert shown("def f(x):    if x: return 1") == "def f(x):\n    if x: return 1"
+    for source in ('d = {"a":     1}  # số     hai', "for i in x:    print(i)", "a b:    c", "# Lần lặp thứ hai"):
+        assert shown(source) == source
+    assert shown("const d = {a:     1};  // số     hai", "JavaScript") == "const d = {a:     1};  // số     hai"
+
+
+def test_chi_bo_rao_boc_ca_cau_tra_loi(build):
+    from core.renderers.reading_renderer import sanitize_and_repair_dom
+
+    assert sanitize_and_repair_dom("```html\n<p>a</p>\n```\n") == "<p>a</p>"
+    inner = "<p>Viết ```html\nx\n``` rồi</p>\n```"
+    assert sanitize_and_repair_dom(inner) == inner
+    soup = soup_of(build(change={"problem_html": "```html\n<p>Mở đầu</p>\n```"}))
+    assert "Mở đầu" in [p.get_text() for p in soup.select("#section-1 p")] and not soup.select("#section-1 pre")
+
+
+@pytest.mark.parametrize("source", ["Giải thích <script>alert(1)</script> giúp tôi", 'Vì sao <img src=x onerror="alert(1)"> hỏng?'])
+def test_hoc_cung_ai_cau_hoi_va_tieu_de_la_chu(build, source):
+    question = {"question": source, "options": [f"A. {source}", "B. <b>x</b>", "C. y", "D. z"], "correct_idx": "B",
+                "explanation": f"{source} </script><script>alert(2)</script> <code><script></code>"}
+    base = active_parts(build(change={"self_test_questions": [question | {"question": "q", "options": list("ABCD"), "explanation": "e"}] * 2}))
+    page = build(change={"learn_with_ai": {"prompt": source, "verify": f"`{source}`"}, "self_test_questions": [question] * 2,
+                         "section1_title": source, "example_summaries": [source] * 3})
+    explanations = lambda parts: [re.sub(r"const explanations = .*", "", p) for p in parts]
+    assert explanations(active_parts(page)) == explanations(base)
+    soup = soup_of(page)
+    assert soup.select_one("#learn-with-ai").get_text().count(source) == 2
+    assert soup.select_one("#section-5").get_text().count(f"A. {source}") == 2 and source in soup.select_one("#section-1 h2").get_text()
+    shown = json.loads(re.search(r"const explanations = (.*?);\n", page).group(1))["1"]
+    assert not soup_of(shown).find_all(["script", "img"]) and source in soup_of(shown).get_text()
+
+
+# ---------- sơ đồ Mermaid ----------
+
+def test_so_do_mermaid_khong_mang_the_song(build):
+    label = 'graph TD\nA["Dòng 1<br/>dòng 2"] --> B["<img src=x onerror=alert(1)>"]'
+    block = f'<pre class="mermaid">{label}</pre>'
+    page = build("UML", change={"knowledge_html": f"<h3>2.1. Ý</h3><p>x</p>{block}"})
+    diagram = soup_of(page).select_one("#section-2 .mermaid")
+    assert not diagram.find_all(True) and "Dòng 1<br/>dòng 2" in diagram.get_text() and "-->" in diagram.get_text()
+    again = soup_of(sanitize_reading_html(page)[0]).select_one("#section-2 .mermaid")
+    assert again.get_text().split() == diagram.get_text().split() and not again.find_all(True)
+
+
+def test_css_va_ma_ve_so_do(build):
+    page = build("UML")
+    css = re.sub(r"\s+", " ", re.search(r"/\* Sơ đồ Mermaid.*?</style>", page, re.S).group(0))
+    svg_rule = re.search(r"\.mermaid svg \{(.*?)\}", css).group(1)
+    assert "max-width: 100% !important" in svg_rule and "height: auto !important" in svg_rule and "margin: 0 auto" in svg_rule
+    assert not re.search(r"(?<![-\w])(?:min-)?width:", svg_rule.replace("max-width", "")) and "font-weight" not in css and ".nodeLabel" not in css
+    assert 'article svg:not(.lucide):not(.ph):not([id^="mermaid"])' in css
+    script = re.search(r"<script>\s*(?://[^\n]*\s*)*const mermaidFontsReady.*?</script>", page, re.S).group(0)
+    assert "document.fonts.load" in script and "setTimeout" in script and "Promise.race" in script
+    assert re.search(r'"ks-open".*?mermaidFontsReady\.then', script) and "minWidth" in script
+    assert "fontSize: 16," not in script

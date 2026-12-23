@@ -6,7 +6,7 @@ HTML sanitizers, typography cleaners, reference validators, and deep-link genera
 import re
 from typing import Dict, Any, List
 from core.harness.text_rules import BANNED_WORDS
-from core.renderers.reading.code_guard import CodeStash
+from core.renderers.reading.code_guard import CodeStash, remove_active_content
 from core.renderers.reading.markdown_parser import slugify_id, convert_markdown_to_html, convert_inline_markdown
 
 # Từ cấm trong tiêu đề mục: dùng đúng danh sách duy nhất của core/harness/text_rules.py (không giữ bản riêng).
@@ -142,8 +142,7 @@ def clean_stray_chars(html_str: str) -> str:
     c = re.sub(r'(^|\n|>)\s*(?:&gt;|>|\|)+\s*(?=[A-Za-z0-90-9ĐđÀ-ỹ])', r'\1', c)
     c = re.sub(r'(</(?:p|div|section|li|h[1-6])>)\s*\|\s*', r'\1', c)
     c = re.sub(r'(^|\n)\s*\|\s*($|\n)', r'\1\2', c)
-    c = re.sub(r'<script\b[^>]*>(?:(?!</script>).)*$', '', c, flags=re.DOTALL)
-    c = re.sub(r'<script\b[^>]*>.*?</script>', '', c, flags=re.DOTALL)
+    c = re.sub(r'<script\b[^>]*>.*?(?:</script[^>]*>|\Z)', '', c, flags=re.DOTALL | re.IGNORECASE)
     c = sanitize_html_tags_and_italics(c)
 
     c = re.sub(r'id="mem-(?:total[_-]?sum|tong)"', 'id="viz-var-sum"', c)
@@ -201,12 +200,17 @@ def clean_stray_chars(html_str: str) -> str:
     c = re.sub(r'<pre\b[^>]*>\s*(?:<code\b[^>]*>\s*</code>)?\s*</pre>', '', c)
     c = re.sub(r'<div\s+class="[^"]*\b(?:bg-slate-900|bg-black)\b[^"]*">\s*</div>', '', c)
     c = re.sub(r'<div\s+class="[^"]*p-4[^"]*rounded-xl[^"]*"[^>]*>\s*(?:<h[1-6][^>]*>.*?</h[1-6]>\s*)?(<pre\b[^>]*>.*?</pre>)\s*</div>', r'\1', c, flags=re.DOTALL)
-    return stash.restore(c)
+    return stash.restore(remove_active_content(c))
+
+def strip_wrapping_fence(text: str) -> str:
+    """Bỏ rào ```html bọc cả câu trả lời. Rào nằm bên trong là nội dung bài nên giữ nguyên."""
+    found = re.fullmatch(r'\s*```html[ \t]*\r?\n(\s*<(?:(?!```).)*?)\s*```\s*', text, flags=re.DOTALL | re.IGNORECASE)
+    return found.group(1) if found else text
 
 def ensure_html(val: str) -> str:
     """Ensures input value is HTML string, converting markdown if necessary."""
     if not val: return ""
-    val_str = str(val).strip()
+    val_str = strip_wrapping_fence(str(val).strip())
     if "<p" in val_str or "<ul" in val_str or "<div" in val_str or "<h3" in val_str or "<span" in val_str:
         # Content already has real HTML block structure, so the block-level converter
         # (paragraph/list/heading splitting) must NOT run — but stray INLINE markdown

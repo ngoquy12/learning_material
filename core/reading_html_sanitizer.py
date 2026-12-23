@@ -2,7 +2,7 @@ import re
 import html
 from typing import Tuple
 
-from core.renderers.reading.code_guard import CodeStash
+from core.renderers.reading.code_guard import CodeStash, escape_markup
 from core.renderers.reading.code_sandbox_renderer import WRONG_CODE_LABEL
 
 def repair_mermaid_code(raw: str) -> str:
@@ -38,7 +38,7 @@ def repair_mermaid_code(raw: str) -> str:
     code = re.sub(r'\|([^|\n]*\[[^|\n]*\][^|\n]*)\|', clean_bracket_in_pipe, code)
 
     # 6. Fix placeholders like <Vai trò người dùng> inside node shapes:
-    code = re.sub(r'<([A-Za-zÀ-ỹ0-9\s/_-]+)>', r'[\1]', code)
+    code = re.sub(r'<(?!br\s*/?>)([A-Za-zÀ-ỹ0-9\s/_-]+)>', r'[\1]', code)
 
     # 7. Fix unquoted parentheses in node brackets:
     def quote_parentheses_in_nodes(m):
@@ -56,47 +56,43 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     mermaid_head = """  <!-- Mermaid.js for Visual Diagram Rendering -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <style>
-    /* Large & High-Clarity Visual Diagrams */
+    /* Sơ đồ Mermaid: cỡ tự nhiên, ở giữa, thu nhỏ khi rộng hơn khung. Mức thu nhỏ tối đa do fitDiagram đặt bằng min-width; quá mức
+       đó thì cuộn ngang. Không đổi cỡ hay độ đậm của chữ ở đây: Mermaid đo chữ trước khi vẽ khung, đổi sau thì chữ bị cắt. */
     .mermaid {
-      display: flex !important;
-      justify-content: center !important;
-      align-items: center !important;
+      display: block !important;
       width: 100% !important;
-      padding: 1.5rem 0.5rem !important;
+      padding: 1rem 0 !important;
       overflow-x: auto !important;
     }
     .mermaid svg {
-      min-width: min(100%, 780px) !important;
-      width: 100% !important;
+      display: block;
+      margin: 0 auto;
       max-width: 100% !important;
       height: auto !important;
-      font-size: 15px !important;
-      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.03));
-    }
-    .mermaid svg text,
-    .mermaid svg .nodeLabel,
-    .mermaid svg .edgeLabel,
-    .mermaid svg .label {
-      font-size: 15px !important;
-      font-weight: 500 !important;
     }
     /* Standalone Vector SVG Diagrams */
     svg.rikkei-diagram,
     .diagram-wrap svg,
-    article svg:not(.lucide):not(.ph) {
+    article svg:not(.lucide):not(.ph):not([id^="mermaid"]) {
       min-width: min(100%, 750px) !important;
       max-width: 100% !important;
       height: auto !important;
     }
   </style>
   <script>
+    // Mermaid đo chữ bằng phông đang có: đợi Inter tải xong rồi mới vẽ, tối đa 3 giây để trang không có mạng vẫn vẽ được.
+    const mermaidFontsReady = document.fonts ? Promise.race([
+      Promise.all(["400", "700"].map(w => document.fonts.load(w + " 15px Inter", "Sơ đồ kiểm tra ABC abc 123")))
+        .then(() => document.fonts.ready).catch(() => {}),
+      new Promise(resolve => setTimeout(resolve, 3000))
+    ]) : Promise.resolve();
     function initMermaid() {
       if (typeof mermaid !== "undefined") {
         mermaid.initialize({
           startOnLoad: false,
           theme: 'neutral',
           fontFamily: 'Inter, sans-serif',
-          fontSize: 16,
+          fontSize: 15,
           securityLevel: 'loose',
           flowchart: {
             htmlLabels: true,
@@ -120,7 +116,7 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
             fontFamily: 'Inter, sans-serif'
           }
         });
-        renderMermaid(document);
+        mermaidFontsReady.then(() => renderMermaid(document));
       }
     }
     // Sơ đồ đo chữ khi vẽ nên không vẽ được trong hộp thoại đang đóng: đợi openModal phát ks-open.
@@ -128,12 +124,18 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
       if (typeof mermaid === "undefined") return;
       root.querySelectorAll('.mermaid:not([data-processed])').forEach((el, idx) => {
         if (el.closest('dialog:not([open])')) return;
-        mermaid.run({ nodes: [el] }).catch(err => {
+        mermaid.run({ nodes: [el] }).then(() => fitDiagram(el)).catch(err => {
           console.warn("Mermaid render error on diagram #" + (idx + 1), err);
         });
       });
     }
-    document.addEventListener("ks-open", (e) => renderMermaid(e.target));
+    // Chữ 15px thu nhỏ còn dưới 70% (khoảng 10px) thì khó đọc: giữ mức đó và cho cuộn ngang.
+    function fitDiagram(el) {
+      const svg = el.querySelector("svg");
+      const width = svg && svg.viewBox.baseVal ? svg.viewBox.baseVal.width : 0;
+      if (width) svg.style.minWidth = Math.round(width * 0.7) + "px";
+    }
+    document.addEventListener("ks-open", (e) => { mermaidFontsReady.then(() => renderMermaid(e.target)); });
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", initMermaid);
     } else {
@@ -151,7 +153,7 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
         if any(unescaped_code.startswith(kw) for kw in [
             "graph ", "graph\n", "flowchart ", "flowchart\n", "sequenceDiagram", "classDiagram", "stateDiagram", "stateDiagram-v2", "erDiagram", "gantt"
         ]):
-            repaired_code = repair_mermaid_code(unescaped_code)
+            repaired_code = escape_markup(repair_mermaid_code(unescaped_code))
             return f'''<div class="my-6 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
   <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
     <span class="flex items-center gap-2 font-semibold text-xs text-slate-700">
@@ -177,7 +179,7 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     # Also repair any existing <div class="mermaid text-center"> blocks
     def fix_existing_mermaid_div(m):
         inner_code = m.group(1)
-        fixed_inner = repair_mermaid_code(inner_code)
+        fixed_inner = escape_markup(repair_mermaid_code(inner_code))
         return f'<div class="mermaid text-center">\n{fixed_inner}\n    </div>'
 
     content = re.sub(

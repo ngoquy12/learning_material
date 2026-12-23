@@ -7,7 +7,7 @@ import re
 import html
 import unicodedata
 
-from core.renderers.reading.code_guard import CodeStash
+from core.renderers.reading.code_guard import CodeStash, escape_markup, split_code
 
 def ensure_sentence_ending_period(text: str) -> str:
     """Ensures text string ends with a proper punctuation mark (., ?, !, :, >)."""
@@ -30,22 +30,21 @@ def slugify_id(text: str) -> str:
     clean = re.sub(r'[^a-zA-Z0-9]+', '-', no_accent.lower()).strip('-')
     return f"sec-{clean}" if clean else "sec-anchor"
 
-# Khối và đoạn mã, theo thứ tự xuất hiện: nội dung của chúng không phải Markdown.
-_CODE_SPANS = re.compile(r'<pre\b.*?</pre>|```(?P<lang>[\w+#-]*)[ \t]*\n(?P<fence>.*?)```|<code\b.*?</code>|`(?P<tick>[^`]+)`', re.DOTALL | re.IGNORECASE)
-
-
 def _hide_code(text: str, stash: CodeStash) -> str:
     """Đổi khối rào và `mã` sang HTML rồi giấu mọi đoạn mã khỏi các bước đổi chữ đậm, chữ nghiêng, danh sách."""
-    def convert(match):
-        if match.group("fence") is not None:
-            lang = match.group("lang") or "text"
-            code_content = html.escape(match.group("fence").strip("\r\n"))
-            return stash.hide(f'<div class="my-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm"><div class="px-4 py-2 bg-slate-100 text-xs font-mono text-slate-700 border-b border-slate-200 flex justify-between"><span>{lang.upper()} CODE</span></div><pre class="p-4 m-0 overflow-x-auto"><code class="hljs language-{lang}">{code_content}</code></pre></div>')
-        if match.group("tick") is not None:
-            return stash.hide(f'<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{html.escape(match.group("tick"))}</code>')
-        return stash.hide(match.group(0))
-
-    return _CODE_SPANS.sub(convert, text)
+    out = []
+    for part in split_code(text, markdown=True):
+        if part.kind == "text":
+            out.append(part.body)
+        elif part.kind == "fence":
+            lang = part.open or "text"
+            code_content = html.escape(part.body.strip("\r\n"))
+            out.append(stash.hide(f'<div class="my-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm"><div class="px-4 py-2 bg-slate-100 text-xs font-mono text-slate-700 border-b border-slate-200 flex justify-between"><span>{lang.upper()} CODE</span></div><pre class="p-4 m-0 overflow-x-auto"><code class="hljs language-{lang}">{code_content}</code></pre></div>'))
+        elif part.kind == "tick":
+            out.append(stash.hide(f'<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{html.escape(part.body)}</code>'))
+        else:
+            out.append(stash.hide(part.open + escape_markup(part.body) + part.close))
+    return "".join(out)
 
 
 def _emphasis(text: str) -> str:

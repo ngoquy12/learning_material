@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import jinja2
 
+from core.renderers.reading.code_guard import escape_inline
+from core.renderers.reading.html_sanitizer import strip_wrapping_fence
 from core.renderers.reading.ks26_blocks import render_example_cards, render_learn_with_ai, render_orientation
 from core.renderers.reading.ks26_design import apply_ks26_design, eyebrow_text
 
@@ -148,11 +150,7 @@ def sanitize_and_repair_dom(raw_html: str) -> str:
     if not raw_html:
         return ""
     
-    # Strip forbidden markdown code markers if any leaked
-    cleaned = re.sub(r'```html\s*', '', raw_html)
-    cleaned = re.sub(r'```\s*$', '', cleaned)
-    
-    return cleaned
+    return strip_wrapping_fence(raw_html)
 
 
 def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]) -> str:
@@ -201,10 +199,16 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
     st_explanations = {}
     for idx, q in enumerate(self_test, 1):
         st_answers[idx] = q.get("correct_idx", 0)
-        st_explanations[idx] = q.get("explanation", "")
+        st_explanations[idx] = escape_inline(q.get("explanation", ""))
+    # Mẫu trang không tự thoát ký tự, nên chữ của mô hình phải được thoát ở đây.
+    self_test = [q | {"question": escape_inline(q.get("question", "")), "options": [escape_inline(o) for o in q.get("options") or []]}
+                 for q in self_test]
+    sec_titles = {key: escape_inline(value) for key, value in sec_titles.items()}
+    lesson_title, lesson_clean_title = escape_inline(lesson_title), escape_inline(lesson_clean_title)
 
     # References: chỉ liên kết do mô hình cung cấp; không bịa URL dự phòng (validator đòi liên kết thật ở Mục 5).
-    references = json_payload.get("reference_links") or []
+    references = [r | {"title": escape_inline(r.get("title", "")), "url": re.sub(r"[\s\"'<>]", "", str(r.get("url", "")))}
+                  for r in json_payload.get("reference_links") or []]
 
     # Buổi khai báo Định hướng giữ trang 5 mục riêng: Mục 3 là sản phẩm cuối môn, không phải 3 ví dụ để tách thẻ.
     sec3_html = json_payload.get("sec3_html", "<p>Ví dụ thực hành đang được cập nhật...</p>")
@@ -234,7 +238,8 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
         "reference_links": references,
         "self_test_questions": self_test,
         "self_test_answers_json": json.dumps(st_answers, ensure_ascii=False),
-        "self_test_explanations_json": json.dumps(st_explanations, ensure_ascii=False),
+        # Dấu < viết dạng \\u003c: "</script>" trong lời giải không đóng script của trang.
+        "self_test_explanations_json": json.dumps(st_explanations, ensure_ascii=False).replace("<", "\\u003c"),
     }
 
     renderer = ReadingTemplateRenderer()

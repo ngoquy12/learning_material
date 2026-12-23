@@ -103,7 +103,7 @@ def _orientation_body(fragment) -> str:
         if re.fullmatch(r"h[1-6]", tag.name):
             tag.name, tag.attrs = "p", {"class": "font-semibold text-slate-900"}
         elif tag.name == "pre":
-            tag.name, tag.attrs = "p", {}
+            tag.name, tag.attrs = "p", {"class": "font-mono text-sm whitespace-pre-wrap"}
         for name in list(tag.attrs):
             # Trình duyệt bỏ qua khoảng trắng và ký tự điều khiển trong tên giao thức.
             value = re.sub(r"[\x00-\x20]+", "", str(tag.attrs[name])).lower()

@@ -159,7 +159,8 @@ def build_domain_adaptive_visualizer(lesson_title: str, tech_stack: str, viz_spe
     else:
         sanitized_steps = generate_fallback_visualizer_steps(code_lines, variables, clean_title)
             
-    script_block = f"<script>window.vizSteps = {json.dumps(sanitized_steps, ensure_ascii=False)};</script>" if sanitized_steps else ""
+    steps_json = json.dumps(sanitized_steps, ensure_ascii=False).replace("<", "\\u003c")
+    script_block = f"<script>window.vizSteps = {steps_json};</script>" if sanitized_steps else ""
     
     return f"""
 <h3 id="sec-2-4-mo-phong-co-che-van-hanh-tung-buoc" class="font-montserrat font-bold text-xl text-slate-900 mb-3">{title}</h3>

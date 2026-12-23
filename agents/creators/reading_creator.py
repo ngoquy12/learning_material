@@ -5,6 +5,7 @@ Delegates specialized rendering, sanitizing, and visualizer building to core.ren
 Uses Jinja2 template templates/prompts/reading_master_prompt.j2 for LLM orchestration.
 """
 
+import html
 import json
 import re
 from pathlib import Path
@@ -31,6 +32,8 @@ from core.reading_budget import (
 )
 from core.retry_feedback import retry_feedback_block
 from core.memory_context import memory_prompt_block
+
+from core.renderers.reading.code_guard import remove_active_content
 
 # Re-export modular components for 100% backward compatibility
 from core.renderers.reading import (
@@ -424,7 +427,7 @@ Section 4 mistakes MUST be procedural mistakes written in the four-label form (T
     prob_html = clean_stray_chars(guard_mermaid_syntax(ensure_html(data.get("problem_html") or data.get("problem_text", ""))))
     prob_html = re.sub(r'<div\s+class="[^"]*my-6[^"]*text-center[^"]*">\s*<img\b.*?</p>\s*</div>', '', prob_html, flags=re.DOTALL | re.IGNORECASE)
     prob_html = re.sub(r'<img\b[^>]*>', '', prob_html, flags=re.IGNORECASE)
-    diagram_svg = guard_svg_syntax(data.get("diagram_svg", ""))
+    diagram_svg = guard_svg_syntax(remove_active_content(data.get("diagram_svg") or ""))
     
     clean_lesson_slug = slugify_id(lesson_title)
     dynamic_img_name = f"scene_{clean_lesson_slug}.png"
@@ -456,14 +459,14 @@ Section 4 mistakes MUST be procedural mistakes written in the four-label form (T
 
     if has_image_on_disk:
         sec1_visual_html = f"""<div class="my-6 text-center">
-  <img src="images/{dynamic_img_name}" alt="Sơ đồ bối cảnh thực tế: {lesson_title}" class="w-full max-w-3xl h-auto mx-auto rounded-xl shadow-sm border border-slate-200" onerror="this.closest('.my-6').style.display='none';" />
-  <p class="text-center text-sm text-slate-500 italic mt-3">Hình 1.1: Sơ đồ bối cảnh thực tế bài học: {lesson_title}</p>
+  <img src="images/{dynamic_img_name}" alt="Sơ đồ bối cảnh thực tế: {html.escape(lesson_title)}" class="w-full max-w-3xl h-auto mx-auto rounded-xl shadow-sm border border-slate-200" onerror="this.closest('.my-6').style.display='none';" />
+  <p class="text-center text-sm text-slate-500 italic mt-3">Hình 1.1: Sơ đồ bối cảnh thực tế bài học: {html.escape(lesson_title)}</p>
 </div>"""
         context_img_url = f"images/{dynamic_img_name}"
     elif diagram_svg and len(diagram_svg.strip()) > 50:
         sec1_visual_html = f"""<div class="my-6 text-center">
   <div class="max-w-3xl mx-auto">{diagram_svg}</div>
-  <p class="text-center text-sm text-slate-500 italic mt-3">Hình 1.1: Sơ đồ luồng bối cảnh thực tế bài học: {lesson_title}</p>
+  <p class="text-center text-sm text-slate-500 italic mt-3">Hình 1.1: Sơ đồ luồng bối cảnh thực tế bài học: {html.escape(lesson_title)}</p>
 </div>"""
         context_img_url = None
     else:

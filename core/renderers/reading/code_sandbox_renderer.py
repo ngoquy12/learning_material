@@ -3,6 +3,7 @@ core/renderers/reading/code_sandbox_renderer.py
 Code Sandbox & Static Card Transformer for Pyodide Wasm, JS Workers, and Static Syntax Cards.
 """
 
+import ast
 import re
 import html
 from typing import Dict, Any, List
@@ -163,6 +164,23 @@ def highlight_code_syntax(line: str, tech_stack: str = "") -> str:
         
     return html.escape(indent_str) + "".join(out_tokens)
 
+def _compiles(source: str) -> bool:
+    try:
+        ast.parse(source)
+        return True
+    except (SyntaxError, ValueError):
+        return False
+
+
+def _restore_lost_newlines(source: str) -> str:
+    """Khối Python một dòng bị mất ký tự xuống dòng. Chỉ nhận bản sửa khi mã gốc không biên dịch được còn bản sửa thì được."""
+    if _compiles(source):
+        return source
+    fixed = re.sub(r'(:)[ \t]{4,}(\S)', r':\n    \2', source)
+    fixed = re.sub(r'(#[^\n]*?)[ \t]{4,}(\S)', r'\1\n\2', fixed)
+    return fixed if _compiles(fixed) else source
+
+
 def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], force_static: bool = False, sb_prefix: str = "sb") -> str:
     """
     Transforms code blocks into Pyodide Wasm / JS Worker Sandbox or static macOS code cards.
@@ -186,12 +204,11 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
         is_one_line = "\n" not in raw_code
         
         # Chữ giao diện mà mô hình đặt nhầm vào <pre>; một dòng có ký hiệu của mã thì là mã.
-        if is_one_line and not re.search(r"""[()=;{}"'`]""", raw_code) and any(kw in raw_code for kw in ["Mã nguồn thi hành", "Mã nguồn đang thực thi", "Màn hình Console", "Màn hình in kết quả", "Chương trình sẵn sàng", "Lần lặp"]):
-            return f'<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{raw_code}</div>'
+        if is_one_line and not re.search(r"""[()=;{}"'`#/]""", raw_code) and any(kw in raw_code for kw in ["Mã nguồn thi hành", "Mã nguồn đang thực thi", "Màn hình Console", "Màn hình in kết quả", "Chương trình sẵn sàng", "Lần lặp"]):
+            return f'<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{html.escape(raw_code)}</div>'
             
-        if is_one_line:  # khối bị mất ký tự xuống dòng; khối nhiều dòng thì khoảng trắng là của tác giả
-            raw_code = re.sub(r'(:)[ \t]{4,}(\S)', r':\n    \2', raw_code)
-            raw_code = re.sub(r'(#[^\n]*?)[ \t]{4,}(\S)', r'\1\n\2', raw_code)
+        if is_one_line and lang_meta.get("engine") == "pyodide":
+            raw_code = _restore_lost_newlines(raw_code)
 
         escaped_code = html.escape(raw_code)
         attr_code = escaped_code.replace('\n', '&#10;').replace('\r', '')
