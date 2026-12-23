@@ -723,19 +723,25 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
 
     code_blocks = list(re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL))
     code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS), None)
-    if not code_match:
-        # Khối kết quả và nội dung chữ không phải mã; mã của công nghệ chưa có bộ tô màu mang nhãn plaintext kèm data-code.
-        unchecked = []
-        for block in code_blocks:
-            language = block.group(1).lower()
-            if language in ("plaintext", "text", "txt", "output"):
-                if 'data-code="1"' not in block.group(0).split(">", 1)[0]:
-                    continue
-                language = str(state.get("technology_stack", "")) or language
-            if language not in unchecked:
-                unchecked.append(language)
-        if unchecked:
-            print(f"  [Sandbox] Kiểm chạy mã bị bỏ qua, chưa được tính là đạt: không có bộ chạy cho {', '.join(unchecked)}.")
+    # Khối kết quả và nội dung chữ không phải mã; mã của công nghệ chưa có bộ tô màu mang nhãn plaintext kèm data-code.
+    # Chỉ code_match được chạy thử: mọi khối mã còn lại phải được nói ra, không để hiểu nhầm là đã kiểm.
+    no_runner, not_run = [], []
+    for block in code_blocks:
+        if block is code_match:
+            continue
+        language = block.group(1).lower()
+        if language in ("plaintext", "text", "txt", "output"):
+            if 'data-code="1"' not in block.group(0).split(">", 1)[0]:
+                continue
+            language = str(state.get("technology_stack", "")) or language
+        (not_run if normalize_language(language) in _RUNNERS else no_runner).append(language)
+    unchecked = []
+    if no_runner:
+        unchecked.append(f"không có bộ chạy cho {', '.join(dict.fromkeys(no_runner))}")
+    if not_run:
+        unchecked.append(f"{len(not_run)} khối chưa được chạy thử ({', '.join(dict.fromkeys(not_run))})")
+    if unchecked:
+        print(f"  [Sandbox] Kiểm chạy mã bị bỏ qua, chưa được tính là đạt: {'; '.join(unchecked)}.")
     if code_match:
         detected_lang = code_match.group(1).lower().strip()
         raw_code = code_match.group(2)

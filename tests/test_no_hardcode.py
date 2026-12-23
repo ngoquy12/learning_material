@@ -95,8 +95,36 @@ class TestSandboxLanguage(unittest.TestCase):
         self._languages_run(block("plaintext").replace("<code ", '<code data-code="1" '))
         self.assertEqual(len(self.skipped), 1)
         self.assertIn("uml", self.skipped[0])
-        self._languages_run(block("cpp") + block("python", "total = 1 + 2"))
-        self.assertEqual(self.skipped, [])
+
+    def test_khoi_chay_duoc_khong_che_khoi_khong_co_bo_chay(self):
+        """Một lệnh bash hoặc một khối sql trên trang từng làm mất dòng báo của toàn bộ mã C++, Kotlin không ai kiểm."""
+        def block(lang, code, attr=""):
+            return f'<pre><code {attr}class="language-{lang}">{code}</code></pre>'
+
+        cpp, build = "int main( { return 0 }", block("bash", "g++ main.cpp -o main")
+        for page, ran, missing in (
+            (block("cpp", cpp) + build, ["bash"], "cpp"),
+            (block("kotlin", "fun main( {}") + block("sql", "SELECT id FROM orders;"), ["sql"], "kotlin"),
+            (block("plaintext", cpp, 'data-code="1" ') + build, ["bash"], "uml"),
+        ):
+            with self.subTest(missing=missing):
+                self.assertEqual(self._languages_run(page), ran)
+                self.assertEqual(len(self.skipped), 1, self.skipped)
+                self.assertIn(f"không có bộ chạy cho {missing}", self.skipped[0])
+                self.assertNotIn(ran[0], self.skipped[0])
+
+    def test_khoi_chay_duoc_nhung_khong_duoc_chay_cung_bi_bao(self):
+        """Chỉ khối chạy được đầu tiên được chạy thử: các khối còn lại phải được nói là chưa chạy, cùng một dòng."""
+        def block(lang, code):
+            return f'<pre><code class="language-{lang}">{code}</code></pre>'
+
+        python, output = block("python", "total = 1 + 2"), block("plaintext", "3")
+        self.assertEqual(self._languages_run(python + output), ["python"])
+        self.assertEqual(self.skipped, [])  # mọi khối mã đều được chạy
+        self.assertEqual(self._languages_run(python + block("python", "total = (") + block("sql", "SELEC 1 FROM x") + block("cpp", "int x")), ["python"])
+        self.assertEqual(len(self.skipped), 1, self.skipped)
+        self.assertIn("không có bộ chạy cho cpp", self.skipped[0])
+        self.assertIn("2 khối chưa được chạy thử (python, sql)", self.skipped[0])
 
 
 if __name__ == "__main__":
