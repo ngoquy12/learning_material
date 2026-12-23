@@ -301,6 +301,11 @@ def execute_course_workflow(args):
     # Một lượt dịch cho TOÀN môn (không phải danh sách đã lọc): `sessions` dùng chung dict nên cũng nhận title_en.
     apply_english_titles(all_sessions, translate_course_titles(all_sessions, course_dir))
 
+    # Lộ trình, buổi liền kề và kiểm tra tiên quyết luôn tính trên cả môn: `sessions` chỉ còn các buổi của --session.
+    from core.graph import reset_prerequisite_cache
+    course_curriculum = json.dumps(all_sessions, ensure_ascii=False)
+    reset_prerequisite_cache()
+
     # Ảnh chụp tệp .md có sẵn: bước chuẩn hóa cuối lượt chạy không được sửa tệp mà lượt này không ghi.
     md_before = {p: p.read_bytes() for p in to_long_path(course_dir).rglob("*.md")}
     initialize_skeleton_structure(all_sessions, course_dir, requested_parts, args.session.strip().lower())
@@ -601,8 +606,9 @@ def execute_course_workflow(args):
                         "session_title_en": session.get("title_en", ""),
                         "lesson_title_en": lesson.get("title_en", ""),
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
-                        "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
-                        "course_roadmap": course_roadmap_text(sessions),
+                        "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
+                        "course_curriculum": course_curriculum,
+                        "course_roadmap": course_roadmap_text(all_sessions),
                         "time_reference": {"weeks": 1, "hours_per_week": 10},
                         "learning_outcomes": {},
                         "program_structure": {},
@@ -724,8 +730,9 @@ def execute_course_workflow(args):
                         "session_title_en": session.get("title_en", ""),
                         "lesson_title_en": lesson.get("title_en", ""),
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
-                        "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
-                        "course_roadmap": course_roadmap_text(sessions),
+                        "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
+                        "course_curriculum": course_curriculum,
+                        "course_roadmap": course_roadmap_text(all_sessions),
                         "time_reference": {
                             "weeks": 1,
                             "hours_per_week": 10
@@ -940,8 +947,9 @@ def execute_course_workflow(args):
                 "lesson_id": "",
                 "session_title_en": session.get("title_en", ""),
                 "pm_input": json.dumps(session, ensure_ascii=False),
-                "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
-                "course_roadmap": course_roadmap_text(sessions),
+                "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
+                "course_curriculum": course_curriculum,
+                "course_roadmap": course_roadmap_text(all_sessions),
                 "time_reference": {"weeks": 1, "hours_per_week": 10},
                 "learning_outcomes": {},
                 "program_structure": {},

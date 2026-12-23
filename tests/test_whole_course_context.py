@@ -1,0 +1,80 @@
+"""Dữ liệu cấp môn (lộ trình, buổi liền kề, kiểm tra tiên quyết, công nghệ) phải lấy từ toàn bộ PM, kể cả khi chạy một buổi."""
+from __future__ import annotations
+
+import importlib
+import json
+
+import pytest
+
+from cli.commands import workflow_cmd
+from core import graph, paths
+from tests.test_existing_content import _setup
+
+TITLES = ("Biến và kiểu dữ liệu", "Toán tử so sánh", "Câu lệnh điều kiện if else", "Vòng lặp for", "Hàm", "Danh sách và từ điển")
+LESSON_PARAMS = [False, True]
+
+
+@pytest.fixture(autouse=True)
+def own_storage(tmp_path, monkeypatch):
+    """Lượt chạy CLI ghi cơ sở dữ liệu của hệ thống: không để rơi vào storage/ của kho mã."""
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "storage"))
+    paths.reset_path_cache()
+    yield
+    paths.reset_path_cache()
+
+
+def _pm():
+    return [{"session_id": f"Session {n:02d}", "session_type": "Lý thuyết", "title": title, "details": "", "lessons": [
+        {"lesson_id": "Lesson 01", "title": title, "details": title}]} for n, title in enumerate(TITLES, 1)]
+
+
+@pytest.mark.parametrize("parallel", LESSON_PARAMS)
+def test_single_session_run_gets_the_whole_course_context(tmp_path, monkeypatch, parallel):
+    _, _, args = _setup(tmp_path, monkeypatch, "html")
+    monkeypatch.setattr(workflow_cmd, "parse_all_sessions", lambda p: _pm())
+    states, checked = [], []
+
+    class _Capture:
+        def run(self, state):
+            states.append(dict(state))
+            return state
+
+    monkeypatch.setattr(workflow_cmd, "compile_learning_content_workflow", _Capture)
+    monkeypatch.setattr("core.graph.compile_learning_content_workflow", _Capture)
+    args.session, args.parallel = "session 05", parallel
+    workflow_cmd.execute_course_workflow(args)
+
+    assert len(states) == 1
+    assert states[0]["course_roadmap"].count("\n") == len(TITLES) - 1
+    assert [s["session_id"] for s in json.loads(states[0]["full_curriculum"])] == ["Session 04", "Session 05", "Session 06"]
+    assert len(json.loads(states[0]["course_curriculum"])) == len(TITLES)
+
+
+def _guard_state(session_no: int) -> dict:
+    window = _pm()[session_no - 2:session_no + 1]
+    return {"session_id": f"Session {session_no:02d}", "lesson_id": "Lesson 01", "technology_stack": "python/core",
+            "course_dir_name": "pms/Mon", "full_curriculum": json.dumps(window), "course_curriculum": json.dumps(_pm())}
+
+
+def test_prerequisite_taught_outside_the_window_is_not_missing(tmp_path, monkeypatch):
+    """Buổi 5 (Hàm) cần vòng lặp, vòng lặp cần điều kiện dạy ở buổi 3: cửa sổ ba buổi (4-6) không thấy buổi 3 nên từng chặn nhầm."""
+    guard = importlib.import_module("agents.prerequisite_guard_agent")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(guard, "_extract_concept_registry", lambda sessions, stack: {})
+    graph.reset_prerequisite_cache()
+    state = graph.node_prerequisite_check(_guard_state(5))
+    assert state["prerequisite_checked"] is True
+
+
+def test_prerequisite_check_runs_once_per_course(tmp_path, monkeypatch):
+    """Kiểm cả môn cho từng lesson thì số lời gọi LLM nhân theo số lesson; kết quả của cùng một PM được dùng lại."""
+    guard = importlib.import_module("agents.prerequisite_guard_agent")
+    calls = []
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(guard, "run_prerequisite_check_for_pm",
+                        lambda **k: calls.append(len(k["sessions"])) or (False, {"stats": {"blocker_count": 2}}))
+    graph.reset_prerequisite_cache()
+    for number in (3, 5):
+        with pytest.raises(ValueError, match="2 vi phạm BLOCKER"):
+            graph.node_prerequisite_check(_guard_state(number))
+    assert calls == [len(TITLES)]

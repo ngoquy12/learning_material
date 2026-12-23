@@ -1,4 +1,5 @@
 # core/graph.py
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Any, Optional
@@ -51,6 +52,17 @@ def node_pm_review(state: AgentState) -> AgentState:
         )
     return state
 
+# Kết quả kiểm tra tiên quyết theo (môn, công nghệ, PM): đồ thị chạy riêng cho từng lesson nhưng phép kiểm là của cả môn.
+_PREREQUISITE_RESULTS: dict = {}
+_PREREQUISITE_LOCK = threading.Lock()
+
+
+def reset_prerequisite_cache() -> None:
+    """Gọi ở đầu mỗi lượt chạy CLI."""
+    with _PREREQUISITE_LOCK:
+        _PREREQUISITE_RESULTS.clear()
+
+
 @component
 def node_prerequisite_check(state: AgentState) -> AgentState:
     """
@@ -66,9 +78,10 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
     if state.get("prerequisite_checked"):
         return state
 
-    full_curriculum_str = state.get("full_curriculum", "[]")
+    # Cả môn, không phải cửa sổ ba buổi `full_curriculum`: kiến thức dạy ở buổi xa hơn sẽ bị coi là thiếu và chặn nhầm.
+    curriculum_str = state.get("course_curriculum") or state.get("full_curriculum", "[]")
     try:
-        sessions = json.loads(full_curriculum_str)
+        sessions = json.loads(curriculum_str)
     except Exception:
         sessions = []
 
@@ -81,11 +94,15 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
     report_path = os.path.join("output", course_dir_name, "prerequisite_report.md")
 
     from agents.prerequisite_guard_agent import run_prerequisite_check_for_pm
-    is_valid, prereq_result = run_prerequisite_check_for_pm(
-        sessions=sessions,
-        tech_stack=tech_stack,
-        output_report_path=report_path,
-    )
+    cache_key = (course_dir_name, tech_stack, curriculum_str)
+    with _PREREQUISITE_LOCK:
+        if cache_key not in _PREREQUISITE_RESULTS:
+            _PREREQUISITE_RESULTS[cache_key] = run_prerequisite_check_for_pm(
+                sessions=sessions,
+                tech_stack=tech_stack,
+                output_report_path=report_path,
+            )
+        is_valid, prereq_result = _PREREQUISITE_RESULTS[cache_key]
 
     # Lưu dependency graph vào state để Obsidian Linker dùng sau
     state["prerequisite_data"] = prereq_result

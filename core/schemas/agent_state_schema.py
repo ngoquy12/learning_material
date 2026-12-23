@@ -63,6 +63,7 @@ class AgentStateSchema(BaseModel):
     pm_approved: Optional[bool] = None
     requested_parts: Optional[List[str]] = None
     full_curriculum: Optional[str] = None
+    course_curriculum: Optional[str] = None
     prerequisite_data: Optional[Dict[str, Any]] = None
     prerequisite_checked: Optional[bool] = None
     self_test_markdown: Optional[str] = None
