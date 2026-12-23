@@ -32,6 +32,10 @@ Section content
 - Orientation lesson (Session 01): one lesson with three parts (course overview and roadmap, learning method and prerequisites, demo of the final product); no code block, no sandbox, no simulator.
 - Non-code subject (analysis and design, Agile, architecture): no source code at all; use Mermaid or UML diagrams, rule tables and scenarios (Gherkin, user stories).
 
+Completeness
+- List every item of the lesson scope first. Each item appears with: what it is, its syntax, one runnable or printed example with the result, and when it goes wrong. No item is only named in passing.
+- Content outside the lesson scope is removed, not moved into a side note.
+
 Language and tone
 - Accented Vietnamese for all prose, labels, code comments and printed strings. Code identifiers are English and follow the language convention. Code card titles are descriptive Title Case.
 - Plain engineering tone. Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}. Write "Lỗi thường gặp", "Lưu ý thực tế", "Mô hình sai cần tránh" instead.
@@ -94,7 +98,38 @@ Keep its images and figure captions. Keep the Section 1 title general. Touch lay
 5. Run the verification gate: `python -m core.harness verify <reading.html> --kind reading` (exit 0 required; exit 2 means a tool was missing, so name it and do not claim verified).
 6. Open the page in a browser, operate every button, check the console for errors and a 390 px width for horizontal scroll.
 
-## 6. Reference files
+## 6. Courses of the KS26 program (conditional section)
+
+Applies ONLY when the course spec declares `program: KS26`. For every other course, the block of rules above (1,500-2,000 words, 3 self-test questions, the approved page frame) stays unchanged. The shared KS26 standard is `docs/ks26/KS26_AI_FIRST.md`; the look is `docs/ks26/KS26_DESIGN_SYSTEM.md`; the per-subject-group profiles are in `docs/ks26/ho_so_mon/` (the spec names its profile in `ho_so`); a ready-made spec example is in `docs/ks26/vi_du_dac_ta_mon/`; the cleaned reading frame is `docs/ks26/mau/reading_ks26.html`.
+
+Where a KS26 rule below conflicts with the block above, the KS26 rule wins for that course only.
+
+- **K1. Time budget instead of word budget (R24).** A theory session fits 120 minutes of evening self-study. Estimated reading time is at most 15 minutes (first lesson of a course: 16), measured with `python skills/reading_generator/scripts/dem_thoi_luong.py <reading.md> [--first]`: prose words / 150 + non-blank code lines / 20 + 0.5 minute per sandbox + 2 minutes for the simulator. Prose words exclude code, output blocks, HTML comments and URLs. Target 1,000-1,300 prose words, hard cap 1,400 (first lesson 1,700 including the orientation block). At most 3 runnable sandboxes and 1 simulator; other examples become static code with its output, a result table or an inline one-liner. One main listing written in full once; sandboxes that reuse earlier functions load them from a hidden shared prelude. 3.1 is 1-2 lines; the BAD versus GOOD pair lives in Section 4; the self-test has exactly 2 questions. The script exits 1 when a reading is over the limit. Keep code out of `text` blocks (they are not counted as code lines).
+- **K2. "Học cùng AI" block (R21).** Section 5, before the self-test: one sky callout, at most 80 words (counted in the budget), two items only: (1) one sample prompt asking an AI to explain or quiz the learner on the lesson topic, explicitly without asking for a full solution (level AI-1); (2) one verification task that catches a wrong AI answer by rerunning a snippet of the reading or comparing with a number in it. No product promotion, no tool tutorial. Details: `docs/ks26/KS26_AI_FIRST.md` section 3.1.
+- **K3. First lesson of a course (R23).** A separate block `<section id="course-orientation">` titled "Định hướng môn học" sits BEFORE Section 1, outside the five numbered sections, with exactly three parts in this order: "Môn học này học gì" (table of course stages from the course sheet), "Học xong bạn làm được gì" (4-5 outcomes from the CLOs plus the final product), "Lợi ích cho bạn" (value for later courses, jobs, and work with AI, naming the AI levels used). No technical concept, code or scenario in it, and no orientation lines inside Sections 1-5. About 200 words, so shorten the technical sections. The video script follows the same order. This is separate from the Orientation-lesson variant above, which applies only when the spec declares the session type Orientation.
+- **K4. One storyline (R25).** Define every term at first use in the lesson's own scenario. Do not use a concept taught in a later lesson (say it plainly instead, for example "nhiều nhất n bước, khi mã đứng cuối hoặc không có"). Do not rely on an outside analogy that needs a later technique to make sense; at most one closing sentence names the later session. Every number in the text is shown on the lesson's own data (a small table or a sandbox), not asserted.
+- **K5. Section 3 applies Section 2 (R26).** Section 3 opens with one line naming which Section 2 idea each example applies; each of 3.1, 3.2, 3.3 applies exactly one idea, in the same order, on the same scenario. An example that only shows a library call or repeats Section 2 with bigger numbers does not qualify.
+- **K6. Common mistakes in five parts (R27).** Each item of Section 4: **Tình huống** (one sentence) -> the wrong code in a `<!-- bad -->` block (only if code is involved) -> **Chạy thử** (concrete input and a trace table of the changing variable, row by row, ending at the error or wrong output) -> **Vì sao** (cause, linked to the Section 2 idea it breaks) -> **Cách sửa** (point to the correct code already shown and the test to rerun). Never state only the error and the fix.
+- **K7. Summary cards with detail dialogs (R28).** The orientation block and Section 3 are shown as summary cards that open a dialog with previous and next buttons. In `reading.md` put `<!-- layout=cards -->` under the `## ...` heading and start every `### ...` with one line `Tóm tắt: ...` (at most about 20 words; for Section 3 it begins "Áp dụng mục 2.x: ..."). A reference such as "mục 3.2" becomes a link that opens the dialog (done by the builder). Inside a dialog do not write "the section above"; each example restates its input data. A sandbox followed by a `text` block shows "Kết quả mong đợi" right under the code, and the page reports "Khớp" or "Chưa khớp" after a run. Text in "Yêu cầu bài toán" starts with a capital letter. A sentence telling learners to keep doing something names what and why.
+- **K8. Measured numbers come from real runs (R22).** Follow section 3 of the course profile in `docs/ks26/ho_so_mon/`. For the `thuat_toan_python` profile, timing tables (`timeit`), recursion-limit facts and speed comparisons come from real CPython runs embedded as data; never ask learners to benchmark inside the Pyodide sandbox. Other profiles state their own source of measured numbers.
+- **K9. Builder (reading.md is the source).** For a KS26 course whose spec says so, write `reading.md` and generate the page instead of hand-editing HTML:
+
+  ```bash
+  python skills/reading_generator/scripts/md_to_reading_html.py "<lesson>/Bai doc"
+  python skills/reading_generator/scripts/md_to_reading_html.py --help
+  ```
+
+  The folder `Bai doc/` holds `reading.md`, `hero.svg` (Section 1 illustration), `sim.html` and `sim.js` (the 2.4 simulator, lesson specific), `selftest.json` (answers and explanations of the 2 questions) and receives `reading.html`. The builder loads `reference/ks26_page.css`, `reference/ks26_page.js` and applies `reference/ks26_design.css` through `scripts/apply_design.py` (idempotent; hand-built pages: `python skills/reading_generator/scripts/apply_design.py reading.html --eyebrow "IT-301 · Session 01 · Lesson 02 · Bài đọc"`). The eyebrow is derived from the folder names. The builder emits a Pyodide runner, so it fits a profile whose sandboxes run Python in the browser (`thuat_toan_python`); for other profiles use static code cards and the hand-built frame. Never use the builder or the KS26 design layer for a course that is not KS26: those courses keep the approved frame described in section 0. Rendering hints in `reading.md` are documented at the top of the script. When testing offline, load the real highlight.js, not a stub: without its stylesheet `pre code.hljs` falls back to `display: inline` and lines overlap (`ks26_design.css` sets `display: block`).
+- **K10. KS26 design (R16 for KS26).** Warm light surfaces `#fffdfc` and `#f7f4f3`, Space Grotesk headings with a red dash, JetBrains Mono eyebrow "Course · Session · Lesson · Bài đọc", dark code windows `#171719`, compact tables. It is added by `apply_design.py`; the non-KS26 look (white and slate surfaces, brand red accents) is not changed.
+
+KS26 file names in a lesson folder: `Bai doc/reading.md`, `Bai doc/reading.html` (and `Cau hoi bai doc/` for the reading questions). The reading is still verified with `check_reading.py` and `python -m core.harness verify <reading.html> --kind reading`; the KS26 word and question counts above are checked by `dem_thoi_luong.py` and by the course spec, since `core/reading_budget.py` keeps the default budget for every course.
+
+## 7. Reference files
 
 - `reference/html_snippets.md` — component markup: callouts, code cards, sandbox, comparison cards, simulator, self-test, decision table.
 - `reference/directive_map.md` — old directive numbers mapped to these rules, and what the code enforces.
+- KS26 only: `reference/ks26_page.css`, `reference/ks26_page.js` (page style and runtime used by the builder), `reference/ks26_design.css` (design layer), `scripts/md_to_reading_html.py`, `scripts/apply_design.py`, `scripts/dem_thoi_luong.py`.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

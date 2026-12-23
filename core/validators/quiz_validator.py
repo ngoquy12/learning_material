@@ -12,7 +12,14 @@ Hiểu cả hai dạng khóa: quiz lesson (`question`, `options`, `explanation`,
 import re
 from typing import Any, Dict, List, Tuple, Union
 
-from core.harness.quiz_rules import find_forbidden_options, find_option_letter_refs, find_referral_phrases
+from core.harness.quiz_rules import (
+    correct_is_unique_extreme,
+    find_forbidden_options,
+    find_option_letter_refs,
+    find_referral_phrases,
+    option_length_issue,
+    question_length_issue,
+)
 from core.harness.text_rules import find_banned_words
 from core.validators.master_validator import register_validator
 
@@ -25,12 +32,18 @@ def _normalize(item: Dict[str, Any]) -> Dict[str, Any]:
     if session:
         options = [str(item.get(f"answer_{i}") or "") for i in range(1, 5)]
         explanations = [str(item.get(f"explanation_answer_{i}") or "") for i in range(1, 5)]
+        try:
+            correct = int(str(item.get("isCorrect", 1)).strip()) - 1  # câu session mới sinh: đáp án đúng ở answer_1
+        except ValueError:
+            correct = -1
         return {"session": True, "question": str(item.get("question_content") or item.get("question") or ""),
-                "options": options, "explanations": explanations, "feedback": None}
+                "options": options, "explanations": explanations, "feedback": None, "correct": correct}
     options = item.get("options") or []
+    idx = item.get("correct_option_index")
     return {"session": False, "question": str(item.get("question") or ""),
             "options": [str(o) for o in options], "explanations": [str(item.get("explanation") or "")],
-            "feedback": item.get("instant_feedback")}
+            "feedback": item.get("instant_feedback"),
+            "correct": idx if isinstance(idx, int) and not isinstance(idx, bool) else -1}
 
 
 def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict[str, Any] = None,
@@ -41,6 +54,7 @@ def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict
     errors: List[str] = []
     from core.code_style import find_code_style_issues
 
+    longest_correct: List[int] = []
     for i, item in enumerate(quiz_data, 1):
         if not isinstance(item, dict):
             errors.append(f"Câu {i}: không phải đối tượng JSON")
@@ -54,6 +68,13 @@ def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict
             idx = item.get("correct_option_index")
             if isinstance(idx, bool) or not isinstance(idx, int) or not 0 <= idx <= 3:
                 errors.append(f"Câu {i}: correct_option_index phải là số nguyên 0-3")
+
+        # Chống khoanh bừa: đề ngắn, 4 phương án cùng cỡ.
+        for issue in (question_length_issue(question), option_length_issue(options)):
+            if issue:
+                errors.append(f"Câu {i}: {issue}")
+        if len(options) == 4 and correct_is_unique_extreme(options, q["correct"])[0]:
+            longest_correct.append(i)
 
         stem_text = " ".join([question, *options, *explanations])
         for word in find_banned_words(stem_text + " " + str(feedback or "")):
@@ -84,6 +105,12 @@ def validate_quiz_json(quiz_data: List[Dict[str, Any]], lesson_scope_rules: Dict
             style_issues += [m for m in find_code_style_issues(field) if m not in style_issues]
         for issue in style_issues:
             errors.append(f"Câu {i}: {issue}")
+
+    # Từ 2 câu trở lên có đáp án đúng là phương án dài nhất duy nhất (quá 25% bộ 5 câu) thì sinh viên đoán được theo độ dài.
+    # Mỗi câu một lỗi với tiền tố "Câu N:" để quiz_repair sửa đúng câu đó.
+    if len(longest_correct) >= 2:
+        for number in longest_correct:
+            errors.append(f"Câu {number}: đáp án đúng là phương án dài nhất; viết các phương án nhiễu dài ngang hoặc dài hơn đáp án đúng")
 
     return len(errors) == 0, errors
 

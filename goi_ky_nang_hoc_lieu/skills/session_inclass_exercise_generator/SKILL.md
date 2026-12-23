@@ -44,7 +44,7 @@ The pipeline builds `tieu_chi_cham_diem_ai.md` of exercise 16 deterministically 
 
 ---
 
-## 1. OUTPUT FILE FORMAT STANDARD
+## 1. Output file format standard
 
 The session in-class synthesis exercise MUST be formatted as a clean Markdown document. It is
 generated as exercise #16 of the session's homework suite (see
@@ -89,7 +89,7 @@ generated as exercise #16 of the session's homework suite (see
 
 ---
 
-## 2. CODE & SCENARIO ADAPTATION BY TECH STACK
+## 2. Code and scenario adaptation by tech stack
 
 | Tech Stack Category | In-Memory Storage & Flow Control | Input/Output Presentation | Technical Constraints |
 | :--- | :--- | :--- | :--- |
@@ -97,3 +97,25 @@ generated as exercise #16 of the session's homework suite (see
 | **C / C++** (`c/cpp`) | `for`, `while`, `do-while`, `struct`, array | Standard I/O `scanf`/`printf`, `cin`/`cout` | Memory safety, pointer bounds, ANSI C / C++11. |
 | **Java Core** (`java/core`) | `for`, `while`, `ArrayList`, `Scanner` | System console I/O | Clean OOP, camelCase/PascalCase, Java Code Conventions. |
 | **JavaScript** (`javascript/web`) | `for`, `while`, array methods, DOM/CLI | Console log / Prompt I/O | ES6 standards, camelCase, `const`/`let`. |
+
+---
+
+## 3. Môn thuộc chương trình KS26 (chỉ áp dụng khi đặc tả môn ghi `program: KS26`)
+
+Nguồn chuẩn: `docs/ks26/KS26_AI_FIRST.md` mục 3.3.6 (chốt 2026-11-06). Mục này là quy trình cho người soạn và không thuộc khối `PIPELINE-RULES`: môn không ghi KS26 giữ nguyên mọi quy tắc ở trên (bài 16 của một buổi lý thuyết, bố cục bốn mục, không starter). Khi hai bên khác nhau thì môn KS26 theo mục này.
+
+1. **Dùng cho buổi thực hành.** Một bài tổng hợp 30 phút tại lớp, gộp kiến thức các buổi trước đến buổi hiện tại (không chỉ một buổi), cùng bối cảnh nghiệp vụ của môn. Đây là 30 phút còn lại của buổi sau tầng Bắt buộc của lab (`lab_generator` mục 8).
+2. **Cho tên hàm và chữ ký để chấm tự động, không gợi ý cách làm.** Đề vẫn có Đầu vào/Đầu ra rõ và bảng ví dụ; không có thân hàm đã giải và không có bước thuật toán. Có bộ kiểm tra tự chạy và bộ kiểm tra ẩn. Mức AI-0, ghi dòng `Mức AI: AI-0` ở đầu phần yêu cầu.
+3. **Nơi lưu.** `Session NN/Bai tong hop tren lop/` gồm `de_bai.md`, `starter/` (chữ ký, `raise NotImplementedError`, test mẫu) và `Tai lieu giang vien/` (lời giải, `kiem_tra_an/`, ghi chú giảng viên với số test đỏ và xanh thật). Môn KS26 không đánh số bài này thành bài 16 hay 17 trong bộ bài tập về nhà; thư mục riêng ở trên là nơi duy nhất.
+4. **Hai bài tổng hợp của buổi thực hành.** Ngoài bài này còn có bài thực hành về nhà tổng hợp 60-90 phút (xem `exercise_generator` mục 8, mục con 6); hai bài cùng một tình huống nghiệp vụ nhưng bài tại lớp ngắn và hẹp hơn.
+5. **Kiểm chứng.** Cổng `exercise` của dự án nhận bài tổng hợp theo số thứ tự lớn hơn 15 và bố cục bốn mục `##` của bản không starter, nên chưa kiểm được thư mục `Bai tong hop tren lop/` của KS26. Người soạn tự chạy bộ kiểm tra tự chạy trên lời giải (phải xanh hoàn toàn) và trên starter (phải còn đỏ), rồi chạy bộ kiểm tra ẩn trên lời giải; ghi số liệu thật vào ghi chú giảng viên.
+
+## Yêu cầu chung cho đề bài (chốt 2026-12-23)
+
+- Đề trọng tâm, ngắn, dễ hiểu, gắn một công việc nghiệp vụ thực tế và đúng nội dung đã học; không vượt bài học.
+- Tiêu đề chuyên nghiệp theo công việc cần làm; không chứa mã môn, số buổi, số bài.
+- Mỗi bài có test case sinh viên tự chạy (hoặc bảng đầu vào và kết quả mong đợi khi môn không chạy được mã), trình bày thống nhất giữa các bài.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

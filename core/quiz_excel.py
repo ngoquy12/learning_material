@@ -5,6 +5,7 @@ from openpyxl.styles import Font, Alignment, PatternFill
 from pathlib import Path
 from typing import List, Dict, Any
 
+from core.lms_html import to_lms_html
 from core.harness.quiz_rules import (
     DIFFICULTY_CODES,
     DIFFICULTY_LABELS_VI,
@@ -55,11 +56,14 @@ _LEGACY_CATEGORY = {"BÀI CŨ": OLD_LESSON, "BÀI MỚI": NEW_LESSON}
 def _session_import_row(q: Dict[str, Any]) -> List[Any]:
     category = str(q.get("category") or NEW_LESSON).strip()
     category = _LEGACY_CATEGORY.get(category.upper(), _LEGACY_CATEGORY.get(category, category))
+    correct = str(q.get("isCorrect", 1)).replace(" ", "")
+    multiple = "," in correct
     return [
-        q.get("question_content", ""), "SINGLE_CHOICE", 1, category,
+        q.get("question_content", ""), "MULTIPLE_CHOICE" if multiple else "SINGLE_CHOICE",
+        q.get("points") or (2 if multiple else 1), category,
         normalize_difficulty(q.get("difficulty")) or str(q.get("difficulty") or ""),
         *[q.get(f"answer_{i}", "") for i in range(1, 5)],
-        str(q.get("isCorrect", 1)),
+        correct,
         *[q.get(f"explanation_answer_{i}", "") for i in range(1, 5)],
     ]
 
@@ -87,7 +91,7 @@ def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
         cell.fill = header_fill
     for row_idx, q in enumerate(questions, 2):
         for col_idx, value in enumerate(_session_import_row(q), 1):
-            ws.cell(row=row_idx, column=col_idx, value=value).alignment = wrap
+            ws.cell(row=row_idx, column=col_idx, value=to_lms_html(value)).alignment = wrap
     for letter, width in (("A", 60), ("B", 16), ("C", 8), ("D", 10), ("E", 22), ("J", 10)):
         ws.column_dimensions[letter].width = width
     for letter in ("F", "G", "H", "I", "K", "L", "M", "N"):
@@ -201,7 +205,7 @@ def export_lesson_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str)
 
     for row_idx, q in enumerate(questions, 2):
         for col_idx, value in enumerate(_lesson_import_row(q), 1):
-            ws.cell(row=row_idx, column=col_idx, value=value)
+            ws.cell(row=row_idx, column=col_idx, value=to_lms_html(value))
 
     # Độ rộng cột như tệp mẫu.
     for letter, width in (("A", 45), ("B", 18), ("C", 10), ("D", 25), ("P", 15)):

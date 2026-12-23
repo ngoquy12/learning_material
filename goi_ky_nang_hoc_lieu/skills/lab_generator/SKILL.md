@@ -74,7 +74,7 @@ Size reference: the Claude samples have 6 labs and 10 000 to 15 000 words includ
 - Edge cases and advanced rules appear late; early sessions of a course stay simple.
 
 ### 2.2 Session-Wide Domain Persistence Contract
-The unified business domain is fixed for the ENTIRE SESSION: all labs of the guide are chapters of one project.
+The unified business domain is fixed for the whole session: all labs of the guide are chapters of one project.
 
 ---
 
@@ -153,3 +153,32 @@ What it shows: Bước 1 reuses Lab 1's variables; the checkpoints state input a
 4. **Scope checker for JavaScript courses**: `python scripts/check_exercise_scope.py <course folder> --forbid <constructs> --language javascript`. Fix until 0 problems, or state the intentional change in the lab.
 5. **Gate**: `python -m core.harness verify <lab_guide.md> --kind lab` (exit 0 required; exit 2 means a tool was missing, so name it).
 6. Old output folders may still hold `Lesson NN/Bài thực hành/practical_lab.md` and `practical_lab.html` from the former per-lesson flow. They are not read by the pipeline any more; the lecturer deletes them after checking the new guide.
+
+---
+
+## 8. Môn thuộc chương trình KS26: phân tầng và bài phản biện mã AI (chỉ áp dụng khi đặc tả môn ghi `program: KS26`)
+
+Nguồn chuẩn: `docs/ks26/KS26_AI_FIRST.md` mục 2 và 3.3. Mục này là quy trình cho người soạn và không thuộc khối `PIPELINE-RULES`; môn không ghi KS26 giữ nguyên mục 1 đến 7. Với môn KS26, mục này thắng mục 3 (số chặng và số phút) ở những chỗ khác nhau. Mã `plan_labs` chưa biết các tầng này, nên người soạn chỉnh tay kế hoạch chặng cho khớp trước khi sinh, hoặc sửa bản nháp sau khi sinh; vẫn giữ nguyên dạng tiêu đề `## Lab N - <tên ngắn> (K phút)` để cổng `lab` đọc được.
+
+1. **Hai tầng cho mỗi buổi thực hành.**
+   - Tầng `Bắt buộc`: khoảng 90 phút của buổi thực hành 2 giờ, cho sinh viên trung bình, bắt đầu từ khung code, và hoàn thành tầng này cùng bài tổng hợp tại lớp là đạt buổi học. Sắp xếp các chặng bắt buộc từ đơn giản đến đầy đủ. 30 phút còn lại dành cho bài tổng hợp tại lớp (`session_inclass_exercise_generator` mục 3).
+   - Tầng `Nâng cao (tùy chọn)`: các chặng làm thêm ngoài giờ, không tính vào điều kiện đạt.
+   - Ghi nhãn tầng ngay dưới tiêu đề mỗi chặng bằng dòng `**Tầng:** Bắt buộc` hoặc `**Tầng:** Nâng cao (tùy chọn)`, và đưa vào phần mở đầu một bảng thời lượng: phần Bắt buộc cộng lại khoảng 90 phút, cộng thêm 30 phút bài tổng hợp. Không đưa chữ tầng vào dòng tiêu đề `##`.
+2. **Khung code chỉ có chữ ký.** Tên hàm hoặc lớp, tham số, docstring ghi đầu vào và đầu ra, thân là `raise NotImplementedError` (hoặc `pass`), kèm test mẫu. Không có thân hàm đã giải, không có chú thích chỉ từng bước thuật toán.
+3. **Một chặng phản biện mã AI mỗi buổi (mức AI-2), nằm trong tầng Bắt buộc**, tính vào số chặng của kế hoạch chứ không thêm chặng ngoài kế hoạch:
+   - Cho một đoạn mã (hoặc với môn toán là một lời giải) trình bày là "mã do AI sinh", giải đúng bài của buổi nhưng chứa 1-3 lỗi điển hình của chủ đề. Danh mục lỗi lấy ở mục 6 của hồ sơ nhóm môn trong `docs/ks26/ho_so_mon/`; ví dụ với môn thuật toán Python: chi phí ẩn do `pop(0)` hoặc `in` trên list trong vòng lặp, sai trường hợp biên, off-by-one, quên cập nhật con trỏ.
+   - Sinh viên (a) chạy test có sẵn hoặc tự viết test biên để làm lộ lỗi, (b) nêu dòng lỗi và nguyên nhân, (c) sửa, (d) điền bảng "Nhật ký giữ – sửa – loại bỏ" gồm các cột: đoạn mã, quyết định, lý do, bằng chứng (tên test hoặc thời gian đo).
+   - Phần của sinh viên không lộ lỗi (không chú thích kiểu "lỗi ở đây"). Tài liệu giảng viên ghi từng lỗi, test bắt lỗi và số test đỏ thật.
+4. **Mức AI từng chặng.** Ghi `**Mức AI:** AI-0` ở chặng cài đặt cốt lõi và `**Mức AI:** AI-2` ở chặng phản biện, ngay dưới dòng tầng.
+5. **Môn thuật toán.** Bài thuật toán được phép nhưng luôn đặt trong bối cảnh nghiệp vụ (tra cứu học viên, xếp hạng điểm, hàng đợi yêu cầu, nhật ký truy cập); không đặt đề khô kiểu tính tổng mảng hay in hình sao.
+6. **Kết quả mong đợi lấy từ lần chạy thật**, theo mục 3 của hồ sơ nhóm môn. Ví dụ môn thuật toán Python: chạy bằng CPython thật, bảng thời gian so sánh theo tỉ lệ, không đo trong Pyodide. Môn mô hình ngôn ngữ lớn: ghi lần chạy kèm tên mô hình, phiên bản, ngày chạy và ngưỡng đánh giá thay cho văn bản chính xác.
+
+## Yêu cầu chung cho đề bài (chốt 2026-12-23)
+
+- Đề trọng tâm, ngắn, dễ hiểu, gắn một công việc nghiệp vụ thực tế và đúng nội dung đã học; không vượt bài học.
+- Tiêu đề chuyên nghiệp theo công việc cần làm; không chứa mã môn, số buổi, số bài.
+- Mỗi bài có test case sinh viên tự chạy (hoặc bảng đầu vào và kết quả mong đợi khi môn không chạy được mã), trình bày thống nhất giữa các bài.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

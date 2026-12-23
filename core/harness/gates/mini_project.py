@@ -57,8 +57,12 @@ def _text_findings(name: str, text: str) -> list[str]:
 
 def static_findings(folder: Path) -> list[str]:
     errors: list[str] = []
-    brief, criteria = folder / BRIEF, folder / CRITERIA
-    teacher = folder / TEACHER
+    english = (folder / "mini_project_brief.md").is_file()  # chuẩn đặt tên tiếng Anh; học liệu cũ giữ tên cũ
+    names = ("mini_project_brief.md", "grading_criteria.md", "teacher_materials", "reference_solutions", "hidden_tests",
+             "grading_guide.md") if english else (BRIEF, CRITERIA, TEACHER, SOLUTION, HIDDEN, GUIDE)
+    brief_name, criteria_name, teacher_name, solution_name, hidden_name, guide_name = names
+    brief, criteria = folder / brief_name, folder / criteria_name
+    teacher = folder / teacher_name
     for path, label in ((brief, BRIEF), (criteria, CRITERIA), (folder / STARTER, f"{STARTER}/"),
                         (teacher / SOLUTION, f"{TEACHER}/{SOLUTION}/"), (teacher / HIDDEN, f"{TEACHER}/{HIDDEN}/"),
                         (teacher / GUIDE, f"{TEACHER}/{GUIDE}")):
@@ -109,11 +113,13 @@ def static_findings(folder: Path) -> list[str]:
 def runtime_findings(folder: Path) -> list[str]:
     """Đáp án mẫu + test ẩn phải xanh 100%; starter với test công khai phải còn test đỏ."""
     errors: list[str] = []
-    teacher = folder / TEACHER
+    english = (folder / "mini_project_brief.md").is_file()
+    teacher = folder / ("teacher_materials" if english else TEACHER)
+    solution_name, hidden_name = ("reference_solutions", "hidden_tests") if english else (SOLUTION, HIDDEN)
     work = Path(tempfile.mkdtemp(prefix="mini_project_"))
     try:
-        shutil.copytree(teacher / SOLUTION, work / "solution")
-        shutil.copytree(teacher / HIDDEN, work / "solution", dirs_exist_ok=True)
+        shutil.copytree(teacher / solution_name, work / "solution")
+        shutil.copytree(teacher / hidden_name, work / "solution", dirs_exist_ok=True)
         full = pytest_runner.run_pytest(work / "solution")
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -128,8 +134,8 @@ def runtime_findings(folder: Path) -> list[str]:
 
         merged = Path(tempfile.mkdtemp(prefix="mini_project_mut_"))
         try:
-            shutil.copytree(teacher / SOLUTION, merged / "p")
-            shutil.copytree(teacher / HIDDEN, merged / "p", dirs_exist_ok=True)
+            shutil.copytree(teacher / solution_name, merged / "p")
+            shutil.copytree(teacher / hidden_name, merged / "p", dirs_exist_ok=True)
             weak, _ = mutation_findings(merged / "p", max_mutants=MUTANTS, threshold=MUTATION_THRESHOLD)
         finally:
             shutil.rmtree(merged, ignore_errors=True)

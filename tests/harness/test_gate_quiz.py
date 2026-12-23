@@ -290,3 +290,106 @@ def test_no_question_heading_clear_error(tmp_path):
     md = session_md().replace("### Câu", "#### Cau")
     r = check_quiz_session(make_session(tmp_path, md=md), OPTS)
     assert any("không nhận ra tiêu đề câu hỏi dạng '### Câu N'" in m for m in errs(r)), errs(r)
+
+
+NON_CODE_TAGS = ["CONCEPT", "PROCESS_FLOW", "SPEC_OR_DIAGRAM_TRACE", "COMPARISON", "ANTI_PATTERN_DETECTION"]
+
+
+def test_lesson_nhan_mon_khong_ma_dat(tmp_path):
+    r = check_quiz_lesson(make_lesson(tmp_path, md=lesson_md(tags=NON_CODE_TAGS)), OPTS)
+    assert r.status == "pass", errs(r)
+
+
+def test_lesson_nhan_tron_hai_bo_hoac_sai_thu_tu_la_loi(tmp_path):
+    mixed = ["CONCEPT", "EXECUTION_FLOW", "CODE_TRACE", "COMPARISON", "TRAP_PREDICTION"]
+    assert any("thứ tự" in m for m in errs(check_quiz_lesson(make_lesson(tmp_path / "a", md=lesson_md(tags=mixed)), OPTS)))
+    swapped = [NON_CODE_TAGS[1], NON_CODE_TAGS[0], *NON_CODE_TAGS[2:]]
+    assert any("thứ tự" in m for m in errs(check_quiz_lesson(make_lesson(tmp_path / "b", md=lesson_md(tags=swapped)), OPTS)))
+
+
+def test_lesson_de_mo_dau_bang_cau_n_la_loi(tmp_path):
+    md = lesson_md().replace("Nội dung câu 2?", "Câu 2: Nội dung câu 2?")
+    assert any("Câu 2" in m and "mở đầu" in m for m in errs(check_quiz_lesson(make_lesson(tmp_path, md=md), OPTS)))
+
+
+def test_lesson_xlsx_bat_cot_sai_mau(tmp_path):
+    d = make_lesson(tmp_path)
+    x = next(d.glob("*.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb["Template Import Quiz"]
+    ws["B2"] = "MULTIPLE_CHOICE"
+    ws["C3"] = 2
+    ws["E4"] = None
+    ws["H4"] = "thừa"
+    ws["J5"] = "x"
+    wb.save(x)
+    m = errs(check_quiz_lesson(d, OPTS))
+    assert any("Câu 1" in s and "SINGLE_CHOICE" in s for s in m), m
+    assert any("Câu 2" in s and "points" in s for s in m), m
+    assert any("Câu 3" in s and "answer_5" in s for s in m), m
+    assert any("Câu 4" in s and "answer_5" in s for s in m), m
+
+
+def test_lesson_xlsx_bat_de_dai_va_dap_an_dai_nhat(tmp_path):
+    d = make_lesson(tmp_path)
+    x = next(d.glob("*.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb["Template Import Quiz"]
+    ws["A2"] = "x" * 230
+    for r in (3, 4, 5):  # 3/5 câu: đáp án đúng là phương án dài nhất duy nhất
+        correct = int(ws.cell(row=r, column=16).value)
+        ws.cell(row=r, column=3 + correct, value="đáp án đúng dài hơn hẳn")
+    wb.save(x)
+    m = errs(check_quiz_lesson(d, OPTS))
+    assert any("Câu 1" in s and "đề dài 230" in s for s in m), m
+    assert any("phương án dài nhất ở 3/5" in s for s in m), m
+
+
+def _lesson_points(tmp_path, values):
+    d = make_lesson(tmp_path)
+    x = next(d.glob("*.xlsx"))
+    wb = openpyxl.load_workbook(x)
+    ws = wb["Template Import Quiz"]
+    for i, v in enumerate(values, 2):
+        ws.cell(row=i, column=3, value=v)
+    wb.save(x)
+    return d
+
+
+def test_lesson_diem_20_moi_cau_dat(tmp_path):
+    r = check_quiz_lesson(_lesson_points(tmp_path, [20] * 5), OPTS)
+    assert r.status == "pass", errs(r)
+
+
+def test_lesson_diem_tron_1_va_20_la_loi(tmp_path):
+    m = errs(check_quiz_lesson(_lesson_points(tmp_path, [1, 20, 20, 20, 20]), OPTS))
+    assert any("cùng một giá trị" in s for s in m), m
+
+
+def _make_multi_session(tmp_path, row_type="MULTIPLE_CHOICE"):
+    d = make_session(tmp_path)
+    md = d / "quizz_cuoi_gio.md"
+    md.write_text(md.read_text(encoding="utf-8").replace("**Đáp án đúng:** B", "**Đáp án đúng:** D, B", 1), encoding="utf-8")
+    x = d / "Session01.xlsx"
+    wb = openpyxl.load_workbook(x)
+    ws = wb["Template Import Quiz"]
+    ws.cell(row=2, column=2, value=row_type)
+    ws.cell(row=2, column=10, value="2,4")
+    wb.save(x)
+    return d
+
+
+def test_session_nhieu_dap_an_dat(tmp_path):
+    r = check_quiz_session(_make_multi_session(tmp_path), OPTS)
+    assert r.status == "pass", errs(r)
+
+
+def test_session_nhieu_dap_an_sai_type(tmp_path):
+    r = check_quiz_session(_make_multi_session(tmp_path, row_type="SINGLE_CHOICE"), OPTS)
+    assert any("MULTIPLE_CHOICE" in m for m in errs(r))
+
+
+def test_letter_nhieu_dap_an():
+    from core.harness.gates.quiz import _letter
+    assert _letter("1,3") == "A,C" and _letter("2") == "B" and _letter(3) == "C"
+    assert _letter("5") == "" and _letter("1,x") == "" and _letter(None) == ""

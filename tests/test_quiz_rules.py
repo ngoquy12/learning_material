@@ -334,7 +334,7 @@ def test_cum_cam_trong_skill_deu_bi_bo_bat():
 
 
 def test_ma_tran_session_trong_skill_khop_ma():
-    text = (ROOT / "skills" / "quizz_session" / "SKILL.md").read_text(encoding="utf-8")
+    text = (ROOT / "goi_ky_nang_hoc_lieu" / "skills" / "quizz_session" / "SKILL.md").read_text(encoding="utf-8")
     for plan in (ENTRANCE_PLAN, EXIT_PLAN):
         for count, diff, _, bloom in plan:
             assert re.search(rf"\({count} questions\)`?:\s*{re.escape(bloom)}\s*\|\s*difficulty:\s*`{diff}`", text), (count, diff, bloom)
@@ -344,18 +344,19 @@ def test_skill_khong_con_emoji_trong_tieu_de():
     from core.harness.text_rules import find_emoji
 
     for name in ("quiz_generator", "quizz_session", "exam_generator"):
-        text = (ROOT / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        text = (ROOT / "goi_ky_nang_hoc_lieu" / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         assert find_emoji(text) == [], name
 
 
 def test_skill_quiz_generator_co_muc_dinh_dang_tep():
-    text = (ROOT / "skills" / "quiz_generator" / "SKILL.md").read_text(encoding="utf-8")
-    for needle in ("Template Import Quiz", "### Câu N (TAG)", "**Đáp án đúng:**", "**Phản hồi khi chọn sai:**", "isCorrect", "16 columns"):
+    text = (ROOT / "goi_ky_nang_hoc_lieu" / "skills" / "quiz_generator" / "SKILL.md").read_text(encoding="utf-8")
+    for needle in ("Template Import Quiz", "### Câu N (TAG)", "**Đáp án đúng:**", "**Phản hồi khi chọn sai:**", "isCorrect", "16 columns",
+                   "LESSON_TAGS_NON_CODE", "ANTI_PATTERN_DETECTION", "220 characters", "reading 'comments'"):
         assert needle in text, needle
 
 
 def test_skill_quizz_session_co_cot_sheet_va_buoi_dau():
-    text = (ROOT / "skills" / "quizz_session" / "SKILL.md").read_text(encoding="utf-8")
+    text = (ROOT / "goi_ky_nang_hoc_lieu" / "skills" / "quizz_session" / "SKILL.md").read_text(encoding="utf-8")
     for needle in ("Template Import Quiz", "Huong dan", "explanation_1", "BAI_CU", "isCorrect", "first theory session", "needs_review"):
         assert needle in text, needle
 
@@ -587,4 +588,31 @@ def test_engine_tra_loi_khi_dap_an_dung_dai_nhat_trong_lo():
 
     assert not [e for e in _batch_errors([item("`sum(items)`")] * 3, "") if "dài nhất" in e]
     errors = _batch_errors([item("`sum(items)` cộng mọi phần tử")] * 2 + [item("`sum(items)`")], "")
-    assert any("Câu 1, 2" in e and "dài nhất" in e for e in errors), errors
+    flagged = {e.split(":")[0] for e in errors if "đáp án đúng là phương án dài nhất" in e}
+    assert flagged == {"Câu 1", "Câu 2"}, errors  # mỗi câu một lỗi, tiền tố "Câu N:" để quiz_repair sửa đúng câu đó
+
+
+def test_xuat_session_khong_mang_ghi_chu_cua_mau(tmp_path):
+    """Mở tệp mẫu bằng openpyxl rồi lưu lại làm hỏng ghi chú của mẫu: web LMS (exceljs) báo
+    "Cannot read properties of undefined (reading 'comments')". Bộ xuất dựng sổ mới, không có phần comments/vml."""
+    import zipfile
+
+    from core.quiz_excel import export_quiz_to_excel
+
+    x = tmp_path / "s.xlsx"
+    export_quiz_to_excel([session_item(1, difficulty="APPLICATION", category="BAI_MOI")], str(x))
+    names = zipfile.ZipFile(x).namelist()
+    assert not [n for n in names if "comment" in n.lower() or n.lower().endswith(".vml")], names
+
+
+def test_nguong_do_dai_bo_nho_khong_bat_nham_2_tren_5():
+    from core.harness.quiz_rules import length_bias_issues
+
+    shortest = (["đúng", "nhiễu dài hơn một", "nhiễu dài hơn hai", "nhiễu dài hơn ba"], 0)
+    even = (["phương án một", "phương án hai", "phương án ba", "phương án bốn"], 0)
+    assert length_bias_issues([shortest] * 2 + [even] * 3) == []
+    issues = length_bias_issues([shortest] * 3 + [even] * 2)
+    assert issues and "ngắn nhất ở 3/5" in issues[0]
+    longest = (["đáp án đúng dài hơn hẳn", "nhiễu a", "nhiễu b", "nhiễu c"], 0)
+    assert length_bias_issues([longest] + [even] * 4) == []
+    assert "dài nhất ở 2/5" in length_bias_issues([longest] * 2 + [even] * 3)[0]

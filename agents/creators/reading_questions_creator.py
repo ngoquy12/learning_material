@@ -11,21 +11,27 @@ from agents.creators.common_utils import get_lesson_content, get_lesson_dir, log
 from core.prompts import render_prompt
 from core.harness.reading_questions_rules import (
     QUESTION_COUNT,
+    READING_MD_CLASS,
+    extract_quotes,
     needs_review_path,
+    reading_as_html,
     validate_reading_questions_md,
 )
 from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt
 
 
 def _load_reading_html(state: AgentState) -> str:
-    """HTML của reading.html thật: `state["html_content"]` nếu có, không thì tệp `Bài đọc/reading.html` trên đĩa."""
+    """Bài đọc thật: `state["html_content"]` nếu vừa sinh trong lượt chạy, không thì tệp trên đĩa, ưu tiên
+    `Bài đọc/reading.md` (bản đưa lên LMS) rồi mới tới `reading.html`. Cổng reading_questions đối chiếu cùng nguồn."""
     html_content = state.get("html_content", "")
     if not html_content:
         try:
             lesson_dir = get_lesson_dir(state)
-            reading_file = lesson_dir / "Bài đọc" / "reading.html"
-            if reading_file.exists():
-                html_content = reading_file.read_text(encoding="utf-8")
+            for name in ("reading.md", "reading.html"):
+                reading_file = lesson_dir / "Bài đọc" / name
+                if reading_file.exists():
+                    html_content = reading_as_html(reading_file)
+                    break
         except Exception:
             html_content = ""
     return html_content or ""
@@ -51,6 +57,10 @@ def _extract_real_reading_content(state: AgentState) -> tuple:
 
     soup = BeautifulSoup(html_content, "html.parser")
     article = soup.find("article") or soup
+    if READING_MD_CLASS in (article.get("class") or []):
+        # Bài đọc là reading.md bọc sẵn (reading_as_html): văn bản là chính markdown, mã là các khối ```.
+        md_text = article.get_text()
+        return md_text.strip(), extract_quotes(md_text)[0]
 
     # Trích code THẬT trong các sandbox (thuộc tính data-original giữ nguyên bản gốc chưa qua
     # highlight.js) và các block code tĩnh (hljs, không có sandbox) — đây là code sinh viên thực sự

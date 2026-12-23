@@ -5,6 +5,8 @@ description: Generate midterm and final practical/MCQ/oral examinations that ada
 
 # Exam Generator Skill — Rikkei Education Standards
 
+> **Môn thuộc chương trình KS26: không dùng skill này.** Hackathon và thi cuối môn của môn KS26 theo skill `hackathon_exam_generator` (chuẩn IT108 cộng điều chỉnh cho KS26; xem `docs/ks26/KS26_AI_FIRST.md` mục 3.5). Skill này giữ nguyên cho các môn không thuộc KS26.
+
 This document defines the technical standard for the **`exam_generator`** skill, responsible for
 authoring Midterm (`Thi Giữa Môn`) and Final (`Thi Cuối Môn`) examinations. It governs 3 exam
 artifacts per exam session: **Đề thi thực hành** (Practical Exam), **Đề thi trắc nghiệm** (MCQ
@@ -114,7 +116,7 @@ downstream tooling — Excel export, review scripts — is reusable without modi
     "correct_option_index": 0,
     "explanation": "Giải thích đáp án đúng.",
     "instant_feedback": "Gợi ý ôn lại phần kiến thức liên quan nếu chọn sai.",
-    "time_limit_sec": 45
+    "time_limit_sec": 30
   }
 ]
 ```

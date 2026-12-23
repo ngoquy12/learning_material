@@ -63,13 +63,16 @@ Root causes of past defects were process gaps, not individual exercises: exercis
 - Use a realistic scenario with a role (customer, clerk, analyst). When the prompt gives an everyday scenario instead of a business domain, take an everyday situation that fits the session topic and never name a company, brand or business sector. Pure math puzzles (GCD, star triangles, array sums) are forbidden. Embed 1 or 2 edge-case traps (duplicate, over a limit, empty data, invalid state).
 - Stay inside the allowed scope. Starter files and solution files must not use any construct that the forbidden scope of the prompt names; constructs that the allowed scope or earlier lessons teach (for example classes or a caching decorator taught in a lesson) are allowed and must not be banned in the brief, the rubric or the guide. Techniques listed for later sessions (in the forbidden scope) are never required, hinted at or named. The gate scans both and returns the failing line.
 - The brief has EXACTLY 5 headings of level 3, in this order: "1. Mục tiêu", "2. Bối cảnh & Vấn đề", "3. Quy tắc nghiệp vụ" (basic exercises: "3. Mã nguồn hiện tại"), "4. Yêu cầu đầu ra", "5. Yêu cầu nộp bài". The title is `## <center>[Cơ bản 1] Tiêu đề</center>` with the label Cơ bản, Nâng cao, Phân tích or Sáng tạo. The brief holds no rubric table.
-- Brief length outside code blocks: 500 to 1000 words (the gate warns outside 400 to 1300). Context: 80 to 150 words.
+- Brief length outside code blocks: 200 to 450 words (the gate warns outside 150 to 900). Context: 50 to 100 words. One task per exercise; short sentences; a student reads the brief once and knows what to build. Cut stories, repeated rules and general advice.
 - Basic exercises (1-6): the starter is legacy code that runs but has 2 to 4 subtle logic bugs from different topics of the session. The context states only the symptoms the customer sees, never the cause. Code comments are neutral developer notes; comments such as "LOGIC ERROR", "BUG", "BROKEN" are forbidden. The report table has the 6 fixed columns, exactly 1 filled row and the next rows filled with `...`; the report needs at least 3 test cases.
 - Advanced exercises (7-9): the starter is a function skeleton. The deliverables are an analysis and design report (input/output, own solution idea, ordered steps) and the implementation that guards the edge cases.
 - Analysis exercises (10-12): do not suggest option A or B. The requirements demand at least 2 different solutions of the student, a comparison table with 5 criteria (tốc độ, bộ nhớ, dễ đọc, dễ bảo trì, mức phù hợp), the chosen solution, its design and its implementation.
 - Creative exercises (13-15): open need, technical constraints and the product to submit; the student defines requirements, designs modules and draws a data-flow diagram in Mermaid.
 - Mermaid flowcharts use only 5 shapes: terminator `([Bắt đầu])`, input or output parallelogram `[/Đầu vào: .../]`, decision `{"Điều kiện?"}` with labelled branches `-->|Đúng|` and `-->|Sai|`, process rectangle `["Hành động"]`, flowline `-->`. The parallelogram is for input and output only, never for a processing step.
 - Rubric (separate file): `####` sections, main sections sum EXACTLY 100 points. Ranges: automatic functionality 30 to 50, edge-case data 15 to 30, analysis or test-case report 15 to 30, code quality 10, submission and commit history 10. Add EXACTLY one Bonus section of at most 10 points, counted outside the 100.
+- Every exercise, at every level, ships test cases the student can run alone (browser JavaScript: `starter/tests.html` with `harness.js`; other stacks: the test file and the one command that runs it). The brief shows at least 3 of them as a table: input, expected output.
+- Title: a professional task name taken from the business job (for example "Tính tổng tiền giỏ hàng"). Never put a course code, session number or lesson number in a title.
+- Every exercise practises a named point of the lesson content and needs nothing taught later.
 - Tests: write 6 to 12 independent tests that check public behaviour (return values, exceptions). The test files are identical in starter and solution. The solution passes 100% of the tests; the starter must still fail some tests, so students have work to do.
 - Submission: name the repository folder `[Tên Lớp]_[Môn Học]_SessionXX_Ex0Y` (XX = session number, Y = exercise number) and ask for at least 3 commits.
 - Base code: when the prompt has a BASE CODE section, copy its function names, parameter lists and fixed messages verbatim. Never redefine a shared helper with another signature; if you need a new variant, give it a new name.
@@ -135,7 +138,7 @@ Directives (the same text is in `core/code_style.py`, which the prompt loads):
 ### **5. Yêu cầu nộp bài**
 ```
 
-The pipeline assembles the brief from the JSON the model returns (`render_brief` in `agents/creators/exercise_package_creator.py`), so headings, fence labels and blank lines around fences do not depend on the model. Measured body length outside code in Claude samples: 737 to 1276 words; the gate range is 400 to 1300 words (warning outside).
+The pipeline assembles the brief from the JSON the model returns (`render_brief` in `agents/creators/exercise_package_creator.py`), so headings, fence labels and blank lines around fences do not depend on the model. Target 200 to 450 words outside code (concise, one task); the gate warns outside 150 to 900 words.
 
 ---
 
@@ -171,3 +174,25 @@ Run by hand before reporting done:
 - If the gate flags a construct that is genuinely needed, do not keep it quietly: teach it in a reading first, or redesign the exercise so students never write it.
 
 Stacks without a test runner in the pipeline (JavaScript, Node, React, Java, C, SQL, non-code subjects) still use the older brief-and-rubric path; their starter, solution and guide are written by hand.
+
+---
+
+## 8. Môn thuộc chương trình KS26 (chỉ áp dụng khi đặc tả môn ghi `program: KS26`)
+
+Nguồn chuẩn: `docs/ks26/KS26_AI_FIRST.md` mục 2 và 3.3. Mục này là quy trình cho người soạn (operator) và không thuộc khối `PIPELINE-RULES`: môn không ghi KS26 giữ nguyên mọi quy tắc ở các mục 1 đến 7 (bộ 15 bài cộng bài tổng hợp tại lớp, thang 5 hoặc 6 bài đã có cho một số môn). Với môn KS26, mục này thắng các mục 1, 2 và 7 ở những chỗ khác nhau. Không thêm bài số 17 và không thêm bài riêng nào ngoài các thư mục nêu dưới đây.
+
+1. **Bài tập về nhà buổi lý thuyết: ngân hàng 16 bài** (chốt 2026-11-06), 4 mức × 4 bài: Cơ bản C1-C4, Nâng cao N1-N4, Phân tích P1-P4, Sáng tạo S1-S4. Đề giao mặc định theo cơ cấu 6 bài (2 Cơ bản, 2 Nâng cao, 1 Phân tích, 1 Sáng tạo) chọn từ ngân hàng; giảng viên và hệ thống quyết số bài giao thực tế. Mỗi bài ngắn và dễ đọc: đề khoảng 100-150 từ, một bối cảnh nghiệp vụ của môn, Đầu vào/Đầu ra kèm bảng ví dụ, dòng `Mức AI`. Phạm vi: buổi đó và mọi buổi trước. Dùng bộ 15 bài ở các mục 1 đến 7 chỉ khi đặc tả môn đòi.
+   - Thư mục `Session NN/Bai tap ve nha/`: `de_bai.md` (đủ 16 bài, gom theo mức), `starter/` (mỗi bài Cơ bản và Nâng cao một tệp: chữ ký, docstring, `raise NotImplementedError`; kèm tệp tự kiểm tra), `Tai lieu giang vien/` (`loi_giai/`, `kiem_tra_an/`, `ghi_chu_giang_vien.md` ghi đáp án, các lỗi cài sẵn, số test đỏ và xanh thật).
+   - Công cụ tự kiểm tra theo hồ sơ nhóm môn (`docs/ks26/ho_so_mon/`). Starter chạy được và còn đỏ; lời giải xanh hoàn toàn; bộ kiểm tra ẩn loại ít nhất một lời giải sai hợp lý của từng bài.
+2. **Phân tầng.** Mức Cơ bản và Nâng cao là `Bắt buộc` khi được giao; mức Phân tích và Sáng tạo là `Nâng cao (tùy chọn)`, trừ khi đặc tả môn quy định khác. Nhãn tầng nằm ở dòng tiêu đề, ví dụ `## <center>[Cơ bản 1 - Bắt buộc] Tiêu đề</center>`. Năm tiêu đề cấp 3 của đề giữ nguyên.
+3. **Closed HOW cho sinh viên trung bình.** Mức Cơ bản và Nâng cao được và nên có khung code: tên hàm, tham số, docstring ghi đầu vào và đầu ra, thân là `raise NotImplementedError` (hoặc `pass`), kèm test mẫu. Khung không chứa thân hàm đã giải và không có gợi ý từng bước thuật toán. Mức Phân tích và Sáng tạo giữ nguyên quyền tự chủ như trong khối quy tắc.
+4. **Bài phản biện mã AI.** Ngân hàng có ít nhất một bài mức Nâng cao hoặc Phân tích là bài phản biện mã AI (mức AI-2): đoạn "mã do AI sinh" giải đúng bài toán nhưng chứa 1-3 lỗi điển hình của chủ đề; sinh viên phát hiện bằng test, sửa và điền bảng "Nhật ký giữ – sửa – loại bỏ" (đoạn mã, quyết định, lý do, bằng chứng). Bài này thay cho câu chuyện "mã legacy có lỗi" của mục 3.1 ở đúng bài đó; đề không lộ lỗi, tài liệu giảng viên liệt kê lỗi và số test đỏ thật.
+5. **Mức AI từng phần.** Mỗi bài ghi `Mức AI` cho từng phần: phần cài đặt cốt lõi AI-0, phần phản biện và mở rộng AI-2.
+6. **Buổi thực hành.** Ngoài lab có hai bài tổng hợp, cùng một tình huống nghiệp vụ, gộp kiến thức các buổi trước đến buổi hiện tại: bài tổng hợp tại lớp 30 phút (xem `session_inclass_exercise_generator` mục 3, thư mục `Bai tong hop tren lop/`) và một bài thực hành về nhà tổng hợp 60-90 phút (thư mục `Bai thuc hanh ve nha/`, chấm tự động bằng test có sẵn và bộ kiểm tra ẩn, có thể có một phần AI-2 kèm nhật ký). Tầng Bắt buộc của lab rút còn khoảng 90 phút (`lab_generator` mục 8). Bộ năm bài của `practice_session_generator` là đường riêng của dự án; chỉ dùng cho môn KS26 khi đặc tả buổi thực hành nêu rõ.
+7. **Môn thuật toán.** Bài thuật toán (tìm kiếm, sắp xếp, cấu trúc tuyến tính, băm) được phép nhưng luôn đặt trong bối cảnh nghiệp vụ của môn; điều cấm đề toán khô ở khối quy tắc vẫn áp dụng cho phần dẫn đề.
+8. **Phạm vi Python.** Với môn học sau môn lập trình Python, phạm vi cho phép gồm mọi thứ đã dạy ở môn Python (lớp, ngoại lệ, list, dict, set và phương thức của chúng) cộng nội dung môn hiện tại đến buổi đang soạn; theo kho kinh nghiệm Python dùng tệp dành cho môn sau môn Python (`skills/lessons_learned/tech/python_dsa.md`, nạp khi `tech_stack` có `dsa` hoặc `ctdl`), không dùng phần dành cho môn nhập môn trong `skills/lessons_learned/tech/python.md`.
+9. **Cổng kiểm chứng.** Quy trình mục 7 giữ nguyên cho các bài có chạy test: `python -m core.harness verify <thư mục bài> --kind exercise --runtime`.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

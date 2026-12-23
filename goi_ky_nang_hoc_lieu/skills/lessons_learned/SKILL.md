@@ -12,9 +12,10 @@ Tệp này chỉ dành cho người vận hành và KHÔNG được nạp nguyê
 | Tệp | Nội dung | Khi nào nạp |
 |---|---|---|
 | `common.md` | Quy tắc áp dụng cho mọi môn: cấu trúc bài đọc, giao diện và ký hiệu, phạm vi kiến thức, chuẩn đầu ra và quiz, môi trường, kiểm chứng trước khi giao | Luôn nạp |
-| `tech/<tên>.md` | Quy tắc riêng một công nghệ (Python, C, JavaScript, Git, React, NodeJS, Docker, Web Backend) | Chỉ khi `tech_stack` của môn khớp dòng `match:` ở đầu tệp |
+| `tech/<tên>.md` | Quy tắc riêng một công nghệ (Python, Python cho cấu trúc dữ liệu và giải thuật, C, JavaScript, Git, React, NodeJS, Docker, Web Backend) | Chỉ khi `tech_stack` của môn khớp dòng `match:` ở đầu tệp |
+| `ks26.md` | Kinh nghiệm riêng môn thuộc chương trình KS26 (mạch bài đọc, hệ thiết kế, video, popup, đề Hackathon) | Không tự nạp; đọc thủ công khi đặc tả môn ghi KS26 |
 
-Mỗi tệp trong `tech/` mở đầu bằng khối frontmatter có hai khóa: `title` (tên hiển thị) và `match` (danh sách từ khóa cách nhau bằng dấu phẩy). Bộ nạp `core/lessons_learned_loader.py` tách `tech_stack` thành các từ nguyên vẹn (chữ thường, không phân biệt dấu phân cách `/`, khoảng trắng, ngoặc) rồi so từng từ với `match`; khớp nguyên từ, không khớp một phần (`c` không khớp `javascript`). Thêm công nghệ mới: thêm một tệp trong `tech/` với dòng `match:`, không sửa mã.
+Mỗi tệp trong `tech/` mở đầu bằng khối frontmatter có hai khóa: `title` (tên hiển thị) và `match` (danh sách từ khóa cách nhau bằng dấu phẩy). Bộ nạp `core/lessons_learned_loader.py` tách `tech_stack` thành các từ nguyên vẹn (chữ thường, không phân biệt dấu phân cách `/`, khoảng trắng, ngoặc) rồi so từng từ với `match`; khớp nguyên từ, không khớp một phần (`c` không khớp `javascript`). Thêm công nghệ mới: thêm một tệp trong `tech/` với dòng `match:`, không sửa mã. Mục `python_dsa.md` khớp từ khóa `dsa` hoặc `ctdl` trong `tech_stack` (ví dụ `python/dsa`), dùng cho môn sau môn Python và nạp cùng `python.md`.
 
 ## Cách pipeline dùng kho này
 

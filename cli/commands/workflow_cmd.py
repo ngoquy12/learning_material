@@ -169,7 +169,7 @@ def execute_course_workflow(args):
         return
 
     requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework"]
-    _known_parts = {"html", "quiz", "practical_lab", "slide", "video_script", "video", "homework"}
+    _known_parts = {"html", "quiz", "practical_lab", "slide", "video_script", "video", "homework", "reading_questions"}
     _unknown_parts = [p for p in requested_parts if p not in _known_parts]
     if _unknown_parts:
         print(f"[CẢNH BÁO] --parts có giá trị không hợp lệ, không có tác dụng và bị bỏ qua: {', '.join(_unknown_parts)}. Giá trị hợp lệ: {', '.join(sorted(_known_parts))} hoặc all.")

@@ -1,0 +1,2167 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Bài giảng trên lớp IT-301 Session 01: thuật toán, đếm số bước, Big-O, nhận diện độ phức tạp từ mã và độ phức tạp không gian." />
+    <title>IT-301 · Session 01 · Thuật toán và độ phức tạp</title>
+    <link rel="icon" href="https://qldt.rikkei.edu.vn/re-logo.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <style>
+      :root {
+        --bg: #fffdfc;
+        --panel: #f7f4f3;
+        --panel-2: #fbe9e8;
+        --red: #be111c;
+        --red-dim: rgba(189, 21, 21, 0.14);
+        --amber: #a86500;
+        --green: #19704a;
+        --blue: #315b8a;
+        --ink: #171719;
+        --text: #202024;
+        --sub: #706b70;
+        --line: #e7dfde;
+        --white: #ffffff;
+        --shadow: 0 18px 50px rgba(35, 21, 20, 0.08);
+        --hover-shadow: 0 22px 54px rgba(73, 19, 18, 0.16);
+        --hover-ring: 0 0 0 3px rgba(189, 21, 21, 0.1);
+        --hover-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-snap-type: y mandatory;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, sans-serif;
+        overflow-x: hidden;
+      }
+      button,
+      a {
+        font: inherit;
+      }
+      ::selection {
+        background: var(--red);
+        color: #fff;
+      }
+      .display {
+        font-family: 'Space Grotesk', sans-serif;
+      }
+      .mono {
+        font-family: 'JetBrains Mono', monospace;
+      }
+
+      #progress {
+        position: fixed;
+        inset: 0 auto auto 0;
+        width: 0;
+        height: 3px;
+        background: var(--red);
+        z-index: 100;
+      }
+      .brandmark {
+        position: fixed;
+        top: 21px;
+        left: 24px;
+        z-index: 90;
+        color: var(--sub);
+        font:
+          500 11px/1 'JetBrains Mono',
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .brandmark span {
+        color: var(--red);
+      }
+      .counter {
+        position: fixed;
+        left: 24px;
+        bottom: 22px;
+        z-index: 90;
+        color: var(--sub);
+        font:
+          500 12px/1 'JetBrains Mono',
+          monospace;
+      }
+      .counter b {
+        color: var(--red);
+      }
+      .navdots {
+        position: fixed;
+        right: 21px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 90;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 7px;
+      }
+      .navdots button {
+        width: 6px;
+        height: 6px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: var(--line);
+        cursor: pointer;
+        transition: 0.25s ease;
+      }
+      .navdots button:hover {
+        background: var(--red);
+        transform: scale(1.45);
+      }
+      .navdots button.active {
+        width: 9px;
+        height: 9px;
+        background: var(--red);
+        box-shadow: 0 0 0 4px var(--red-dim);
+      }
+      .navbtns {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 90;
+        display: flex;
+        gap: 8px;
+      }
+      .navbtns button {
+        width: 36px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.9);
+        cursor: pointer;
+        transition: 0.2s ease;
+      }
+      .navbtns button:hover {
+        color: var(--red);
+        border-color: var(--red);
+        transform: translateY(-2px);
+      }
+
+      .slide {
+        position: relative;
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 8vh 9vw;
+        border-bottom: 1px solid var(--line);
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+        overflow: hidden;
+      }
+      .slide::after {
+        content: attr(data-chapter);
+        position: absolute;
+        right: 5vw;
+        bottom: 5vh;
+        color: rgba(23, 23, 25, 0.035);
+        font:
+          700 clamp(70px, 11vw, 170px)/0.8 'Space Grotesk',
+          sans-serif;
+        letter-spacing: -0.06em;
+        pointer-events: none;
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        color: var(--red);
+        font:
+          600 11px/1.4 'JetBrains Mono',
+          monospace;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .eyebrow .dash {
+        width: 23px;
+        height: 1px;
+        background: var(--red);
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: 'Space Grotesk', sans-serif;
+      }
+      .slide-title {
+        max-width: 760px;
+        margin-bottom: 30px;
+        font-size: clamp(30px, 4vw, 54px);
+        line-height: 1.06;
+        letter-spacing: -0.035em;
+      }
+      .lead {
+        max-width: 760px;
+        color: var(--sub);
+        font-size: clamp(15px, 1.5vw, 19px);
+        line-height: 1.65;
+      }
+      .accent {
+        color: var(--red);
+      }
+      .content-grid {
+        display: grid;
+        grid-template-columns: 1.02fr 0.98fr;
+        align-items: center;
+        gap: clamp(34px, 5vw, 72px);
+        width: 100%;
+      }
+      .diagram-panel {
+        position: relative;
+        min-height: 350px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 30px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--panel);
+        transition: 0.35s ease;
+      }
+      .diagram-panel:hover {
+        border-color: rgba(189, 21, 21, 0.28);
+        box-shadow: var(--shadow);
+        transform: translateY(-3px);
+      }
+      .diagram-tag {
+        position: absolute;
+        top: 16px;
+        left: 19px;
+        color: var(--sub);
+        font:
+          500 10px/1 'JetBrains Mono',
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .diagram-panel svg {
+        width: 100%;
+        height: 100%;
+        min-height: 280px;
+        overflow: visible;
+      }
+      .topic-list {
+        list-style: none;
+      }
+      .topic-list li {
+        display: grid;
+        grid-template-columns: 44px minmax(0, 1fr);
+        align-items: center;
+        gap: 15px;
+        padding: 14px 12px;
+        border-bottom: 1px solid var(--line);
+        border-radius: 9px;
+        transition: 0.25s ease;
+      }
+      .topic-list li:hover {
+        padding-left: 19px;
+        border-bottom-color: transparent;
+        background: var(--panel);
+      }
+      .topic-list .idx,
+      .topic-list .item-icon {
+        width: 42px;
+        height: 42px;
+        display: inline-grid;
+        place-items: center;
+        align-self: center;
+        flex-shrink: 0;
+        border: 1px solid rgba(192, 0, 0, 0.2);
+        border-radius: 50%;
+        color: var(--red);
+        background: var(--panel-2);
+        font:
+          700 14px/1 'JetBrains Mono',
+          monospace;
+        transition: 0.25s ease;
+      }
+      .topic-list li:hover .idx,
+      .topic-list li:hover .item-icon {
+        color: #fff;
+        border-color: var(--red);
+        background: var(--red);
+        transform: scale(1.06);
+      }
+      .topic-list .idx svg,
+      .topic-list .item-icon svg {
+        width: 21px;
+        height: 21px;
+        display: block;
+      }
+      .topic-list h3 {
+        margin-bottom: 4px;
+        font-size: 16px;
+        line-height: 1.3;
+      }
+      .topic-list p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.52;
+      }
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin-top: 24px;
+      }
+      .chip {
+        padding: 7px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--sub);
+        background: #fff;
+        font:
+          500 11px/1.2 'JetBrains Mono',
+          monospace;
+        transition: 0.25s ease;
+      }
+      .chip:hover {
+        color: var(--red);
+        border-color: var(--red);
+        background: var(--panel-2);
+        transform: translateY(-2px);
+      }
+
+      #hero {
+        align-items: center;
+        justify-content: center;
+        padding-top: 5vh;
+        padding-bottom: 5vh;
+        text-align: center;
+      }
+      #hero::before {
+        content: '';
+        position: absolute;
+        width: min(620px, 72vw);
+        aspect-ratio: 1;
+        top: 59%;
+        left: 50%;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        opacity: 0.5;
+      }
+      .hero-kicker {
+        position: relative;
+      }
+      .hero-title {
+        position: relative;
+        width: 100%;
+        max-width: 1080px;
+        margin: 0 auto 16px;
+        font-size: clamp(42px, 6.3vw, 80px);
+        line-height: 1;
+        letter-spacing: -0.05em;
+      }
+      .hero-sub {
+        position: relative;
+        max-width: 700px;
+        margin: 0 auto 18px;
+        color: var(--sub);
+        font-size: 17px;
+        line-height: 1.55;
+      }
+      #hero-svg {
+        position: relative;
+        display: block;
+        width: min(820px, 90vw);
+        height: clamp(205px, 25vh, 250px);
+        margin: 0 auto;
+      }
+      .hero-meta {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        gap: 45px;
+        margin-top: 8px;
+        color: var(--sub);
+        font:
+          500 11px/1.4 'JetBrains Mono',
+          monospace;
+        text-transform: uppercase;
+      }
+      .hero-meta b {
+        display: block;
+        color: var(--ink);
+        font:
+          700 21px/1.2 'Space Grotesk',
+          sans-serif;
+      }
+
+      .agenda-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 36px;
+      }
+      .agenda-card {
+        position: relative;
+        min-height: 220px;
+        padding: 24px 22px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+        overflow: hidden;
+        transition: 0.3s ease;
+      }
+      .agenda-card:hover {
+        transform: translateY(-5px);
+        border-color: var(--red);
+        box-shadow: var(--shadow);
+      }
+      .agenda-card .num {
+        color: var(--red);
+        font:
+          600 12px/1 'JetBrains Mono',
+          monospace;
+      }
+      .agenda-card h3 {
+        margin: 50px 0 8px;
+        font-size: 21px;
+        line-height: 1.18;
+      }
+      .agenda-card p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .agenda-card::after {
+        content: '';
+        position: absolute;
+        top: -32px;
+        right: -32px;
+        width: 95px;
+        height: 95px;
+        border: 18px solid var(--red-dim);
+        border-radius: 50%;
+      }
+
+      .quote {
+        margin-bottom: 28px;
+        font:
+          600 clamp(25px, 3vw, 40px)/1.22 'Space Grotesk',
+          sans-serif;
+        letter-spacing: -0.025em;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 13px;
+      }
+      .compare-card {
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: #fff;
+      }
+      .compare-card small {
+        display: block;
+        margin-bottom: 12px;
+        color: var(--sub);
+        font:
+          500 10px/1 'JetBrains Mono',
+          monospace;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .compare-card strong {
+        display: block;
+        margin-bottom: 8px;
+        font:
+          600 18px/1.25 'Space Grotesk',
+          sans-serif;
+      }
+      .compare-card p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .compare-card.hot {
+        color: #fff;
+        border-color: var(--red);
+        background: var(--red);
+      }
+      .compare-card.hot small,
+      .compare-card.hot p {
+        color: rgba(255, 255, 255, 0.76);
+      }
+
+      .benefit-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+      }
+      .benefit {
+        min-height: 165px;
+        padding: 23px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+        transition: 0.3s ease;
+      }
+      .benefit:hover {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow);
+      }
+      .benefit .icon {
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        margin-bottom: 25px;
+        border-radius: 9px;
+        color: var(--red);
+        background: var(--panel-2);
+        font:
+          600 14px/1 'JetBrains Mono',
+          monospace;
+      }
+      .benefit h3 {
+        margin-bottom: 7px;
+        font-size: 17px;
+      }
+      .benefit p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .risk-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 34px;
+      }
+      .risk {
+        position: relative;
+        min-height: 255px;
+        padding: 26px;
+        border-top: 3px solid var(--red);
+        background: var(--panel);
+      }
+      .risk .risk-no {
+        color: var(--red);
+        font:
+          600 12px/1 'JetBrains Mono',
+          monospace;
+      }
+      .risk h3 {
+        margin: 52px 0 10px;
+        font-size: 22px;
+        line-height: 1.15;
+      }
+      .risk p {
+        color: var(--sub);
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .mitigation {
+        display: inline-block;
+        margin-top: 15px;
+        color: var(--green);
+        font:
+          600 11px/1.4 'JetBrains Mono',
+          monospace;
+      }
+
+      .route-formula {
+        display: grid;
+        grid-template-columns: repeat(7, auto);
+        align-items: center;
+        justify-content: center;
+        gap: 11px;
+        margin: 38px 0 24px;
+      }
+      .formula-box {
+        min-width: 150px;
+        padding: 26px 19px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        text-align: center;
+        background: #fff;
+      }
+      .formula-box b {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--red);
+        font:
+          600 18px/1 'Space Grotesk',
+          sans-serif;
+      }
+      .formula-box span {
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .operator {
+        color: var(--red);
+        font:
+          500 25px/1 'JetBrains Mono',
+          monospace;
+      }
+
+      .code-layout {
+        display: grid;
+        grid-template-columns: 0.94fr 1.06fr;
+        align-items: center;
+        gap: clamp(32px, 5vw, 70px);
+      }
+      .code-window {
+        border-radius: 15px;
+        background: var(--ink);
+        box-shadow: 0 24px 55px rgba(23, 23, 25, 0.15);
+        overflow: hidden;
+      }
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 17px;
+        border-bottom: 1px solid #323238;
+        color: #aaa8ad;
+        font:
+          500 10px/1 'JetBrains Mono',
+          monospace;
+      }
+      .code-dots {
+        display: flex;
+        gap: 6px;
+      }
+      .code-dots i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #45454b;
+      }
+      pre {
+        padding: 21px 23px 24px;
+        color: #eeeef0;
+        font:
+          500 clamp(11px, 1.1vw, 14px)/1.7 'JetBrains Mono',
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      pre.java-code {
+        tab-size: 4;
+        white-space: pre;
+        overflow-x: auto;
+        overflow-wrap: normal;
+      }
+      .c-key {
+        color: #ff8c8c;
+      }
+      .c-val {
+        color: #a9d6b9;
+      }
+      .c-note {
+        color: #8d8d95;
+      }
+      .callout {
+        margin-top: 20px;
+        padding: 16px 18px;
+        border-left: 3px solid var(--red);
+        color: var(--sub);
+        background: var(--panel);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      .callout b {
+        color: var(--text);
+      }
+
+      .pipeline {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+        margin-top: 40px;
+      }
+      .pipe-step {
+        min-height: 150px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: #fff;
+      }
+      .pipe-step.core {
+        color: #fff;
+        border-color: var(--red);
+        background: var(--red);
+      }
+      .pipe-step .step {
+        color: var(--red);
+        font:
+          600 11px/1 'JetBrains Mono',
+          monospace;
+      }
+      .pipe-step.core .step {
+        color: rgba(255, 255, 255, 0.7);
+      }
+      .pipe-step h3 {
+        font-size: 18px;
+      }
+      .pipe-step p {
+        color: var(--sub);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .pipe-step.core p {
+        color: rgba(255, 255, 255, 0.75);
+      }
+      .arrow {
+        color: var(--red);
+        font:
+          500 23px/1 'JetBrains Mono',
+          monospace;
+      }
+
+      .filter-stack {
+        max-width: 940px;
+        margin-top: 32px;
+      }
+      .filter-row {
+        display: grid;
+        grid-template-columns: 190px 1fr 105px;
+        align-items: center;
+        gap: 22px;
+        padding: 17px 20px;
+        border-bottom: 1px solid var(--line);
+        transition: 0.25s ease;
+      }
+      .filter-row:hover {
+        padding-left: 28px;
+        border-radius: 10px;
+        border-bottom-color: transparent;
+        background: var(--panel);
+      }
+      .filter-row b {
+        font:
+          600 14px/1.3 'JetBrains Mono',
+          monospace;
+      }
+      .filter-row p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .phase {
+        justify-self: end;
+        padding: 5px 8px;
+        border-radius: 5px;
+        color: var(--red);
+        background: var(--panel-2);
+        font:
+          600 10px/1 'JetBrains Mono',
+          monospace;
+        text-transform: uppercase;
+      }
+
+      .dynamic-layout {
+        display: grid;
+        grid-template-columns: 0.9fr 1.1fr;
+        align-items: center;
+        gap: 60px;
+      }
+      .dynamic-list {
+        display: grid;
+        gap: 12px;
+        margin-top: 27px;
+      }
+      .dynamic-item {
+        display: grid;
+        grid-template-columns: 30px 1fr;
+        gap: 13px;
+        padding: 15px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .dynamic-item .check {
+        width: 25px;
+        height: 25px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--green);
+        font-size: 12px;
+      }
+      .dynamic-item h3 {
+        margin-bottom: 4px;
+        font-size: 16px;
+      }
+      .dynamic-item p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin: 36px 0;
+      }
+      .summary-card {
+        padding: 25px 20px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: #fff;
+      }
+      .summary-card .s-num {
+        margin-bottom: 38px;
+        color: var(--red);
+        font:
+          600 12px/1 'JetBrains Mono',
+          monospace;
+      }
+      .summary-card h3 {
+        margin-bottom: 8px;
+        font-size: 18px;
+      }
+      .summary-card p {
+        color: var(--sub);
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      #outro {
+        align-items: center;
+        text-align: center;
+      }
+      .outro-mark {
+        width: 72px;
+        height: 72px;
+        display: grid;
+        place-items: center;
+        margin-bottom: 25px;
+        border-radius: 20px;
+        color: #fff;
+        background: var(--red);
+        font:
+          700 26px/1 'JetBrains Mono',
+          monospace;
+        transform: rotate(-4deg);
+      }
+      .outro-title {
+        max-width: 900px;
+        margin-bottom: 18px;
+        font-size: clamp(38px, 5.5vw, 74px);
+        line-height: 1;
+        letter-spacing: -0.05em;
+      }
+      .source-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 30px;
+      }
+      .source-links a {
+        color: var(--sub);
+        font:
+          500 11px/1.4 'JetBrains Mono',
+          monospace;
+        text-decoration: none;
+        border-bottom: 1px solid var(--line);
+      }
+      .source-links a:hover {
+        color: var(--red);
+        border-color: var(--red);
+      }
+      .hint {
+        position: absolute;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        color: var(--sub);
+        font:
+          500 10px/1 'JetBrains Mono',
+          monospace;
+        letter-spacing: 0.08em;
+      }
+
+      /* Hover system: đủ rõ khi trình chiếu, không làm xô lệch bố cục. */
+      .agenda-card,
+      .compare-card,
+      .benefit,
+      .risk,
+      .formula-box,
+      .code-window,
+      .callout,
+      .pipe-step,
+      .filter-row,
+      .dynamic-item,
+      .summary-card {
+        transition:
+          transform 0.32s var(--hover-ease),
+          border-color 0.25s ease,
+          background-color 0.25s ease,
+          box-shadow 0.32s var(--hover-ease);
+      }
+      .agenda-card h3,
+      .compare-card strong,
+      .benefit h3,
+      .risk h3,
+      .formula-box b,
+      .pipe-step h3,
+      .filter-row b,
+      .dynamic-item h3,
+      .summary-card h3,
+      .diagram-tag,
+      .benefit .icon,
+      .phase {
+        transition:
+          color 0.25s ease,
+          background-color 0.25s ease,
+          border-color 0.25s ease,
+          transform 0.32s var(--hover-ease),
+          box-shadow 0.25s ease;
+      }
+      .agenda-card::after,
+      .dynamic-item .check,
+      .code-head,
+      .code-dots i,
+      .source-links a {
+        transition: all 0.28s var(--hover-ease);
+      }
+      .compare-card,
+      .risk,
+      .formula-box,
+      .pipe-step,
+      .dynamic-item,
+      .summary-card,
+      .code-window,
+      .callout {
+        cursor: default;
+      }
+      .dynamic-item {
+        padding-right: 12px;
+        padding-left: 12px;
+        border-radius: 11px;
+      }
+      .diagram-panel svg g {
+        cursor: pointer;
+      }
+      .diagram-panel svg g rect,
+      .diagram-panel svg g circle,
+      .diagram-panel svg g path,
+      .diagram-panel svg g text {
+        transition:
+          filter 0.25s ease,
+          stroke-width 0.25s ease,
+          opacity 0.25s ease;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .navdots button:hover {
+          box-shadow: 0 0 0 5px var(--red-dim);
+          transform: scale(1.7);
+        }
+        .navbtns button:hover {
+          color: #fff;
+          border-color: var(--red);
+          background: var(--red);
+          box-shadow: 0 9px 22px rgba(189, 21, 21, 0.24);
+          transform: translateY(-4px) scale(1.06);
+        }
+
+        .topic-list li:hover {
+          padding-left: 12px;
+          border-bottom-color: rgba(189, 21, 21, 0.18);
+          background: linear-gradient(90deg, var(--panel-2), rgba(255, 255, 255, 0.72));
+          box-shadow: 0 10px 28px rgba(73, 19, 18, 0.1);
+          transform: translateX(8px) scale(1.01);
+        }
+        .topic-list li:hover h3 {
+          color: var(--red);
+        }
+        .topic-list li:hover .idx,
+        .topic-list li:hover .item-icon {
+          box-shadow: 0 8px 18px rgba(189, 21, 21, 0.24);
+          transform: scale(1.12) rotate(-4deg);
+        }
+
+        .diagram-panel:hover {
+          border-color: rgba(189, 21, 21, 0.48);
+          background: linear-gradient(
+            145deg,
+            #fff 0%,
+            var(--panel) 58%,
+            var(--panel-2) 145%
+          );
+          box-shadow: var(--hover-shadow), var(--hover-ring);
+          transform: translateY(-6px) scale(1.01);
+        }
+        .diagram-panel:hover .diagram-tag {
+          padding: 6px 9px;
+          border-radius: 999px;
+          color: #fff;
+          background: var(--red);
+          box-shadow: 0 7px 16px rgba(189, 21, 21, 0.2);
+          transform: translate(-4px, -4px);
+        }
+        .diagram-panel svg g:hover rect,
+        .diagram-panel svg g:hover circle,
+        .diagram-panel svg g:hover path {
+          filter: drop-shadow(0 5px 7px rgba(189, 21, 21, 0.24));
+          stroke-width: 2.2;
+        }
+        .diagram-panel svg g:hover text {
+          filter: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.9));
+        }
+
+        .agenda-card:hover,
+        .benefit:hover,
+        .risk:hover,
+        .formula-box:hover,
+        .pipe-step:hover,
+        .summary-card:hover {
+          border-color: rgba(189, 21, 21, 0.55);
+          background: linear-gradient(145deg, #fff 42%, var(--panel-2) 145%);
+          box-shadow: var(--hover-shadow), var(--hover-ring);
+          transform: translateY(-8px) scale(1.018);
+        }
+        .agenda-card:hover h3,
+        .benefit:hover h3,
+        .risk:hover h3,
+        .formula-box:hover b,
+        .pipe-step:hover h3,
+        .summary-card:hover h3 {
+          color: var(--red);
+        }
+        .pipe-step.core:hover {
+          color: #fff;
+          border-color: #910e0e;
+          background: #a91010;
+          box-shadow:
+            0 22px 54px rgba(104, 8, 8, 0.24),
+            0 0 0 3px rgba(189, 21, 21, 0.13);
+        }
+        .pipe-step.core:hover h3 {
+          color: #fff;
+        }
+        .agenda-card:hover::after {
+          border-color: rgba(189, 21, 21, 0.25);
+          transform: scale(1.18);
+        }
+        .benefit:hover .icon {
+          color: #fff;
+          background: var(--red);
+          box-shadow: 0 10px 22px rgba(189, 21, 21, 0.25);
+          transform: scale(1.16) rotate(-6deg);
+        }
+        .risk:hover .risk-no,
+        .summary-card:hover .s-num {
+          color: var(--red);
+          text-shadow: 0 0 18px rgba(189, 21, 21, 0.35);
+        }
+        .compare-card:hover {
+          border-color: rgba(189, 21, 21, 0.55);
+          background: var(--panel-2);
+          box-shadow: var(--hover-shadow), var(--hover-ring);
+          transform: translateY(-6px) scale(1.015);
+        }
+        .compare-card:hover strong {
+          color: var(--red);
+        }
+        .compare-card.hot:hover {
+          color: #fff;
+          border-color: #910e0e;
+          background: #a91010;
+        }
+        .compare-card.hot:hover strong {
+          color: #fff;
+        }
+
+        .code-window:hover {
+          box-shadow:
+            0 28px 64px rgba(23, 23, 25, 0.24),
+            0 0 0 3px rgba(189, 21, 21, 0.13);
+          transform: translateY(-6px) scale(1.008);
+        }
+        .code-window:hover .code-head {
+          color: #fff;
+          background: #222225;
+        }
+        .code-window:hover .code-dots i:nth-child(1) {
+          background: #ff625c;
+        }
+        .code-window:hover .code-dots i:nth-child(2) {
+          background: #ffbd44;
+        }
+        .code-window:hover .code-dots i:nth-child(3) {
+          background: #00ca4e;
+        }
+        .callout:hover {
+          color: var(--text);
+          background: var(--panel-2);
+          box-shadow: 0 10px 26px rgba(73, 19, 18, 0.1);
+          transform: translateX(7px);
+        }
+        .filter-row:hover,
+        .dynamic-item:hover {
+          padding-left: 20px;
+          border-bottom-color: rgba(189, 21, 21, 0.18);
+          background: linear-gradient(90deg, var(--panel-2), rgba(255, 255, 255, 0.72));
+          box-shadow: 0 10px 26px rgba(73, 19, 18, 0.09);
+          transform: translateX(7px);
+        }
+        .filter-row:hover b,
+        .dynamic-item:hover h3 {
+          color: var(--red);
+        }
+        .filter-row:hover .phase {
+          color: #fff;
+          background: var(--red);
+          box-shadow: 0 7px 16px rgba(189, 21, 21, 0.2);
+          transform: scale(1.08);
+        }
+        .dynamic-item:hover .check {
+          box-shadow: 0 0 0 5px rgba(25, 112, 74, 0.14);
+          transform: scale(1.12);
+        }
+        .chip:hover {
+          color: #fff;
+          border-color: var(--red);
+          background: var(--red);
+          box-shadow: 0 8px 18px rgba(189, 21, 21, 0.2);
+          transform: translateY(-4px) scale(1.05);
+        }
+        .source-links a:hover {
+          color: var(--red);
+          border-color: var(--red);
+          text-shadow: 0 0 16px rgba(189, 21, 21, 0.2);
+        }
+      }
+
+      @media (max-width: 980px) {
+        .content-grid,
+        .code-layout,
+        .dynamic-layout {
+          grid-template-columns: 1fr;
+          gap: 28px;
+        }
+        .diagram-panel {
+          min-height: 285px;
+        }
+        .agenda-grid,
+        .summary-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .route-formula {
+          grid-template-columns: 1fr;
+        }
+        .operator {
+          transform: rotate(90deg);
+          justify-self: center;
+        }
+        .pipeline {
+          grid-template-columns: 1fr;
+        }
+        .pipeline .arrow {
+          transform: rotate(90deg);
+          justify-self: center;
+        }
+        .slide {
+          height: auto;
+          min-height: 100vh;
+          padding: 10vh 8vw;
+        }
+        html {
+          scroll-snap-type: none;
+        }
+      }
+      @media (max-width: 620px) {
+        .brandmark,
+        .counter,
+        .navdots,
+        .navbtns {
+          display: none;
+        }
+        .agenda-grid,
+        .benefit-grid,
+        .risk-grid,
+        .compare,
+        .summary-grid {
+          grid-template-columns: 1fr;
+        }
+        .filter-row {
+          grid-template-columns: 1fr;
+          gap: 7px;
+        }
+        .phase {
+          justify-self: start;
+        }
+        .hero-meta {
+          gap: 20px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+    <style>
+      /* ===== Bổ sung cho IT-301 Session 01 (giữ hệ thiết kế của mẫu) ===== */
+      :root {
+        --red: #be111c;
+        --red-dim: rgba(190, 17, 28, 0.14);
+      }
+      .brandmark {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        top: 16px;
+      }
+      .brandmark img {
+        height: 26px;
+        width: auto;
+        display: block;
+      }
+      .brandmark .sep {
+        width: 1px;
+        height: 16px;
+        background: var(--line);
+      }
+      .topic-list h3 { font-size: 17px; }
+      .topic-list p, .compare-card p, .benefit p, .risk p, .agenda-card p, .summary-card p, .filter-row p, .pipe-step p { font-size: 14px; }
+      .lead { font-size: clamp(16px, 1.45vw, 19px); }
+      .callout { font-size: 14px; }
+      .kw {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.92em;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--panel-2);
+        color: var(--red);
+      }
+      .big-num {
+        display: block;
+        margin: 6px 0 4px;
+        font: 700 clamp(28px, 3.2vw, 44px)/1 'Space Grotesk', sans-serif;
+        letter-spacing: -0.03em;
+      }
+      .compare-card.hot .big-num { color: #fff; }
+      .compare-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-top: 30px;
+      }
+      .compare-3 .compare-card { min-height: 190px; }
+      .rule-row {
+        display: grid;
+        grid-template-columns: 220px 60px 1fr;
+        align-items: center;
+        gap: 18px;
+        padding: 11px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .rule-row .expr {
+        font: 600 20px/1.2 'JetBrains Mono', monospace;
+      }
+      .rule-row .expr s { color: var(--sub); opacity: 0.7; }
+      .rule-row .to { color: var(--red); font: 500 22px/1 'JetBrains Mono', monospace; }
+      .rule-row .res { font: 700 20px/1.2 'JetBrains Mono', monospace; color: var(--red); }
+      .rule-row .why { display: block; margin-top: 4px; color: var(--sub); font: 400 13px/1.45 Inter, sans-serif; }
+      .formula-box b.mono-b { font-family: 'JetBrains Mono', monospace; font-size: 17px; }
+      .route-formula.five { grid-template-columns: repeat(7, auto); }
+      .mini-table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
+      .mini-table th { text-align: left; padding: 10px 12px; color: var(--sub); font: 600 11px/1.3 'JetBrains Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--line); }
+      .mini-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); font-family: 'JetBrains Mono', monospace; }
+      .mini-table td.up { color: var(--red); font-weight: 700; }
+      .mini-table td.ok { color: var(--green); font-weight: 700; }
+      .diagram-panel { min-height: 330px; }
+      @media (max-width: 980px) {
+        .compare-3 { grid-template-columns: 1fr; }
+        .rule-row { grid-template-columns: 1fr; gap: 6px; }
+      }
+      .def {
+        margin-top: 18px;
+        padding: 16px 20px;
+        border-left: 3px solid var(--red);
+        border-radius: 0 12px 12px 0;
+        background: var(--panel);
+      }
+      .def .lbl {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--red);
+        font: 600 11px/1 'JetBrains Mono', monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .def p { margin: 0; color: var(--ink); font-size: clamp(15px, 1.3vw, 17px); line-height: 1.55; }
+      .def p + p { margin-top: 6px; }
+      .part-tag {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: var(--red);
+        font: 600 10px/1.6 'JetBrains Mono', monospace;
+        letter-spacing: 0.08em;
+      }
+      .mini-table td.txt { font-family: Inter, sans-serif; }
+      .mini-table.tight td { padding: 9px 12px; }
+      .pipeline .pipe-step { min-height: 170px; }
+      .pipeline .pipe-step code { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+      .two-code { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 26px; }
+      .two-code .code-window pre { font-size: 12.5px; }
+      .count-note { display: block; margin-top: 10px; font: 600 13px/1.4 'JetBrains Mono', monospace; color: var(--red); }
+      .count-note.ok { color: var(--green); }
+      @media (max-width: 980px) { .two-code { grid-template-columns: 1fr; } }
+      .ex-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--red);
+        color: #fff;
+        font: 600 10.5px/1.4 'JetBrains Mono', monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .ex-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+      .def.ex { background: var(--panel-2); }
+      .def.ex .lbl::before { content: '● '; }
+    </style>
+  </head>
+  <body>
+    <div id="progress"></div>
+    <div class="brandmark">
+      <img src="https://qldt.rikkei.edu.vn/re-logo.png" alt="Rikkei Education" />
+      <span class="sep"></span>
+      <span>IT-301 CTDL &amp; GT <span>·</span> Session 01</span>
+    </div>
+    <div class="navdots" id="navdots" aria-label="Điều hướng slide"></div>
+    <div class="counter"><b id="curNum">01</b> / <span id="totalNum">27</span></div>
+    <div class="navbtns">
+      <button id="prevBtn" type="button" aria-label="Slide trước">&#8593;</button>
+      <button id="nextBtn" type="button" aria-label="Slide tiếp theo">&#8595;</button>
+    </div>
+
+    <main class="deck" id="deck">
+      <!-- ===== MỞ ĐẦU ===== -->
+      <section class="slide" id="hero" data-title="Mở đầu" data-chapter="S01">
+        <div class="eyebrow hero-kicker"><span class="dash"></span>Session 01 · Bài giảng trên lớp</div>
+        <h1 class="hero-title display">Thuật toán &amp; <span class="accent">độ phức tạp</span></h1>
+        <p class="hero-sub">Hôm nay cửa hàng có 1.000 sản phẩm, năm sau có 200.000. Thao tác nào vẫn chạy tốt, thao tác nào sẽ chậm đi và chậm bao nhiêu? Buổi học này xây dựng công cụ để trả lời câu hỏi đó trước khi viết hay chạy chương trình.</p>
+        <svg id="hero-svg" viewBox="0 0 760 250" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Xét lần lượt từng mã sản phẩm trong kho"></svg>
+        <div class="hero-meta">
+          <div><b>04</b>phần kiến thức</div>
+          <div><b>27</b>slide</div>
+          <div><b>01</b>ví dụ xuyên suốt</div>
+        </div>
+        <div class="hint">↓ CUỘN HOẶC DÙNG PHÍM MŨI TÊN</div>
+      </section>
+
+      <section class="slide" data-title="Bản đồ kiến thức" data-chapter="00">
+        <div class="eyebrow"><span class="dash"></span>Bản đồ kiến thức</div>
+        <h2 class="slide-title display">Bốn phần, nối thành <span class="accent">một quy trình phân tích</span></h2>
+        <div class="pipeline">
+          <article class="pipe-step"><span class="step">PHẦN I</span><h3>Thuật toán</h3><p>Định nghĩa, tính đúng, tính dừng, cách đánh giá hiệu quả.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step"><span class="step">PHẦN II</span><h3>Hàm số bước &amp; Big-O</h3><p>Viết f(n), rút gọn, xếp vào một trong năm lớp.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step core"><span class="step">PHẦN III</span><h3>Phân tích từ mã</h3><p>Quy tắc cộng và nhân, tốt nhất và xấu nhất, kiểm chứng bằng đo.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step"><span class="step">PHẦN IV</span><h3>Không gian</h3><p>Bộ nhớ phụ, tại chỗ và bản sao, đánh đổi với thời gian.</p></article>
+        </div>
+        <div class="callout" style="max-width: 1000px">Câu hỏi trung tâm của cả buổi: <b>khi kích thước dữ liệu n tăng, thuật toán tốn thêm bao nhiêu thời gian và bao nhiêu bộ nhớ?</b></div>
+      </section>
+
+      <section class="slide" data-title="Ví dụ xuyên suốt" data-chapter="00">
+        <div class="code-layout">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Ví dụ thực tiễn xuyên suốt buổi học</div>
+            <h2 class="slide-title display">Kho sản phẩm của <span class="accent">cửa hàng trực tuyến</span></h2>
+            <p class="lead">Kho là một danh sách <span class="kw">products</span> gồm n sản phẩm. Mọi quy tắc trong buổi đều được áp dụng lên các thao tác trên kho này.</p>
+            <table class="mini-table tight">
+              <thead><tr><th>code</th><th>name</th><th>price</th><th>stock</th></tr></thead>
+              <tbody>
+                <tr><td>SP1001</td><td class="txt">Bàn phím cơ</td><td>450.000</td><td>12</td></tr>
+                <tr><td>SP1002</td><td class="txt">Chuột không dây</td><td>120.000</td><td>3</td></tr>
+                <tr><td>SP1003</td><td class="txt">Tai nghe</td><td>890.000</td><td>0</td></tr>
+                <tr><td>SP1004</td><td class="txt">Giá đỡ laptop</td><td>300.000</td><td>25</td></tr>
+                <tr><td>…</td><td class="txt">…</td><td>…</td><td>…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul class="topic-list">
+            <li><span class="idx">A</span><div><h3>first_product</h3><p>Lấy sản phẩm đầu kho.</p></div></li>
+            <li><span class="idx">B</span><div><h3>find_product</h3><p>Tìm một sản phẩm theo mã.</p></div></li>
+            <li><span class="idx">C</span><div><h3>total_stock · below_average</h3><p>Tính tổng tồn kho; liệt kê sản phẩm tồn dưới mức trung bình.</p></div></li>
+            <li><span class="idx">D</span><div><h3>has_duplicate_barcode</h3><p>Kiểm tra hai sản phẩm có trùng mã vạch không.</p></div></li>
+            <li><span class="idx">E</span><div><h3>Sắp xếp và tra theo giá</h3><p>sort(), sorted() và tra giá trên danh sách đã sắp xếp.</p></div></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ===== PHẦN I · THUẬT TOÁN ===== -->
+      <section class="slide" data-title="Định nghĩa thuật toán" data-chapter="01">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần I · Thuật toán</div>
+            <h2 class="slide-title display">Thuật toán là gì</h2>
+            <div class="def"><span class="lbl">Định nghĩa</span><p><b>Thuật toán</b> là một dãy hữu hạn các bước rõ ràng, nhận <b>đầu vào</b> và biến đổi thành <b>đầu ra</b> để giải một bài toán.</p></div>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <ul class="topic-list" style="margin-top: 8px">
+              <li><span class="idx">IN</span><div><h3>Đầu vào</h3><p>Dữ liệu thuật toán nhận. Với find_product: kho <span class="kw">products</span> và mã cần tìm <span class="kw">code</span>.</p></div></li>
+              <li><span class="idx">→</span><div><h3>Các bước</h3><p>Mỗi bước làm được một cách máy móc. Ở đây: xét lần lượt từ đầu kho, gọi là <b>tìm kiếm tuần tự</b>.</p></div></li>
+              <li><span class="idx">OUT</span><div><h3>Đầu ra</h3><p>Kết quả trả về: sản phẩm có mã đó, hoặc <span class="kw">None</span> nếu kho không có.</p></div></li>
+            </ul>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · find_product</span><svg class="diagram" data-diagram="algo" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Đúng và dừng" data-chapter="01">
+        <div class="code-layout">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần I · Hai yêu cầu bắt buộc</div>
+            <h2 class="slide-title display">Tính <span class="accent">đúng</span> và tính <span class="accent">dừng</span></h2>
+            <div class="def"><span class="lbl">Tính đúng</span><p>Với mọi đầu vào hợp lệ, thuật toán cho đầu ra đúng yêu cầu bài toán.</p></div>
+            <div class="def"><span class="lbl">Tính dừng</span><p>Với mọi đầu vào hợp lệ, thuật toán kết thúc sau hữu hạn bước và không gặp lỗi giữa chừng.</p></div>
+            <div class="def ex"><span class="lbl">Ví dụ thực tiễn · find_product</span><p>Vòng <span class="kw">for</span> chỉ chạy tối đa n lượt nên luôn dừng; <span class="kw">return None</span> sau vòng lặp bảo đảm kết quả đúng cả khi không có mã.</p></div>
+          </div>
+          <div class="code-window">
+            <div class="code-head"><span>Ví dụ thực tiễn · find_product.py</span><span class="code-dots"><i></i><i></i><i></i></span></div>
+            <pre><span class="c-key">def</span> find_product(products, code):
+    <span class="c-key">for</span> p <span class="c-key">in</span> products:
+        <span class="c-key">if</span> p[<span class="c-val">"code"</span>] == code:
+            <span class="c-key">return</span> p          <span class="c-note"># tìm thấy: dừng ngay</span>
+    <span class="c-key">return</span> None            <span class="c-note"># xét hết: không có</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Kiểm thử" data-chapter="01">
+        <div class="eyebrow"><span class="dash"></span>Phần I · Kiểm tra đúng và dừng</div>
+        <h2 class="slide-title display">Mọi hàm tìm kiếm đều thử đủ <span class="accent">ba loại đầu vào</span></h2>
+        <span class="ex-tag">Ví dụ thực tiễn</span>
+        <table class="mini-table" style="max-width: 1060px; margin-top: 8px">
+          <thead><tr><th>Loại đầu vào</th><th>Lời gọi trên kho</th><th>Kết quả mong đợi</th><th>Kiểm tra điều gì</th></tr></thead>
+          <tbody>
+            <tr><td class="txt"><b>Có trong dữ liệu</b></td><td>find_product(products, "SP1002")</td><td class="ok">Chuột không dây</td><td class="txt">Trường hợp thông thường cho kết quả đúng</td></tr>
+            <tr><td class="txt"><b>Không có trong dữ liệu</b></td><td>find_product(products, "SP9999")</td><td class="ok">None</td><td class="txt">Xét hết mà không lỗi, trả đúng None</td></tr>
+            <tr><td class="txt"><b>Dữ liệu rỗng</b></td><td>find_product([], "SP1001")</td><td class="ok">None</td><td class="txt">Kho trống: vòng lặp không chạy, vẫn dừng</td></tr>
+          </tbody>
+        </table>
+        <div class="callout" style="max-width: 1060px">Chỉ thử mã có trong kho thì không phát hiện được hàm thiếu <span class="kw">return None</span> hay vòng lặp chạy quá cuối danh sách. Hai lỗi này chỉ lộ ra ở loại thứ hai và thứ ba.</div>
+      </section>
+
+      <section class="slide" data-title="Đánh giá hiệu quả" data-chapter="01">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần I · Đánh giá hiệu quả</div>
+            <h2 class="slide-title display">Đo thời gian hay <span class="accent">đếm số bước</span>?</h2>
+            <table class="mini-table">
+              <thead><tr><th>Tiêu chí</th><th>Đo thời gian</th><th>Đếm số bước</th></tr></thead>
+              <tbody>
+                <tr><td class="txt">Phụ thuộc máy chạy</td><td class="up">Có</td><td class="ok">Không</td></tr>
+                <tr><td class="txt">Cần chạy chương trình</td><td class="up">Có</td><td class="ok">Không</td></tr>
+                <tr><td class="txt">Cho biết xu hướng khi n tăng</td><td class="up">Phải đo nhiều lần</td><td class="ok">Có ngay</td></tr>
+              </tbody>
+            </table>
+            <div class="def"><span class="lbl">Quy ước</span><p><b>n</b> là kích thước đầu vào: số sản phẩm trong kho. Số bước của find_product: <b>1</b> nếu mã đứng đầu, <b>nhiều nhất n</b> nếu mã đứng cuối hoặc không có.</p></div>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · tìm SP1006</span><svg class="diagram" data-diagram="scan" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Lỗi phần I" data-chapter="01">
+        <div class="eyebrow"><span class="dash"></span>Phần I · Lỗi thường gặp</div>
+        <h2 class="slide-title display">Ba lỗi làm thuật toán <span class="accent">không đúng hoặc không dừng</span></h2>
+        <div class="risk-grid">
+          <article class="risk"><span class="risk-no">LỖI 01</span><h3>Vòng while chỉ dừng khi tìm thấy</h3><p><span class="kw">while products[i]["code"] != code: i += 1</span>. Tìm SP9999 trong kho 6 sản phẩm: i tăng đến 6, vị trí không tồn tại.</p><span class="mitigation">→ IndexError · dùng for + return None</span></article>
+          <article class="risk"><span class="risk-no">LỖI 02</span><h3>Thử kho 10 sản phẩm rồi kết luận đủ nhanh</h3><p>Kho 10 sản phẩm: nhiều nhất 10 bước. Kho thật 200.000 sản phẩm: nhiều nhất 200.000 bước. Dữ liệu nhỏ không đại diện cho n lớn.</p><span class="mitigation">→ đánh giá bằng số bước theo n</span></article>
+          <article class="risk"><span class="risk-no">LỖI 03</span><h3>Chỉ kiểm thử với mã có trong kho</h3><p>Hàm thiếu <span class="kw">return None</span> hoặc lỗi 01 vẫn qua được phép thử này.</p><span class="mitigation">→ luôn thử có · không có · rỗng</span></article>
+        </div>
+      </section>
+
+      <!-- ===== PHẦN II · BIG-O ===== -->
+      <section class="slide" data-title="Hàm số bước" data-chapter="02">
+        <div class="code-layout">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần II · Hàm số bước</div>
+            <h2 class="slide-title display">Số bước là một <span class="accent">hàm theo n</span>: f(n)</h2>
+            <div class="def"><span class="lbl">Quy tắc đếm</span><p>Mỗi lệnh được thực hiện tính là một bước. Lệnh nằm trong vòng lặp chạy n lần thì tính n bước.</p></div>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <table class="mini-table" style="margin-top: 8px">
+              <thead><tr><th>n</th><th>f(n) = n + 2</th><th>phần "+ 2" chiếm</th></tr></thead>
+              <tbody><tr><td>10</td><td>12</td><td>17%</td></tr><tr><td>1.000</td><td>1.002</td><td>0,2%</td></tr><tr><td>1.000.000</td><td>1.000.002</td><td class="ok">0,0002%</td></tr></tbody>
+            </table>
+          </div>
+          <div class="code-window">
+            <div class="code-head"><span>Ví dụ thực tiễn · total_stock.py</span><span class="code-dots"><i></i><i></i><i></i></span></div>
+            <pre><span class="c-key">def</span> total_stock(products):
+    total = 0                 <span class="c-note"># 1 bước</span>
+    <span class="c-key">for</span> p <span class="c-key">in</span> products:
+        total += p[<span class="c-val">"stock"</span>]   <span class="c-note"># n bước</span>
+    <span class="c-key">return</span> total              <span class="c-note"># 1 bước</span>
+
+<span class="c-note"># f(n) = 1 + n + 1 = n + 2</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Ký hiệu Big-O" data-chapter="02">
+        <div class="eyebrow"><span class="dash"></span>Phần II · Ký hiệu Big-O</div>
+        <h2 class="slide-title display">Big-O mô tả <span class="accent">tốc độ tăng</span> của f(n) khi n lớn</h2>
+        <div class="def" style="max-width: 1000px"><span class="lbl">Hai quy tắc rút gọn</span><p>(1) Chỉ giữ số hạng tăng nhanh nhất. (2) Bỏ hệ số nhân của số hạng đó.</p></div>
+        <div style="max-width: 1000px; margin-top: 18px"><span class="ex-tag">Ví dụ thực tiễn</span></div>
+        <div class="filter-stack" style="max-width: 1000px; margin-top: 4px">
+          <div class="rule-row"><span class="expr">n <s>+ 2</s></span><span class="to">→</span><div><span class="res">O(n)</span><span class="why">total_stock: n càng lớn, phần "+ 2" càng không đáng kể.</span></div></div>
+          <div class="rule-row"><span class="expr"><s>2</s>n <s>+ 3</s></span><span class="to">→</span><div><span class="res">O(n)</span><span class="why">below_average có hai vòng nối tiếp: 2n và n cùng tăng gấp đôi khi n gấp đôi.</span></div></div>
+          <div class="rule-row"><span class="expr">n² <s>+ n + 1</s></span><span class="to">→</span><div><span class="res">O(n²)</span><span class="why">has_duplicate_barcode, n = 1.000: n² là 1.000.000, n chỉ 1.000.</span></div></div>
+          <div class="rule-row"><span class="expr">1</span><span class="to">→</span><div><span class="res">O(1)</span><span class="why">first_product: số bước không phụ thuộc n.</span></div></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Năm lớp" data-chapter="02">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần II · Các lớp độ phức tạp</div>
+            <h2 class="slide-title display">Năm lớp, xếp từ <span class="accent">chậm tăng</span> đến nhanh tăng</h2>
+            <table class="mini-table tight">
+              <thead><tr><th>Lớp</th><th>Ví dụ thực tiễn trên kho</th><th>n = 1.000</th></tr></thead>
+              <tbody>
+                <tr><td class="ok">O(1)</td><td class="txt">first_product</td><td>1</td></tr>
+                <tr><td>O(log n)</td><td class="txt">Tra giá trên danh sách đã sắp xếp, chia đôi</td><td>≈ 10</td></tr>
+                <tr><td>O(n)</td><td class="txt">find_product, total_stock</td><td>1.000</td></tr>
+                <tr><td>O(n log n)</td><td class="txt">Sắp xếp theo giá bằng sorted()</td><td>≈ 10.000</td></tr>
+                <tr><td class="up">O(n²)</td><td class="txt">has_duplicate_barcode</td><td class="up">1.000.000</td></tr>
+              </tbody>
+            </table>
+            <p class="lead" style="margin-top: 14px; font-size: 15px">Thứ tự cần thuộc: O(1) &lt; O(log n) &lt; O(n) &lt; O(n log n) &lt; O(n²).</p>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">tốc độ tăng theo n</span><svg class="diagram" data-diagram="curves" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="log n" data-chapter="02">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần II · Lớp O(log n)</div>
+            <h2 class="slide-title display">log n là số lần <span class="accent">chia đôi</span> n cho đến khi còn 1</h2>
+            <div class="def ex"><span class="lbl">Ví dụ thực tiễn · tra theo giá</span><p>Kho đã sắp theo giá. Muốn tìm sản phẩm giá 300.000: xét sản phẩm ở giữa, giá lớn hơn thì bỏ nửa sau, nhỏ hơn thì bỏ nửa trước. Mỗi lần xét, phần còn phải tìm giảm một nửa.</p></div>
+            <div class="compare" style="margin-top: 18px">
+              <article class="compare-card"><small>n = 1.000</small><span class="big-num">9 lần</span><p>1.000 → 500 → 250 → … → 1</p></article>
+              <article class="compare-card hot"><small>n = 1.000.000</small><span class="big-num">19 lần</span><p>n gấp 1.000 lần, chỉ thêm 10 lần chia.</p></article>
+            </div>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · chia đôi kho 1.000 sản phẩm</span><svg class="diagram" data-diagram="halving" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Ước lượng" data-chapter="02">
+        <div class="eyebrow"><span class="dash"></span>Phần II · Ví dụ thực tiễn: ước lượng bằng Big-O</div>
+        <h2 class="slide-title display">Kho tăng từ 1.000 lên 10.000 sản phẩm: <span class="accent">mỗi thao tác tốn thêm bao nhiêu?</span></h2>
+        <table class="mini-table" style="max-width: 1060px">
+          <thead><tr><th>Lớp</th><th>Thao tác</th><th>n = 1.000</th><th>n = 10.000</th><th>Tăng</th></tr></thead>
+          <tbody>
+            <tr><td class="ok">O(1)</td><td class="txt">first_product</td><td>1</td><td>1</td><td class="ok">× 1</td></tr>
+            <tr><td>O(log n)</td><td class="txt">Tra giá chia đôi</td><td>9</td><td>13</td><td class="ok">+ 4 lần chia</td></tr>
+            <tr><td>O(n)</td><td class="txt">find_product</td><td>1.000</td><td>10.000</td><td>× 10</td></tr>
+            <tr><td>O(n log n)</td><td class="txt">sorted() theo giá</td><td>≈ 10.000</td><td>≈ 133.000</td><td>≈ × 13</td></tr>
+            <tr><td class="up">O(n²)</td><td class="txt">has_duplicate_barcode</td><td>1.000.000</td><td class="up">100.000.000</td><td class="up">× 100</td></tr>
+          </tbody>
+        </table>
+        <div class="callout" style="max-width: 1060px"><b>Kết luận cho cửa hàng:</b> khi kho lớn lên, thao tác cần xem lại đầu tiên là thao tác thuộc lớp cao nhất, ở đây là kiểm tra trùng mã vạch O(n²).</div>
+      </section>
+
+      <section class="slide" data-title="Lỗi phần II" data-chapter="02">
+        <div class="eyebrow"><span class="dash"></span>Phần II · Lỗi thường gặp</div>
+        <h2 class="slide-title display">Viết Big-O sai vì <span class="accent">giữ chi tiết thừa</span> hoặc hiểu sai log n</h2>
+        <div class="risk-grid">
+          <article class="risk"><span class="risk-no">LỖI 01</span><h3>Ghi O(2n + 3) hay O(n + 2)</h3><p>Hai biểu thức này đều tăng gấp đôi khi n gấp đôi, tức cùng một lớp. Big-O không giữ hằng số.</p><span class="mitigation">→ viết O(n)</span></article>
+          <article class="risk"><span class="risk-no">LỖI 02</span><h3>Nghĩ chia đôi tốn n/2 bước</h3><p>Với 1.000.000 sản phẩm, n/2 là 500.000. Thực tế chỉ 19 lần chia vì mỗi lần chia đôi phần còn lại.</p><span class="mitigation">→ mỗi bước giảm một nửa: O(log n)</span></article>
+          <article class="risk"><span class="risk-no">LỖI 03</span><h3>Dùng Big-O để so hai hàm cùng lớp</h3><p>find_product và total_stock đều O(n). Big-O không cho biết hàm nào nhanh hơn trong cùng một lớp.</p><span class="mitigation">→ cùng lớp thì đo thực nghiệm</span></article>
+        </div>
+      </section>
+
+      <!-- ===== PHẦN III · PHÂN TÍCH TỪ MÃ ===== -->
+      <section class="slide" data-title="Bảng quy tắc" data-chapter="03">
+        <div class="eyebrow"><span class="dash"></span>Phần III · Phân tích thời gian từ mã</div>
+        <h2 class="slide-title display">Bốn quy tắc đọc <span class="accent">Big-O từ cấu trúc mã</span></h2>
+        <div class="route-formula">
+          <div class="formula-box"><b>Lệnh đơn</b><span>gán, so sánh, trả về · O(1)</span></div>
+          <span class="operator">·</span>
+          <div class="formula-box"><b>Vòng lặp</b><span>thân chạy n lần · O(n)</span></div>
+          <span class="operator">·</span>
+          <div class="formula-box"><b>Nối tiếp</b><span>khối sau khối · cộng</span></div>
+          <span class="operator">·</span>
+          <div class="formula-box"><b>Lồng nhau</b><span>khối trong khối · nhân</span></div>
+        </div>
+        <div class="callout" style="max-width: 980px; margin: 0 auto">Phân biệt bằng <b>vị trí</b>: vòng thứ hai nằm <b>sau</b> vòng thứ nhất thì cộng số bước; nằm <b>bên trong</b> thân vòng thứ nhất thì nhân số bước.</div>
+      </section>
+
+      <section class="slide" data-title="Nối tiếp và lồng nhau" data-chapter="03">
+        <div class="eyebrow"><span class="dash"></span>Phần III · Ví dụ thực tiễn</div>
+        <h2 class="slide-title display">Cùng có hai vòng lặp, <span class="accent">khác hẳn số bước</span></h2>
+        <div class="two-code">
+          <div>
+            <div class="code-window">
+              <div class="code-head"><span>Ví dụ thực tiễn · below_average.py · nối tiếp</span><span class="code-dots"><i></i><i></i><i></i></span></div>
+              <pre>total = 0
+<span class="c-key">for</span> p <span class="c-key">in</span> products:          <span class="c-note"># n lần</span>
+    total += p[<span class="c-val">"stock"</span>]
+avg = total / len(products)
+result = []
+<span class="c-key">for</span> p <span class="c-key">in</span> products:          <span class="c-note"># n lần</span>
+    <span class="c-key">if</span> p[<span class="c-val">"stock"</span>] &lt; avg:
+        result.append(p[<span class="c-val">"code"</span>])</pre>
+            </div>
+            <span class="count-note ok">n + n = 2n → O(n) · n = 1.000: 2.000 lượt</span>
+          </div>
+          <div>
+            <div class="code-window">
+              <div class="code-head"><span>Ví dụ thực tiễn · has_duplicate_barcode.py · lồng nhau</span><span class="code-dots"><i></i><i></i><i></i></span></div>
+              <pre>n = len(products)
+<span class="c-key">for</span> i <span class="c-key">in</span> range(n):           <span class="c-note"># n lần</span>
+    <span class="c-key">for</span> j <span class="c-key">in</span> range(n):       <span class="c-note"># n lần mỗi i</span>
+        <span class="c-key">if</span> i != j <span class="c-key">and</span> (products[i][<span class="c-val">"barcode"</span>]
+                == products[j][<span class="c-val">"barcode"</span>]):
+            <span class="c-key">return</span> True
+<span class="c-key">return</span> False</pre>
+            </div>
+            <span class="count-note">n × n = n² → O(n²) · n = 1.000: 1.000.000 lượt</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Vòng lồng nhau" data-chapter="03">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần III · Vì sao lồng nhau thì nhân</div>
+            <h2 class="slide-title display">Mỗi lượt vòng ngoài chạy <span class="accent">trọn vẹn</span> vòng trong</h2>
+            <div class="def ex"><span class="lbl">Ví dụ thực tiễn · has_duplicate_barcode</span><p>Kho 4 sản phẩm: i = 0 thì j chạy 0, 1, 2, 3; sang i = 1, j lại chạy từ 0 đến 3. Bốn hàng, mỗi hàng bốn lượt.</p></div>
+            <div class="def"><span class="lbl">Tổng quát</span><p>Vòng ngoài n lượt, mỗi lượt vòng trong n lượt: tổng <b>n × n = n²</b> lượt. Kho 1.000 sản phẩm: 1.000.000 lượt.</p></div>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · n = 4 → 16 lượt</span><svg class="diagram" data-diagram="grid" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Tốt nhất, xấu nhất" data-chapter="03">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần III · Phụ thuộc dữ liệu</div>
+            <h2 class="slide-title display">Trường hợp <span class="accent">tốt nhất</span> và <span class="accent">xấu nhất</span></h2>
+            <div class="def"><span class="lbl">Định nghĩa</span><p><b>Tốt nhất</b>: đầu vào làm thuật toán tốn ít bước nhất. <b>Xấu nhất</b>: đầu vào làm thuật toán tốn nhiều bước nhất. Big-O ghi theo trường hợp xấu nhất.</p></div>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <table class="mini-table tight" style="margin-top: 8px">
+              <thead><tr><th>Ví dụ: find_product, kho 1.000</th><th>Số bước</th><th>Trường hợp</th></tr></thead>
+              <tbody><tr><td>SP1001 (đầu kho)</td><td class="ok">1</td><td class="txt">Tốt nhất</td></tr><tr><td>SP1500 (giữa kho)</td><td>500</td><td class="txt">Ở giữa</td></tr><tr><td>SP2000 (cuối kho)</td><td class="up">1.000</td><td class="txt">Xấu nhất</td></tr><tr><td>SP9999 (không có)</td><td class="up">1.000</td><td class="txt">Xấu nhất</td></tr></tbody>
+            </table>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · cùng hàm, khác đầu vào</span><svg class="diagram" data-diagram="bestworst" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Quy trình phân tích" data-chapter="03">
+        <div class="eyebrow"><span class="dash"></span>Phần III · Quy trình</div>
+        <h2 class="slide-title display">Bốn bước phân tích <span class="accent">một hàm bất kỳ</span></h2>
+        <div style="margin-top: 18px"><span class="ex-tag">Ví dụ thực tiễn · has_duplicate_barcode</span></div>
+        <div class="pipeline" style="margin-top: 12px">
+          <article class="pipe-step"><span class="step">BƯỚC 1</span><h3>Xác định n</h3><p>n là số sản phẩm trong <code>products</code>.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step"><span class="step">BƯỚC 2</span><h3>Tìm các vòng lặp</h3><p>Vòng <code>i</code> chạy n lượt, vòng <code>j</code> chạy n lượt.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step"><span class="step">BƯỚC 3</span><h3>Cộng hay nhân</h3><p>Vòng j nằm trong thân vòng i: nhân, được n × n.</p></article>
+          <span class="arrow">→</span>
+          <article class="pipe-step core"><span class="step">BƯỚC 4</span><h3>Rút gọn, ghi theo xấu nhất</h3><p>Không có mã vạch trùng: chạy hết n² lượt. Kết quả <b>O(n²)</b>.</p></article>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Kiểm chứng" data-chapter="03">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần III · Kiểm chứng thực nghiệm</div>
+            <h2 class="slide-title display">Phân tích xong thì <span class="accent">đo để kiểm chứng</span></h2>
+            <div class="def"><span class="lbl">Cách kiểm chứng</span><p>Đo thời gian bằng <span class="kw">timeit</span> với n tăng gấp đôi, rồi so tỉ lệ thời gian. Gấp khoảng 2 lần là dấu hiệu O(n); gấp khoảng 4 lần là dấu hiệu O(n²).</p></div>
+            <p class="lead" style="margin-top: 14px; font-size: 14px">Số đo trên CPython 3.13, máy kiểm thử của môn học. Máy khác cho số mili giây khác, nhưng tỉ lệ khi n gấp đôi gần như giữ nguyên.</p>
+          </div>
+          <div>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <table class="mini-table" style="margin-top: 8px">
+              <thead><tr><th>n</th><th>total_stock · O(n)</th><th>has_duplicate · O(n²)</th></tr></thead>
+              <tbody>
+                <tr><td>500</td><td>0,012 ms</td><td>15,6 ms</td></tr>
+                <tr><td>1.000</td><td class="ok">0,027 ms · ≈ × 2</td><td class="up">64,0 ms · ≈ × 4</td></tr>
+                <tr><td>2.000</td><td class="ok">0,052 ms · ≈ × 2</td><td class="up">266,3 ms · ≈ × 4</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Lỗi phần III" data-chapter="03">
+        <div class="eyebrow"><span class="dash"></span>Phần III · Lỗi thường gặp</div>
+        <h2 class="slide-title display">Đếm vòng lặp mà <span class="accent">không nhìn vị trí</span> và dữ liệu</h2>
+        <div class="risk-grid">
+          <article class="risk"><span class="risk-no">LỖI 01</span><h3>Thấy hai vòng là ghi O(n²)</h3><p>below_average có hai vòng nối tiếp. Kho 1.000 sản phẩm chỉ 2.000 lượt, không phải 1.000.000.</p><span class="mitigation">→ nằm trong thì nhân, nằm sau thì cộng</span></article>
+          <article class="risk"><span class="risk-no">LỖI 02</span><h3>Ghi Big-O theo trường hợp tốt nhất</h3><p>Thử find_product với SP1001 thấy 1 bước rồi ghi O(1). Tìm SP9999 vẫn tốn n bước.</p><span class="mitigation">→ ghi theo xấu nhất: O(n)</span></article>
+          <article class="risk"><span class="risk-no">LỖI 03</span><h3>Đo một lần với một giá trị n</h3><p>Một con số mili giây không nói lên tốc độ tăng. Phải đo nhiều n và so tỉ lệ.</p><span class="mitigation">→ n = 500, 1.000, 2.000</span></article>
+        </div>
+      </section>
+
+      <!-- ===== PHẦN IV · KHÔNG GIAN ===== -->
+      <section class="slide" data-title="Bộ nhớ phụ" data-chapter="04">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần IV · Độ phức tạp không gian</div>
+            <h2 class="slide-title display">Đếm <span class="accent">bộ nhớ phụ</span>, không đếm đầu vào</h2>
+            <div class="def"><span class="lbl">Định nghĩa</span><p><b>Bộ nhớ phụ</b> là phần bộ nhớ thuật toán tạo thêm khi chạy: biến, danh sách mới, từ điển mới. Độ phức tạp không gian ghi bộ nhớ phụ bằng Big-O theo n.</p></div>
+            <div style="margin-top: 18px"><span class="ex-tag">Ví dụ thực tiễn</span></div>
+            <div class="compare" style="margin-top: 8px">
+              <article class="compare-card"><small>count_low_stock · đếm</small><span class="big-num">O(1)</span><p>Chỉ một biến <span class="kw">count</span>, kho lớn bao nhiêu cũng vậy.</p></article>
+              <article class="compare-card hot"><small>list_low_stock · liệt kê</small><span class="big-num">O(n)</span><p>Danh sách kết quả có thể tới n phần tử.</p></article>
+            </div>
+          </div>
+          <div class="diagram-panel"><span class="diagram-tag">Ví dụ thực tiễn · sắp hết hàng: stock &lt; 5</span><svg class="diagram" data-diagram="memory" viewBox="0 0 420 300"></svg></div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Tại chỗ và bản sao" data-chapter="04">
+        <div class="code-layout">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần IV · Tại chỗ và bản sao</div>
+            <h2 class="slide-title display">Sửa <span class="accent">tại chỗ</span> hay tạo <span class="accent">bản sao</span></h2>
+            <ul class="topic-list">
+              <li><span class="idx">01</span><div><h3>prices.sort()</h3><p>Sắp xếp ngay trên danh sách cũ, không tạo danh sách mới, trả về None.</p></div></li>
+              <li><span class="idx">02</span><div><h3>sorted(prices)</h3><p>Tạo danh sách mới đã sắp xếp; danh sách cũ giữ nguyên. Bộ nhớ phụ O(n).</p></div></li>
+              <li><span class="idx">03</span><div><h3>prices[a:b]</h3><p>Lát cắt tạo danh sách mới gồm b − a phần tử, không dùng chung dữ liệu với danh sách gốc.</p></div></li>
+            </ul>
+          </div>
+          <div class="code-window">
+            <div class="code-head"><span>Ví dụ thực tiễn · prices.py · giá theo nghìn đồng</span><span class="code-dots"><i></i><i></i><i></i></span></div>
+            <pre>prices = [450, 120, 890, 300]
+r = prices.sort()
+print(prices, r)      <span class="c-note"># [120, 300, 450, 890] None</span>
+
+prices = [450, 120, 890, 300]
+ranked = sorted(prices)
+print(prices, ranked) <span class="c-note"># [450, 120, 890, 300]</span>
+                      <span class="c-note"># [120, 300, 450, 890]</span>
+part = prices[1:]
+part[0] = 999
+print(prices, part)   <span class="c-note"># [450, 120, 890, 300]</span>
+                      <span class="c-note"># [999, 890, 300]</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Đánh đổi" data-chapter="04">
+        <div class="content-grid">
+          <div>
+            <div class="eyebrow"><span class="dash"></span>Phần IV · Đo và đánh đổi</div>
+            <h2 class="slide-title display">Bản sao tăng theo n, biến đơn thì <span class="accent">không đổi</span></h2>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <table class="mini-table" style="margin-top: 8px">
+              <thead><tr><th>n</th><th>sorted(prices)</th><th>biến total</th></tr></thead>
+              <tbody><tr><td>2.000</td><td>16.056 byte</td><td class="ok">28 byte</td></tr><tr><td>20.000</td><td>160.056 byte</td><td class="ok">28 byte</td></tr><tr><td>200.000</td><td class="up">1.600.056 byte</td><td class="ok">28 byte</td></tr></tbody>
+            </table>
+            <p class="lead" style="margin-top: 12px; font-size: 14px">Đo bằng sys.getsizeof trên CPython 3.13: phần danh sách giữ tham chiếu, n tăng 10 lần thì tăng khoảng 10 lần.</p>
+          </div>
+          <div>
+            <span class="ex-tag">Ví dụ thực tiễn</span>
+            <p class="quote" style="font-size: clamp(20px, 2.1vw, 27px); margin-top: 10px">Cần sắp theo giá để in bảng giá, mà vẫn phải giữ thứ tự nhập kho.</p>
+            <div class="compare">
+              <article class="compare-card"><small>Dùng sort()</small><strong>Không tạo danh sách mới</strong><p>Tiết kiệm bộ nhớ, nhưng mất thứ tự nhập kho.</p></article>
+              <article class="compare-card hot"><small>Dùng sorted()</small><strong>Bộ nhớ phụ O(n)</strong><p>Tốn thêm một danh sách, giữ được dữ liệu gốc.</p></article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="slide" data-title="Lỗi phần IV" data-chapter="04">
+        <div class="eyebrow"><span class="dash"></span>Phần IV · Lỗi thường gặp</div>
+        <h2 class="slide-title display">Nhầm giữa <span class="accent">sửa tại chỗ</span> và <span class="accent">tạo bản sao</span></h2>
+        <div class="risk-grid">
+          <article class="risk"><span class="risk-no">LỖI 01</span><h3>Dùng giá trị trả về của sort()</h3><p><span class="kw">cheap = prices.sort()</span> rồi <span class="kw">cheap[0]</span>: TypeError 'NoneType' object is not subscriptable.</p><span class="mitigation">→ prices.sort() rồi dùng prices[0]</span></article>
+          <article class="risk"><span class="risk-no">LỖI 02</span><h3>Nghĩ lát cắt dùng chung dữ liệu</h3><p>Sửa <span class="kw">part[0] = 999</span> nhưng prices không đổi. Muốn sửa giá gốc phải gán vào prices.</p><span class="mitigation">→ prices[1] = 999</span></article>
+          <article class="risk"><span class="risk-no">LỖI 03</span><h3>Chỉ đếm biến, quên danh sách kết quả</h3><p>list_low_stock chỉ có vài biến, nhưng danh sách <span class="kw">result</span> lớn dần theo n.</p><span class="mitigation">→ mọi cấu trúc tạo mới đều tính</span></article>
+        </div>
+      </section>
+
+      <!-- ===== TỔNG KẾT ===== -->
+      <section class="slide" data-title="Bảng tra cứu" data-chapter="END">
+        <div class="eyebrow"><span class="dash"></span>Tổng kết · Bảng tra cứu</div>
+        <h2 class="slide-title display">Thời gian và bộ nhớ phụ của <span class="accent">từng thao tác trên kho</span></h2>
+        <table class="mini-table tight" style="max-width: 1060px">
+          <thead><tr><th>Thao tác</th><th>Cấu trúc mã</th><th>Thời gian</th><th>Bộ nhớ phụ</th></tr></thead>
+          <tbody>
+            <tr><td>first_product</td><td class="txt">Một lệnh truy cập</td><td class="ok">O(1)</td><td class="ok">O(1)</td></tr>
+            <tr><td>find_product</td><td class="txt">Một vòng, có thể dừng sớm</td><td>O(n)</td><td class="ok">O(1)</td></tr>
+            <tr><td>total_stock · count_low_stock</td><td class="txt">Một vòng, một biến</td><td>O(n)</td><td class="ok">O(1)</td></tr>
+            <tr><td>below_average · list_low_stock</td><td class="txt">Vòng lặp + danh sách kết quả</td><td>O(n)</td><td>O(n)</td></tr>
+            <tr><td>Tra giá chia đôi</td><td class="txt">Mỗi bước bỏ một nửa</td><td>O(log n)</td><td class="ok">O(1)</td></tr>
+            <tr><td>sorted(prices)</td><td class="txt">Sắp xếp, tạo bản sao</td><td>O(n log n)</td><td>O(n)</td></tr>
+            <tr><td>has_duplicate_barcode</td><td class="txt">Hai vòng lồng nhau</td><td class="up">O(n²)</td><td class="ok">O(1)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="slide" id="outro" data-title="Tổng kết" data-chapter="END">
+        <div class="outro-mark">O(n)</div>
+        <div class="eyebrow"><span class="dash"></span>Tổng kết Session 01</div>
+        <h2 class="outro-title display">Phân tích một thuật toán <span class="accent">theo bốn câu hỏi</span></h2>
+        <div class="summary-grid" style="width: min(1040px, 100%)">
+          <article class="summary-card"><div class="s-num">01</div><h3>Đúng và dừng?</h3><p>Thử đủ ba loại đầu vào: có, không có, rỗng.</p></article>
+          <article class="summary-card"><div class="s-num">02</div><h3>n là gì, f(n) ra sao?</h3><p>Đếm bước theo n, rút gọn về một trong năm lớp.</p></article>
+          <article class="summary-card"><div class="s-num">03</div><h3>Thời gian bao nhiêu?</h3><p>Nối tiếp cộng, lồng nhau nhân, ghi theo xấu nhất, đo để kiểm chứng.</p></article>
+          <article class="summary-card"><div class="s-num">04</div><h3>Bộ nhớ phụ bao nhiêu?</h3><p>Đếm mọi cấu trúc tạo mới; cân nhắc tại chỗ hay bản sao.</p></article>
+        </div>
+      </section>
+    </main>
+    <script>
+      const NS = 'http://www.w3.org/2000/svg';
+      const RED = '#be111c';
+      const GREEN = '#19704a';
+      const $ = (s, root = document) => root.querySelector(s);
+      const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+      const motionOK = () => window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const svgEl = (tag, attrs = {}) => {
+        const node = document.createElementNS(NS, tag);
+        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+        return node;
+      };
+      function line(svg, x1, y1, x2, y2, options = {}) {
+        const node = svgEl('line', {
+          x1, y1, x2, y2,
+          stroke: options.stroke || RED,
+          'stroke-width': options.width || 1.5,
+          opacity: options.opacity ?? 0.55,
+          'stroke-dasharray': options.dash || '',
+          class: options.cls || 'p',
+        });
+        svg.appendChild(node);
+        return node;
+      }
+      function path(svg, d, options = {}) {
+        const node = svgEl('path', {
+          d,
+          fill: 'none',
+          stroke: options.stroke || RED,
+          'stroke-width': options.width || 2,
+          opacity: options.opacity ?? 1,
+          'stroke-linecap': 'round',
+          class: options.cls || 'p',
+        });
+        svg.appendChild(node);
+        return node;
+      }
+      function box(svg, x, y, w, h, text, options = {}) {
+        const g = svgEl('g', { class: options.cls ?? 'svg-box n' });
+        g.appendChild(svgEl('rect', {
+          x, y, width: w, height: h,
+          rx: options.rx ?? 10,
+          fill: options.fill || '#fff',
+          stroke: options.stroke || '#ddd4d3',
+          'stroke-width': options.width || 1.4,
+        }));
+        const t = svgEl('text', {
+          x: x + w / 2,
+          y: y + h / 2 + (options.size || 11) / 3,
+          'text-anchor': 'middle',
+          fill: options.text || '#202024',
+          'font-family': options.mono === false ? 'Inter' : 'JetBrains Mono',
+          'font-size': options.size || 11,
+          'font-weight': options.weight || 500,
+        });
+        t.textContent = text;
+        g.appendChild(t);
+        svg.appendChild(g);
+        return g;
+      }
+      function label(svg, x, y, value, options = {}) {
+        const t = svgEl('text', {
+          x, y,
+          'text-anchor': options.anchor || 'middle',
+          fill: options.fill || '#706b70',
+          'font-family': options.mono === false ? 'Inter' : 'JetBrains Mono',
+          'font-size': options.size || 10,
+          'font-weight': options.weight || 500,
+          class: options.cls ?? 'n',
+        });
+        t.textContent = value;
+        svg.appendChild(t);
+        return t;
+      }
+      function packet(svg, points, color = RED, step = 0.65) {
+        const dot = svgEl('circle', { cx: points[0][0], cy: points[0][1], r: 4.5, fill: color, class: 'pk' });
+        svg.appendChild(dot);
+        if (motionOK()) {
+          const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.6 });
+          dot.packetTimeline = tl;
+          points.slice(1).forEach((pt) => tl.to(dot, { attr: { cx: pt[0], cy: pt[1] }, duration: step, ease: 'power1.inOut' }));
+          tl.to(dot, { opacity: 0, duration: 0.15 }).set(dot, { attr: { cx: points[0][0], cy: points[0][1] }, opacity: 1 });
+        }
+        return dot;
+      }
+      // Ô dữ liệu trong một dãy
+      function cells(svg, x, y, labels, options = {}) {
+        const w = options.w || 44, h = options.h || 34, gap = options.gap ?? 6;
+        return labels.map((lb, i) => box(svg, x + i * (w + gap), y, w, h, lb, {
+          size: options.size || 9,
+          fill: options.hit === i ? RED : '#fff',
+          stroke: options.hit === i ? RED : '#ddd4d3',
+          text: options.hit === i ? '#fff' : '#202024',
+          rx: 7,
+        }));
+      }
+
+      const diagrams = {
+        hero(svg) {
+          const codes = ['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008', '…', 'n'];
+          const w = 58, gap = 10, x0 = 30;
+          codes.forEach((c, i) => box(svg, x0 + i * (w + gap), 96, w, 52, c === '…' || c === 'n' ? c : 'SP' + c, {
+            size: 10,
+            fill: i === 5 ? RED : '#fff',
+            stroke: i === 5 ? RED : '#ddd4d3',
+            text: i === 5 ? '#fff' : '#202024',
+          }));
+          label(svg, 30, 70, 'products', { anchor: 'start', size: 11 });
+          label(svg, x0 + 5 * (w + gap) + w / 2, 182, 'code = SP1006', { fill: RED, size: 11, weight: 600 });
+          line(svg, x0 + 5 * (w + gap) + w / 2, 152, x0 + 5 * (w + gap) + w / 2, 168, { opacity: 0.8 });
+          path(svg, `M ${x0 + w / 2} 222 L ${x0 + 9 * (w + gap) + w / 2} 222`, { opacity: 0.35, width: 1.5 });
+          label(svg, 30, 244, 'steps = 1, 2, 3 … tăng theo n', { anchor: 'start', size: 10 });
+          packet(svg, Array.from({ length: 6 }, (_, i) => [x0 + i * (w + gap) + w / 2, 84]), RED, 0.45);
+        },
+        algo(svg) {
+          box(svg, 20, 40, 120, 70, 'ĐẦU VÀO', { size: 11, weight: 600 });
+          label(svg, 80, 130, 'products', { size: 10 });
+          label(svg, 80, 146, 'code', { size: 10 });
+          box(svg, 150, 175, 120, 70, 'CÁC BƯỚC', { fill: RED, stroke: RED, text: '#fff', size: 12, weight: 700 });
+          label(svg, 210, 266, 'xét lần lượt từng sản phẩm', { size: 10, mono: false });
+          box(svg, 280, 40, 120, 70, 'ĐẦU RA', { size: 11, weight: 600 });
+          label(svg, 340, 130, 'sản phẩm hoặc None', { size: 10 });
+          path(svg, 'M 80 160 C 80 200, 120 210, 150 210', { width: 1.6, opacity: 0.7 });
+          path(svg, 'M 270 210 C 310 210, 340 190, 340 150', { width: 1.6, opacity: 0.7 });
+          packet(svg, [[80, 160], [150, 210], [210, 210], [270, 210], [340, 150]]);
+        },
+        scan(svg) {
+          const codes = ['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008'];
+          const w = 44, gap = 6, x0 = 12;
+          label(svg, 12, 36, 'tìm SP1006 trong kho 8 sản phẩm', { anchor: 'start', size: 10, weight: 600 });
+          codes.forEach((c, i) => box(svg, x0 + i * (w + gap), 60, w, 40, c, { size: 10, fill: i === 5 ? RED : '#fff', stroke: i === 5 ? RED : '#ddd4d3', text: i === 5 ? '#fff' : '#202024', rx: 7 }));
+          codes.forEach((_, i) => {
+            const hgt = 18 + i * 14;
+            if (i > 5) return;
+            svg.appendChild(svgEl('rect', { x: x0 + i * (w + gap) + 8, y: 250 - hgt, width: w - 16, height: hgt, rx: 4, fill: i === 5 ? RED : '#ead6d5', class: 'col' }));
+            label(svg, x0 + i * (w + gap) + w / 2, 268, String(i + 1), { size: 10 });
+          });
+          label(svg, 12, 128, 'steps', { anchor: 'start', size: 10 });
+          label(svg, 400, 200, 'dừng ở bước 6', { anchor: 'end', size: 11, fill: RED, weight: 600 });
+          label(svg, 400, 292, 'mã cuối SP1008 hoặc không có: 8 bước', { anchor: 'end', size: 10 });
+          packet(svg, Array.from({ length: 6 }, (_, i) => [x0 + i * (w + gap) + w / 2, 112]), RED, 0.4);
+        },
+        curves(svg) {
+          const X0 = 40, Y0 = 260, W = 360, H = 230;
+          line(svg, X0, Y0, X0 + W, Y0, { stroke: '#706b70', opacity: 0.5 });
+          line(svg, X0, Y0, X0, Y0 - H, { stroke: '#706b70', opacity: 0.5 });
+          label(svg, X0 + W, Y0 + 20, 'n', { anchor: 'end', size: 11 });
+          label(svg, X0 - 8, Y0 - H + 4, 'bước', { anchor: 'end', size: 10 });
+          const N = 40;
+          const fns = [
+            ['O(n²)', (n) => n * n / 40, RED, 2.8],
+            ['O(n log n)', (n) => n * Math.log2(n + 1) / 6.86, '#e07a7f', 2],
+            ['O(n)', (n) => n * 0.5, '#202024', 2],
+            ['O(log n)', (n) => Math.log2(n + 1) * 1.87, '#706b70', 2],
+            ['O(1)', () => 2, GREEN, 2],
+          ];
+          fns.forEach(([name, f, color, wd]) => {
+            let d = '';
+            for (let n = 0; n <= N; n += 0.5) {
+              const x = X0 + n / N * W, y = Y0 - Math.min(f(n) / N * H, H);
+              d += (d ? ' L ' : 'M ') + x.toFixed(1) + ' ' + y.toFixed(1);
+            }
+            path(svg, d, { stroke: color, width: wd });
+            const yEnd = Y0 - Math.min(f(N) / N * H, H);
+            label(svg, X0 + W - 4, yEnd - 8, name, { anchor: 'end', size: 10, fill: color, weight: 700 });
+          });
+        },
+        halving(svg) {
+          const vals = [1000, 500, 250, 125, 62, 31, 15, 7, 3, 1];
+          vals.forEach((v, i) => {
+            const y = 18 + i * 27, wd = Math.max(26, 360 * v / 1000);
+            svg.appendChild(svgEl('rect', { x: 40, y, width: wd, height: 20, rx: 5, fill: i === vals.length - 1 ? RED : (i === 0 ? '#ead6d5' : '#f1e3e2'), class: 'bar' }));
+            label(svg, 32, y + 14, i === 0 ? '' : String(i), { anchor: 'end', size: 10, fill: RED, weight: 600 });
+            label(svg, 46 + wd, y + 14, String(v), { anchor: 'start', size: 10, fill: '#202024' });
+          });
+          label(svg, 400, 286, '9 lần chia', { anchor: 'end', size: 12, fill: RED, weight: 700 });
+        },
+        grid(svg) {
+          const s = 46, gap = 8, x0 = 120, y0 = 54;
+          label(svg, x0 + 2 * (s + gap) - gap / 2, 30, 'j = 0 … 3', { size: 10, weight: 600 });
+          for (let i = 0; i < 4; i++) {
+            label(svg, x0 - 16, y0 + i * (s + gap) + s / 2 + 4, 'i=' + i, { anchor: 'end', size: 10, weight: 600, fill: RED });
+            for (let j = 0; j < 4; j++) {
+              const diag = i === j;
+              const g = box(svg, x0 + j * (s + gap), y0 + i * (s + gap), s, s, String(i * 4 + j + 1), {
+                size: 11, rx: 7,
+                fill: diag ? '#f6f1f0' : RED, stroke: diag ? '#ddd4d3' : RED, text: diag ? '#706b70' : '#fff',
+                cls: 'svg-box cell',
+              });
+              g.dataset.k = i * 4 + j;
+            }
+          }
+          label(svg, 210, 284, '4 × 4 = 16 lượt · ô xám: i = j, không so', { size: 10 });
+        },
+        bestworst(svg) {
+          const rows = [['SP1001', 1, GREEN, 'tốt nhất'], ['SP1500', 500, '#e07a7f', 'ở giữa'], ['SP2000', 1000, RED, 'xấu nhất'], ['SP9999', 1000, RED, 'xấu nhất']];
+          rows.forEach(([code, v, color, tag], i) => {
+            const y = 34 + i * 62;
+            label(svg, 20, y, code, { anchor: 'start', size: 11, weight: 600, fill: '#202024' });
+            label(svg, 400, y, tag, { anchor: 'end', size: 10, fill: color, mono: false, weight: 600 });
+            svg.appendChild(svgEl('rect', { x: 20, y: y + 10, width: Math.max(8, 380 * v / 1000), height: 22, rx: 6, fill: color, class: 'bar' }));
+            label(svg, v < 100 ? 34 : 28 + 380 * v / 1000 - 10, y + 26, v.toLocaleString('vi-VN') + ' bước', { anchor: v < 100 ? 'start' : 'end', size: 10, fill: v < 100 ? '#202024' : '#fff', weight: 600 });
+          });
+          label(svg, 20, 290, 'Big-O ghi theo xấu nhất: O(n)', { anchor: 'start', size: 11, fill: RED, weight: 700 });
+        },
+        memory(svg) {
+          const st = [12, 3, 0, 25, 4, 18];
+          label(svg, 20, 28, 'ĐẦU VÀO: stock của 6 sản phẩm (không tính)', { anchor: 'start', size: 10, weight: 600 });
+          cells(svg, 20, 40, st.map(String), { w: 50, h: 34, gap: 8, size: 11 });
+          label(svg, 20, 118, 'count_low_stock', { anchor: 'start', size: 11, weight: 600, fill: '#202024' });
+          box(svg, 20, 128, 90, 38, 'count = 3', { size: 10, fill: '#f6f1f0' });
+          label(svg, 400, 152, 'O(1)', { anchor: 'end', size: 14, weight: 700, fill: GREEN });
+          label(svg, 20, 206, 'list_low_stock', { anchor: 'start', size: 11, weight: 600, fill: '#202024' });
+          cells(svg, 20, 216, ['SP1002', 'SP1003', 'SP1005'], { w: 74, h: 34, gap: 8, size: 10 }).forEach((g) => g.querySelector('rect').setAttribute('stroke', RED));
+          label(svg, 400, 240, 'O(n)', { anchor: 'end', size: 14, weight: 700, fill: RED });
+          label(svg, 20, 284, 'kho lớn hơn thì danh sách kết quả có thể dài hơn', { anchor: 'start', size: 10 });
+        },
+      };
+
+      diagrams.hero($('#hero-svg'));
+      $$('.diagram').forEach((svg) => diagrams[svg.dataset.diagram]?.(svg));
+
+      const slides = $$('.slide');
+      const dots = $('#navdots');
+      $('#totalNum').textContent = String(slides.length).padStart(2, '0');
+      slides.forEach((slide, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.index = index;
+        btn.title = slide.dataset.title || `Slide ${index + 1}`;
+        btn.setAttribute('aria-label', `Đến slide ${index + 1}: ${slide.dataset.title || ''}`);
+        btn.addEventListener('click', () => goTo(index));
+        dots.appendChild(btn);
+      });
+
+      let currentIndex = 0;
+      function goTo(index) {
+        currentIndex = Math.max(0, Math.min(slides.length - 1, index));
+        slides[currentIndex].scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+      function setActive(index) {
+        currentIndex = index;
+        $$('.navdots button').forEach((dot, i) => dot.classList.toggle('active', i === index));
+        $('#curNum').textContent = String(index + 1).padStart(2, '0');
+      }
+      setActive(0);
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => { if (entry.isIntersecting) setActive(slides.indexOf(entry.target)); });
+      }, { threshold: 0.55 });
+      slides.forEach((slide) => observer.observe(slide));
+
+      $('#prevBtn').addEventListener('click', () => goTo(currentIndex - 1));
+      $('#nextBtn').addEventListener('click', () => goTo(currentIndex + 1));
+      window.addEventListener('keydown', (event) => {
+        if (['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(event.key)) { event.preventDefault(); goTo(currentIndex + 1); }
+        if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key)) { event.preventDefault(); goTo(currentIndex - 1); }
+        if (event.key === 'Home') { event.preventDefault(); goTo(0); }
+        if (event.key === 'End') { event.preventDefault(); goTo(slides.length - 1); }
+      });
+      let wheelLock = false;
+      window.addEventListener('wheel', (event) => {
+        if (innerWidth <= 980 || Math.abs(event.deltaY) < 12 || wheelLock) return;
+        event.preventDefault();
+        wheelLock = true;
+        goTo(currentIndex + (event.deltaY > 0 ? 1 : -1));
+        setTimeout(() => (wheelLock = false), 760);
+      }, { passive: false });
+      window.addEventListener('scroll', () => {
+        const max = document.documentElement.scrollHeight - innerHeight;
+        $('#progress').style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+      }, { passive: true });
+
+      if (window.gsap && window.ScrollTrigger && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.registerPlugin(ScrollTrigger);
+        gsap.from('.hero-kicker, .hero-title, .hero-sub, .hero-meta', { opacity: 0, y: 22, stagger: 0.12, duration: 0.7, ease: 'power2.out' });
+        gsap.from('#hero-svg .n', { opacity: 0, scale: 0.85, transformOrigin: 'center', stagger: 0.05, duration: 0.55, delay: 0.35, ease: 'back.out(1.4)' });
+
+        // Hiệu ứng chung cho mọi sơ đồ: nút bật lên, đường vẽ dần, thanh chạy ngang, chấm chạy lại khi vào khung
+        $$('.diagram').forEach((svg) => {
+          const nodes = $$('.n', svg), paths = $$('.p', svg), bars = $$('.bar, .col', svg);
+          const cellsEl = $$('.cell', svg), rise = $$('.rise', svg), pks = $$('.pk', svg);
+          paths.forEach((p) => {
+            const len = p.getTotalLength ? p.getTotalLength() : 400;
+            gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
+          });
+          gsap.set(nodes, { opacity: 0, scale: 0.86, transformOrigin: 'center' });
+          gsap.set(bars, { scaleX: 0, transformOrigin: 'left center' });
+          $$('.col', svg).forEach((c) => gsap.set(c, { scaleX: 1, scaleY: 0, transformOrigin: 'center bottom' }));
+          gsap.set(cellsEl, { opacity: 0, scale: 0.6, transformOrigin: 'center' });
+          gsap.set(rise, { scaleY: 0, transformOrigin: 'center bottom' });
+          pks.forEach((d) => d.packetTimeline && d.packetTimeline.pause(0));
+          gsap.set(pks, { opacity: 0 });
+          ScrollTrigger.create({
+            trigger: svg.closest('.slide'),
+            start: 'top 62%',
+            once: true,
+            onEnter: () => {
+              const tl = gsap.timeline();
+              tl.to(nodes, { opacity: 1, scale: 1, stagger: 0.06, duration: 0.45, ease: 'back.out(1.6)' })
+                .to(paths, { strokeDashoffset: 0, stagger: 0.15, duration: 0.9, ease: 'power2.out' }, 0.2)
+                .to($$('.bar', svg), { scaleX: 1, stagger: 0.12, duration: 0.8, ease: 'power3.out' }, 0.25)
+                .to($$('.col', svg), { scaleY: 1, stagger: 0.12, duration: 0.5, ease: 'power2.out' }, 0.3)
+                .to(cellsEl, { opacity: 1, scale: 1, stagger: 0.09, duration: 0.3, ease: 'back.out(1.8)' }, 0.2)
+                .to(rise, { scaleY: 1, duration: 1.4, ease: 'power2.inOut' }, 0.5)
+                .to(pks, { opacity: 1, duration: 0.2 }, '-=0.2')
+                .add(() => pks.forEach((d) => d.packetTimeline && d.packetTimeline.restart()));
+            },
+          });
+        });
+
+        $$('.slide').slice(1).forEach((slide) => {
+          const targets = $$(':scope > .eyebrow, :scope > .slide-title, :scope > .lead, :scope > .agenda-grid, :scope > .pipeline, :scope > .two-code, :scope > .mini-table, :scope > .def, :scope > .risk-grid, :scope > .route-formula, :scope > .filter-stack, :scope > .compare-3, :scope > .callout, :scope > .content-grid, :scope > .code-layout, :scope > .outro-mark, :scope > .outro-title, :scope > .hero-sub, :scope > .summary-grid, :scope > .chip-row', slide);
+          if (!targets.length) return;
+          gsap.from(targets, { scrollTrigger: { trigger: slide, start: 'top 68%', once: true }, opacity: 0, y: 24, stagger: 0.1, duration: 0.65, ease: 'power2.out' });
+        });
+        $$('.rule-row').forEach((row, i) => gsap.from(row, { scrollTrigger: { trigger: row.closest('.slide'), start: 'top 60%', once: true }, opacity: 0, x: -24, delay: 0.3 + i * 0.18, duration: 0.55, ease: 'power2.out' }));
+      }
+    </script>
+  </body>
+</html>

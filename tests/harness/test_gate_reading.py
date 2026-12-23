@@ -95,3 +95,17 @@ def test_bracket_tag_in_prose_is_error(tmp_path):
     html = FIXTURE.read_text(encoding="utf-8").replace("</body>", "<p>[NOTE] Ghi chú quan trọng.</p></body>")
     r = check_reading(_put(tmp_path, html), OPTS)
     assert any("ngoặc vuông" in f.message for f in r.findings if f.severity == "error")
+
+
+def test_ten_mon_lay_tu_thu_muc():
+    from pathlib import Path
+    from core.harness.gates.reading import course_name_from_path
+    p = Path("output/pms/PM_IT103_UI_UX_Design_Standard/Session 02/Lesson 03/Bai doc/reading.html")
+    assert course_name_from_path(p) == "PM IT103 UI UX Design Standard"
+    assert course_name_from_path(Path("reading.html")) == ""
+
+
+def test_mon_thiet_ke_khong_bi_doi_khoi_ma():
+    from core.course_nature import is_non_code_subject
+    assert is_non_code_subject(course_name="PM IT103 UI UX Design Standard", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")
+    assert not is_non_code_subject(course_name="PM IT301 Thuat toan Python", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")

@@ -12,6 +12,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from core.lms_html import lms_html_to_plain
+
 # Cụm viện dẫn: câu hỏi, phương án, lời giải và phản hồi phải đứng độc lập như kiến thức chuyên môn,
 # không trỏ tới slide, video, bài giảng, bài đọc hay số mục. Khớp trên văn bản đã hạ chữ thường.
 # Mỗi phần tử: (regex, tên hiển thị trong thông báo lỗi).
@@ -88,6 +90,13 @@ EXIT_PLAN: tuple[tuple[int, str, str, str], ...] = (
     (12, "CREATIVE", NEW_LESSON, "Creation & Optimization"),
 )
 NEEDS_REVIEW_SUFFIX = ".needs_review.json"
+
+# Quiz lesson: đúng 5 câu theo thứ tự STT. Môn có mã dùng bộ nhãn thứ nhất, môn không viết mã (thiết kế, phân tích, quy trình)
+# dùng bộ thứ hai; một bộ quiz chỉ dùng một bộ nhãn, đúng thứ tự.
+LESSON_TAGS_CODE: tuple[str, ...] = ("SYNTAX", "EXECUTION_FLOW", "CODE_TRACE", "COMPARISON", "TRAP_PREDICTION")
+LESSON_TAGS_NON_CODE: tuple[str, ...] = (
+    "CONCEPT", "PROCESS_FLOW", "SPEC_OR_DIAGRAM_TRACE", "COMPARISON", "ANTI_PATTERN_DETECTION")
+LESSON_TAG_SETS: tuple[tuple[str, ...], ...] = (LESSON_TAGS_CODE, LESSON_TAGS_NON_CODE)
 
 # Chống khoanh bừa (bộ quiz session): đề ngắn, 4 phương án cùng cỡ, đáp án đúng không thường là phương án dài nhất.
 QUESTION_MAX_CHARS = 220   # phần đề, không tính khối mã ``` và bảng
@@ -168,7 +177,7 @@ def normalize_difficulty(value) -> str:
 
 def plain_question(text: str) -> str:
     """Phần chữ của đề (bỏ khối mã ``` và dòng bảng `|`), gộp khoảng trắng: dùng để đo độ dài đề."""
-    text = re.sub(r"```.*?```", " ", str(text or ""), flags=re.S)
+    text = re.sub(r"```.*?```", " ", lms_html_to_plain(text), flags=re.S)
     text = "\n".join(line for line in text.splitlines() if not line.strip().startswith("|"))
     return re.sub(r"\s+", " ", text).strip()
 
@@ -180,7 +189,7 @@ def question_length_issue(question: str) -> str:
 
 def option_length_issue(options: Sequence[str]) -> str:
     """Phương án quá dài hoặc lệch độ dài nhau (đáp án dễ đoán theo độ dài); rỗng nếu ổn."""
-    lens = [len(str(o or "").strip()) for o in options]
+    lens = [len(lms_html_to_plain(o).strip()) for o in options]
     if not lens:
         return ""
     if max(lens) > OPTION_MAX_CHARS:
@@ -193,7 +202,7 @@ def option_length_issue(options: Sequence[str]) -> str:
 
 def correct_is_unique_extreme(options: Sequence[str], correct_index: int) -> tuple[bool, bool]:
     """(đáp án đúng là phương án dài nhất duy nhất, là phương án ngắn nhất duy nhất); `correct_index` tính từ 0."""
-    lens = [len(str(o or "").strip()) for o in options]
+    lens = [len(lms_html_to_plain(o).strip()) for o in options]
     if not lens or not 0 <= correct_index < len(lens):
         return False, False
     mine = lens[correct_index]
@@ -201,18 +210,24 @@ def correct_is_unique_extreme(options: Sequence[str], correct_index: int) -> tup
 
 
 def length_bias_issues(items: Sequence[tuple[Sequence[str], int]]) -> list[str]:
-    """Cả bộ: đáp án đúng thường là phương án dài nhất (hoặc ngắn nhất) thì sinh viên đoán được theo độ dài."""
+    """Cả bộ: đáp án đúng thường là phương án dài nhất (hoặc ngắn nhất) thì sinh viên đoán được theo độ dài.
+
+    Ngưỡng theo tỷ lệ của bộ (25% dài nhất, 35% ngắn nhất). Bộ nhỏ (quiz lesson 5 câu) luôn được phép 1 câu dài nhất và
+    2 câu ngắn nhất: 2/5 câu xảy ra ngẫu nhiên ở khoảng một phần ba số bộ nên không phải dấu hiệu đoán được."""
     if not items:
         return []
     flags = [correct_is_unique_extreme(opts, idx) for opts, idx in items]
     n = len(items)
     longest, shortest = sum(f[0] for f in flags), sum(f[1] for f in flags)
+    allowed_longest = max(int(n * MAX_CORRECT_LONGEST_SHARE), 1)
+    allowed_shortest = max(int(n * MAX_CORRECT_SHORTEST_SHARE), 2)
     issues = []
-    if longest / n > MAX_CORRECT_LONGEST_SHARE:
-        issues.append(f"Đáp án đúng là phương án dài nhất ở {longest}/{n} câu (ngưỡng {MAX_CORRECT_LONGEST_SHARE:.0%}); "
+    if longest > allowed_longest:
+        issues.append(f"Đáp án đúng là phương án dài nhất ở {longest}/{n} câu (tối đa {allowed_longest}); "
                       "viết nhiễu dài ngang hoặc dài hơn đáp án đúng")
-    if shortest / n > MAX_CORRECT_SHORTEST_SHARE:
-        issues.append(f"Đáp án đúng là phương án ngắn nhất ở {shortest}/{n} câu (ngưỡng {MAX_CORRECT_SHORTEST_SHARE:.0%})")
+    if shortest > allowed_shortest:
+        issues.append(f"Đáp án đúng là phương án ngắn nhất ở {shortest}/{n} câu (tối đa {allowed_shortest}); "
+                      "viết đáp án đúng dài ngang các phương án nhiễu")
     return issues
 
 

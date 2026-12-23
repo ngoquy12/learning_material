@@ -1,0 +1,23 @@
+{
+  "curriculum_excel_path": "C:\\Users\\Admin\\OneDrive\\Tài liệu\\Downloads\\PM_RE_PTIT_KS26_FINAL_REVISED_1.xlsx",
+  "course_id": "IT-301",
+  "student_profile": {
+    "entry_level": "intermediate",
+    "background": "Sinh viên Kỳ III KS26 (PTIT - Rikkei), học lực trung bình; đã học IT-203 Lập trình Python (cú pháp, câu lệnh điều kiện, vòng lặp, hàm, list/dict/set, class cơ bản), IT-202 Cơ sở dữ liệu, IT-204 Backend; chưa học cấu trúc dữ liệu và giải thuật bài bản; dùng AI ở mức AI-0 (tự làm) và AI-2 (dùng AI có phản biện).",
+    "cognitive_speed": 1.0,
+    "prior_knowledge": "Python cơ bản đã học ở IT-203: biến và kiểu dữ liệu, toán tử, câu lệnh điều kiện if/elif/else, vòng lặp for/while, hàm, list/tuple/dict/set, chuỗi, xử lý ngoại lệ, class và đối tượng cơ bản, module; cơ sở dữ liệu quan hệ và SQL cơ bản (IT-202); backend cơ bản (IT-204)"
+  },
+  "session_budget": {},
+  "class_configuration": {
+    "session_duration_hours": 2.0,
+    "delivery_mode": "offline",
+    "sessions_per_day": 1,
+    "weekly_frequency": 3
+  },
+  "tech_stack": "python/core",
+  "tech_stack_versions": {
+    "Python": "3.12",
+    "pytest": "8.x"
+  },
+  "coding_standards": "PEP 8; tên biến/hàm tiếng Anh snake_case, chú thích tiếng Việt; chỉ dùng thư viện chuẩn của Python và pytest"
+}

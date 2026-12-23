@@ -125,3 +125,7 @@ Fixed sizes of the engine (14-18 pt for body text, 14 pt code) are intentional. 
 
 - `reference/slide_types.md` — JSON fields of every slide type.
 - `reference/example_slides.json` — a complete 15-slide deck that passes the checks.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

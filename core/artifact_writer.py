@@ -172,6 +172,8 @@ def write_state_artifacts_to_disk(
                 rq_path = rq_sub / "reading_questions.md"
                 rq_path.write_text(rq_md, encoding="utf-8")
                 written["reading_questions"] = str(rq_path)
+                # json của luồng sinh cũ không được cập nhật nữa; để lại thì người đọc nhầm sẽ lấy câu hỏi lệch bài đọc.
+                (rq_sub / "reading_questions.json").unlink(missing_ok=True)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi câu hỏi bài đọc: {e}")
 

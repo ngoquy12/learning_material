@@ -14,8 +14,11 @@ from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
 from core.harness.reading_questions_rules import (
+    LEGACY_JSON_NAME,
+    reading_as_html,
     QUESTION_COUNT,
     needs_review_path,
+    stale_json_problem,
     parse_reading_questions,
     validate_reading_questions_md,
 )
@@ -25,14 +28,14 @@ GATE = "reading_questions"
 
 
 def find_sibling_reading(md_path: Path) -> Path | None:
-    """`reading.html` của cùng bài: <bài>/<Bài đọc|Bai doc>/reading.html, so tên theo normalize_name."""
+    """Bài đọc của cùng bài trong <bài>/<Bài đọc|Bai doc>/: ưu tiên `reading.md` (bản đưa lên LMS), không có thì `reading.html`."""
     lesson = Path(md_path).resolve().parent.parent
     try:
         for child in sorted(lesson.iterdir(), key=lambda p: p.name):
-            if child.is_dir() and normalize_name(child.name) == "bai doc":
-                candidate = child / "reading.html"
-                if candidate.is_file():
-                    return candidate
+            if child.is_dir() and normalize_name(child.name) in ("bai doc", "reading"):
+                for name in ("reading.md", "reading.html"):
+                    if (child / name).is_file():
+                        return child / name
     except OSError:
         return None
     return None
@@ -58,16 +61,21 @@ def check_reading_questions(path: Path, opts: VerifyOptions) -> GateResult:
     if reading is None:
         result.findings.append(Finding(
             "error", GATE,
-            "Không tìm thấy reading.html cùng bài (Bài đọc/reading.html) để đối chiếu mã trích trong câu hỏi"))
+            "Không tìm thấy bài đọc cùng bài (Bài đọc/reading.md hoặc reading.html) để đối chiếu đoạn trích trong câu hỏi"))
     else:
         try:
-            html = reading.read_text(encoding="utf-8")
+            html = reading_as_html(reading)
         except (OSError, UnicodeDecodeError) as exc:
             result.findings.append(Finding("error", GATE, f"Không đọc được {reading.name}: {exc}"))
 
     errors, warnings = validate_reading_questions_md(md, html)
     result.findings += [Finding("error", GATE, m) for m in errors]
     result.findings += [Finding("warning", GATE, m) for m in warnings]
+    legacy = path.with_name(LEGACY_JSON_NAME)
+    if legacy.is_file():
+        problem = stale_json_problem(md, legacy.read_text(encoding="utf-8", errors="replace"))
+        if problem:
+            result.findings.append(Finding("error", GATE, problem))
     result.detail["questions"] = len(parse_reading_questions(md).questions)
     result.detail["expected_questions"] = QUESTION_COUNT
 

@@ -51,6 +51,16 @@ class TestLessonLevelWrites:
         assert written["html"].endswith("reading.html")
         assert written["video_script"].endswith("SCRIPT.md")
 
+    def test_ghi_cau_hoi_moi_go_json_cu(self, lesson_dir):
+        """json của luồng sinh cũ không còn được cập nhật: ghi md mới thì gỡ json để không ai đọc nhầm."""
+        q = lesson_dir / "Câu hỏi bài đọc"
+        q.mkdir()
+        (q / "reading_questions.json").write_text('[{"question": "câu cũ"}]', encoding="utf-8")
+
+        write_state_artifacts_to_disk(_base_state(reading_questions_markdown="# Câu hỏi bài đọc"), lesson_dir=lesson_dir)
+
+        assert (q / "reading_questions.md").exists() and not (q / "reading_questions.json").exists()
+
     def test_absent_artifacts_reported_as_skipped(self, lesson_dir):
         written = write_state_artifacts_to_disk(_base_state(), lesson_dir=lesson_dir)
 

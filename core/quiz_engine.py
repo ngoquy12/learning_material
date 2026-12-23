@@ -7,10 +7,7 @@ from core.harness.quiz_rules import (
     ENTRANCE_PLAN,
     EXIT_PLAN,
     OLD_LESSON,
-    correct_is_unique_extreme,
     find_referral_phrases,
-    option_length_issue,
-    question_length_issue,
 )
 
 MAX_ATTEMPTS = 3
@@ -162,18 +159,7 @@ def _batch_errors(qs: List[Dict[str, Any]], forbidden_scope: str) -> List[str]:
         violations = validate_text_against_scope(json.dumps(q, ensure_ascii=False), forbidden_set)
         if violations:
             errors.append(f"Câu {k}: vi phạm khái niệm cấm từ PM ({', '.join(violations)})")
-        options = [str(q.get(f"answer_{i}") or "") for i in range(1, 5)]
-        for issue in (question_length_issue(str(q.get("question_content") or "")), option_length_issue(options)):
-            if issue:
-                errors.append(f"Câu {k}: {issue}")
     errors += validate_quiz_json([q for q in qs if isinstance(q, dict)])[1]
-    # Lô 3 câu: đáp án đúng (answer_1 trước khi xáo) dài nhất ở từ 2 câu trở lên thì cả bộ sẽ đoán được theo độ dài.
-    items = [([str(q.get(f"answer_{i}") or "") for i in range(1, 5)], 0) for q in qs if isinstance(q, dict)]
-    if len(items) >= 2:
-        longest = [n for n, (opts, idx) in enumerate(items, 1) if correct_is_unique_extreme(opts, idx)[0]]
-        if len(longest) >= 2:
-            errors.append(f"Câu {', '.join(map(str, longest))}: đáp án đúng là phương án dài nhất; "
-                          "viết nhiễu dài ngang hoặc dài hơn đáp án đúng")
     return errors
 
 

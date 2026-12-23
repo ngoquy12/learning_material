@@ -205,6 +205,21 @@ def parse_reading_questions(md: str) -> ParsedQuestions:
 
 # ---------------------------------------------------------------- đối chiếu với bài đọc
 
+READING_MD_CLASS = "reading-md"
+
+
+def reading_as_html(path) -> str:
+    """Nội dung bài đọc để đối chiếu: `reading.html` giữ nguyên; `reading.md` (bản đưa lên LMS) bọc trong <pre> đã
+    escape, để `reading_corpus` lấy đúng nguyên văn markdown mà không parse nhầm ký tự `<` thành thẻ."""
+    import html as _html
+
+    p = Path(path)
+    text = p.read_text(encoding="utf-8")
+    if p.suffix.lower() == ".md":
+        return f'<article class="{READING_MD_CLASS}"><pre>{_html.escape(text)}</pre></article>'
+    return text
+
+
 def reading_corpus(html: str) -> str:
     """Văn bản chuẩn hóa của bài đọc (chữ hiển thị và `data-original`), ngăn cách bằng ký tự NUL."""
     from bs4 import BeautifulSoup
@@ -329,6 +344,31 @@ def validate_reading_questions_md(md: str, reading_html: str | None) -> tuple[li
     # Chuẩn mã trong khối ```: định danh tiếng Anh, nhãn ngôn ngữ
     errors += find_code_style_issues(md)
     return errors, warnings
+
+
+LEGACY_JSON_NAME = "reading_questions.json"
+
+
+def stale_json_problem(md: str, json_text: str) -> str:
+    """Lỗi nếu `reading_questions.json` cạnh tệp md hỏi câu không có trong md (rỗng nếu json rỗng hoặc khớp).
+
+    Nguồn duy nhất là `reading_questions.md`; json là bản cũ của luồng sinh trước. Để json lệch nằm cạnh md thì người
+    dùng hay công cụ upload đọc nhầm sẽ lấy câu hỏi không còn khớp bài đọc."""
+    import json
+
+    try:
+        data = json.loads(json_text)
+    except ValueError:
+        return ""
+    items = (data.get("questions") or data.get("cases") or []) if isinstance(data, dict) else data
+    texts = [str(q.get("question") or q.get("content") or "") if isinstance(q, dict) else str(q)
+             for q in (items if isinstance(items, list) else [])]
+    md_norm = normalize_for_match(md)
+    stale = [i for i, t in enumerate(texts, 1) if t.strip() and normalize_for_match(t) not in md_norm]
+    if not stale:
+        return ""
+    return (f"{LEGACY_JSON_NAME} là bản cũ: câu {', '.join(map(str, stale[:5]))} không có trong reading_questions.md. "
+            "Nguồn duy nhất là tệp .md; chuyển tệp json vào lưu trữ để không ai đọc nhầm")
 
 
 def needs_review_path(md_path) -> Path:

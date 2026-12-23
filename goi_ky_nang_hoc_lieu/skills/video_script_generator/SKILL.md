@@ -38,11 +38,13 @@ KHUNG 3 PHẦN (bắt buộc, đúng thứ tự, đúng tiêu đề Markdown):
 PHÂN CẢNH: chia nội dung thành các phân cảnh đánh số liên tục, mỗi phân cảnh có đủ 3 trường:
 1. Tiêu đề `### Phân cảnh N (mm:ss - mm:ss)`, thời lượng cộng dồn, không chồng lấn.
 2. `**Hình ảnh/Hành động:**` đúng 1 dòng, tối đa 200 ký tự, mô tả cái xuất hiện trên màn hình (chuyển slide, gõ mã, chạy chương trình, hiện sơ đồ, phóng to một dòng lệnh).
-3. `**Lời thoại:**` chỉ lời giảng viên nói, văn phong đối thoại. Chú thích một thao tác đồng thời viết dạng `**[Gõ dòng lệnh]**` (in đậm, chữ thường, không viết hoa toàn bộ). Mỗi video có 4-8 phân cảnh.
+3. `**Lời thoại:**` chỉ lời giảng viên nói, văn phong đối thoại. Chú thích một thao tác đồng thời viết dạng `*(Thao tác: gõ dòng lệnh)*` (in nghiêng trong ngoặc tròn, chữ thường), không dùng thẻ ngoặc vuông. Mỗi video có 4-8 phân cảnh.
 
 THỜI LƯỢNG: lý tưởng 3-7 phút, tối đa 10 phút (cộng dồn các phân cảnh); dưới 3 phút là thiếu. Một video một vấn đề chính; quá dài thì cắt ý phụ, không chia video.
 
 MÃ: ví dụ mã đặt trong fence gắn tên ngôn ngữ chuẩn (ví dụ ```python, ```javascript), không gắn chuỗi tech stack hay phiên bản. Định danh tiếng Anh, thụt lề và đặt tên đúng chuẩn ngôn ngữ đã nêu trong khối "CHUẨN MÃ NGUỒN" của prompt (không tự đặt quy ước khác). Môn không có mã thì mô tả thao tác bằng lời, không dùng khối mã. Mã chỉ dùng kiến thức trong phạm vi đã dạy (`allowed_scope`), không chạm `forbidden_scope`; khớp bối cảnh nghiệp vụ `chosen_domain` khi có.
+
+NỘI DUNG: trọng tâm và đủ ý. Mỗi mục trong phạm vi lesson có giải thích kèm ví dụ cụ thể; không lan man, không thêm ý của bài sau. Tên lesson trong tiêu đề không kèm mã môn, số buổi, số bài.
 
 VĂN PHONG: 100% tiếng Việt có dấu. Giải thích ngay bằng ví dụ đời thường mọi thuật ngữ kỹ thuật phải dùng. Không emoji, không thẻ ngoặc vuông viết hoa kiểu [NOTE]. Từ cấm: {{BANNED_WORDS}}. Cụm sáo rỗng cấm: {{BANNED_PHRASES}}. Không so sánh nhất khoa trương ("vô cùng", "bậc nhất", "triệt để"). Không nói số slide, không viện dẫn nguồn trung gian ("như đã thấy ở slide trước", "theo tài liệu đã đọc"): kịch bản tự đầy đủ nghĩa, không phụ thuộc học viên đã xem tài nguyên khác. Không lặp nguyên văn bài đọc hay slide.
 
@@ -68,7 +70,7 @@ VĂN PHONG: 100% tiếng Việt có dấu. Giải thích ngay bằng ví dụ đ
 **Hình ảnh/Hành động:** <1 dòng>
 
 **Lời thoại:**
-<tình huống> **[Chú thích hành động]** <tiếp tục>
+<tình huống> *(Thao tác: <hành động>)* <tiếp tục>
 
 ## PHẦN 3 — KẾT LUẬN
 
@@ -96,3 +98,15 @@ VĂN PHONG: 100% tiếng Việt có dấu. Giải thích ngay bằng ví dụ đ
 
 - Thay đổi quy tắc cho model: sửa trong khối `PIPELINE-RULES` và bộ kiểm `core/validators/video_script_validator.py` cùng lúc; test `tests/test_video_script_pipeline.py` và `tests/test_video_script_validator.py` khóa sự đồng bộ.
 - Danh sách từ cấm chỉ có một bản: `core/harness/text_rules.py`. Không chép tay vào skill hay prompt.
+
+### 5.1. Môn thuộc chương trình KS26
+
+Mục này chỉ áp dụng khi đặc tả môn ghi KS26; môn khác giữ nguyên quy tắc ở mục 3 và 4. Mục này nằm ngoài khối `PIPELINE-RULES` nên không đưa vào prompt.
+
+- Môn KS26 dùng skill `video_generator` (giọng tổng hợp cộng cảnh Remotion, đầu ra `Video/KICH_BAN_THU_AM.md` và `Video/video.mp4`). Skill này chỉ dùng khi giảng viên tự quay video.
+- Video là một phần của ngân sách chuẩn bị bài 120 phút mỗi buổi (`docs/ks26/KS26_AI_FIRST.md` mục 1A): mục tiêu 5-7 phút, trần cứng 10 phút.
+- Video không đọc lại toàn bộ bài đọc: chỉ nêu bài toán, ý chính, một ví dụ mã ngắn và lỗi quan trọng nhất; chi tiết để trong bài đọc.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

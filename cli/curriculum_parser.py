@@ -446,11 +446,8 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                         with open(sub / "reading.html", "w", encoding="utf-8") as f:
                             f.write(f"<!-- Empty outline for {session_id} - {lesson_id}: {lesson_title} -->\n")
                     
-                    sub_q = lesson_dir / "Câu hỏi bài đọc"
-                    sub_q.mkdir(parents=True, exist_ok=True)
-                    if not (sub_q / "reading_questions.json").exists():
-                        with open(sub_q / "reading_questions.json", "w", encoding="utf-8") as f:
-                            f.write("[]\n")
+                    # Câu hỏi bài đọc chỉ có một nguồn là reading_questions.md (artifact_writer ghi); không tạo json.
+                    (lesson_dir / "Câu hỏi bài đọc").mkdir(parents=True, exist_ok=True)
                 
                 # Note: Lesson-level Slides removed (Moved to Session level)
                 

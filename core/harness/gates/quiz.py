@@ -7,6 +7,9 @@ Cách xlsx mã hóa đáp án đúng (đo trên tệp thật của nodejs_ai_dri
 cột `isCorrect` chứa chỉ số 1-4 (1 = A ... 4 = D), có thể là số nguyên hoặc chuỗi "1".."4".
 Ở bộ lesson, các cột `right_1..right_6` luôn để trống; không dùng chúng để suy ra đáp án.
 
+Bộ lesson theo chuẩn import quiz_import_template.xlsx (16 cột, một đáp án): nhãn câu theo MỘT trong hai bộ nhãn
+(có mã / không mã) đúng thứ tự STT, đề không mở đầu bằng "Câu N:", và cùng các kiểm tra chống khoanh bừa như bộ session.
+
 Bộ session theo chuẩn import session_quiz_import_template.xlsx: sheet `Template Import Quiz`, 14 cột
 (`category` BAI_CU/BAI_MOI, `difficulty` theo mã/số/nhãn của mẫu, `explanation_1..4`). Md session không có
 `**Giải thích:**`: lời giải từng phương án là dòng `- A: ...`. Bộ session còn bị kiểm chống khoanh bừa: độ dài đề,
@@ -27,6 +30,7 @@ from core.harness.options import VerifyOptions
 from core.harness.quiz_rules import (
     ENTRANCE_PLAN,
     EXIT_PLAN,
+    LESSON_TAG_SETS,
     SESSION_IMPORT_HEADERS,
     SESSION_IMPORT_SHEET,
     answer_position_issue,
@@ -42,7 +46,9 @@ from core.harness.quiz_rules import (
 from core.harness.registry import normalize_name
 
 LESSON_QUESTIONS, SESSION_QUESTIONS = 5, 45
-LESSON_TAGS = ("SYNTAX", "EXECUTION_FLOW", "CODE_TRACE", "COMPARISON", "TRAP_PREDICTION")
+# Điểm mỗi câu của quiz lesson: 1 (mẫu import LMS) hoặc 20 (5 câu x 20 = 100). Cả bộ phải cùng một giá trị.
+LESSON_POINTS_ALLOWED = ("1", "20")
+LESSON_TAGS = tuple(dict.fromkeys(tag for tags in LESSON_TAG_SETS for tag in tags))  # mọi nhãn hợp lệ (bộ có mã và bộ không mã)
 LESSON_SHEET, SESSION_SHEET = "Template Import Quiz", SESSION_IMPORT_SHEET
 LESSON_HEADERS = (
     "question_content", "type", "points",
@@ -53,9 +59,20 @@ SESSION_HEADERS = SESSION_IMPORT_HEADERS
 
 _Q_RE = re.compile(r"^###\s+Câu\s+(\d+)\s*(?:\((.+?)\))?\s*$")  # nhãn (TAG) bắt buộc ở bộ lesson, tùy chọn ở session
 _OPT_RE = re.compile(r"^([A-D])\.\s+\S")
-_ANS_RE = re.compile(r"\*\*Đáp án đúng:\*\*\s*([A-D])\b")
+_ANS_RE = re.compile(r"\*\*Đáp án đúng:\*\*\s*([A-D](?:\s*,\s*[A-D])*)\b")
+
+
+def _norm_answer(raw: str) -> str:
+    """`A` giữ nguyên; nhiều đáp án `C, A` thành `A,C` (câu chọn nhiều đáp án của quiz session)."""
+    return ",".join(sorted(set(re.findall(r"[A-D]", raw))))
 _FEEDBACK_RE = re.compile(r"\*\*Phản hồi khi chọn sai:\*\*(.*?)(?=\n---|\Z)", re.S)
 _FENCE = "```"
+_NUMBERED_STEM = re.compile(r"^\s*Câu\s*\d+\s*[:.)-]", re.I)
+
+
+def question_text_of(q: "QuizQuestion") -> str:
+    """Phần đề của câu trong md (trước phương án A), để kiểm tiền tố 'Câu N:'."""
+    return re.split(r"(?m)^[A-D]\.\s", q.stem, maxsplit=1)[0].strip()
 
 
 @dataclass
@@ -98,7 +115,7 @@ def parse_quiz_md(text: str) -> list[QuizQuestion]:
         fm = _FEEDBACK_RE.search(body)
         stem = _FEEDBACK_RE.sub("", body) if fm else body
         questions.append(QuizQuestion(
-            number, tag, options, am.group(1) if am else "",
+            number, tag, options, _norm_answer(am.group(1)) if am else "",
             "**Giải thích:**" in body, "**Phản hồi khi chọn sai:**" in body,
             stem=stem, feedback=fm.group(1).strip() if fm else "",
         ))
@@ -106,11 +123,13 @@ def parse_quiz_md(text: str) -> list[QuizQuestion]:
 
 
 _SET_TOKENS = ("dau_gio", "cuoi_gio")
+_SET_ALIASES = {"entrance_quiz": "dau_gio", "exit_quiz": "cuoi_gio"}
 
 
 def _set_token(name: str) -> str:
     n = normalize_name(name).replace(" ", "_").replace("-", "_")
-    return next((t for t in _SET_TOKENS if t in n), "")
+    alias = next((token for key, token in _SET_ALIASES.items() if key in n), "")
+    return alias or next((t for t in _SET_TOKENS if t in n), "")
 
 
 def _find_sets(folder: Path, gate: str, result: GateResult, by_token: bool) -> list[tuple[str, Path | None, Path | None]]:
@@ -186,11 +205,15 @@ def _data_rows(rows: list[tuple]) -> tuple[list[tuple], int]:
 
 
 def _letter(value) -> str:
+    """Chỉ số 1-4 thành chữ A-D; nhiều đáp án `1,3` thành `A,C`; giá trị không hợp lệ thành chuỗi rỗng."""
+    parts = [p for p in str(value).replace(" ", "").split(",") if p]
     try:
-        n = int(str(value).strip())
-    except (TypeError, ValueError):
+        nums = sorted({int(p) for p in parts})
+    except ValueError:
         return ""
-    return "ABCD"[n - 1] if 1 <= n <= 4 else ""
+    if not nums or any(not 1 <= n <= 4 for n in nums):
+        return ""
+    return ",".join("ABCD"[n - 1] for n in nums)
 
 
 def _check_md(questions: list[QuizQuestion], expected: int, gate: str, result: GateResult, md_name: str,
@@ -205,10 +228,17 @@ def _check_md(questions: list[QuizQuestion], expected: int, gate: str, result: G
     numbers = [q.number for q in questions]
     if numbers != list(range(1, len(questions) + 1)):
         err(f"Số thứ tự câu không liên tục từ 1: {numbers}")
+    if lesson and questions and all(q.tag in LESSON_TAGS for q in questions):
+        tags = tuple(q.tag for q in questions)
+        if tags not in LESSON_TAG_SETS:
+            err("Nhãn các câu phải theo đúng thứ tự STT 1-5 của MỘT bộ nhãn: "
+                + " hoặc ".join(", ".join(s) for s in LESSON_TAG_SETS) + f"; hiện có: {', '.join(tags)}")
     for q in questions:
         label = f"Câu {q.number}"
         if lesson and q.tag not in LESSON_TAGS:
             err(f"{label}: nhãn `{q.tag}` không hợp lệ (cần một trong {', '.join(LESSON_TAGS)})")
+        if lesson and _NUMBERED_STEM.match(question_text_of(q)):
+            err(f"{label}: đề không được mở đầu bằng 'Câu N:' (tiêu đề `### Câu N` đã đánh số)")
         if list(q.options) != ["A", "B", "C", "D"]:
             err(f"{label}: cần đúng 4 phương án A-D, có {', '.join(q.options) or 'không có'}")
         if not q.answer:
@@ -228,7 +258,7 @@ def _check_md(questions: list[QuizQuestion], expected: int, gate: str, result: G
 
 def _check_distribution(questions: list[QuizQuestion], gate: str, result: GateResult, md_name: str, lesson: bool) -> None:
     """Phân bố vị trí đáp án đúng: cảnh báo ở quiz lesson (5 câu), lỗi ở bộ 45 câu session."""
-    issue = answer_position_issue([q.answer for q in questions])
+    issue = answer_position_issue([q.answer for q in questions if "," not in q.answer])
     if issue:
         result.findings.append(Finding("warning" if lesson else "error", gate, issue, md_name))
 
@@ -253,25 +283,68 @@ def _check_matrix(rows: list[tuple], headers: tuple, set_label: str, gate: str, 
         "error", gate, f"Ma trận độ khó/nhóm (cột difficulty, category) không đúng chuẩn quizz_session ({where})", xlsx_name))
 
 
+def _outside_html_code(text: str) -> str:
+    """Bỏ phần đã nằm trong <pre>/<code>: backtick ở đó là mã thật (template literal), không phải markdown."""
+    return re.sub(r"<(pre|code)\b[^>]*>.*?</\1>", " ", text, flags=re.S)
+
+
 def _check_guessing(rows: list[tuple], headers: tuple, gate: str, result: GateResult, xlsx_name: str) -> None:
-    """Chống khoanh bừa trên hàng xlsx của bộ session: đề ngắn, 4 phương án cùng cỡ, đáp án đúng không thường dài nhất."""
+    """Chống khoanh bừa trên hàng xlsx: đề ngắn, 4 phương án cùng cỡ, đáp án đúng không thường là phương án dài nhất.
+
+    Dùng cho cả bộ session (14 cột, có `explanation_1..4`) và bộ lesson (16 cột)."""
     qi, ki = headers.index("question_content"), headers.index("isCorrect")
     ai = [headers.index(f"answer_{n}") for n in range(1, 5)]
-    ei = [headers.index(f"explanation_{n}") for n in range(1, 5)]
+    ei = [headers.index(f"explanation_{n}") for n in range(1, 5)] if "explanation_1" in headers else []
     cell = lambda row, i: "" if i >= len(row) or row[i] is None else str(row[i])
     items = []
     for n, row in enumerate(rows, 1):
         options = [cell(row, i) for i in ai]
+        if any("`" in _outside_html_code(text) for text in [cell(row, qi), *options, *[cell(row, i) for i in ei]]):
+            result.findings.append(Finding(
+                "error", gate, f"Câu {n}: ô xlsx còn mã kiểu markdown (backtick); LMS cần HTML, xuất lại bằng core/quiz_excel.py", xlsx_name))
         for issue in (question_length_issue(cell(row, qi)), option_length_issue(options)):
             if issue:
                 result.findings.append(Finding("error", gate, f"Câu {n}: {issue}", xlsx_name))
-        if any(not cell(row, i).strip() for i in ei):
+        if ei and any(not cell(row, i).strip() for i in ei):
             result.findings.append(Finding("warning", gate, f"Câu {n}: thiếu lời giải cho một số phương án (explanation_1..4)", xlsx_name))
         letter = _letter(row[ki] if ki < len(row) else None)
-        if letter:
+        if letter and "," not in letter:
             items.append((options, "ABCD".index(letter)))
     for issue in length_bias_issues(items):
         result.findings.append(Finding("error", gate, issue, xlsx_name))
+
+
+def _check_session_types(rows: list[tuple], headers: tuple, gate: str, result: GateResult, xlsx_name: str) -> None:
+    """Quiz session: type phải là MULTIPLE_CHOICE khi có nhiều đáp án đúng, SINGLE_CHOICE khi một đáp án (mẫu import cho phép cả hai)."""
+    if "type" not in headers:
+        return
+    ti, ki = headers.index("type"), headers.index("isCorrect")
+    for n, row in enumerate(rows, 1):
+        kind = str(row[ti] if ti < len(row) and row[ti] is not None else "").strip() or "SINGLE_CHOICE"
+        letters = _letter(row[ki] if ki < len(row) else None)
+        want = "MULTIPLE_CHOICE" if "," in letters else "SINGLE_CHOICE"
+        if letters and kind != want:
+            result.findings.append(Finding(
+                "error", gate, f"Câu {n}: type phải là {want} (isCorrect={letters}), hiện là {kind!r}", xlsx_name))
+
+
+def _check_lesson_columns(rows: list[tuple], headers: tuple, gate: str, result: GateResult, xlsx_name: str) -> None:
+    """Quiz lesson một đáp án theo mẫu import: type SINGLE_CHOICE, points 1 hoặc 20 (cùng giá trị cho cả bộ), answer_5/6 và right_1..6 để trống."""
+    ti, pi = headers.index("type"), headers.index("points")
+    empty = [headers.index(h) for h in ("answer_5", "answer_6", "right_1", "right_2", "right_3", "right_4", "right_5", "right_6")]
+    seen_points: set[str] = set()
+    for n, row in enumerate(rows, 1):
+        get = lambda i: row[i] if i < len(row) else None
+        if str(get(ti) or "").strip() != "SINGLE_CHOICE":
+            result.findings.append(Finding("error", gate, f"Câu {n}: type phải là SINGLE_CHOICE, hiện là {get(ti)!r}", xlsx_name))
+        points = str(get(pi) or "").strip()
+        seen_points.add(points)
+        if points not in LESSON_POINTS_ALLOWED:
+            result.findings.append(Finding("error", gate, f"Câu {n}: points phải là {' hoặc '.join(LESSON_POINTS_ALLOWED)}, hiện là {get(pi)!r}", xlsx_name))
+        if any(get(i) not in (None, "") for i in empty):
+            result.findings.append(Finding("error", gate, f"Câu {n}: answer_5, answer_6 và right_1..right_6 phải để trống", xlsx_name))
+    if len(seen_points) > 1:
+        result.findings.append(Finding("error", gate, f"points phải cùng một giá trị cho cả bộ, hiện có {sorted(seen_points)}", xlsx_name))
 
 
 def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result: GateResult,
@@ -317,8 +390,11 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
             if not lesson and len(data) == expected_n:
                 set_kind = label or _set_token(xlsx.name) or (_set_token(md.name) if md is not None else "")
                 _check_matrix(data, headers, set_kind, gate, result, xlsx.name)
+            _check_guessing(data, headers, gate, result, xlsx.name)
             if not lesson:
-                _check_guessing(data, headers, gate, result, xlsx.name)
+                _check_session_types(data, headers, gate, result, xlsx.name)
+            if lesson:
+                _check_lesson_columns(data, headers, gate, result, xlsx.name)
             col = headers.index("isCorrect")
             for row, q in zip(data, questions):
                 shown = row[col] if col < len(row) else None

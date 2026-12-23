@@ -3,6 +3,8 @@ title: Python (core, 3.x)
 match: python, py, pyodide
 ---
 
+Phạm vi: các luật "chưa dạy thì không dùng" trong mục này (ví dụ chưa dùng `insert`, `pop`, `remove`) dành cho môn Python nhập môn, nơi người học chưa biết lập trình. Chúng KHÔNG áp dụng cho các môn học sau môn Python; môn cấu trúc dữ liệu và giải thuật dùng `python_dsa.md`.
+
 - Không dùng đối số mặc định có thể thay đổi (`def f(lst=[])`); dùng `lst=None` rồi `if lst is None: lst = []`.
 - Chuỗi nhiều dòng dùng ba dấu nháy; chuỗi chứa `\n` trong `print()` hoặc f-string giữ nguyên trên một dòng trong cặp nháy để tránh `SyntaxError: unterminated string literal`.
 - Trích mã Python từ trường JSON phải dùng bộ phân tích đúng (`json.loads`) hoặc regex lọc ký tự phân cách cuối dòng (`",`).

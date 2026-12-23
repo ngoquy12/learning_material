@@ -11,7 +11,7 @@ description: ARCHIVED, operator-only reference, not used by the pipeline. Synchr
 
 ## 1. Core Architectural & Visual Directives
 
-> [!IMPORTANT]
+> **Quan trọng:**
 > **LIGHT THEME & SESSION READING HUB DIRECTIVES (`reading_all.html`):**
 >
 > 1. **Bright Light Theme & Rikkei Education Branding**:

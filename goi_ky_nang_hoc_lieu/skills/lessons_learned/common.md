@@ -27,6 +27,8 @@
 
 - Chỉ dùng cú pháp, thuật ngữ, kiểu dữ liệu, hàm đã dạy đến bài hiện tại; không nhắc khái niệm chưa học ở bất cứ đâu (mã chạy, chú thích, tên biến, lệnh, tiêu đề, giải thích). Danh sách cấm cụ thể lấy từ `forbidden_scope` của bài.
 - Bài mở đầu về một công cụ hoặc phương pháp không đưa lệnh thực hành của các bài sau vào nội dung.
+- Không dùng phép so sánh hay ví dụ mà người đọc phải biết thuật toán hoặc khái niệm của bài sau mới hiểu được (người đọc hiểu ngược ý); nói bằng lời thường (ví dụ "nhiều nhất n bước" thay cho tên một ký hiệu độ phức tạp chưa dạy).
+- Mục 3 áp dụng lần lượt từng ý của Mục 2 trên cùng một bối cảnh; ví dụ chỉ gọi lại một hàm thư viện hay lặp Mục 2 với số lớn hơn là lệch mạch. Mọi con số nêu trong bài có dữ liệu minh họa đi kèm.
 - Một bài chỉ dùng MỘT bối cảnh nghiệp vụ được giao (`chosen_domain` khi có; chế độ `--domain none` thì không gắn miền cụ thể); tên biến, tên hàm, chuỗi in ra đồng nhất theo bối cảnh đó.
 - Mã trong khối trực quan và khối chạy thử phải là mã thật gắn với chủ đề bài; cấm hàm mẫu chung chung (`processContext()`, `executeStepLogic()`, `load_input_parameters()`).
 - Khối trực quan từng bước: khai báo đầy đủ mảng `window.vizSteps` trong thẻ `<script>` trước khi `runVizStep()` và `updateRamMonitor()` truy xuất; thứ tự trace đi đúng vào phương thức/hàm được gọi thay vì chạy tuyến tính. Bài thực hành cấu trúc điều khiển cần canvas trạng thái biến, bộ nút điều khiển (Bắt đầu, Tạm dừng, Từng bước, Đặt lại), Code Tracker có lớp `active-line` đồng bộ dòng thực thi, và khi phù hợp có ô nhập hoặc thanh trượt để người học chỉnh giá trị.
@@ -38,6 +40,7 @@
 - Chuẩn đầu ra (kể cả nhóm `remembering_understanding`) dùng động từ Bloom đo lường được: "Liệt kê được", "Nêu được", "Trình bày được", "Giải thích được", "Viết được", "Phân biệt được", "Chỉ ra được", "Xây dựng", "Mô phỏng". Không dùng "Hiểu", "Hiểu rõ", "Ghi nhớ", "Nắm vững", "Thực hành" làm động từ chuẩn đầu ra.
 - Quiz JSON (`question`, `options`, `explanation`) phải độc lập, khách quan: cấm cụm viện dẫn ngữ cảnh trung gian như "trong bài đọc", "dựa vào bài đọc", "theo bài học", "theo đoạn văn trên", "đã đề cập", "theo mã trên", "trong kịch bản".
 - Khối mã Markdown trong trường `question` đóng bằng ba dấu backtick trơn.
+- Phương án nhiễu hợp lý và cùng độ dài: đáp án đúng không dài hơn phương án sai từ 1,5 lần trở lên; phương án sai phải liên quan câu hỏi; phương án "sai" không được đúng trong một cách hiểu khác (khi cần, nêu giả thiết trong câu hỏi, ví dụ "trên danh sách đã có 2 phần tử"). Bài chọn cấu trúc hoặc cách làm chỉ khóa một đáp án khi đúng một lựa chọn là tốt nhất; còn lại chấp nhận mọi lựa chọn có lý.
 - Bài thực hành chỉ dùng kịch bản kiểm thử viết sẵn khi chưa dạy công cụ kiểm thử; không yêu cầu người học tự xây dựng test case bằng công cụ chưa học.
 
 ### Môi trường và hệ điều hành
@@ -51,6 +54,12 @@
 - Mọi đoạn mã, truy vấn, kết quả in ra, mã trạng thái và đáp án quiz trong tài liệu phải được CHẠY THẬT rồi chép đúng kết quả; không tự tính tay. Câu dạng "dự đoán" có ba đáp án sai thật sự sai.
 - Bài tập: đáp án mẫu qua 100% test; mã khởi tạo chạy được (không lỗi cú pháp) nhưng phần lớn test đỏ; thử ít nhất 6 lời giải sai điển hình, mỗi lần có test đỏ, ghi đúng số đỏ vào hướng dẫn giảng viên. Chạy lặp 3 lần để thấy test ổn định.
 - Lỗi mà test không bắt được (ví dụ quên `return` trước khi trả lỗi, `key={index}`) ghi riêng trong hướng dẫn giảng viên để chấm ở mục chất lượng mã.
+- Bộ chấm gọi công cụ kiểm thử bên ngoài (ví dụ `pytest`) phải kiểm tra công cụ đó đã cài trước khi chạy (`importlib.util.find_spec`); thiếu thì dừng và báo cài, không báo "bắt đủ lỗi" vì mọi lần chạy đều đỏ. Công cụ chấm test của người học chỉ tính test xanh với lời giải đúng.
+- Bộ kiểm tra ẩn phải bắt lời giải sai mà test công khai bỏ lọt: lỗi bộ nhớ phụ, lỗi chi phí ẩn (so tỉ lệ thời gian khi n gấp 2 hoặc gấp 4, ngưỡng rộng), sửa dữ liệu đầu vào tại chỗ, sai liên kết ở trường hợp biên. Mỗi bài thử ít nhất một lời giải sai hợp lý và ghi kết quả vào ghi chú giảng viên.
+- Số đo thời gian lấy khi máy rảnh (đo lúc máy bận làm số tuyệt đối cao gấp nhiều lần): dùng `timeit` lấy giá trị nhỏ nhất của nhiều lần lặp, đối chiếu với một mốc đã biết, lệch nhiều thì đo lại. Cùng một phép đo ở các bài khác nhau phải ra cùng cỡ số; so sánh theo tỉ lệ tăng khi n tăng, không theo giá trị tuyệt đối.
+- Số liệu và thông báo lỗi trong bài phải đúng trên phiên bản thấp nhất của máy lab (ví dụ kích thước đối tượng, ranh giới độ sâu đệ quy, nguyên văn thông báo lỗi khác nhau giữa các bản). Chọn ví dụ cho cùng kết quả ở mọi bản được hỗ trợ, hoặc dùng mốc an toàn nằm xa ranh giới.
+- Kết quả không cố định giữa các lần chạy (ví dụ `hash()` của chuỗi, thứ tự duyệt tập hợp chuỗi) không được in làm kết quả mong đợi hay đáp án; dùng hàm hoặc dữ liệu cố định do bài tự định nghĩa.
+- Lời đọc video mô tả từng bước của một lỗi (ví dụ dịch sai chiều) phải được chạy thật và đối chiếu với chuỗi hiển thị trên màn hình.
 - Test không phụ thuộc đồng hồ thật, số ngẫu nhiên hay múi giờ máy: không khẳng định chuỗi `createdAt`; timer dùng fake timers; thời gian chờ đủ lớn cho máy chậm.
 - Kết quả mong đợi trong lab (log máy chủ, thân JSON, hàng trong bảng) lấy từ lần chạy thật; tên cơ sở dữ liệu và cổng đặt thay đúng như tài liệu hướng dẫn sinh viên.
 - Số từ bài đọc đếm một cách thống nhất (cả mã, không tính mô phỏng); đề bài 350-700 từ chữ (không tính khối mã và bảng).

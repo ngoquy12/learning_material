@@ -254,3 +254,50 @@ def test_needs_review_marker_is_reported(tmp_path):
     marker.write_text('{"needs_review": true, "reasons": ["Câu 2 thiếu trích"]}', encoding="utf-8")
     r = check_reading_questions(path, OPTS)
     assert any(f.severity == "warning" and "duyệt tay" in f.message for f in r.findings)
+
+
+def _lesson_with(tmp_path: Path, md: str, legacy_json: str | None) -> Path:
+    lesson = tmp_path / "Lesson 01 - X"
+    (lesson / "Bài đọc").mkdir(parents=True)
+    (lesson / "Bài đọc" / "reading.html").write_text(READING, encoding="utf-8")
+    q = lesson / "Câu hỏi bài đọc"
+    q.mkdir()
+    (q / "reading_questions.md").write_text(md, encoding="utf-8")
+    if legacy_json is not None:
+        (q / "reading_questions.json").write_text(legacy_json, encoding="utf-8")
+    return q / "reading_questions.md"
+
+
+def test_json_cu_lech_md_la_loi(tmp_path):
+    """reading_questions.json cũ hỏi nội dung khác md: người dùng hay công cụ upload đọc nhầm json là lấy câu hỏi lệch bài đọc."""
+    import json
+
+    stale = json.dumps([{"stt": 1, "question": "Hỏi về đơn nông sản 1kg/3kg?", "answer_guide": "x"}], ensure_ascii=False)
+    md_path = _lesson_with(tmp_path, GOOD_MD, stale)
+    messages = [f.message for f in check_reading_questions(md_path, OPTS).findings if f.severity == "error"]
+    assert any("reading_questions.json" in m for m in messages)
+
+
+def test_json_rong_hoac_khop_md_khong_loi(tmp_path):
+    import json
+
+    md_path = _lesson_with(tmp_path, GOOD_MD, "[]\n")
+    assert not [f for f in check_reading_questions(md_path, OPTS).findings if "json" in f.message]
+    same = json.dumps({"questions": [{"question": q.text}
+                                     for q in parse_reading_questions(GOOD_MD).questions]}, ensure_ascii=False)
+    md_path2 = _lesson_with(tmp_path / "b", GOOD_MD, same)
+    assert not [f for f in check_reading_questions(md_path2, OPTS).findings if "json" in f.message]
+
+
+def test_co_reading_md_thi_doi_chieu_voi_md(tmp_path):
+    """reading.md là bản đưa lên LMS: đoạn trích chỉ có trong reading.html (md đã viết lại) là lỗi."""
+    md_path = _lesson_with(tmp_path, GOOD_MD, None)
+    reading_md = md_path.parent.parent / "Bài đọc" / "reading.md"
+    reading_md.write_text("# Phí giữ xe\n\n```python\nhours = 3\nprint(hours)\n```\n", encoding="utf-8")
+    errors = [f.message for f in check_reading_questions(md_path, OPTS).findings if f.severity == "error"]
+    assert errors, "câu hỏi trích `if booked_hours > 2:` không có trong reading.md phải bị chặn"
+
+    reading_md.write_text("# Phí giữ xe\n\n```python\nbooked_hours = 3\nif booked_hours > 2:\n    parking_fee = 20000\n"
+                          "else:\n    parking_fee = 10000\nprint(parking_fee)\n```\n", encoding="utf-8")
+    errors = [f.message for f in check_reading_questions(md_path, OPTS).findings if f.severity == "error"]
+    assert errors == []

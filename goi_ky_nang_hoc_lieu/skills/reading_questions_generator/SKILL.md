@@ -189,12 +189,13 @@ The acceptance authority is the harness gate `reading_questions` (`core/harness/
 python -m core.harness verify "<Lesson folder>/Câu hỏi bài đọc/reading_questions.md"
 ```
 
-The gate needs the lesson's `Bài đọc/reading.html` (the old unaccented folder names `Bai doc` and `Cau hoi bai doc` are also found). It reports an error when:
+The gate needs the lesson's reading in `Bài đọc/`: `reading.md` when it exists (it is the copy uploaded to the LMS, so quotes must match it), otherwise `reading.html` (the old unaccented folder names `Bai doc` and `Cau hoi bai doc` are also found). The generator reads the same file. It reports an error when:
 
 - the file title is not `# Bộ câu hỏi kiểm tra bài đọc (...)`, or there are not exactly 3 headings `### Câu 1:` to `### Câu 3:`;
 - a question has no `> **Gợi ý trả lời & Định hướng đáp án:**` block, or the hint does not have 2-4 lines starting with `- ` and ending with a period;
 - a question carries a level label such as "(Mức ...)" or "(Xung hướng ...)";
-- a question quotes no code, command or data line from the reading; question 1 must quote text that occurs in `reading.html` (compared after removing all whitespace and unifying quote marks, so indentation and line wrapping do not matter), and questions 2 and 3 need at least one quoted fragment that does occur there;
+- a question quotes no code, command or data line from the reading; question 1 must quote text that occurs in that reading (compared after removing all whitespace and unifying quote marks, so indentation and line wrapping do not matter), and questions 2 and 3 need at least one quoted fragment that does occur there;
+- a `reading_questions.json` from the old flow sits beside the file and asks questions that are not in `reading_questions.md` (the `.md` is the only source; the pipeline no longer writes the json and removes it when it writes new questions);
 - the text has a banned word, an emoji, a `[NOTE]`-style tag or an ALL CAPS run; code uses non-English identifiers (checked with `core/code_style.py`); or a question points to another material (slide, video, lecture, lab, exercise, quiz, an earlier or later lesson).
 
 When the loop ends with errors left, the file is still written and a marker `reading_questions.needs_review.json` is placed beside it; the gate reports it as a warning until the questions are fixed and regenerated.
@@ -203,15 +204,29 @@ When the loop ends with errors left, the file is still written and a marker `rea
 
 ## 4. LESSON FOLDER STRUCTURE LOCATION
 
+The folder names written by the pipeline are ASCII; the gate also accepts the accented names.
+
 ```text
-📁 Lesson XX - [Tên Bài Học]/
-├── 📂 Bài đọc/
-│   └── 📄 reading.html
-├── 📂 Câu hỏi bài đọc/
-│   └── 📄 reading_questions.md
-├── 📂 Quizz lesson/
-│   ├── 📄 quiz.md
-│   └── 📄 quiz.json
-└── 📂 Video/
-    └── 📄 SCRIPT.md
+Lesson NN - <Ten bai hoc ASCII>/
+  Bai doc/              reading.md, reading.html
+  Cau hoi bai doc/      reading_questions.md
+  Quizz lesson/         quiz.json, quiz.md, Quizz_SessionNN_LessonNN.xlsx
+  Video/                SCRIPT.md
 ```
+
+`reading_questions.md` is the only source of the reading questions; there is no JSON beside it.
+
+---
+
+## 5. Môn thuộc chương trình KS26
+
+Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chuẩn: `docs/ks26/KS26_AI_FIRST.md`, mục 1A và 3.2). Môn không thuộc KS26 giữ nguyên mọi mục trên.
+
+1. **Ngân sách chuẩn bị bài.** Sinh viên trả lời 3 câu ở nhà trong khoảng 3-4 phút, nằm trong ngân sách tự học một buổi tối đa 120 phút. Vì vậy mỗi câu phải trả lời được trong 1-2 câu ngắn: không bài luận, không yêu cầu viết thêm mã ngoài một dòng thay đổi.
+2. **Gợi ý đáp án ngắn.** Khối gợi ý của mỗi câu giữ 2-3 gạch đầu dòng, nằm trong khoảng 2-4 dòng mà cổng `reading_questions` cho phép.
+3. **Mức AI-0 và chống tra cứu.** Câu hỏi bám mã, con số hoặc dữ liệu chỉ có trong bài đọc, để một câu trả lời chung từ AI không thay được việc đã đọc bài. Cổng đã bắt buộc trích nguyên văn từ `reading.md`; mục này chỉ nhắc chọn đoạn trích mang dữ liệu riêng của bài thay vì đoạn mã quen thuộc.
+4. **Không đổi ma trận.** Vẫn đúng 3 câu theo ba mức, nguồn duy nhất là `reading_questions.md`, đối chiếu với `reading.md` khi có.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

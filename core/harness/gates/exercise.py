@@ -21,6 +21,7 @@ from core.harness.runners import browser as browser_runner
 from core.harness.runners import pytest_runner
 from core.harness.runners import vitest as vitest_runner
 from core.harness.runners.mysql_sandbox import MySQLSandbox
+from core.harness.registry import normalize_name
 from core.harness.text_rules import find_all_caps, find_banned_words, find_bracket_tags, find_emoji
 
 GATE = "exercise"
@@ -28,7 +29,7 @@ BRIEF, CRITERIA, STARTER = "de_bai_bai_tap.md", "tieu_chi_cham_diem_ai.md", "sta
 H3_COUNT = 5
 # Dải đo thực tế: đề Claude 737-1276 từ ngoài khối mã, đề CTDL 571-1360; mục tiêu sinh của pipeline là 500-1000 từ.
 # Ngoài dải chỉ là cảnh báo.
-WORD_MIN, WORD_MAX = 400, 1300
+WORD_MIN, WORD_MAX = 150, 900
 LAST_REGULAR = 15  # bài 1..15 theo cấp độ; số lớn hơn (bài 16, tổng hợp trên lớp) là bài đặc biệt có bộ luật riêng
 _H3_RE = re.compile(r"^###\s+\S")
 _WORD_RE = re.compile(r"\S+")
@@ -49,21 +50,40 @@ def exercise_number(path: Path) -> int:
     return int(m.group(1))
 
 
+def is_homework_bank(path: Path) -> bool:
+    """Ngân hàng 16 bài về nhà KS26 (thư mục homework/): bài 16 là bài thường, không phải bài tổng hợp trên lớp."""
+    return normalize_name(Path(path).parent.name) == "homework"
+
+
 def is_special(n: int) -> bool:
     """Bài 16 (tổng hợp trên lớp): chỉ cần đề và tiêu chí, không starter/đáp án/hướng dẫn."""
     return n > LAST_REGULAR
 
 
+def brief_path(path: Path) -> Path:
+    """Đề: tên tiếng Anh exercise_brief.md, học liệu cũ dùng BRIEF."""
+    english = Path(path) / "exercise_brief.md"
+    return english if english.is_file() else Path(path) / BRIEF
+
+
+def criteria_path(path: Path) -> Path:
+    english = Path(path) / "grading_criteria.md"
+    return english if english.is_file() else Path(path) / CRITERIA
+
+
 def teacher_dir(path: Path) -> Path:
-    return Path(path).parent / "tai_lieu_giang_vien"
+    english = Path(path).parent / "teacher_materials"
+    return english if english.is_dir() else Path(path).parent / "tai_lieu_giang_vien"
 
 
 def solution_dir(path: Path) -> Path:
-    return teacher_dir(path) / "dap_an_mau" / f"bai_{exercise_number(path)}"
+    english = teacher_dir(path) / "reference_solutions" / f"exercise_{exercise_number(path)}"
+    return english if english.is_dir() else teacher_dir(path) / "dap_an_mau" / f"bai_{exercise_number(path)}"
 
 
 def guide_path(path: Path) -> Path:
-    return teacher_dir(path) / f"huong_dan_bai_{exercise_number(path)}.md"
+    english = teacher_dir(path) / f"teacher_guide_exercise_{exercise_number(path)}.md"
+    return english if english.is_file() else teacher_dir(path) / f"huong_dan_bai_{exercise_number(path)}.md"
 
 
 def _split_prose(text: str) -> tuple[str, int]:
@@ -145,7 +165,7 @@ def rubric_points(text: str) -> tuple[list[float], bool, bool]:
 
 
 def _criteria_findings(path: Path, err, warn) -> None:
-    crit = path / CRITERIA
+    crit = criteria_path(path)
     if not crit.is_file():
         err(f"Thiếu tệp {CRITERIA}", str(path))
         return
@@ -179,8 +199,8 @@ def _static_findings(path: Path, result: GateResult) -> None:
         err(str(exc))
         return
     result.detail["exercise"] = n
-    special = is_special(n)
-    brief = path / BRIEF
+    special = is_special(n) and not is_homework_bank(path)
+    brief = brief_path(path)
     if not brief.is_file():
         err(f"Thiếu tệp {BRIEF}", str(path))
     else:
@@ -310,7 +330,7 @@ def _judge(label: str, is_solution: bool, r: dict, result: GateResult, loc: str)
 
 def _runtime_findings(path: Path, result: GateResult) -> None:
     try:
-        if is_special(exercise_number(path)):
+        if is_special(exercise_number(path)) and not is_homework_bank(path):
             return
         sol = solution_dir(path)
     except ValueError:

@@ -21,7 +21,7 @@ python -m core.harness verify <đường dẫn> [--kind K] [--runtime] [--render
 | --- | --- | --- |
 | `reading` | `Bài đọc/*.html` | Cấu trúc 5 mục, từ cấm, emoji, ngân sách từ |
 | `slide_pptx` | `Slide bài giảng/*.pptx` | Kiểm tĩnh bộ slide; `--render` đo chữ tràn bằng PowerPoint |
-| `slide_html` | `Bài giảng trên lớp/slides.html` | Kiểm tĩnh; `--runtime` đo vừa khung và lỗi console |
+| `slide_html` | `Bài giảng trên lớp/slides.html` | Kiểm tĩnh; `--runtime` đo vừa khung và lỗi console. Deck khung KS26 (`<main id="deck">` + `<section class="slide" data-chapter>`) dùng kiểm cấu trúc và đo 3 cỡ màn hình của `check_slides_ks26.py` thay cho đo cỡ chữ và `go(i)` của khung mặc định |
 | `quiz_lesson` | `Quizz lesson/` (`quiz.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz bài |
 | `quiz_session` | `Quizz session/` (`.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz buổi |
 | `exercise` | `Bài tập/<số>_<tên>/` | Kiểm tĩnh đề, rubric, starter; `--runtime` chạy test của đáp án mẫu và starter |

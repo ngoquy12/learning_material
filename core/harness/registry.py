@@ -15,9 +15,11 @@ KINDS = (
     "quiz_lesson", "quiz_session", "exercise", "lab", "mini_project",
 )
 
-SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vien"})
+SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vien", "teacher_materials"})
 _EXERCISE_RE = re.compile(r"^\d+_")
-_QUIZ_DIR_KIND = {"quizz lesson": "quiz_lesson", "quizz session": "quiz_session"}
+# Tên thư mục tiếng Anh (chuẩn mới) đi cùng tên cũ của học liệu đã làm.
+_QUIZ_DIR_KIND = {"quizz lesson": "quiz_lesson", "quizz session": "quiz_session", "lesson_quiz": "quiz_lesson",
+                  "entrance_quiz": "quiz_session", "exit_quiz": "quiz_session"}
 _QUIZ_SUFFIXES = (".md", ".xlsx")
 # Mảnh HTML mà bộ dựng bài đọc (md_to_reading_html.py) chèn vào reading.html, không phải bài đọc riêng.
 _READING_FRAGMENTS = frozenset({"sim.html"})
@@ -35,11 +37,13 @@ def _quiz_dir_kind(directory: Path) -> str | None:
 
 
 def _is_mini_project_dir(path: Path) -> bool:
-    return normalize_name(path.name) == "mini project" and (path / "de_bai_mini_project.md").is_file()
+    name = normalize_name(path.name)
+    return (name == "mini project" and (path / "de_bai_mini_project.md").is_file()) or (
+        name == "mini_project" and (path / "mini_project_brief.md").is_file())
 
 
 def _is_exercise_dir(path: Path) -> bool:
-    return bool(_EXERCISE_RE.match(path.name)) and normalize_name(path.parent.name) == "bai tap"
+    return bool(_EXERCISE_RE.match(path.name)) and normalize_name(path.parent.name) in ("bai tap", "homework")
 
 
 def detect_kind(path: Path) -> str | None:
@@ -56,15 +60,15 @@ def detect_kind(path: Path) -> str | None:
         return None
     parent = normalize_name(path.parent.name)
     suffix = Path(name).suffix
-    if parent == "bai doc" and suffix == ".html" and name not in _READING_FRAGMENTS:
+    if parent in ("bai doc", "reading") and suffix == ".html" and name not in _READING_FRAGMENTS:
         return "reading"
-    if parent == "cau hoi bai doc" and name == "reading_questions.md":
+    if parent in ("cau hoi bai doc", "reading_questions") and name == "reading_questions.md":
         return "reading_questions"
-    if parent == "slide bai giang" and suffix == ".pptx":
+    if parent in ("slide bai giang", "slides") and suffix == ".pptx":
         return "slide_pptx"
-    if parent == "bai giang tren lop" and name == "slides.html":
+    if parent in ("bai giang tren lop", "slides") and name == "slides.html":
         return "slide_html"
-    if parent == "bai thuc hanh" and name == "lab_guide.md":
+    if parent in ("bai thuc hanh", "lab_guide") and name == "lab_guide.md":
         return "lab"
     quiz_kind = _QUIZ_DIR_KIND.get(parent)
     if quiz_kind == "quiz_lesson" and (name == "quiz.md" or suffix == ".xlsx"):
@@ -111,7 +115,7 @@ def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
             kind = detect_kind(file_path)
             if kind:
                 found.append((kind, file_path))
-            elif normalize_name(current.name) == "bai doc" and (
+            elif normalize_name(current.name) in ("bai doc", "reading") and (
                 normalize_name(f) in _READING_FRAGMENTS
                 or (f.lower().endswith(".md") and f"{Path(f).stem}.html".casefold() in siblings)
             ):

@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Giới thiệu môn học và vai trò của thuật toán - Rikkei Education</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config = { theme: { extend: { colors: { rikkei: { red: "#be111c", darkred: "#90000a" } }, fontFamily: { sans: ["Inter", "system-ui", "sans-serif"], montserrat: ["Montserrat", "sans-serif"], mono: ["JetBrains Mono", "monospace"] } } } };</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
+<style>
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+.rikkei-diagram { max-width: 100%; height: auto; display: block; }
+.rikkei-diagram text { font-family: "Inter", system-ui, sans-serif; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.6rem 0.75rem; border: 1px solid #e2e8f0; vertical-align: top; }
+th { background-color: #f1f5f9; font-weight: 600; color: #0f172a; }
+h1, h2, h3, h4 { color: #0f172a; }
+p, li, td { color: #334155; }
+.toc-link, .mobile-toc-link { color: #475569; }
+.toc-link:hover, .mobile-toc-link:hover { color: #0f172a; }
+.toc-link.active { color: #be111c; border-left-color: #be111c; }
+pre code.hljs { padding: 1rem 1.25rem; font-family: "JetBrains Mono", monospace; font-size: 0.875rem; line-height: 1.6; background: #f8fafc; }
+pre { white-space: pre; overflow-x: auto; }
+code[contenteditable] { font-family: "JetBrains Mono", monospace; font-size: 0.875rem; line-height: 1.6; background: #f8fafc; color: #0f172a; }
+.tracker-line { color: #334155; font-weight: 500; padding: 2px 6px; border-radius: 4px; border-left: 3px solid transparent; white-space: pre; }
+.tracker-line.active-step { background: rgba(190, 17, 28, .10); border-left-color: #be111c; color: #0f172a; font-weight: 700; }
+.sim-cell { padding: 6px 4px; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; background: #fff; color: #334155; }
+.sim-cell.current { border-color: #be111c; background: #fff1f2; color: #0f172a; font-weight: 700; }
+.sim-cell.visited { background: #f1f5f9; color: #64748b; }
+.sim-cell.found { border-color: #10b981; background: #d1fae5; color: #065f46; font-weight: 700; }
+.selftest-question { justify-content: flex-start !important; gap: 8px !important; text-align: left !important; }
+.selftest-answer, .selftest-answer * { text-align: left !important; }
+</style>
+</head>
+<body class="bg-slate-50 text-base text-slate-800 font-sans leading-relaxed min-h-screen">
+<header class="fixed top-0 left-0 right-0 h-16 bg-white border-b border-slate-200 z-40">
+<div class="max-w-[1680px] mx-auto h-full px-6 flex items-center gap-4"><img src="https://rikkei.edu.vn/wp-content/uploads/2025/09/Logo.png" alt="Rikkei Education" class="h-9 object-contain" /><span class="text-sm font-semibold text-slate-500 border-l border-slate-300 pl-4 truncate">Giới thiệu môn học và vai trò của thuật toán</span></div>
+<div class="w-full h-1 bg-slate-100"><div id="scroll-progress" class="h-full w-0 bg-rikkei-red"></div></div>
+</header>
+<main class="max-w-[1680px] mx-auto px-4 sm:px-6 pt-24 pb-16 flex gap-8">
+<aside class="w-80 shrink-0 hidden lg:block sticky top-24 h-[calc(100vh-120px)] overflow-y-auto pr-2">
+<p class="font-montserrat font-bold text-sm text-slate-700 flex items-center gap-2 mb-4"><i class="ph-bold ph-list-bullets text-rikkei-red"></i> Mục lục bài đọc</p>
+<nav class="flex flex-col border-l border-slate-200 space-y-1 text-sm"><a href="#course-orientation" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">Định hướng môn học</a><a href="#section-1" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">1. Khi danh sách học viên lớn lên</a><a href="#section-2" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">2. Thuật toán và cách đánh giá hiệu quả</a><div class="pl-6 space-y-1 text-xs"><a href="#sec-2-1" class="block py-1 text-slate-500 hover:text-rikkei-red">2.1. Thuật toán là gì</a><a href="#sec-2-2" class="block py-1 text-slate-500 hover:text-rikkei-red">2.2. Tính đúng và tính dừng</a><a href="#sec-2-3" class="block py-1 text-slate-500 hover:text-rikkei-red">2.3. Đánh giá hiệu quả bằng số bước</a><a href="#sec-2-4" class="block py-1 text-slate-500 hover:text-rikkei-red">2.4. Mô phỏng cơ chế vận hành từng bước</a></div><a href="#section-3" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">3. Các ví dụ ứng dụng thực tiễn</a><div class="pl-6 space-y-1 text-xs"><a href="#sec-3-1" class="block py-1 text-slate-500 hover:text-rikkei-red">3.1. Số học viên phải xét</a><a href="#sec-3-2" class="block py-1 text-slate-500 hover:text-rikkei-red">3.2. Số bước tăng theo n</a><a href="#sec-3-3" class="block py-1 text-slate-500 hover:text-rikkei-red">3.3. Đối soát thanh toán cuối ngày</a></div><a href="#section-4" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">4. Lỗi thường gặp và cách tránh</a><div class="pl-6 space-y-1 text-xs"><a href="#sec-4-1" class="block py-1 text-slate-500 hover:text-rikkei-red">4.1. Đánh giá bằng một lần chạy với dữ liệu nhỏ</a><a href="#sec-4-2" class="block py-1 text-slate-500 hover:text-rikkei-red">4.2. Bỏ quên trường hợp không tìm thấy</a></div><a href="#section-5" class="toc-link pl-4 py-1.5 border-l-2 border-transparent font-semibold">5. Tự kiểm tra</a></nav>
+</aside>
+<button type="button" id="mobile-toc-toggle" onclick="toggleMobileToc()" class="lg:hidden fixed bottom-6 right-6 z-50 bg-rikkei-red text-white p-3.5 rounded-full shadow-xl flex items-center justify-center" title="Mở mục lục bài đọc"><i class="ph-bold ph-list text-xl"></i></button>
+<div id="mobile-toc-drawer" class="lg:hidden fixed inset-0 z-50 bg-slate-900/40 hidden"><div class="fixed inset-y-0 right-0 w-80 max-w-[85vw] bg-white p-6 shadow-2xl overflow-y-auto">
+<div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200"><p class="font-montserrat font-bold text-base text-slate-900 flex items-center gap-2"><i class="ph-bold ph-list-bullets text-rikkei-red"></i> Mục lục bài đọc</p><button type="button" onclick="toggleMobileToc()" class="p-1 rounded text-slate-500" title="Đóng"><i class="ph-bold ph-x text-lg"></i></button></div>
+<nav class="flex flex-col space-y-2 text-sm"><a href="#course-orientation" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">Định hướng môn học</a><a href="#section-1" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">1. Khi danh sách học viên lớn lên</a><a href="#section-2" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">2. Thuật toán và cách đánh giá hiệu quả</a><a href="#section-3" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">3. Các ví dụ ứng dụng thực tiễn</a><a href="#section-4" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">4. Lỗi thường gặp và cách tránh</a><a href="#section-5" onclick="toggleMobileToc()" class="mobile-toc-link p-2 rounded-lg font-semibold hover:bg-slate-100">5. Tự kiểm tra</a></nav></div></div>
+<article class="flex-1 min-w-0 bg-white border border-slate-200 rounded-2xl p-5 sm:p-10 shadow-sm">
+<div class="border-b border-slate-200 pb-6 mb-8"><h1 class="font-montserrat font-bold text-3xl text-slate-900 leading-tight">Giới thiệu môn học và vai trò của thuật toán</h1></div>
+<section id="course-orientation" class="mb-10 scroll-mt-24 p-5 sm:p-6 rounded-2xl border border-slate-200 bg-slate-50"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-2 flex items-center gap-2"><i class="ph-bold ph-compass text-rikkei-red"></i> Định hướng môn học</h2><h3 id="sub-0" class="font-montserrat font-bold text-lg text-slate-900 mt-6 mb-2">Môn học này học gì</h3>
+<div class="overflow-x-auto my-6"><table class="w-full text-sm"><thead><tr><th class="px-4 py-3 text-left">Chặng</th><th class="px-4 py-3 text-left">Nội dung chính</th></tr></thead><tbody><tr><td class="px-4 py-3">1. Đo hiệu quả</td><td class="px-4 py-3">Thuật toán, độ phức tạp thời gian và bộ nhớ, đệ quy</td></tr><tr><td class="px-4 py-3">2. Cấu trúc dữ liệu tuyến tính</td><td class="px-4 py-3">Mảng động, danh sách liên kết, ngăn xếp, hàng đợi</td></tr><tr><td class="px-4 py-3">3. Tra cứu, sắp xếp, tìm kiếm</td><td class="px-4 py-3">Bảng băm, sắp xếp, tìm kiếm nhị phân</td></tr><tr><td class="px-4 py-3">4. Tối ưu và kiểm chứng</td><td class="px-4 py-3">Kỹ thuật tối ưu lời giải, kiểm thử, phản biện mã do AI sinh</td></tr></tbody></table></div>
+<h3 id="sub-2" class="font-montserrat font-bold text-lg text-slate-900 mt-6 mb-2">Học xong bạn làm được gì</h3>
+<ul class="list-disc pl-6 space-y-2 text-slate-600"><li>Ước lượng một đoạn mã chạy nhanh hay chậm khi dữ liệu lớn lên.</li><li>Tự cài đặt và chọn đúng cấu trúc dữ liệu cho từng bài toán.</li><li>Viết thuật toán sắp xếp, tìm kiếm kèm kiểm thử các trường hợp biên.</li><li>Đọc mã do AI sinh, chỉ ra lỗi sai và chỗ chạy chậm, rồi sửa.</li><li>Sản phẩm cuối môn: ứng dụng Python dùng thư viện cấu trúc dữ liệu tự viết, có kiểm thử và báo cáo độ phức tạp.</li></ul>
+<h3 id="sub-4" class="font-montserrat font-bold text-lg text-slate-900 mt-6 mb-2">Lợi ích cho bạn</h3>
+<ul class="list-disc pl-6 space-y-2 text-slate-600"><li><strong class="font-semibold text-slate-900">Nền cho các môn sau:</strong> tìm kiếm và xếp hạng là lõi của hệ thống hỏi đáp tài liệu (RAG) cuối học kỳ; cây và đồ thị ở môn CTDL và giải thuật II xây trên nền môn này.</li><li><strong class="font-semibold text-slate-900">Đi làm và phỏng vấn:</strong> độ phức tạp, danh sách, bảng băm là câu hỏi quen thuộc khi phỏng vấn lập trình viên.</li><li><strong class="font-semibold text-slate-900">Làm việc cùng AI:</strong> AI viết mã nhanh nhưng hay sai trường hợp biên hoặc chọn cách chạy chậm; hiểu thuật toán mới kiểm soát được mã AI. Vì vậy phần tự cài đặt cốt lõi ở mức AI-0 (không dùng AI), mỗi buổi thực hành có bài phản biện mã AI ở mức AI-2.</li></ul></section>
+<section id="section-1" class="mb-10 scroll-mt-24"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">1. Khi danh sách học viên lớn lên</h2><div class="space-y-4"><p class="text-slate-600 leading-relaxed">Ở nền tảng học trực tuyến Rikkei Learn, khi học viên gọi tổng đài, chị Lan nhập mã học viên (ví dụ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1004</code>) để xem thông tin. Năm đầu có 200 học viên, kết quả hiện tức thì.</p>
+<p class="text-slate-600 leading-relaxed">Hai năm sau có 500.000 học viên. Mỗi cuộc gọi chờ lâu hơn; đối soát 20.000 mã thanh toán cuối ngày mất khoảng 6 phút. Mã nguồn không đổi, chỉ dữ liệu lớn lên. Cần biết trước cách giải nào vẫn nhanh khi dữ liệu tăng: đó là việc của thuật toán và cách đánh giá thuật toán.</p>
+<figure class="my-6"><svg viewBox="0 0 800 450" class="rikkei-diagram w-full max-w-3xl h-auto mx-auto rounded-xl border border-slate-200" role="img" aria-label="So sánh thời gian tra cứu khi có 200 và 500.000 học viên">
+  <rect x="0" y="0" width="800" height="450" fill="#f8fafc"/>
+  <g>
+    <rect x="40" y="60" width="290" height="320" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="185" y="98" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">Năm đầu: 200 học viên</text>
+    <rect x="80" y="125" width="210" height="28" rx="6" fill="#e2e8f0"/><text x="95" y="145" font-size="14" fill="#334155">RL1001  Nguyễn Văn An</text>
+    <rect x="80" y="160" width="210" height="28" rx="6" fill="#e2e8f0"/><text x="95" y="180" font-size="14" fill="#334155">RL1002  Trần Thị Bình</text>
+    <rect x="80" y="195" width="210" height="28" rx="6" fill="#d1fae5" stroke="#10b981"/><text x="95" y="215" font-size="14" fill="#065f46">RL1004  Phạm Đức Dũng</text>
+    <text x="185" y="258" text-anchor="middle" font-size="15" fill="#475569">Tra mã RL1004</text>
+    <rect x="95" y="285" width="180" height="56" rx="12" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="185" y="320" text-anchor="middle" font-size="18" font-weight="700" fill="#047857">Trả kết quả tức thì</text>
+  </g>
+  <g>
+    <line x1="345" y1="220" x2="445" y2="220" stroke="#334155" stroke-width="3"/>
+    <polygon points="445,212 461,220 445,228" fill="#334155"/>
+    <text x="400" y="205" text-anchor="middle" font-size="15" fill="#334155">Hai năm sau</text>
+  </g>
+  <g>
+    <rect x="470" y="60" width="290" height="320" rx="16" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="615" y="98" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">500.000 học viên</text>
+    <rect x="510" y="125" width="210" height="16" rx="4" fill="#e2e8f0"/>
+    <rect x="510" y="146" width="210" height="16" rx="4" fill="#e2e8f0"/>
+    <rect x="510" y="167" width="210" height="16" rx="4" fill="#e2e8f0"/>
+    <rect x="510" y="188" width="210" height="16" rx="4" fill="#e2e8f0"/>
+    <rect x="510" y="209" width="210" height="16" rx="4" fill="#e2e8f0"/>
+    <text x="615" y="245" text-anchor="middle" font-size="15" fill="#475569">Đối soát 20.000 mã</text>
+    <rect x="525" y="285" width="180" height="56" rx="12" fill="#fff1f2" stroke="#f43f5e"/>
+    <text x="615" y="320" text-anchor="middle" font-size="18" font-weight="700" fill="#be123c">Chờ khoảng 6 phút</text>
+  </g>
+  <text x="400" y="420" text-anchor="middle" font-size="16" fill="#334155">Cùng một mã nguồn tra cứu, dữ liệu lớn lên làm thời gian chờ tăng</text>
+</svg><figcaption class="text-center text-sm text-slate-500 italic mt-3">Hình 1.1: Cùng một cách tra cứu, thời gian chờ tăng khi danh sách học viên tăng từ 200 lên 500.000.</figcaption></figure></div></section>
+<section id="section-2" class="mb-10 scroll-mt-24"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">2. Thuật toán và cách đánh giá hiệu quả</h2><div class="space-y-4"><h3 id="sec-2-1" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">2.1. Thuật toán là gì</h3>
+<p class="text-slate-600 leading-relaxed">Thuật toán là dãy bước rõ ràng biến <strong class="font-semibold text-slate-900">đầu vào</strong> thành <strong class="font-semibold text-slate-900">đầu ra</strong>. Trước khi viết mã, mô tả nó bằng ba phần:</p>
+<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
+<div class="px-3.5 py-2 bg-slate-100 text-xs text-slate-700 border-b border-slate-200 flex justify-between items-center">
+<span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:#ff5f56"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#ffbd2e"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#27c93f"></span><span class="ml-2 font-semibold text-slate-800">Mô tả thuật toán tìm học viên</span></span>
+<button type="button" onclick="copySandboxCode('static-code-1', this)" class="hover:text-rikkei-red px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 text-xs flex items-center gap-1" title="Sao chép mã nguồn"><i class="ph-bold ph-copy text-xs"></i> Sao chép</button>
+</div>
+<pre class="m-0 overflow-x-auto"><code id="static-code-1" class="hljs language-plaintext">Đầu vào: danh sách học viên students, mã cần tìm target_code
+Đầu ra:  tên học viên, hoặc None nếu không có
+Các bước:
+  1. Lần lượt xét từng học viên
+  2. Mã trùng target_code thì trả về tên
+  3. Xét hết mà không thấy thì trả về None</code></pre></div>
+<p class="text-slate-600 leading-relaxed">Cách "xét lần lượt từng phần tử" gọi là <strong class="font-semibold text-slate-900">tìm kiếm tuần tự</strong> (linear search).</p>
+<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-1 flex items-center gap-2"><i class="ph-bold ph-target"></i> Yêu cầu bài toán</p><p class="text-sm leading-relaxed m-0">trong 5 học viên, tìm mã <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1004</code> rồi mã <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL2000</code> (không có). Kết quả mong đợi: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">Phạm Đức Dũng</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">None</code>.</p></div>
+<div class="border border-slate-200 rounded-xl overflow-hidden shadow-sm my-5 bg-slate-50">
+<div class="relative bg-slate-50 text-slate-800 font-mono text-sm border-b border-slate-200">
+<div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white px-2 py-1 rounded-md border border-slate-200 shadow-sm">
+<button type="button" onclick="clearSandbox('code-sb-1', 'output-sb-1', 'container-sb-1')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Khôi phục mã gốc"><i class="ph-bold ph-arrow-counter-clockwise text-xs"></i></button>
+<button type="button" onclick="runPythonCode('code-sb-1', 'output-sb-1', 'container-sb-1')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Chạy chương trình"><i class="ph-bold ph-play text-xs"></i></button>
+<button type="button" onclick="copySandboxCode('code-sb-1', this)" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Sao chép"><i class="ph-bold ph-copy text-xs"></i></button>
+</div>
+<pre class="m-0 p-0 bg-transparent"><code id="code-sb-1" class="language-python" contenteditable="true" spellcheck="false" data-prelude="" data-original="students = [
+    {&quot;code&quot;: &quot;RL1001&quot;, &quot;name&quot;: &quot;Nguyễn Văn An&quot;},
+    {&quot;code&quot;: &quot;RL1002&quot;, &quot;name&quot;: &quot;Trần Thị Bình&quot;},
+    {&quot;code&quot;: &quot;RL1003&quot;, &quot;name&quot;: &quot;Lê Minh Châu&quot;},
+    {&quot;code&quot;: &quot;RL1004&quot;, &quot;name&quot;: &quot;Phạm Đức Dũng&quot;},
+    {&quot;code&quot;: &quot;RL1005&quot;, &quot;name&quot;: &quot;Hoàng Thu Giang&quot;},
+]
+
+def find_student(students, target_code):
+    for student in students:
+        if student[&quot;code&quot;] == target_code:
+            return student[&quot;name&quot;]
+    return None
+
+print(find_student(students, &quot;RL1004&quot;))
+print(find_student(students, &quot;RL2000&quot;))" style="display:block; padding:0.75rem 7rem 0.75rem 0.75rem; outline:none; white-space:pre; overflow-x:auto;">students = [
+    {"code": "RL1001", "name": "Nguyễn Văn An"},
+    {"code": "RL1002", "name": "Trần Thị Bình"},
+    {"code": "RL1003", "name": "Lê Minh Châu"},
+    {"code": "RL1004", "name": "Phạm Đức Dũng"},
+    {"code": "RL1005", "name": "Hoàng Thu Giang"},
+]
+
+def find_student(students, target_code):
+    for student in students:
+        if student["code"] == target_code:
+            return student["name"]
+    return None
+
+print(find_student(students, "RL1004"))
+print(find_student(students, "RL2000"))</code></pre>
+</div>
+<div id="container-sb-1" class="hidden bg-slate-100 border-t border-slate-200 p-3.5">
+<p class="text-slate-700 text-xs font-bold flex items-center gap-1.5 mb-1"><i class="ph-bold ph-terminal text-rikkei-red"></i> Kết quả chạy</p>
+<pre id="output-sb-1" class="font-mono text-sm text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200 whitespace-pre-wrap m-0"></pre>
+</div></div>
+<h3 id="sec-2-2" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">2.2. Tính đúng và tính dừng</h3>
+<ul class="list-disc pl-6 space-y-2 text-slate-600"><li><strong class="font-semibold text-slate-900">Tính đúng</strong>: mọi đầu vào hợp lệ cho đầu ra đúng, kể cả khi mã không tồn tại.</li><li><strong class="font-semibold text-slate-900">Tính dừng</strong>: kết thúc sau hữu hạn bước, không chạy mãi, không dừng giữa chừng vì lỗi.</li></ul>
+<p class="text-slate-600 leading-relaxed">Dòng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">return None</code> sau vòng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">for</code> bảo đảm cả hai; mục 4.2 cho thấy hậu quả khi thiếu nó.</p>
+<h3 id="sec-2-3" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">2.3. Đánh giá hiệu quả bằng số bước</h3>
+<p class="text-slate-600 leading-relaxed">Để so sánh hai thuật toán, ta <strong class="font-semibold text-slate-900">đếm số bước cơ bản</strong> (số lần so sánh mã) theo <strong class="font-semibold text-slate-900">kích thước đầu vào n</strong>: số giây phụ thuộc máy, số bước thì không. Thêm biến đếm <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">steps</code> vào hàm ở mục 2.1:</p>
+<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
+<div class="px-3.5 py-2 bg-slate-100 text-xs text-slate-700 border-b border-slate-200 flex justify-between items-center">
+<span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:#ff5f56"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#ffbd2e"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#27c93f"></span><span class="ml-2 font-semibold text-slate-800">Hàm tìm kiếm có đếm số bước</span></span>
+<button type="button" onclick="copySandboxCode('static-code-2', this)" class="hover:text-rikkei-red px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 text-xs flex items-center gap-1" title="Sao chép mã nguồn"><i class="ph-bold ph-copy text-xs"></i> Sao chép</button>
+</div>
+<pre class="m-0 overflow-x-auto"><code id="static-code-2" class="hljs language-python">def find_student_counted(students, target_code):
+    steps = 0
+    for student in students:
+        steps += 1
+        if student["code"] == target_code:
+            return student["name"], steps
+    return None, steps</code></pre></div>
+<p class="text-slate-600 leading-relaxed">Với 5 học viên: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1002</code> mất 2 bước, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1005</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL2000</code> (không có) mất 5 bước. Trường hợp xấu nhất phải xét đủ n học viên.</p>
+<p class="text-slate-600 leading-relaxed">Tìm một tên trong danh bạ đã xếp theo vần có hai thuật toán:</p>
+<div class="overflow-x-auto my-6"><table class="w-full text-sm"><thead><tr><th class="px-4 py-3 text-left">Số tên (n)</th><th class="px-4 py-3 text-left">Lật từng trang (xấu nhất)</th><th class="px-4 py-3 text-left">Mở giữa, bỏ nửa không chứa tên (xấu nhất)</th></tr></thead><tbody><tr><td class="px-4 py-3">1.000</td><td class="px-4 py-3">1.000 bước</td><td class="px-4 py-3">10 bước</td></tr><tr><td class="px-4 py-3">1.000.000</td><td class="px-4 py-3">1.000.000 bước</td><td class="px-4 py-3">20 bước</td></tr></tbody></table></div>
+<p class="text-slate-600 leading-relaxed">Khi n tăng 1.000 lần, cách đầu tăng số bước 1.000 lần, cách "mở giữa" chỉ thêm 10 bước (cài đặt ở buổi tìm kiếm nhị phân).</p>
+<h3 id="sec-2-4" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">2.4. Mô phỏng cơ chế vận hành từng bước</h3>
+<p class="text-slate-600 leading-relaxed">Chọn mã, bấm từng bước để xem <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">steps</code> tăng trên 8 học viên.</p>
+<div class="w-full my-8 rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-sm" id="viz-search">
+  <div class="flex flex-wrap items-center gap-2 p-3 border-b border-slate-200 bg-slate-50 text-sm">
+    <label for="sim-target" class="font-semibold text-slate-700">Mã cần tìm</label>
+    <select id="sim-target" onchange="simReset()" class="px-2 py-1 rounded-md border border-slate-300 bg-white">
+      <option value="RL1003">RL1003</option><option value="RL1006">RL1006</option><option value="RL1008">RL1008</option><option value="RL2000">RL2000 (không có)</option>
+    </select>
+    <button type="button" id="sim-btn-auto" onclick="simToggleAuto()" class="px-3 py-1.5 rounded-md bg-rikkei-red text-white font-semibold flex items-center gap-1"><i class="ph-bold ph-play"></i> Tự động chạy</button>
+    <button type="button" onclick="simStep(-1)" class="px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-700 flex items-center gap-1"><i class="ph-bold ph-skip-back"></i> Lùi lại</button>
+    <button type="button" onclick="simStep(1)" class="px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-700 flex items-center gap-1"><i class="ph-bold ph-skip-forward"></i> Tiếp theo</button>
+    <button type="button" onclick="simReset()" class="px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-700 flex items-center gap-1"><i class="ph-bold ph-arrow-counter-clockwise"></i> Thử lại</button>
+    <label for="sim-speed" class="text-slate-700">Tốc độ</label>
+    <select id="sim-speed" onchange="simSetSpeed()" class="px-2 py-1 rounded-md border border-slate-300 bg-white">
+      <option value="1500">1.5s</option><option value="1000" selected>1.0s</option><option value="500">0.5s</option>
+    </select>
+    <span id="sim-badge" class="ml-auto text-xs font-semibold text-slate-600">Bước 0</span>
+  </div>
+  <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+    <div class="p-4 font-mono text-sm overflow-x-auto" id="sim-code"><div id="sim-line-1" class="tracker-line">def find_student_counted(students, target_code):</div><div id="sim-line-2" class="tracker-line">    steps = 0</div><div id="sim-line-3" class="tracker-line">    for student in students:</div><div id="sim-line-4" class="tracker-line">        steps += 1</div><div id="sim-line-5" class="tracker-line">        if student["code"] == target_code:</div><div id="sim-line-6" class="tracker-line">            return student["name"], steps</div><div id="sim-line-7" class="tracker-line">    return None, steps</div></div>
+    <div class="p-4 space-y-3">
+      <p class="text-xs font-bold text-slate-600">Danh sách students (8 học viên)</p>
+      <div id="sim-list" class="grid grid-cols-4 gap-2 font-mono text-xs"></div>
+      <p class="text-xs font-bold text-slate-600">Bảng trạng thái biến</p>
+      <table class="w-full text-sm"><thead><tr><th class="text-left">Biến</th><th class="text-left">Giá trị</th></tr></thead>
+      <tbody class="font-mono"><tr><td>target_code</td><td id="sim-var-target"></td></tr><tr><td>student["code"]</td><td id="sim-var-code"></td></tr><tr><td>steps</td><td id="sim-var-steps"></td></tr></tbody></table>
+    </div>
+  </div>
+  <div class="p-3 border-t border-slate-200 bg-slate-50 font-mono text-sm text-slate-800" id="sim-console">Bấm Tiếp theo hoặc Tự động chạy để bắt đầu.</div>
+</div></div></section>
+<section id="section-3" class="mb-10 scroll-mt-24"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">3. Các ví dụ ứng dụng thực tiễn</h2><div class="space-y-4"><h3 id="sec-3-1" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">3.1. Số học viên phải xét</h3>
+<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
+<div class="px-3.5 py-2 bg-slate-100 text-xs text-slate-700 border-b border-slate-200 flex justify-between items-center">
+<span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full inline-block" style="background:#ff5f56"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#ffbd2e"></span><span class="w-3 h-3 rounded-full inline-block" style="background:#27c93f"></span><span class="ml-2 font-semibold text-slate-800">Vị trí của mã trong danh sách</span></span>
+<button type="button" onclick="copySandboxCode('static-code-3', this)" class="hover:text-rikkei-red px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 text-xs flex items-center gap-1" title="Sao chép mã nguồn"><i class="ph-bold ph-copy text-xs"></i> Sao chép</button>
+</div>
+<pre class="m-0 overflow-x-auto"><code id="static-code-3" class="hljs language-python">codes = ["RL1001", "RL1002", "RL1003", "RL1004", "RL1005"]
+print(codes.index("RL1004") + 1)</code></pre></div>
+<p class="text-slate-600 leading-relaxed">Kết quả <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">4</code>: phương thức <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">index</code> cũng xét lần lượt từ đầu danh sách.</p>
+<h3 id="sec-3-2" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">3.2. Số bước tăng theo n</h3>
+<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-1 flex items-center gap-2"><i class="ph-bold ph-target"></i> Yêu cầu bài toán</p><p class="text-sm leading-relaxed m-0">với n bằng 10, 1.000 và 100.000 học viên giả lập, đếm số bước tìm mã cuối danh sách. Khung chạy có sẵn <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">find_student_counted</code> (mục 2.3).</p></div>
+<div class="border border-slate-200 rounded-xl overflow-hidden shadow-sm my-5 bg-slate-50"><p class="px-3 pt-2 text-xs text-slate-500">Khung chạy đã nạp sẵn các hàm ở mục trước.</p>
+<div class="relative bg-slate-50 text-slate-800 font-mono text-sm border-b border-slate-200">
+<div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white px-2 py-1 rounded-md border border-slate-200 shadow-sm">
+<button type="button" onclick="clearSandbox('code-sb-2', 'output-sb-2', 'container-sb-2')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Khôi phục mã gốc"><i class="ph-bold ph-arrow-counter-clockwise text-xs"></i></button>
+<button type="button" onclick="runPythonCode('code-sb-2', 'output-sb-2', 'container-sb-2')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Chạy chương trình"><i class="ph-bold ph-play text-xs"></i></button>
+<button type="button" onclick="copySandboxCode('code-sb-2', this)" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Sao chép"><i class="ph-bold ph-copy text-xs"></i></button>
+</div>
+<pre class="m-0 p-0 bg-transparent"><code id="code-sb-2" class="language-python" contenteditable="true" spellcheck="false" data-prelude="counted" data-original="def make_students(n):
+    return [{&quot;code&quot;: f&quot;RL{1000 + i}&quot;, &quot;name&quot;: f&quot;Học viên {i}&quot;} for i in range(1, n + 1)]
+
+for n in [10, 1000, 100000]:
+    _, steps = find_student_counted(make_students(n), f&quot;RL{1000 + n}&quot;)
+    print(f&quot;n = {n}: {steps} bước&quot;)" style="display:block; padding:0.75rem 7rem 0.75rem 0.75rem; outline:none; white-space:pre; overflow-x:auto;">def make_students(n):
+    return [{"code": f"RL{1000 + i}", "name": f"Học viên {i}"} for i in range(1, n + 1)]
+
+for n in [10, 1000, 100000]:
+    _, steps = find_student_counted(make_students(n), f"RL{1000 + n}")
+    print(f"n = {n}: {steps} bước")</code></pre>
+</div>
+<div id="container-sb-2" class="hidden bg-slate-100 border-t border-slate-200 p-3.5">
+<p class="text-slate-700 text-xs font-bold flex items-center gap-1.5 mb-1"><i class="ph-bold ph-terminal text-rikkei-red"></i> Kết quả chạy</p>
+<pre id="output-sb-2" class="font-mono text-sm text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200 whitespace-pre-wrap m-0"></pre>
+</div></div>
+<details class="my-3 rounded-lg border border-slate-200 bg-white p-3 text-sm"><summary class="cursor-pointer font-semibold text-slate-700">Kết quả mong đợi</summary><pre class="mt-2 font-mono text-sm text-slate-800 whitespace-pre-wrap">n = 10: 10 bước
+n = 1000: 1000 bước
+n = 100000: 100000 bước</pre></details>
+<h3 id="sec-3-3" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">3.3. Đối soát thanh toán cuối ngày</h3>
+<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-1 flex items-center gap-2"><i class="ph-bold ph-target"></i> Yêu cầu bài toán</p><p class="text-sm leading-relaxed m-0">2.000 học viên, 100 mã thanh toán gồm 80 mã cuối danh sách (<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL2921</code> đến <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL3000</code>) và 20 mã sai (<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL9001</code> đến <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL9020</code>). Đếm mã không có học viên và tổng số bước. Khung chạy có sẵn <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">find_student_counted</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">make_students</code>.</p></div>
+<div class="border border-slate-200 rounded-xl overflow-hidden shadow-sm my-5 bg-slate-50"><p class="px-3 pt-2 text-xs text-slate-500">Khung chạy đã nạp sẵn các hàm ở mục trước.</p>
+<div class="relative bg-slate-50 text-slate-800 font-mono text-sm border-b border-slate-200">
+<div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 bg-white px-2 py-1 rounded-md border border-slate-200 shadow-sm">
+<button type="button" onclick="clearSandbox('code-sb-3', 'output-sb-3', 'container-sb-3')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Khôi phục mã gốc"><i class="ph-bold ph-arrow-counter-clockwise text-xs"></i></button>
+<button type="button" onclick="runPythonCode('code-sb-3', 'output-sb-3', 'container-sb-3')" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Chạy chương trình"><i class="ph-bold ph-play text-xs"></i></button>
+<button type="button" onclick="copySandboxCode('code-sb-3', this)" class="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-rikkei-red" title="Sao chép"><i class="ph-bold ph-copy text-xs"></i></button>
+</div>
+<pre class="m-0 p-0 bg-transparent"><code id="code-sb-3" class="language-python" contenteditable="true" spellcheck="false" data-prelude="counted,make" data-original="def reconcile(students, payment_codes):
+    total_steps = 0
+    missing = []
+    for code in payment_codes:
+        name, steps = find_student_counted(students, code)
+        total_steps += steps
+        if name is None:
+            missing.append(code)
+    return missing, total_steps
+
+payment_codes = [f&quot;RL{1000 + i}&quot; for i in range(1921, 2001)]
+payment_codes += [f&quot;RL{9000 + i}&quot; for i in range(1, 21)]
+missing, total_steps = reconcile(make_students(2000), payment_codes)
+print(f&quot;Không tìm thấy: {len(missing)} mã, tổng: {total_steps} bước&quot;)" style="display:block; padding:0.75rem 7rem 0.75rem 0.75rem; outline:none; white-space:pre; overflow-x:auto;">def reconcile(students, payment_codes):
+    total_steps = 0
+    missing = []
+    for code in payment_codes:
+        name, steps = find_student_counted(students, code)
+        total_steps += steps
+        if name is None:
+            missing.append(code)
+    return missing, total_steps
+
+payment_codes = [f"RL{1000 + i}" for i in range(1921, 2001)]
+payment_codes += [f"RL{9000 + i}" for i in range(1, 21)]
+missing, total_steps = reconcile(make_students(2000), payment_codes)
+print(f"Không tìm thấy: {len(missing)} mã, tổng: {total_steps} bước")</code></pre>
+</div>
+<div id="container-sb-3" class="hidden bg-slate-100 border-t border-slate-200 p-3.5">
+<p class="text-slate-700 text-xs font-bold flex items-center gap-1.5 mb-1"><i class="ph-bold ph-terminal text-rikkei-red"></i> Kết quả chạy</p>
+<pre id="output-sb-3" class="font-mono text-sm text-slate-800 bg-white p-2.5 rounded-lg border border-slate-200 whitespace-pre-wrap m-0"></pre>
+</div></div>
+<details class="my-3 rounded-lg border border-slate-200 bg-white p-3 text-sm"><summary class="cursor-pointer font-semibold text-slate-700">Kết quả mong đợi</summary><pre class="mt-2 font-mono text-sm text-slate-800 whitespace-pre-wrap">Không tìm thấy: 20 mã, tổng: 196840 bước</pre></details>
+<div class="overflow-x-auto my-6"><table class="w-full text-sm"><thead><tr><th class="px-4 py-3 text-left">Học viên (n)</th><th class="px-4 py-3 text-left">Mã đối soát (k)</th><th class="px-4 py-3 text-left">Số bước xấu nhất (k × n)</th><th class="px-4 py-3 text-left">Thời gian trên máy kiểm thử</th></tr></thead><tbody><tr><td class="px-4 py-3">2.000</td><td class="px-4 py-3">100</td><td class="px-4 py-3">200.000</td><td class="px-4 py-3">dưới 0,01 giây</td></tr><tr><td class="px-4 py-3">500.000</td><td class="px-4 py-3">20.000</td><td class="px-4 py-3">10.000.000.000</td><td class="px-4 py-3">khoảng 6 phút</td></tr></tbody></table></div>
+<p class="text-slate-600 leading-relaxed">Thời gian đo bằng CPython; máy khác cho số khác nhưng tỉ lệ giữ nguyên. Cần thuật toán tốt hơn, không phải máy mạnh hơn.</p></div></section>
+<section id="section-4" class="mb-10 scroll-mt-24"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">4. Lỗi thường gặp và cách tránh</h2><div class="space-y-4"><h3 id="sec-4-1" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">4.1. Đánh giá bằng một lần chạy với dữ liệu nhỏ</h3>
+<p class="text-slate-600 leading-relaxed">Thử trên 5 học viên thấy tức thì rồi kết luận "đủ nhanh", nhưng với 500.000 học viên và 20.000 mã lại mất 6 phút. Cách tránh: đếm số bước theo n.</p>
+<h3 id="sec-4-2" class="font-montserrat font-bold text-xl text-slate-900 mt-8 mb-3">4.2. Bỏ quên trường hợp không tìm thấy</h3>
+<div class="my-5 rounded-xl border border-rose-200 bg-rose-50 p-4">
+<div class="flex items-center gap-2 text-rose-700 font-bold text-sm mb-3"><i class="ph-bold ph-x-circle"></i><span>Cách sai cần tránh</span></div>
+<pre class="m-0 overflow-x-auto"><code id="static-code-4" class="hljs language-python"># Cách sai cần tránh: vòng lặp chỉ dừng khi gặp mã cần tìm
+def find_student_bad(students, target_code):
+    i = 0
+    while students[i]["code"] != target_code:
+        i += 1
+    return students[i]["name"]</code></pre></div>
+<p class="text-slate-600 leading-relaxed">Với 3 học viên <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1001</code> đến <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1003</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">find_student_bad(students, "RL2000")</code> gây lỗi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">IndexError: list index out of range</code>. Cách nên dùng: hàm <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">find_student</code> ở mục 2.1, và luôn thử một mã không tồn tại.</p>
+<div class="overflow-x-auto my-6"><table class="w-full text-sm"><thead><tr><th class="px-4 py-3 text-left">Tình huống</th><th class="px-4 py-3 text-left">Lựa chọn nên dùng</th><th class="px-4 py-3 text-left">Lý do</th></tr></thead><tbody><tr><td class="px-4 py-3">Vài trăm phần tử, tra cứu thỉnh thoảng</td><td class="px-4 py-3">Tìm kiếm tuần tự</td><td class="px-4 py-3">Đơn giản, số bước nhỏ</td></tr><tr><td class="px-4 py-3">Hàng trăm nghìn phần tử, tra cứu liên tục</td><td class="px-4 py-3">Thuật toán hoặc cấu trúc tốt hơn</td><td class="px-4 py-3">Số bước tăng theo n và số lần tra</td></tr></tbody></table></div></div></section>
+<section id="section-5" class="mb-10 scroll-mt-24"><h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">5. Tự kiểm tra</h2><div class="space-y-4"><p class="font-semibold text-slate-900 mb-2">Tài liệu tham khảo</p><ul class="space-y-2 list-none pl-0 mb-4"><li><a href="https://docs.python.org/3/tutorial/controlflow.html" target="_blank" rel="noopener noreferrer" class="text-rikkei-red hover:underline inline-flex items-center gap-2 font-medium"><i class="ph-bold ph-link text-sm"></i> Python Tutorial – More Control Flow Tools</a></li><li><a href="https://docs.python.org/3/tutorial/datastructures.html" target="_blank" rel="noopener noreferrer" class="text-rikkei-red hover:underline inline-flex items-center gap-2 font-medium"><i class="ph-bold ph-link text-sm"></i> Python Tutorial – Data Structures</a></li></ul>
+<p class="text-slate-600 leading-relaxed">Tự học thêm: ký hiệu Big-O (lesson sau) và tìm kiếm nhị phân.</p>
+<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-2 flex items-center gap-2"><i class="ph-bold ph-sparkle"></i> Học cùng AI (mức AI-1)</p><ul class="list-disc pl-6 space-y-2 text-slate-600"><li>Câu lệnh mẫu: "Tôi đang học tìm kiếm tuần tự trong Python. Hãy hỏi tôi 3 câu về việc số bước tăng thế nào khi danh sách lớn lên. Không đưa lời giải, chỉ nhận xét câu trả lời của tôi."</li><li>Kiểm chứng: nếu AI nói tìm <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL2000</code> trong 5 học viên mất dưới 5 bước, chạy lại <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">find_student_counted</code> ở mục 2.3.</li></ul></div>
+<div class="selftest-question border border-slate-200 rounded-xl p-5 mb-4 bg-slate-50"><p class="font-semibold text-slate-900 mb-3">Câu 1. Trong mô phỏng ở mục 2.4 (8 học viên <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1001</code> đến <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1008</code>), tìm mã <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">RL1006</code> thì <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">steps</code> bằng bao nhiêu khi hàm trả về?</p><div class="space-y-2"><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q1" value="A" class="accent-rikkei-red" /><span>A. 5</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q1" value="B" class="accent-rikkei-red" /><span>B. 6</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q1" value="C" class="accent-rikkei-red" /><span>C. 7</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q1" value="D" class="accent-rikkei-red" /><span>D. 8</span></label></div><div id="feedback-q1" class="selftest-answer hidden mt-3 p-3 rounded-lg border text-sm"><strong>Đáp án: B</strong>. Hàm xét lần lượt RL1001 đến RL1006, mỗi lần xét tăng steps thêm 1, nên trả về khi steps bằng 6.</div></div>
+<div class="selftest-question border border-slate-200 rounded-xl p-5 mb-4 bg-slate-50"><p class="font-semibold text-slate-900 mb-3">Câu 2. Ở ví dụ 3.3, vì sao 20 mã sai đóng góp đúng 40.000 bước vào tổng 196840?</p><div class="space-y-2"><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q2" value="A" class="accent-rikkei-red" /><span>A. Mỗi mã sai chỉ xét nửa danh sách rồi dừng</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q2" value="B" class="accent-rikkei-red" /><span>B. Mỗi mã sai phải xét đủ 2.000 học viên</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q2" value="C" class="accent-rikkei-red" /><span>C. Mỗi mã sai được tìm hai lần trong danh sách</span></label><label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white cursor-pointer"><input type="radio" name="q2" value="D" class="accent-rikkei-red" /><span>D. Mỗi mã sai chỉ tính cố định 1 bước</span></label></div><div id="feedback-q2" class="selftest-answer hidden mt-3 p-3 rounded-lg border text-sm"><strong>Đáp án: B</strong>. Mã không tồn tại buộc hàm xét hết 2.000 học viên mới trả None: 20 × 2.000 = 40.000 bước.</div></div>
+<button type="button" id="btn-check-answers" onclick="checkSelfTest()" class="w-full py-3 bg-rikkei-red text-white font-bold text-sm rounded-xl">Kiểm tra đáp án</button><div id="selftest-result" class="hidden mt-4 p-4 rounded-xl border border-slate-200 text-sm font-semibold text-center"></div></div></section>
+
+</article>
+</main>
+<script type="text/plain" id="py-prelude-counted">def find_student_counted(students, target_code):
+    steps = 0
+    for student in students:
+        steps += 1
+        if student["code"] == target_code:
+            return student["name"], steps
+    return None, steps
+</script><script type="text/plain" id="py-prelude-make">def make_students(n):
+    return [{"code": f"RL{1000 + i}", "name": f"Học viên {i}"} for i in range(1, n + 1)]
+</script>
+<script>
+function toggleMobileToc() {
+  var drawer = document.getElementById("mobile-toc-drawer");
+  if (drawer) drawer.classList.toggle("hidden");
+}
+
+window.addEventListener("scroll", function () {
+  var h = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  var bar = document.getElementById("scroll-progress");
+  if (bar && h > 0) bar.style.width = (document.documentElement.scrollTop / h) * 100 + "%";
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+  var links = document.querySelectorAll(".toc-link");
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      var id = entry.target.getAttribute("id");
+      links.forEach(function (link) {
+        link.classList.toggle("active", link.getAttribute("href") === "#" + id);
+      });
+    });
+  }, { rootMargin: "-20% 0px -60% 0px" });
+  document.querySelectorAll("article section[id]").forEach(function (s) { observer.observe(s); });
+  document.querySelectorAll("code[data-original]").forEach(function (el) { el._originalText = el.textContent; });
+  if (window.hljs) {
+    document.querySelectorAll("pre code").forEach(function (block) { hljs.highlightElement(block); });
+  }
+  if (typeof simReset === "function") simReset();
+});
+
+/* Sandbox Python chạy bằng Pyodide */
+var pyodideInstance = null;
+async function getPyodide() {
+  if (!pyodideInstance && window.loadPyodide) pyodideInstance = await window.loadPyodide();
+  return pyodideInstance;
+}
+
+async function runPythonCode(editorId, outputId, containerId) {
+  var editor = document.getElementById(editorId);
+  var output = document.getElementById(outputId);
+  var container = document.getElementById(containerId);
+  if (!editor || !output) return;
+  if (container) container.classList.remove("hidden");
+  var code = editor.innerText || editor.textContent;
+  var preludeIds = (editor.getAttribute("data-prelude") || "").split(",").filter(Boolean);
+  var prelude = preludeIds.map(function (id) {
+    var el = document.getElementById("py-prelude-" + id);
+    return el ? el.textContent : "";
+  }).join("\n");
+  output.innerText = "Đang khởi tạo trình thông dịch Python trong trình duyệt...";
+  try {
+    var pyodide = await getPyodide();
+    if (!pyodide) { output.innerText = "Không tải được trình thông dịch Python. Kiểm tra kết nối mạng."; return; }
+    var buffer = "";
+    pyodide.setStdout({ batched: function (s) { buffer += s + "\n"; } });
+    pyodide.setStderr({ batched: function (s) { buffer += "Lỗi: " + s + "\n"; } });
+    try {
+      await pyodide.runPythonAsync("import sys\nfor _k in [k for k in list(sys.modules['__main__'].__dict__) if not k.startswith('__') and k not in ('sys',)]:\n    del sys.modules['__main__'].__dict__[_k]");
+    } catch (e) {}
+    if (prelude) await pyodide.runPythonAsync(prelude);
+    await pyodide.runPythonAsync(code);
+    output.innerText = buffer.trim() || "Chạy xong, không có dòng in ra.";
+  } catch (err) {
+    output.innerText = "Lỗi khi chạy:\n" + err;
+  }
+}
+
+function clearSandbox(editorId, outputId, containerId) {
+  var editor = document.getElementById(editorId);
+  var output = document.getElementById(outputId);
+  var container = document.getElementById(containerId);
+  if (editor) {
+    var orig = editor._originalText || editor.getAttribute("data-original");
+    if (orig) {
+      editor.textContent = orig;
+      editor.removeAttribute("data-highlighted");
+      if (window.hljs) hljs.highlightElement(editor);
+    }
+  }
+  if (output) output.innerText = "";
+  if (container) container.classList.add("hidden");
+}
+
+function copySandboxCode(editorId, btn) {
+  var editor = document.getElementById(editorId);
+  if (!editor || !navigator.clipboard) return;
+  navigator.clipboard.writeText(editor.innerText || editor.textContent).then(function () {
+    var old = btn.innerHTML;
+    btn.innerHTML = '<i class="ph-bold ph-check text-emerald-600 text-xs"></i> Đã chép';
+    setTimeout(function () { btn.innerHTML = old; }, 1500);
+  }).catch(function () {});
+}
+
+/* Tự kiểm tra */
+var SELFTEST_KEYS = {"q1": "B", "q2": "B"};
+function checkSelfTest() {
+  var correct = 0;
+  var total = Object.keys(SELFTEST_KEYS).length;
+  Object.keys(SELFTEST_KEYS).forEach(function (q) {
+    var chosen = document.querySelector('input[name="' + q + '"]:checked');
+    var fb = document.getElementById("feedback-" + q);
+    var ok = chosen && chosen.value === SELFTEST_KEYS[q];
+    if (ok) correct++;
+    fb.classList.remove("hidden", "bg-emerald-50", "border-emerald-200", "bg-rose-50", "border-rose-200");
+    fb.classList.add(ok ? "bg-emerald-50" : "bg-rose-50", ok ? "border-emerald-200" : "border-rose-200");
+  });
+  var res = document.getElementById("selftest-result");
+  res.classList.remove("hidden");
+  res.textContent = "Bạn trả lời đúng " + correct + "/" + total + " câu.";
+}
+
+/* Mô phỏng tìm kiếm tuần tự có đếm bước */
+var SIM_STUDENTS = ["RL1001", "RL1002", "RL1003", "RL1004", "RL1005", "RL1006", "RL1007", "RL1008"];
+var SIM_NAMES = ["Nguyễn Văn An", "Trần Thị Bình", "Lê Minh Châu", "Phạm Đức Dũng", "Hoàng Thu Giang", "Vũ Quốc Huy", "Đặng Ngọc Lan", "Bùi Anh Minh"];
+var simFrames = [];
+var simIndex = 0;
+var simTimer = null;
+
+function simBuildFrames(target) {
+  var frames = [];
+  frames.push({ line: 1, cur: -1, steps: "chưa có", code: "chưa xét", found: -1, msg: "Gọi find_student_counted(students, \"" + target + "\")." });
+  frames.push({ line: 2, cur: -1, steps: 0, code: "chưa xét", found: -1, msg: "Khởi tạo steps = 0." });
+  var steps = 0;
+  for (var i = 0; i < SIM_STUDENTS.length; i++) {
+    frames.push({ line: 3, cur: i, steps: steps, code: SIM_STUDENTS[i], found: -1, msg: "Xét học viên thứ " + (i + 1) + ": " + SIM_STUDENTS[i] + "." });
+    steps += 1;
+    frames.push({ line: 4, cur: i, steps: steps, code: SIM_STUDENTS[i], found: -1, msg: "Tăng steps lên " + steps + "." });
+    var match = SIM_STUDENTS[i] === target;
+    frames.push({ line: 5, cur: i, steps: steps, code: SIM_STUDENTS[i], found: -1, msg: SIM_STUDENTS[i] + " == " + target + " là " + (match ? "True: khớp." : "False: bỏ qua.") });
+    if (match) {
+      frames.push({ line: 6, cur: i, steps: steps, code: SIM_STUDENTS[i], found: i, msg: "Trả về (\"" + SIM_NAMES[i] + "\", " + steps + "). Hàm kết thúc sau " + steps + " bước." });
+      return frames;
+    }
+  }
+  frames.push({ line: 7, cur: -1, steps: steps, code: "đã xét hết", found: -1, msg: "Không có mã " + target + ". Trả về (None, " + steps + ") sau " + steps + " bước." });
+  return frames;
+}
+
+function simRender() {
+  var f = simFrames[simIndex];
+  for (var l = 1; l <= 7; l++) {
+    var el = document.getElementById("sim-line-" + l);
+    if (el) el.classList.toggle("active-step", l === f.line);
+  }
+  var list = document.getElementById("sim-list");
+  if (list) {
+    var htmlCells = "";
+    for (var i = 0; i < SIM_STUDENTS.length; i++) {
+      var cls = "sim-cell";
+      if (i === f.found) cls += " found";
+      else if (i === f.cur) cls += " current";
+      else if (f.cur > i || (f.line === 7)) cls += " visited";
+      htmlCells += '<div class="' + cls + '">' + SIM_STUDENTS[i] + "</div>";
+    }
+    list.innerHTML = htmlCells;
+  }
+  document.getElementById("sim-var-target").textContent = '"' + document.getElementById("sim-target").value + '"';
+  document.getElementById("sim-var-code").textContent = f.code;
+  document.getElementById("sim-var-steps").textContent = f.steps;
+  document.getElementById("sim-console").textContent = f.msg;
+  document.getElementById("sim-badge").textContent = "Bước " + simIndex + "/" + (simFrames.length - 1);
+}
+
+function simStep(delta) {
+  var next = simIndex + delta;
+  if (next < 0 || next >= simFrames.length) { simStop(); return; }
+  simIndex = next;
+  simRender();
+}
+
+function simStop() {
+  if (simTimer) { clearInterval(simTimer); simTimer = null; }
+  var btn = document.getElementById("sim-btn-auto");
+  if (btn) btn.innerHTML = '<i class="ph-bold ph-play"></i> Tự động chạy';
+}
+
+function simToggleAuto() {
+  if (simTimer) { simStop(); return; }
+  if (simIndex >= simFrames.length - 1) { simIndex = 0; simRender(); }
+  var ms = parseInt(document.getElementById("sim-speed").value, 10);
+  simTimer = setInterval(function () { simStep(1); }, ms);
+  document.getElementById("sim-btn-auto").innerHTML = '<i class="ph-bold ph-pause"></i> Tạm dừng';
+}
+
+function simSetSpeed() {
+  if (simTimer) { simStop(); simToggleAuto(); }
+}
+
+function simReset() {
+  simStop();
+  simFrames = simBuildFrames(document.getElementById("sim-target").value);
+  simIndex = 0;
+  simRender();
+}
+
+</script>
+</body>
+</html>

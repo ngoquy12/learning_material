@@ -17,6 +17,12 @@ WORD_MIN, WORD_MAX = 1500, 2000
 _LANG_RE = re.compile(r"\blanguage-([A-Za-z0-9_+#-]+)")
 
 
+def course_name_from_path(path: Path) -> str:
+    """Tên thư mục môn khi tệp nằm đúng cấu trúc <môn>/<buổi>/<bài>/Bài đọc/<tệp>; rỗng nếu không đủ cấp. Dấu gạch dưới đổi thành khoảng trắng để khớp theo từ."""
+    parents = Path(path).parents
+    return parents[3].name.replace("_", " ") if len(parents) > 3 else ""
+
+
 def infer_tech_stack(html: str) -> str:
     """Lớp `language-<x>` xuất hiện nhiều nhất; chuỗi rỗng nếu không có mã."""
     counts = Counter(m.lower() for m in _LANG_RE.findall(html))
@@ -42,7 +48,7 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
 
     metadata = {
         "tech_stack": infer_tech_stack(html),
-        "course_name": "",
+        "course_name": course_name_from_path(path),
         "lesson_title": path.parent.parent.name,
         "is_orientation": False,
         "enforce_word_budget": True,

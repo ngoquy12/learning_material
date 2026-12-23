@@ -42,3 +42,5 @@ documents/PM_*_Standard.xlsx
 coverage.xml
 htmlcov/
 .ruff_cache/
+# De thi va dap an that, khong day len repo cong khai
+goi_ky_nang_hoc_lieu/skills/hackathon_exam_generator/reference/IT301_De01/

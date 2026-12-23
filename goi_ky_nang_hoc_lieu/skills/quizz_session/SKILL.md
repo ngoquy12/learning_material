@@ -28,6 +28,8 @@ Design and structure 2 flat-structured multiple-choice decks per session: the En
 - Use only knowledge inside the allowed scope given in the prompt. Never use a concept of the forbidden scope.
 - Wrap multi-line code in a fenced block with the language tag of the tech stack (for example python or javascript), and wrap inline identifiers and keywords in single backticks. Indentation follows the per-language rule of the code-style block (2 spaces for JavaScript, TypeScript, HTML, CSS, JSON, YAML; 4 spaces for the other languages), never tabs. Keep multi-line code multi-line.
 - Output a raw JSON array of the 13 keys STT, question_content, answer_1, explanation_answer_1, answer_2, explanation_answer_2, answer_3, explanation_answer_3, answer_4, explanation_answer_4, isCorrect, difficulty, category. No markdown wrapper.
+- Old-lesson questions use only content of earlier sessions; new-lesson questions use only content of this session. Each question can be traced to one lesson.
+- Put every piece of code in backticks or a fenced block; the exporter turns them into HTML for the LMS.
 - Banned words: {{BANNED_WORDS}}. Banned fluff: {{BANNED_PHRASES}}.
 - Technical claims are exact and checkable: name the error the runtime actually raises and the output it actually prints; never write vague effects such as "chương trình bị treo", "cạn tài nguyên" or "sập" unless the code really runs forever. Quadratic growth is "tăng theo bình phương", never "cấp số nhân" or "hàm mũ". A single line is not automatically constant time when a built-in call or a slice walks the data; say so. When a claim holds only under a condition (sorted input, worst case, all items valid), state the condition. Numbers shown as expected output must be the numbers the code really produces.
 - "Enterprise Application" means applying the concept to a realistic task, not a business setting: use everyday situations that fit the session topic, and never name a company, a bank, a brand or a business sector unless the prompt gives a business domain.
@@ -93,7 +95,8 @@ Each session writes, in its `Quizz session` folder, one md and one xlsx per set 
 
 1. xlsx: the LMS session import template (`session_quiz_import_template.xlsx`). Sheet `Template Import Quiz`, one question per row, 14 columns in this exact order: `question_content`, `type`, `points`, `category`, `difficulty`, `answer_1`, `answer_2`, `answer_3`, `answer_4`, `isCorrect`, `explanation_1`, `explanation_2`, `explanation_3`, `explanation_4`; plus sheet `Huong dan` copied from the template. `type` is `SINGLE_CHOICE`, `points` is 1, `category` is `BAI_CU` or `BAI_MOI`, `difficulty` is the code of section 3 (the template also accepts the numbers 1-11 and the Vietnamese labels), `isCorrect` holds the position of the correct answer from 1 to 4 (1 is A), `explanation_N` explains option N. The model JSON keeps the keys of section 2; `core/quiz_excel.py` maps them to these columns.
 2. md (`quizz_dau_gio.md`, `quizz_cuoi_gio.md`): title line, then groups `## Nhóm: <Bài cũ|Bài mới> - <Bloom type> (<difficulty code>)`, each question as `### Câu N`, the question, the options `A.` to `D.`, `**Đáp án đúng:** X`, and the explanation of each option as `- A: ...` to `- D: ...`, questions separated by `---`.
-3. The md and the xlsx are written from the same list after the options are rebalanced, so they agree on the correct answer.
+3. Cells with code are HTML (`<code>`, `<pre><code class="language-...">`), converted by `core/quiz_excel.py` through `core/lms_html.py`; the md keeps Markdown. The gate rejects a backtick left in an xlsx cell.
+4. The md and the xlsx are written from the same list after the options are rebalanced, so they agree on the correct answer.
 
 ## 5. Generation and review flow (in `core/quiz_engine.py`)
 
@@ -104,3 +107,25 @@ Each session writes, in its `Quizz session` folder, one md and one xlsx per set 
 ## 6. Verification before delivery
 
 Run `python -m core.harness verify <Quizz session folder> --kind quiz_session` (exit 0 required). The gate checks the count of 45, the headers, md and xlsx agreement, referral phrases, forbidden options, answer position share (error above 40%), the difficulty and category matrix, question length (220), option length (110) and spread (1.5x), and the share of questions whose correct answer is the single longest option (error above 25%) or the single shortest (error above 35%).
+
+Position in the session folder (names are ASCII, written by the pipeline):
+
+```text
+Session NN - <Ten buoi hoc ASCII>/
+  Lesson NN - <Ten bai hoc ASCII>/
+  Quizz session/        quizz_dau_gio.md + xlsx (bộ đầu giờ), quizz_cuoi_gio.md + xlsx (bộ cuối giờ)
+```
+
+## 7. Môn thuộc chương trình KS26
+
+Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chuẩn: `docs/ks26/KS26_AI_FIRST.md`, mục 3.2). Môn không thuộc KS26 giữ nguyên mọi mục trên, kể cả việc sinh cả hai bộ khi buổi có bài trước.
+
+1. **Hai bộ.** Môn KS26 làm cả bộ **đầu giờ** và bộ **cuối giờ** (mỗi bộ 45 câu ngân hàng, 15 câu đề phát theo mục 3.3). Buổi lý thuyết đầu tiên chưa có bài trước nên chỉ có bộ cuối giờ.
+2. **Mỗi câu 30 giây.** Mọi câu của bộ cấp buổi cũng phải trả lời được trong 30 giây với sinh viên đã học bài; câu dài hơn thì rút gọn đề thay vì tăng thời gian.
+3. **Mức AI.** Quiz cấp buổi ở mức AI-0. Câu hỏi bám dữ liệu, mã, con số của buổi, không hỏi kiến thức chung mà AI trả lời được mà không cần học bài.
+4. **Ngân sách.** Bộ cuối giờ là hoạt động trên lớp (đề phát 15 câu), không cộng vào ngân sách chuẩn bị bài tối đa 120 phút ở nhà của buổi lý thuyết.
+5. Ma trận Bloom, định dạng 14 cột, cổng `quiz_session` và luồng sinh theo lô không đổi.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.

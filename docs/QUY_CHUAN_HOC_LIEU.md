@@ -80,6 +80,7 @@ Skill: `mini_project_generator`. Cổng: `mini_project` với `--runtime` (đáp
 
 | Lỗi | Cách sửa |
 | :--- | :--- |
+| Câu hỏi bài đọc lệch bài đọc | Chỉ sinh lại phần câu hỏi của lesson đó (`--lesson K --parts reading_questions`); công cụ upload đọc `reading_questions.md` bằng `parse_reading_questions` |
 | Quiz lesson có câu vi phạm quy tắc | `python scripts/repair_course.py "<thư mục>"`: chỉ viết lại đúng câu sai, giữ đáp án đúng; `--dry-run` để xem lỗi |
 | Quiz lesson rỗng (chưa sinh được) | `main.py --session ... --lesson K --parts quiz --force`: sinh riêng quiz, bám bài đọc trên đĩa |
 | Quiz đầu/cuối giờ sai cả bộ | `main.py --session ... --parts quiz` (không `--force`): lesson đã xuất bản được giữ nguyên, chỉ quiz buổi sinh lại |
@@ -128,6 +129,8 @@ Với mỗi session, người review đánh dấu từng mục:
 | Lab trình bày chi tiết chủ đề cấm ở "Tự học thêm" | skill `lab_generator`, prompt `practical_lab_creator.j2` |
 | Ảnh minh họa có nhãn và mã sai | `core/image_check.py` (model đọc ảnh kiểm, sinh lại tối đa 3 lần), `scripts/regen_scene_images.py`, skill `reading_generator` |
 | Chạy lại pipeline ghi đè bản đã sửa của lesson đã xuất bản | `workflow_cmd` (`loaded_published`), test `test_published_not_rewritten.py` |
+| Upload lên LMS lấy câu hỏi bài đọc từ `reading_questions.json` cũ, lệch bài đọc đã viết lại (IT103, 05/11) | Nguồn duy nhất là `reading_questions.md`: pipeline không tạo json nữa và gỡ json khi ghi câu hỏi mới; cổng `reading_questions` báo lỗi khi json lệch md |
+| Câu hỏi bài đọc trích `reading.html` trong khi LMS nhận `reading.md` đã sửa tay | Cổng `reading_questions` và bộ sinh câu hỏi đối chiếu với `reading.md` khi có (`reading_as_html`) |
 
 ## 8. Kết quả của bộ mẫu (29/10)
 

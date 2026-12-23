@@ -95,9 +95,9 @@ def test_h3_in_fence_not_counted(tmp_path):
     assert r.status == "pass", r.findings
 
 
-def test_1500_words_is_warning_and_900_is_fine(tmp_path):
-    r = check_exercise(make(tmp_path, text=de_bai(words=900)), OPTS)
-    assert r.status == "pass" and not any("số từ" in f.message for f in r.findings)  # 900 nằm trong dải mới 400-1300
+def test_1500_words_is_warning_and_600_is_fine(tmp_path):
+    r = check_exercise(make(tmp_path, text=de_bai(words=600)), OPTS)
+    assert r.status == "pass" and not any("số từ" in f.message for f in r.findings)  # 600 nằm trong dải 150-900
     r = check_exercise(make(tmp_path / "b", text=de_bai(words=1500)), OPTS)
     assert not errors(r)
     assert any(f.severity == "warning" and "từ" in f.message for f in r.findings)

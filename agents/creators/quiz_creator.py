@@ -122,11 +122,9 @@ def quiz_agent(state: AgentState) -> AgentState:
     """
     Quiz Agent (Tuân thủ chuẩn RE_Tiêu chuẩn quizz.pdf & Định dạng Code Markdown):
     Tự động biên soạn Bộ 5 câu hỏi trắc nghiệm Lesson Quiz chuẩn 100% Ma trận 5 câu:
-    - STT 1 (SYNTAX): Định nghĩa / Cú pháp
-    - STT 2 (EXECUTION_FLOW): Luồng thực thi
-    - STT 3 (CODE_TRACE): Đoạn mã mẫu (Trace với ```{lang_tag} và `inline_code`)
-    - STT 4 (COMPARISON): Phân biệt / So sánh
-    - STT 5 (TRAP_PREDICTION): Dự đoán kết quả có bẫy
+    - Môn có mã: SYNTAX, EXECUTION_FLOW, CODE_TRACE (trace với ```{lang_tag} và `inline_code`), COMPARISON, TRAP_PREDICTION
+    - Môn không viết mã: CONCEPT, PROCESS_FLOW, SPEC_OR_DIAGRAM_TRACE, COMPARISON, ANTI_PATTERN_DETECTION
+    (nhãn của từng loại môn nằm ở core/harness/quiz_rules.py, LESSON_TAGS_CODE và LESSON_TAGS_NON_CODE)
     Bổ sung instant_feedback (khái niệm cần ôn và hiểu lầm thường gặp, không nêu mục hay nguồn) & time_limit_sec (30s).
     """
     session_id = state.get("session_id", "Session 01")
@@ -199,10 +197,13 @@ Lỗi thường gặp: {json.dumps(blueprint.get('gotchas_and_errors', []), ensu
         }
     )
 
+    from core.harness.quiz_rules import LESSON_TAGS_CODE, LESSON_TAGS_NON_CODE
+
+    tags = LESSON_TAGS_NON_CODE if is_non_code else LESSON_TAGS_CODE
     non_code_mandate = """
 CRITICAL NON-CODE MANDATE:
-This course is 100% NON-CODING. ABSOLUTELY FORBIDDEN to create questions asking to trace Python/JS/C code or calculate code return values.
-Questions must evaluate process understanding, roles, artifacts, INVEST/DoD rules, Gherkin syntax scenarios, or UML diagram interpretations.""" if is_non_code else ""
+This course does not write code. ABSOLUTELY FORBIDDEN to create questions asking to trace code or calculate code return values.
+Questions must evaluate the concepts, processes, specifications, diagrams or designs taught in the lesson reading.""" if is_non_code else ""
 
     user_prompt = f"""Lesson Metadata:
 - Session: {session_id}
@@ -215,11 +216,11 @@ Reading Article Context (Extract real scenarios and diagrams/specs from this tex
 {article_context[:READING_CONTEXT_CHARS]}
 {retry_feedback_block(state, 'quiz')}{memory_prompt_block(state)}
 
-OUTPUT JSON SCHEMA (Array of EXACTLY 5 objects, one per question_type in STT order: SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION):
+OUTPUT JSON SCHEMA (Array of EXACTLY 5 objects, one per question_type in STT order: {", ".join(tags)}):
 [
   {{
     "stt": 1,
-    "question_type": "SYNTAX",
+    "question_type": "{tags[0]}",
     "question": "Scenario-based question text; multi-line code goes in a fenced block tagged ```{lang_tag}",
     "options": ["Option text", "Option text", "Option text", "Option text"],
     "correct_option_index": "<integer 0-3: the index of the correct option in `options`>",

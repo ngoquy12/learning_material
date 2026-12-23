@@ -50,3 +50,13 @@ The pipeline builds it with `agents/creators/mini_project_creator.py`: generate 
 2. Pick one problem whose parts need different structures, so that the data structure choice is a real decision.
 3. Write the solution first, then the public and hidden tests, then derive the starter by replacing bodies with `raise NotImplementedError`.
 4. Run the gate with `--runtime` and fix every error before handing the package out.
+
+## Yêu cầu chung cho đề bài (chốt 2026-12-23)
+
+- Đề trọng tâm, ngắn, dễ hiểu, gắn một công việc nghiệp vụ thực tế và đúng nội dung đã học; không vượt bài học.
+- Tiêu đề chuyên nghiệp theo công việc cần làm; không chứa mã môn, số buổi, số bài.
+- Mỗi bài có test case sinh viên tự chạy (hoặc bảng đầu vào và kết quả mong đợi khi môn không chạy được mã), trình bày thống nhất giữa các bài.
+
+## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
+
+Biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là tiếng Anh có nghĩa, không dùng tiếng Việt kể cả không dấu (`totalPrice`, `exercise_brief.md`, `reading/`). Chữ hiển thị cho sinh viên vẫn là tiếng Việt có dấu. Bảng tên thư mục và tệp: `docs/ks26/KS26_AI_FIRST.md` mục 8; khi mục khác của skill này nêu tên tiếng Việt thì dùng tên trong bảng.
