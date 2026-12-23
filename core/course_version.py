@@ -54,7 +54,8 @@ TRACKED_SUFFIXES = (".html", ".md", ".json", ".xlsx", ".pptx")
 # nó. Không loại trừ thì nó tự theo dõi chính mình — mỗi lần sinh, nội dung nhật ký
 # đổi, nên lần sinh KẾ TIẾP luôn thấy "có 1 tài nguyên sửa đổi" và tăng số phiên bản
 # dù học liệu không đổi gì. Số phiên bản khi đó mất hết ý nghĩa.
-IGNORED_NAMES = ("review_dashboard.html", "pm_review_report.md", "CHANGELOG.md")
+IGNORED_NAMES = ("review_dashboard.html", "pm_review_report.md", "CHANGELOG.md", "structure_review_report.md",
+                 "prerequisite_report.md", ".ks26_migration.json")
 
 
 @dataclass

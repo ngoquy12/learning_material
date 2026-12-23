@@ -74,6 +74,13 @@ class TestScanning:
         """
         assert "CHANGELOG.md" in IGNORED_NAMES
 
+    def test_bao_cao_moi_luot_chay_khong_tang_phien_ban(self, course):
+        """structure_review_report.md có dấu thời gian: chạy lại không đổi học liệu vẫn từng lên v1.0.1 và ghi đè nhật ký thật."""
+        before = scan_course_digests(str(course))
+        for name in ("structure_review_report.md", "prerequisite_report.md", ".ks26_migration.json"):
+            (course / name).write_text("báo cáo", encoding="utf-8")
+        assert scan_course_digests(str(course)) == before
+
     def test_chuan_hoa_ky_tu_xuong_dong(self, course, tmp_path):
         """
         Không chuẩn hoá thì cùng nội dung sinh trên Windows và Linux cho hai mã băm
