@@ -11,7 +11,7 @@ import pytest
 from cli.commands import workflow_cmd
 from cli.curriculum_parser import initialize_skeleton_structure
 from core.course_layout import to_long_path
-from core.existing_content import kept_parts, lesson_parts_on_disk, session_quizzes_on_disk
+from core.existing_content import kept_parts, lesson_parts_on_disk, missing_parts, session_quizzes_on_disk
 from core.lesson_summary import approved_reading_text, build_lesson_summary
 from core.scorm_exporter import export_scorm_package
 from scripts.scaffold_course_resources import scaffold_course_resources
@@ -332,6 +332,7 @@ def test_skeleton_with_multiline_title_is_not_content(tmp_path):
     assert (lesson / "lesson_quiz" / "quiz.md").read_text(encoding="utf-8") == "# Quizz lesson: Khai báo biến trong Python\n"
     assert "\n" not in (lesson / "reading" / "reading.html").read_text(encoding="utf-8").strip()
     assert lesson_parts_on_disk(lesson) == set()
+    assert "quiz" in missing_parts(["html", "quiz"], "THEORY", kept_parts(lesson, None, force=False))
 
 
 def test_scaffold_script_keeps_titles_on_one_line(tmp_path):
@@ -344,23 +345,16 @@ def test_scaffold_script_keeps_titles_on_one_line(tmp_path):
 
 
 @pytest.mark.parametrize("markdown", [
-    "# Quizz lesson: Khai báo biến\ntrong Python\n",
+    "# Quizz lesson: Khai báo biến\ntrong Python\n",  # khung cũ tiêu đề ngắt dòng: không đoán, giữ
     "# Quizz lesson: Khai báo biến\n- Câu lệnh gán\n- Kiểu dữ liệu\n",
-], ids=["hai_dong", "gach_dau_dong"])
-def test_old_skeleton_with_broken_heading_is_not_content(tmp_path, markdown):
-    _write(tmp_path / "lesson_quiz" / "quiz.md", markdown)
-    _write(tmp_path / "lesson_quiz" / "quiz.json", "[]\n")
-    assert lesson_parts_on_disk(tmp_path) == set()
-
-
-@pytest.mark.parametrize("markdown", [
+    "# Quizz lesson: Biến\n**A.** int\n**B.** str\n",
+    "# Quizz lesson: Biến\n1. Trình bày cách khai báo biến.\n2. Nêu các kiểu dữ liệu.\n",
+    "# Quizz lesson: Biến\nCÂU 1: Chọn kiểu đúng\n",
+    "# Quizz lesson: Biến\n- Python cần khai báo kiểu (Đúng/Sai)\n",
     "# Quizz lesson: Biến\nBiến là gì?\n",
-    "# Quizz lesson: Biến\nCâu 1: Chọn kiểu đúng\n",
-    "# Quizz lesson: Biến\nChọn kiểu đúng\nA. int\nB. str\n",
-    "# Quizz lesson: Biến\n\nÔn lại cách khai báo.\n",
     "# Ghi chú của giảng viên\nÔn lại cách khai báo\n",
-], ids=["cau_hoi", "cau_so", "phuong_an", "doan_rieng", "tieu_de_khac"])
-def test_hand_written_quiz_beside_empty_json_is_content(tmp_path, markdown):
+], ids=["khung_hai_dong", "khung_gach_dong", "phuong_an_dam", "danh_sach_so", "cau_hoa", "dung_sai", "cau_hoi", "tieu_de_khac"])
+def test_quiz_markdown_with_body_lines_is_content(tmp_path, markdown):
     _write(tmp_path / "lesson_quiz" / "quiz.md", markdown)
     _write(tmp_path / "lesson_quiz" / "quiz.json", "[]\n")
     assert lesson_parts_on_disk(tmp_path) == {"quiz"}
