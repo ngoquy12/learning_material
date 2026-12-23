@@ -183,6 +183,28 @@ def is_orientation_lesson(lesson_title: str, lesson_details: str = "", session_k
     )
 
 
+def first_theory_lesson(all_sessions: List[Dict[str, Any]]) -> Optional[Tuple[str, str]]:
+    """
+    (session_id, lesson_id) của lesson đầu môn: lesson đầu tiên của buổi lý thuyết đầu tiên.
+    `all_sessions` phải là TOÀN BỘ PM, không phải danh sách đã lọc theo --session.
+    """
+    # Import tại chỗ: cli.curriculum_parser cũng import module này.
+    from cli.curriculum_parser import is_exam_session, is_practice_session, is_project_or_hackathon_session
+
+    for session in all_sessions:
+        if (
+            is_exam_session(session)
+            or is_project_or_hackathon_session(session)
+            or is_practice_session(session)
+            or detect_session_type(session) is not SessionType.THEORY
+        ):
+            continue
+        lessons = session.get("lessons") or []
+        if lessons:
+            return session["session_id"], lessons[0]["lesson_id"]
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Phần học liệu cấp lesson được sinh cho từng loại buổi
 # ─────────────────────────────────────────────────────────────────────────────

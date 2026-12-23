@@ -17,6 +17,7 @@ RUN_CONFIG_FIELDS = (
     "forbidden_scope",
     "scope_source",
     "session_kind",
+    "is_first_lesson",
     "chosen_domain",
     "session_domain",
     "technology_stack",

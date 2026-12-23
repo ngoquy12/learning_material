@@ -96,6 +96,7 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     "chosen_domain":        override,
     "lesson_type":          override,
     "session_kind":         override,
+    "is_first_lesson":      override,
 
     # --- Strategic Phase outputs ---
     "learning_outcomes":    override,

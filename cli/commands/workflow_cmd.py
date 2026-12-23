@@ -53,7 +53,7 @@ from cli.publisher import (
 )
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
-from core.session_types import detect_session_type
+from core.session_types import detect_session_type, first_theory_lesson
 
 
 def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
@@ -226,6 +226,8 @@ def execute_course_workflow(args):
         print(f"Filtered to {len(sessions)} sessions matching {requested_sessions}.")
 
     workflow = compile_learning_content_workflow()
+    # Tính trên toàn bộ PM: chạy --session một buổi sau không biến nó thành lesson đầu môn.
+    first_lesson = first_theory_lesson(all_sessions)
 
     output_base_dir = Path("output") / "pms"
     output_base_dir.mkdir(parents=True, exist_ok=True)
@@ -602,6 +604,7 @@ def execute_course_workflow(args):
                         "forbidden_scope": sorted(_forbidden_set),
                         "scope_source": "full_course",
                         "session_kind": session_kind,
+                        "is_first_lesson": (session_id, lesson_id) == first_lesson,
                         "artifacts_status": {
                             "html": ArtifactStatus.PENDING, "slide": ArtifactStatus.PENDING,
                             "quiz": ArtifactStatus.PENDING, "video_script": ArtifactStatus.PENDING,
@@ -727,6 +730,7 @@ def execute_course_workflow(args):
                         "forbidden_scope": sorted(_forbidden_set),
                         "scope_source": "full_course",
                         "session_kind": session_kind,
+                        "is_first_lesson": (session_id, lesson_id) == first_lesson,
                         "artifacts_status": {
                             "html": ArtifactStatus.PENDING,
                             "slide": ArtifactStatus.PENDING,

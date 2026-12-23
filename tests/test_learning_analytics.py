@@ -175,7 +175,7 @@ class TestSignals:
         from core.reading_budget import READING_TARGET_MINUTES, READING_WORD_BUDGET
 
         assert READING_TARGET_MINUTES == 15
-        assert READING_WORD_BUDGET == (1500, 2000)
+        assert READING_WORD_BUDGET == (1000, 1300)
         # 30 phút thực tế so với 15 phút thiết kế mặc định => gấp 2 lần.
         stats = aggregate_statements(_cohort(n=20, completed=20, duration_s=1800))
         overrun = [s for s in derive_signals(stats) if s.kind == "duration_overrun"]

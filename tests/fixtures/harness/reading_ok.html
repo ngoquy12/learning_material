@@ -314,7 +314,7 @@ Rikkei Education - Learning Material
 <section class="mb-10 scroll-mt-24" id="section-1">
 <h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">1. Vì sao cần một máy chủ API và vì sao chọn NodeJS?</h2>
 <div class="space-y-4">
-<p class="text-slate-600 mb-4 leading-relaxed">Chị Lan, Product Owner của Rikkei Shop, muốn trang sản phẩm lấy dữ liệu từ máy chủ thay cho mảng viết sẵn trong giao diện. Anh Hùng, Tech Lead, đề nghị dựng một máy chủ API bằng NodeJS: chương trình nhận yêu cầu HTTP, xử lý rồi trả JSON. Sinh viên đã biết JavaScript nên dùng lại đúng ngôn ngữ đó ở phía máy chủ. Câu hỏi của bài này là NodeJS chạy JavaScript ra sao khi nhiều yêu cầu đến cùng lúc, và một dự án API cần những tệp nào.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Chị Lan, Product Owner của Rikkei Shop, muốn trang sản phẩm lấy dữ liệu từ máy chủ. Anh Hùng, Tech Lead, đề nghị dựng API bằng NodeJS. Bài này trả lời: NodeJS xử lý nhiều yêu cầu cùng lúc ra sao, và dự án API cần những tệp nào?</p>
 <figure class="my-6 text-center">
 <div class="diagram-wrap border border-slate-200 bg-slate-50 p-4">
 <svg class="rikkei-diagram" style="max-width: 680px; margin: 0 auto" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Yêu cầu HTTP vào hàng đợi, luồng JavaScript duy nhất xử lý, việc I/O chạy nền rồi callback quay lại hàng đợi">
@@ -371,7 +371,7 @@ Rikkei Education - Learning Material
 setTimeout(() =&gt; console.log("3. callback sau 0 ms"), 0);
 console.log("2. kết thúc mã đồng bộ");</code></pre>
 </div>
-<p class="text-slate-600 mb-4 leading-relaxed">Kết quả in theo thứ tự 1, 2, 3: callback luôn chờ mã đồng bộ chạy xong. <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">await</code> một truy vấn cơ sở dữ liệu hoạt động giống vậy: hàm tạm dừng nhưng luồng vẫn phục vụ người khác, nên máy chủ không đứng. Ngược lại, tác vụ nặng CPU (vòng lặp dài) chiếm luồng và mọi yêu cầu khác phải chờ.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Callback luôn chờ mã đồng bộ chạy xong, nên kết quả in theo thứ tự 1, 2, 3.</p>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-2-2">2.2. Module CommonJS, npm và package.json</h3>
 <div class="my-6 overflow-x-auto"><table class="text-sm text-slate-700">
 <thead><tr><th>Loại module</th><th>Ví dụ nạp</th><th>Ghi chú</th></tr></thead>
@@ -395,19 +395,10 @@ function formatVnd(amount) {
 
 module.exports = formatVnd;</code></pre>
 </div>
-<p class="text-slate-600 mb-4 leading-relaxed">Nơi khác gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">require("./utils/formatVnd")</code>, và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">formatVnd(450000)</code> trả <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">450.000 đ</code>. Tệp <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">package.json</code> mô tả dự án: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">scripts</code> (lệnh chạy bằng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run</code>), <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">dependencies</code> (cần khi chạy, ví dụ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">"express": "4.21.2"</code>), <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">devDependencies</code> (chỉ cần khi phát triển, ví dụ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">nodemon</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">vitest</code>) và phiên bản ghim của từng gói. <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm install</code> đọc tệp này rồi tải gói vào <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">node_modules</code>. Thư mục đó lớn và tái tạo được nên nằm trong <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.gitignore</code>, không commit. Lệnh <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run dev</code> chạy <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">nodemon</code>, tự khởi động lại máy chủ mỗi khi bạn lưu tệp.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Nơi khác gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">require("./utils/formatVnd")</code> để dùng lại hàm. Tệp <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">package.json</code> ghi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">scripts</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">dependencies</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">devDependencies</code>; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm install</code> tải gói vào <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">node_modules</code>, thư mục này không commit.</p>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-2-3">2.3. HTTP trong 1 phút, biến môi trường và cấu trúc dự án</h3>
-<div class="my-6 overflow-x-auto"><table class="text-sm text-slate-700">
-<thead><tr><th>Thành phần</th><th>Vai trò</th><th>Ví dụ</th></tr></thead>
-<tbody>
-<tr><td>Method</td><td>Hành động</td><td><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET</code> đọc, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">POST</code> tạo</td></tr>
-<tr><td>URL</td><td>Tài nguyên cần tác động</td><td><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">/products?q=sách</code></td></tr>
-<tr><td>Header</td><td>Thông tin đi kèm</td><td><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">Content-Type: application/json</code></td></tr>
-<tr><td>Body</td><td>Dữ liệu gửi lên</td><td><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{"name":"Chuột không dây"}</code></td></tr>
-<tr><td>Status</td><td>Kết quả máy chủ trả</td><td><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">200</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">201</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">404</code></td></tr>
-</tbody></table></div>
-<p class="text-slate-600 mb-4 leading-relaxed">Cấu hình thay đổi theo máy (cổng, mật khẩu cơ sở dữ liệu) không viết cứng trong mã mà đặt trong <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code>; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">dotenv</code> nạp tệp này vào <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">process.env</code>, và giá trị luôn là chuỗi (<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">process.env.PORT</code> là <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">"3000"</code>). <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code> chứa bí mật nên không commit; chỉ commit <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env.example</code> làm mẫu. Tệp <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/config/env.js</code> của khuôn gom các biến thành đối tượng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">config</code> (ví dụ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">config.port</code>).</p>
-<p class="text-slate-600 mb-4 leading-relaxed">Dự án API của khóa tách làm hai tệp: <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/app.js</code> tạo app và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">module.exports = app</code> mà KHÔNG gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/server.js</code> mới gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>. Nhờ vậy Supertest gọi thẳng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app</code> trong test mà không phải mở cổng.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Cấu hình thay đổi theo máy đặt trong <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code>; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">dotenv</code> nạp tệp này vào <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">process.env</code>. Không commit <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code>, chỉ commit <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env.example</code>.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Dự án API tách <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/app.js</code> (chỉ tạo và xuất app) khỏi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/server.js</code> (gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>), nhờ vậy test gọi thẳng app mà không mở cổng.</p>
 </div>
 </section>
 <section class="mb-10 scroll-mt-24" id="section-3">
@@ -427,14 +418,7 @@ module.exports = formatVnd;</code></pre>
 </div>
 <pre class="m-0"><code class="hljs language-javascript">// server-http.js
 const http = require("http");
-
-const products = [
-  { id: 1, name: "Tai nghe Bluetooth", price: 450000, stock: 25 },
-  { id: 2, name: "Bàn phím cơ", price: 890000, stock: 12 },
-  { id: 3, name: "Áo thun", price: 199000, stock: 50 },
-  { id: 4, name: "Giày chạy bộ", price: 1250000, stock: 0 },
-  { id: 5, name: "Sách Lập trình", price: 160000, stock: 30 },
-];
+const products = require("./products"); // mảng 5 sản phẩm
 
 function sendJson(res, status, data) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -445,9 +429,10 @@ const server = http.createServer((req, res) =&gt; {
   if (req.method === "GET" &amp;&amp; req.url === "/products") {
     return sendJson(res, 200, products);
   }
-  sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Không tìm thấy đường dẫn" } });
+  sendJson(res, 404, { error: { code: "NOT_FOUND" } });
 });
 
+server.listen(3000);</code></pre>
 server.listen(3000, () =&gt; console.log("Máy chủ chạy ở http://localhost:3000"));</code></pre>
 </div>
 <p class="text-slate-600 mb-4 leading-relaxed"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products</code> trả 200 với mảng 5 sản phẩm; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /orders</code> trả 404 và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{"error":{"code":"NOT_FOUND","message":"Không tìm thấy đường dẫn"}}</code>.</p>
@@ -464,33 +449,22 @@ server.listen(3000, () =&gt; console.log("Máy chủ chạy ở http://localhost
 <span class="ml-3 text-xs text-slate-600 font-mono font-semibold">script.js</span>
 </div>
 <pre class="m-0"><code class="hljs language-javascript">// thay phần thân của http.createServer
-const url = new URL(req.url, "http://localhost"); // tự tách đường dẫn và query
-const parts = url.pathname.split("/").filter(Boolean); // "/products/2" -&gt; ["products", "2"]
+const url = new URL(req.url, "http://localhost"); // tự tách đường dẫn
+const parts = url.pathname.split("/").filter(Boolean);
 
-if (req.method === "GET" &amp;&amp; url.pathname === "/products") {
-  const q = (url.searchParams.get("q") || "").toLowerCase();
-  return sendJson(res, 200, products.filter((p) =&gt; p.name.toLowerCase().includes(q)));
-}
 if (req.method === "GET" &amp;&amp; parts[0] === "products" &amp;&amp; parts.length === 2) {
   const product = products.find((p) =&gt; p.id === Number(parts[1]));
-  if (!product) {
-    return sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Không tìm thấy sản phẩm" } });
-  }
-  return sendJson(res, 200, product);
+  return sendJson(res, product ? 200 : 404, product || { error: "NOT_FOUND" });
 }
 if (req.method === "POST" &amp;&amp; url.pathname === "/products") {
   let body = "";
-  req.on("data", (chunk) =&gt; { body += chunk; }); // tự ghép từng mảnh của body
-  req.on("end", () =&gt; {
-    const product = { id: products.length + 1, ...JSON.parse(body) };
-    products.push(product);
-    sendJson(res, 201, product);
-  });
+  req.on("data", (chunk) =&gt; { body += chunk; });
+  req.on("end", () =&gt; sendJson(res, 201, { id: 6, ...JSON.parse(body) }));
   return;
 }</code></pre>
 </div>
-<p class="text-slate-600 mb-4 leading-relaxed"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/2</code> trả 200 và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{"id":2,"name":"Bàn phím cơ","price":890000,"stock":12}</code>; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/99</code> trả 404 "Không tìm thấy sản phẩm"; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products?q=sách</code> trả đúng một phần tử (id 5). <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">POST</code> với body <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{"name":"Chuột không dây","price":320000,"stock":40}</code> trả 201 và sản phẩm có <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">id</code> là 6.</p>
-<p class="text-slate-600 mb-4 leading-relaxed">Đây là nỗi đau của <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">http</code> thuần: tự tách URL, tự ghép body, tự chọn route bằng chuỗi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">if</code>. Tệ hơn, gửi body <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{name:</code> làm <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">JSON.parse</code> ném <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">SyntaxError</code> trong callback <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">end</code>, tiến trình Node dừng hẳn và mọi người dùng mất dịch vụ. Express (Lesson 2) giải quyết những việc này.</p>
+<p class="text-slate-600 mb-4 leading-relaxed"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/2</code> trả 200 kèm sản phẩm số 2; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/99</code> trả 404; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">POST /products</code> trả 201 và sản phẩm mới có <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">id</code> là 6.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Cách làm bằng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">http</code> thuần phải tự tách URL và tự ghép body. Express (Lesson 2) giải quyết những việc này.</p>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-3-3">3.3. Cấu trúc chuẩn: app.js và server.js tách đôi</h3>
 <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">
 <p class="font-semibold text-sky-900 mb-2"><span class="ph-bold ph-target mr-1.5"></span>Hộp yêu cầu bài toán</p>
@@ -531,24 +505,7 @@ app.listen(config.port, () =&gt; {
   console.log(`Máy chủ chạy ở http://localhost:${config.port}`);
 });</code></pre>
 </div>
-<div class="my-6 rounded-xl overflow-hidden border border-slate-200 shadow-sm">
-<div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-<span class="w-3 h-3 rounded-full bg-red-500"></span>
-<span class="w-3 h-3 rounded-full bg-amber-400"></span>
-<span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-<span class="ml-3 text-xs text-slate-600 font-mono font-semibold">tests/app.test.js</span>
-</div>
-<pre class="m-0"><code class="hljs language-javascript">// tests/app.test.js
-const request = require("supertest");
-const app = require("../src/app");
-
-it("GET /products trả 5 sản phẩm", async () =&gt; {
-  const res = await request(app).get("/products");
-  expect(res.status).toBe(200);
-  expect(res.body).toHaveLength(5);
-});</code></pre>
-</div>
-<p class="text-slate-600 mb-4 leading-relaxed">Với <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">PORT=3000</code> trong <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run dev</code> in <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">Máy chủ chạy ở http://localhost:3000</code>. Test chạy khi chưa có máy chủ nào mở cổng. Dòng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app.get("/products", ...)</code> thay cho nhánh <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">if</code> ở mục 3.1; Lesson 2 giải thích Express chi tiết.</p>
+<p class="text-slate-600 mb-4 leading-relaxed">Lệnh <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run dev</code> chạy máy chủ; Lesson 2 giải thích Express chi tiết.</p>
 <p class="text-slate-600 mb-4 leading-relaxed">Khối mô phỏng dưới đây chạy ngoại tuyến bằng thời gian giả lập.</p>
 <div class="my-6 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden" id="l1_sim">
 <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -559,7 +516,7 @@ it("GET /products trả 5 sản phẩm", async () =&gt; {
 
 <div class="space-y-3">
 <p class="font-semibold text-slate-900 text-sm">Phần 1. Ba yêu cầu đến một máy chủ chỉ có một luồng</p>
-<p class="text-sm text-slate-600">Yêu cầu A, B, C đến lúc 0, 20 và 40 ms. Mỗi yêu cầu cần 10 ms CPU, chờ 100 ms truy vấn cơ sở dữ liệu, rồi cần thêm 10 ms CPU để trả lời. Thời gian là giả lập. Chọn chế độ, bấm Chạy hoặc kéo thanh thời gian.</p>
+<p class="text-sm text-slate-600">Ba yêu cầu A, B, C đến cách nhau 20 ms. Chọn chế độ rồi bấm Chạy hoặc kéo thanh thời gian.</p>
 <div class="flex flex-wrap gap-2" id="l1_mode" role="group" aria-label="Chọn chế độ xử lý"></div>
 <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer"><input class="w-4 h-4" id="l1_heavy" type="checkbox"/> Yêu cầu B là tác vụ nặng CPU: bước 1 mất 120 ms thay vì 10 ms</label>
 <div class="flex flex-wrap items-center gap-3">
@@ -579,7 +536,7 @@ it("GET /products trả 5 sản phẩm", async () =&gt; {
 
 <div class="space-y-3">
 <p class="font-semibold text-slate-900 text-sm">Phần 2. HTTP trong 1 phút</p>
-<p class="text-sm text-slate-600">Chọn một yêu cầu mẫu (đã chạy thật trên máy chủ ở mục 3.2), rồi bấm từng thành phần ở cột trái để thấy nó nằm ở đâu trong yêu cầu và phản hồi.</p>
+<p class="text-sm text-slate-600">Chọn một yêu cầu mẫu rồi bấm từng thành phần để xem vị trí của nó.</p>
 <div class="flex flex-wrap gap-2" id="l1_samples" role="group" aria-label="Chọn yêu cầu mẫu"></div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 <div><p class="text-xs font-semibold text-slate-700 mb-1">Yêu cầu gửi đi</p><pre class="l1_pre" id="l1_req"></pre></div>
@@ -601,7 +558,6 @@ it("GET /products trả 5 sản phẩm", async () =&gt; {
 <li>Node chạy mã trên một luồng; I/O chạy nền, callback quay lại qua event loop, nên <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">await</code> không làm đứng máy chủ còn việc nặng CPU thì có.</li>
 <li><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">require</code> nạp module lõi, module npm và tệp riêng; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">module.exports</code> chia sẻ giá trị; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">node_modules</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code> không commit.</li>
 <li><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/app.js</code> xuất app không <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/server.js</code> mới <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>.</li>
-<li>Bản đồ khóa học: Lesson 2 Express (route, middleware); Lesson 3 MySQL; Lesson 4 <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">mysql2</code>; Lesson 5 CRUD, zod, lỗi; Lesson 6 xác thực và phân quyền; Lesson 7 kiểm thử và hoàn thiện.</li>
 </ul>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-4-2">4.2. Các sai lầm thường gặp và cách khắc phục chuẩn mực</h3>
 <p class="font-semibold text-slate-900 mt-6 mb-2">Lỗi 1: Chạy việc nặng đồng bộ trong route</p>
@@ -640,38 +596,6 @@ app.get("/report", async (req, res) =&gt; {
 });</code></pre>
 </div>
 <p class="text-xs text-emerald-800 leading-relaxed">Cùng tình huống, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products</code> được trả lời sau chừng 12 ms vì luồng vẫn rảnh trong lúc chờ.</p>
-</div>
-</div>
-<p class="font-semibold text-slate-900 mt-6 mb-2">Lỗi 2: Gọi listen trong app.js</p>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-<div class="p-4 rounded-xl border border-rose-200 bg-rose-50/40 text-slate-800">
-<p class="font-bold text-rose-900 mb-2 flex items-center"><span class="ph-bold ph-x-circle text-rose-600 mr-2 text-lg"></span>Cách làm sai (Bad Practice)</p>
-<div class="my-6 rounded-xl overflow-hidden border border-slate-200 shadow-sm">
-<div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-<span class="w-3 h-3 rounded-full bg-red-500"></span>
-<span class="w-3 h-3 rounded-full bg-amber-400"></span>
-<span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-<span class="ml-3 text-xs text-slate-600 font-mono font-semibold">example.js</span>
-</div>
-<pre class="m-0"><code class="hljs language-javascript">// Sai: src/app.js tự mở cổng khi bị require
-app.listen(3000);
-module.exports = app;</code></pre>
-</div>
-<p class="text-xs text-rose-800 leading-relaxed">Mọi nơi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">require("./app")</code>, kể cả test, đều mở cổng 3000. Khi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run dev</code> đang chạy, lệnh này ném <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">Error: listen EADDRINUSE: address already in use :::3000</code>.</p>
-</div>
-<div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 text-slate-800">
-<p class="font-bold text-emerald-900 mb-2 flex items-center"><span class="ph-bold ph-check-circle text-emerald-600 mr-2 text-lg"></span>Cách làm chuẩn mực (Good Practice)</p>
-<div class="my-6 rounded-xl overflow-hidden border border-slate-200 shadow-sm">
-<div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-<span class="w-3 h-3 rounded-full bg-red-500"></span>
-<span class="w-3 h-3 rounded-full bg-amber-400"></span>
-<span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-<span class="ml-3 text-xs text-slate-600 font-mono font-semibold">example.js</span>
-</div>
-<pre class="m-0"><code class="hljs language-javascript">// Chuẩn: app.js chỉ xuất app, server.js mới gọi listen
-module.exports = app;</code></pre>
-</div>
-<p class="text-xs text-emerald-800 leading-relaxed">Chỉ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">src/server.js</code> mở cổng, nên test và máy chủ thật không giẫm lên nhau.</p>
 </div>
 </div>
 </div>

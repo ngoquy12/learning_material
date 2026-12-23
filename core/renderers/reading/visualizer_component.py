@@ -165,7 +165,7 @@ def build_domain_adaptive_visualizer(lesson_title: str, tech_stack: str, viz_spe
 <h3 id="sec-2-4-mo-phong-co-che-van-hanh-tung-buoc" class="font-montserrat font-bold text-xl text-slate-900 mb-3">{title}</h3>
 <p class="text-slate-600 mb-4 leading-relaxed">{explanation}</p>
 
-<div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 shadow-sm my-6 text-slate-800">
+<div data-simulator="1" class="p-5 rounded-2xl bg-slate-50 border border-slate-200 shadow-sm my-6 text-slate-800">
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-4">
     <!-- Cột trái: Mã nguồn thực thi -->
     <div class="flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">

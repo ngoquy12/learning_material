@@ -116,7 +116,7 @@ class TestReadingBudgetValidator(unittest.TestCase):
         self.assertTrue(any("quá dài" in e for e in self._errors(3000)))
 
     def test_bai_trong_gioi_han_khong_bi_tu_choi_vi_do_dai(self):
-        self.assertFalse(any("quá dài" in e or "quá ngắn" in e for e in self._errors(1700)))
+        self.assertFalse(any("quá dài" in e or "quá ngắn" in e for e in self._errors(1400)))
 
     def test_khong_bat_khi_khong_bat_co(self):
         self.assertFalse(any("quá dài" in e for e in self._errors(3000, enforce_word_budget=False)))
@@ -124,7 +124,7 @@ class TestReadingBudgetValidator(unittest.TestCase):
     def test_mon_khong_viet_ma_khong_bat_buoc_khoi_ma(self):
         from core.validators.reading_validator import validate_reading_material
 
-        html = self._page(1700).replace("<pre><code>x = 1</code></pre>", "")
+        html = self._page(1400).replace("<pre><code>x = 1</code></pre>", "")
         errs = validate_reading_material(html, {"tech_stack": "Agile Scrum"})[1]
         self.assertFalse(any("khối mã nguồn" in e for e in errs))
         errs_code = validate_reading_material(html, {"tech_stack": "javascript"})[1]

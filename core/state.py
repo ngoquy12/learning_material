@@ -55,6 +55,7 @@ class AgentState(TypedDict, total=False):
     # Được CLI xác định MỘT LẦN từ tên và hình thức buổi trong PM, rồi truyền xuống —
     # thay cho việc mỗi pipeline tự đoán lại từ mã buổi.
     session_kind: NotRequired[str]
+    is_first_lesson: NotRequired[bool]  # lesson đầu môn (first_theory_lesson trên toàn bộ PM)
 
     # Domain Anchor (Single Unified Domain per Session)
     session_domain: NotRequired[Dict[str, Any]]
