@@ -65,21 +65,16 @@ Reminders of the component structure, in the light style of the approved frame. 
 ```
 The runner function depends on the stack (`runPythonCode` for Pyodide, a JavaScript worker for browser JS). Do not include a runner for a stack that has no engine.
 
-## 5. Good versus bad comparison (Section 2; complete code in both columns)
+## 5. Common mistake (Section 4; the four labels stay outside any table)
 
 ```html
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 my-6">
-  <div class="bg-rose-50 border border-rose-200 rounded-xl p-4">
-    <div class="flex items-center gap-2 text-rose-700 font-bold text-sm mb-3"><i class="ph-bold ph-x-circle"></i><span>Cách sai cần tránh</span></div>
-    <pre><code class="language-{lang}">{wrong code}</code></pre>
-    <p class="text-sm text-rose-700 mt-2">{drawback}</p>
-  </div>
-  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-    <div class="flex items-center gap-2 text-emerald-700 font-bold text-sm mb-3"><i class="ph-bold ph-check-circle"></i><span>Cách nên dùng</span></div>
-    <pre><code class="language-{lang}">{right code}</code></pre>
-    <p class="text-sm text-emerald-700 mt-2">{benefit}</p>
-  </div>
-</div>
+<h3 id="sec-4-3">4.3. Lỗi {name of the mistake}</h3>
+<p><strong>Tình huống:</strong> {one sentence}</p>
+<pre><code class="language-{lang}">{wrong code; omitted for non-code subjects}</code></pre>
+<p><strong>Chạy thử:</strong> {concrete input, how the variable changes up to the error}</p>
+<!-- optional trace table inside div.overflow-x-auto -->
+<p><strong>Vì sao:</strong> {cause, linked to the Section 2 idea}</p>
+<p><strong>Cách sửa:</strong> {correct code already shown, input to rerun}</p>
 ```
 
 ## 6. Step-by-step simulator (sub-section 2.4; light panel)
@@ -87,7 +82,7 @@ The runner function depends on the stack (`runPythonCode` for Pyodide, a JavaScr
 Heading: "Mô phỏng cơ chế vận hành từng bước". Controls, all with Vietnamese labels and `type="button"`:
 
 ```html
-<div class="w-full my-8 rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-sm" id="viz-{id}">
+<div class="w-full my-8 rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-sm" id="viz-{id}" data-simulator="1">
   <div class="flex flex-wrap items-center gap-2 p-3 border-b border-slate-200 bg-slate-50">
     <button type="button" onclick="visualizerTogglePlay('{id}')"><i class="ph-bold ph-play"></i> Tự động chạy</button>
     <button type="button" onclick="visualizerPrev('{id}')"><i class="ph-bold ph-skip-back"></i> Lùi lại</button>
@@ -129,12 +124,16 @@ The simulator must declare its step array before the controls read it; ids must 
 </div>
 ```
 
-## 8. Self-test (Section 5)
+## 8. Self-test (Section 5; exactly 2 questions, after the block "Học cùng AI")
 
 ```html
 <section id="section-5" class="mb-10 scroll-mt-24">
   <h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-6">5. Khảo thí tự đánh giá</h2>
-  <div class="border border-slate-200 rounded-xl p-5 mb-4 bg-slate-50">
+  <div id="learn-with-ai" class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">
+    <p class="font-bold text-sky-900 mb-1">Học cùng AI (mức AI-1)</p>
+    <ul class="list-disc pl-6"><li>{sample request, no full solution}</li><li>{verification task}</li></ul>
+  </div>
+  <div class="selftest-question border border-slate-200 rounded-xl p-5 mb-4 bg-slate-50">
     <p class="font-semibold text-slate-900 mb-3">{scenario question on concrete data from the reading}</p>
     <div class="space-y-2">
       <label class="flex items-center gap-3 p-3 rounded-lg border border-slate-200 cursor-pointer"><input type="radio" name="q1" value="A" class="accent-rikkei-red" /><span>A. {option}</span></label>

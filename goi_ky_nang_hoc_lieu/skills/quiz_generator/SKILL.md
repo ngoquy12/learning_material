@@ -5,7 +5,7 @@ description: Generate multiple-choice quiz banks for e-learning: the 5-question 
 
 # E-learning Quiz Design Skill - Rikkei Education Standards
 
-This skill guides the design of the 5-question lesson quiz (`Quizz lesson`). The rules the model must obey are in section 1 (the PIPELINE-RULES block, loaded into the quiz prompt by `core/prompts.py`). Sections 2 to 6 are the procedure for the operator: matrix, schema, file format and verification. Session-level banks (45 questions) follow `quizz_session`.
+This skill guides the design of the 5-question lesson quiz (folder `lesson_quiz/`). The rules the model must obey are in section 1 (the PIPELINE-RULES block, loaded into the quiz prompt by `core/prompts.py`). Sections 2 to 6 are the procedure for the operator: matrix, schema, file format and verification. Session-level banks (45 questions) follow `quizz_session`.
 
 ---
 
@@ -22,6 +22,7 @@ This skill guides the design of the 5-question lesson quiz (`Quizz lesson`). The
 - Forbidden options: "Tất cả đều đúng", "Tất cả đều sai", "Cả A và B đều đúng", "Không đáp án nào đúng", "Cả 3 đáp án trên đều sai", "All of the above", "None of the above".
 - No clues: do not repeat a distinctive keyword of the stem only in the correct option, and avoid grammar clues.
 - A student who studied the lesson answers each question in 30 seconds or less: short stem, no extra story.
+- The quiz is done at level AI-0: build questions on the code, data and values given in the stem itself, not on general facts that an AI or a search answers without the lesson.
 - State the question, options, explanation and instant_feedback as standalone domain knowledge, without any of these referral phrases.
 - Referral phrases: "in the slide", "on slide", "lecture slide", "slide mentions", "in the lecture", "according to the lecture", "according to the video", "in the video", "from the instructor", "instructor said", "According to Section N", "in the scenario", "trong bài đọc", "theo bài giảng", "Mục N", "dựa vào đoạn văn trên".
 - instant_feedback is 1 or 2 sentences that start with "Chưa chính xác!" and name the concept to review and the most likely misconception behind the wrong pick. Never point to a section ("Mục 2.1"), a reading ("bài đọc"), a lesson, a slide or a video.
@@ -78,16 +79,16 @@ A non-code deck never asks the student to trace or compute programming code.
 
 ## 3. File format of the delivered quiz
 
-The pipeline (`core/artifact_writer.py`, `core/quiz_excel.py`) writes three files in the `Quizz lesson` folder of each lesson. The harness gate `quiz_lesson` reads the md and the xlsx.
+The pipeline (`core/artifact_writer.py`, `core/quiz_excel.py`) writes three files in the `lesson_quiz/` folder of each lesson. The harness gate `quiz_lesson` reads the md and the xlsx.
 
 1. `quiz.json`: the list of question objects of section 2.1 (the only file that carries `time_limit_sec`).
-2. `quiz.md`: title `# Quizz lesson: <lesson title>`, then for each question, separated by `---`:
+2. `quiz.md`: one `#` title line that ends with the lesson title (written by `core/quiz_excel.py`), then for each question, separated by `---`:
    - heading `### Câu N (TAG)` where TAG is the question_type of the deck's label set;
    - the stem, a blank line, then the 4 options on separate lines `A. ...`, `B. ...`, `C. ...`, `D. ...`;
    - `**Đáp án đúng:** X` (X from A to D);
    - `**Giải thích:** ...`;
    - `**Phản hồi khi chọn sai:** ...` (the `instant_feedback`).
-3. `Quizz_<session>_<lesson>.xlsx`: the LMS lesson import template (`quiz_import_template.xlsx`), a single sheet `Template Import Quiz`, 16 columns in this exact order: `question_content`, `type`, `points`, `answer_1` to `answer_6`, `right_1` to `right_6`, `isCorrect`. One question per row; `type` is `SINGLE_CHOICE` and `points` is 1, or 20 when the course scores the lesson quiz out of 100 (5 questions x 20; the same value for all five) (the template also knows `MULTIPLE_CHOICE`, `TEXT`, `FILL_BLANK`, `MATCHING` and `REORDER`, which the lesson quiz does not use); `answer_5`, `answer_6` and `right_1` to `right_6` stay empty; `isCorrect` holds the position of the correct option from 1 to 4 as text (1 is A, 4 is D). The workbook is built fresh by `core/quiz_excel.py`; never open the LMS template with a spreadsheet library and save it again, because that breaks the template note and the web importer then fails with `Cannot read properties of undefined (reading 'comments')`.
+3. `lesson_quiz_sNN_lNN.xlsx` (for example `lesson_quiz_s01_l01.xlsx`): the LMS lesson import template (`quiz_import_template.xlsx`), a single sheet `Template Import Quiz`, 16 columns in this exact order: `question_content`, `type`, `points`, `answer_1` to `answer_6`, `right_1` to `right_6`, `isCorrect`. One question per row; `type` is `SINGLE_CHOICE` and `points` is 1, or 20 when the course scores the lesson quiz out of 100 (5 questions x 20; the same value for all five) (the template also knows `MULTIPLE_CHOICE`, `TEXT`, `FILL_BLANK`, `MATCHING` and `REORDER`, which the lesson quiz does not use); `answer_5`, `answer_6` and `right_1` to `right_6` stay empty; `isCorrect` holds the position of the correct option from 1 to 4 as text (1 is A, 4 is D). The workbook is built fresh by `core/quiz_excel.py`; never open the LMS template with a spreadsheet library and save it again, because that breaks the template note and the web importer then fails with `Cannot read properties of undefined (reading 'comments')`.
 
 **Code in the xlsx is HTML.** The LMS renders each cell as HTML and Excel has no Markdown. `quiz.json` and `quiz.md` keep backticks and fences; `core/quiz_excel.py` converts them (`core/lms_html.py`) to `<code>` and `<pre><code class="language-...">`, escaping `<`, `>`, `&`. Never paste question text into the xlsx by hand. The gate rejects an xlsx cell that still holds a backtick.
 

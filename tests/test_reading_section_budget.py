@@ -32,7 +32,7 @@ def _render(**extra):
     ctx = dict(
         section1_title="S1", section2_title="S2", tech_stack="x", image_skill="", allowed_scope="",
         forbidden_scope="", chosen_domain="NONE", domain_prompt_block="", reading_minutes=15,
-        word_min=rb.READING_WORD_MIN, word_max=rb.READING_WORD_MAX,
+        word_min=rb.READING_WORD_MIN, word_max=rb.READING_WORD_MAX, word_cap=rb.READING_WORD_CAP,
         section_budgets=rb.section_word_budgets(),
     )
     ctx.update(extra)

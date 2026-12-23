@@ -7,6 +7,8 @@ Defines schemas for Creator Stage 1 & 2, Objectives, Video Blueprint, and Visual
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 
+from core.reading_budget import SELF_TEST_COUNT
+
 # =============================================================================
 # 1. Creator Agent - Stage 1 Reading Schema
 # =============================================================================
@@ -57,7 +59,7 @@ class VisualizerSchema(BaseModel):
     engine_js: str = Field(..., description="Mã nguồn JavaScript chứa định nghĩa class InteractiveVisualizerEngine hoàn chỉnh")
 
 class CreatorStage2Schema(BaseModel):
-    self_test: List[SelfTestItem] = Field(..., description="Danh sách chính xác 3 câu hỏi tự đánh giá kèm câu trả lời")
+    self_test: List[SelfTestItem] = Field(..., description=f"Danh sách chính xác {SELF_TEST_COUNT} câu hỏi tự đánh giá kèm câu trả lời")
     references: List[ReferenceItem] = Field(..., description="Danh sách tài liệu tham khảo")
     quiz: List[QuizItem] = Field(..., description="Danh sách câu hỏi trắc nghiệm")
     lab: LabSchema = Field(..., description="Tài nguyên bài thực hành Lab hoàn chỉnh")

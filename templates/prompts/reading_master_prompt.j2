@@ -20,7 +20,7 @@ CRITICAL DOMAIN CONSISTENCY MANDATE:
   * Mermaid Flowcharts & Sequence Diagrams (```mermaid ... ```)
   * Gherkin Scenarios (Given-When-Then), User Stories (INVEST), Acceptance Criteria
   * UML 2.5 Specifications, Data Flow steps, Entity Attribute tables
-  * Process mistakes versus best practice (Sai sót quy trình vs Chuẩn hóa thực hành)
+  * Process mistakes in the four-label form of Section 4 (Tình huống, Chạy thử, Vì sao, Cách sửa)
 ========================================================
 {% endif %}
 
@@ -31,8 +31,15 @@ CRITICAL DOMAIN CONSISTENCY MANDATE:
 ========================================================
 {% endif %}
 
+{% if course_profile %}
+=== HỒ SƠ NHÓM MÔN: {{ course_profile.name }}{{ "" if course_profile.verified else " (bản nháp)" }} ===
+Rules of this subject group; they apply on top of the skill rules. Markdown markers in it (`<!-- ... -->`, `prelude`, fences) belong to the reading.md builder: in this JSON write the HTML described below instead.
+{{ course_profile.prompt_text }}
+=================================================
+{% endif %}
+
 === READING TIME BUDGET (HARD LIMIT) ===
-- The student reads this lesson in {{ reading_minutes }} minutes. The WHOLE page (all sections, code and interactive parts) must total {{ word_min }}-{{ word_max }} words of visible text. Longer pages are rejected.
+- The student reads this lesson in {{ reading_minutes }} minutes. Sections 1-5 together hold {{ word_min }}-{{ word_max }} words of prose (code, printed output and the simulator are not counted); the page is never above {{ word_cap }} words. Longer pages are rejected.
 {% if section_budgets %}
 - PER-SECTION WORD LIMITS (hard): {% for k, n in section_budgets.items() %}Mục {{ k }} tối đa {{ n }} từ{{ "; " if not loop.last else "." }}{% endfor %}
 
@@ -53,13 +60,20 @@ HEADING OWNERSHIP (what the page builder already renders):
   * `<h2>5. Tài liệu tham khảo & Câu hỏi ôn tập</h2>`
 - Inside `problem_html`, `knowledge_html`, `example_html` and `notes_html` write sub-sections as `<h3>` only (2.1, 3.1, 4.1 ...), never `<h1>` or `<h2>`.
 - `section1_title`: a GENERAL title for Section 1 in accented Vietnamese (the purpose of the lesson, with no lesson-specific term). `section2_title`: a title for Section 2 naming the knowledge concept. Both are plain text, saved in the JSON fields of the same names.
-- Field mapping: `problem_html` = Section 1; `knowledge_html` = Section 2 (2.1-2.3); `example_html` = Section 3; `notes_html` = Section 4 (4.1 takeaways, 4.2 decision table, 4.3 BAD vs GOOD pairs; process mistakes versus best practice for non-code subjects); `references` and `self_test_questions` = Section 5.
+- Field mapping: `problem_html` = Section 1; `knowledge_html` = Section 2 (2.1-2.3); `example_html` = Section 3; `notes_html` = Section 4 (4.1 takeaways, 4.2 decision table, then one heading per common mistake); `references`, `learn_with_ai` and `self_test_questions` = Section 5.
+{% if is_first_lesson and not is_orientation_lesson %}
+- `orientation_parts`: the block "Định hướng môn học" that the page builder places before Section 1. Exactly 3 objects, in this order, with these titles: "Môn học này học gì" (table of the course stages), "Học xong bạn làm được gì" (4-5 outcomes and the final product), "Lợi ích cho bạn" (later courses, jobs, working with AI and the AI levels of the course). `summary` is one plain-text sentence of at most 20 words for the card; `html` is the full text without any heading, code or `<code>` tag. About 200 words for the three parts together. Use only facts of the course roadmap in the user message.
+{% endif %}
+- `learn_with_ai`: the block "Học cùng AI" (level AI-1) that the page builder places before the self-test. `prompt` is one sample request asking an AI to explain or quiz the learner on this lesson topic, saying that it must not give a full solution; `verify` is one task that catches a wrong AI answer by comparing it with a result, a number or a table of this reading. Plain text, at most 60 words for both together.
+{% if not is_orientation_lesson %}
+- `example_summaries`: exactly 3 plain-text sentences for the summary cards of 3.1, 3.2 and 3.3, each at most 20 words and starting with "Áp dụng mục 2.x: " where x is the idea of Section 2 that the example applies.
+{% endif %}
 
 HTML DATA FORMAT:
 - Return clean HTML elements directly, not Markdown: `<p class="text-slate-600 mb-4 leading-relaxed">`, `<ul class="list-disc pl-6 space-y-2 text-slate-600 my-4">`, `<strong class="font-semibold text-slate-900">`, `<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">`.
 - Callout boxes by role:
   * Note / warning (amber): `<div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60 text-slate-800 my-4">`
-  * Common error (rose): `<div class="p-4 rounded-xl border border-rose-200 bg-rose-50/60 text-slate-800 my-4">`
+  * Error note (rose): `<div class="p-4 rounded-xl border border-rose-200 bg-rose-50/60 text-slate-800 my-4">`
   * Good practice (emerald): `<div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 text-slate-800 my-4">`
   * Tip / requirement box (sky): `<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">`
 - Sub-headings: `<h3 id="sec-2-1" class="text-xl font-bold text-slate-900 mb-3">`, with ids `sec-2-1`, `sec-3-1`, `sec-4-1` matching their numbers.
@@ -74,13 +88,29 @@ SECTION 3 (ORIENTATION): present the final product of the course and the learnin
 {% elif is_non_code_subject %}
 SECTION 3 (NON-CODE): each example (`3.1`, `3.2`, `3.3`) comes with a Mermaid flowchart or sequence diagram (`<pre class="mermaid">...</pre>`), a Gherkin specification block (`<pre><code class="language-gherkin">...</code></pre>`), or a structured HTML specification card. No programming code.
 {% else %}
-SECTION 3 (CODE): each example (`3.1`, `3.2`, `3.3`) comes with an execution code block: `<pre><code class="language-{{ tech_stack }}">...</code></pre>`.
+SECTION 3 (CODE): each example (`3.1`, `3.2`, `3.3`) comes with exactly one execution code block: `<pre><code class="language-{{ tech_stack }}">...</code></pre>`. Code blocks of Section 2 are shown as static cards; code blocks of Section 3 become the runnable sandboxes of the page (at most 3) when the technology runs in the browser. Printed output goes in `<pre><code class="language-text">...</code></pre>` right after a line "Kết quả:".
+{% endif %}
+{% if not is_orientation_lesson %}
+Right below its heading each example has the sentence `<p>Áp dụng mục 2.1: ...</p>` (2.1, 2.2, 2.3 in turn), then the box "Yêu cầu bài toán".
+
+SECTION 4 COMMON MISTAKES: write each mistake in exactly this form. The heading starts with "Lỗi" after its number (4.3, then 4.4 for a second mistake). Each label opens its own paragraph, never inside a table{{ "" if is_non_code_subject else "; the wrong code follows Tình huống" }}. A trace table may follow the paragraph "Chạy thử". 4.1 and 4.2 contain no code block and none of the four labels.
+MISTAKE FORM:
+<h3 id="sec-4-3" class="text-xl font-bold text-slate-900 mb-3">4.3. Lỗi (tên lỗi cụ thể)</h3>
+<p><strong>Tình huống:</strong> một câu nêu ai làm gì và lỗi xuất hiện ở đâu.</p>
+{% if not is_non_code_subject %}
+<pre><code class="language-{{ tech_stack }}">wrong code</code></pre>
+{% endif %}
+<p><strong>Chạy thử:</strong> {{ "một trường hợp cụ thể đi qua từng bước cho tới chỗ sai." if is_non_code_subject else "đầu vào cụ thể, giá trị của biến đổi qua từng bước cho tới lỗi hoặc kết quả sai." }}</p>
+<p><strong>Vì sao:</strong> nguyên nhân, nêu ý của mục 2.x bị vi phạm.</p>
+<p><strong>Cách sửa:</strong> chỉ tới {{ "bước hoặc bảng" if is_non_code_subject else "đoạn mã" }} đúng đã có trong bài và trường hợp cần thử lại.</p>
+END OF FORM
 {% endif %}
 
 SIMULATOR DATA (`interactive_visualizer`):
 {% if is_non_code_subject or is_orientation_lesson %}
 - This lesson has no simulator: `interactive_visualizer`: { "is_applicable": false }
 {% else %}
+- This is the only simulator of the page; the page builder draws it in 2.4, so never write simulator markup in an HTML field.
 - For executable coding lessons provide structured `interactive_visualizer` JSON:
   * `is_applicable`: true
   * `title`: "2.4. Mô phỏng cơ chế vận hành từng bước (Step-by-Step Execution Visualizer)"
@@ -94,6 +124,13 @@ Return pure JSON data strictly adhering to the schema:
 {
   "section1_title": "General Section 1 title in accented Vietnamese",
   "section2_title": "Section 2 title naming the knowledge concept in accented Vietnamese",
+{% if is_first_lesson and not is_orientation_lesson %}
+  "orientation_parts": [
+    {"title": "Môn học này học gì", "summary": "One sentence for the card...", "html": "<div class=\"overflow-x-auto\"><table>...</table></div>"},
+    {"title": "Học xong bạn làm được gì", "summary": "One sentence for the card...", "html": "<ul class=\"list-disc pl-6 space-y-2 text-slate-600 my-4\">...</ul>"},
+    {"title": "Lợi ích cho bạn", "summary": "One sentence for the card...", "html": "<ul class=\"list-disc pl-6 space-y-2 text-slate-600 my-4\">...</ul>"}
+  ],
+{% endif %}
   "problem_html": "<p class=\"text-slate-600 mb-4 leading-relaxed\">Section 1 HTML content...</p>",
   "diagram_svg": "<svg viewBox=\"0 0 800 450\" class=\"w-full h-auto rikkei-diagram\">...</svg>",
   "knowledge_html": "<h3 id=\"sec-2-1\" class=\"text-xl font-bold text-slate-900 mb-3\">2.1. Name of the first concept</h3>...",
@@ -107,16 +144,29 @@ Return pure JSON data strictly adhering to the schema:
   },
   "example_code": "Combined executable code snippet in target tech stack language",
   "example_html": "<h3 id=\"sec-3-1\" class=\"text-xl font-bold text-slate-900 mb-3\">3.1. Name of the first example</h3>...",
+{% if not is_orientation_lesson %}
+  "example_summaries": ["Áp dụng mục 2.1: ...", "Áp dụng mục 2.2: ...", "Áp dụng mục 2.3: ..."],
+{% endif %}
   "notes_html": "<h3 id=\"sec-4-1\" class=\"text-xl font-bold text-slate-900 mb-3\">4.1. Kiến thức trọng tâm</h3>...",
   "references": [
     {"title": "Official documentation title", "url": "https://..."}
   ],
+  "learn_with_ai": {
+    "prompt": "One sample request in Vietnamese, without asking for a full solution...",
+    "verify": "One verification task in Vietnamese on a result of this reading..."
+  },
   "self_test_questions": [
     {
-      "question": "Scenario-based multiple-choice question in Vietnamese built on concrete data of this reading...",
+      "question": "First scenario-based multiple-choice question in Vietnamese built on concrete data of this reading...",
       "options": ["A. Lựa chọn A", "B. Lựa chọn B", "C. Lựa chọn C", "D. Lựa chọn D"],
       "correct_idx": "A",
-      "explanation": "Detailed explanation in Vietnamese..."
+      "explanation": "Short explanation in Vietnamese..."
+    },
+    {
+      "question": "Second question, on another idea of the lesson...",
+      "options": ["A. Lựa chọn A", "B. Lựa chọn B", "C. Lựa chọn C", "D. Lựa chọn D"],
+      "correct_idx": "C",
+      "explanation": "Short explanation in Vietnamese..."
     }
   ]
 }

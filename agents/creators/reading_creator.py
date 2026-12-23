@@ -18,9 +18,13 @@ from core.course_layout import folder_name
 from core.renderers.reading_renderer import assemble_reading_html
 from core.artifact_status import ArtifactStatus
 from core.reading_budget import (
+    READING_MINUTES_FIRST,
     READING_TARGET_MINUTES,
+    READING_WORD_CAP,
+    READING_WORD_CAP_FIRST,
     READING_WORD_MAX,
     READING_WORD_MIN,
+    SELF_TEST_COUNT,
     SELF_TEST_QUESTION_WORD_LIMIT,
     section_budget_instruction,
     section_word_budgets,
@@ -91,12 +95,12 @@ def robust_parse_llm_json(raw: str) -> dict:
         return parsed
 
     # Tier 3: quét ký tự vớt từng field theo schema bài đọc
-    def scan_object_value(text: str, start: int):
-        """Scans a balanced {...} JSON object starting at `start`, correctly handling
-        nested braces and string literals (so braces inside string values don't
-        miscount) — needed because interactive_visualizer is a nested object, unlike
-        the flat string fields scan_string_value() handles."""
-        if start >= len(text) or text[start] != '{':
+    def scan_json_value(text: str, start: int):
+        """Scans a balanced {...} or [...] JSON value starting at `start`, correctly handling
+        nested brackets and string literals (so brackets inside string values don't
+        miscount) — needed for nested fields, unlike the flat string fields
+        scan_string_value() handles."""
+        if start >= len(text) or text[start] not in '{[':
             return None, start
         depth = 0
         i = start
@@ -113,9 +117,9 @@ def robust_parse_llm_json(raw: str) -> dict:
                 continue
             if c == '"':
                 in_string = True
-            elif c == '{':
+            elif c in '{[':
                 depth += 1
-            elif c == '}':
+            elif c in '}]':
                 depth -= 1
                 if depth == 0:
                     return text[start:i + 1], i + 1
@@ -166,19 +170,15 @@ def robust_parse_llm_json(raw: str) -> dict:
             if val is not None:
                 result[field] = val
 
-    ref_match = re.search(r'"references"\s*:\s*(\[.*?\])', cleaned, re.DOTALL)
-    if ref_match:
-        try:
-            result['references'] = json.loads(ref_match.group(1))
-        except Exception:
-            pass
-
-    st_match = re.search(r'"self_test_questions"\s*:\s*(\[.*?\])', cleaned, re.DOTALL)
-    if st_match:
-        try:
-            result['self_test_questions'] = json.loads(st_match.group(1))
-        except Exception:
-            pass
+    # Biểu thức `\[.*?\]` dừng ở dấu ] đầu tiên nên không lấy được mảng lồng (options, html): quét theo cặp ngoặc.
+    for field in ('references', 'self_test_questions', 'orientation_parts', 'learn_with_ai', 'example_summaries'):
+        field_match = re.search(rf'"{field}"\s*:\s*', cleaned)
+        raw_value = scan_json_value(cleaned, field_match.end())[0] if field_match else None
+        if raw_value:
+            try:
+                result[field] = json.loads(raw_value)
+            except Exception:
+                pass
 
     # `interactive_visualizer` is a nested OBJECT (not a plain string field), so it was
     # previously dropped silently by Tier 3 (not in str_fields, no dedicated regex like
@@ -194,7 +194,7 @@ def robust_parse_llm_json(raw: str) -> dict:
         if pos < len(cleaned) and cleaned[pos] == ':': pos += 1
         while pos < len(cleaned) and cleaned[pos] in ' \t\r\n': pos += 1
         if pos < len(cleaned) and cleaned[pos] == '{':
-            raw_obj, _ = scan_object_value(cleaned, pos)
+            raw_obj, _ = scan_json_value(cleaned, pos)
             if raw_obj:
                 try:
                     result[viz_key] = json.loads(raw_obj)
@@ -231,6 +231,28 @@ def _guard_inline_svgs(html_str: str) -> str:
     return re.sub(r'<svg\b.*?</svg>', lambda m: guard_svg_syntax(m.group(0)), html_str, flags=re.DOTALL | re.IGNORECASE)
 
 
+def _ks26_payload_fields(data: dict, has_orientation_block: bool) -> Dict[str, Any]:
+    """Ba trường KS26 của câu trả lời, đã làm sạch cho bộ dựng trang. Câu trả lời cũ hoặc sai kiểu cho giá trị rỗng;
+    khối định hướng chỉ giữ ở lesson đầu môn."""
+    def clean_html(value) -> str:
+        return _guard_inline_svgs(_strip_stray_images(clean_stray_chars(ensure_html(value))))
+
+    def text(value) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    parts = data.get("orientation_parts") if has_orientation_block else None
+    learn = data.get("learn_with_ai")
+    summaries = data.get("example_summaries")
+    return {
+        "orientation_parts": [
+            {"title": text(p.get("title")), "summary": text(p.get("summary")), "html": clean_html(text(p.get("html")))}
+            for p in (parts if isinstance(parts, list) else []) if isinstance(p, dict)
+        ],
+        "learn_with_ai": {k: text(learn.get(k)) for k in ("prompt", "verify")} if isinstance(learn, dict) else {},
+        "example_summaries": [text(s) for s in summaries] if isinstance(summaries, list) else [],
+    }
+
+
 def generate_reading_html(
     session_id: str,
     lesson_id: str,
@@ -262,8 +284,10 @@ def generate_reading_html(
     chosen_domain = state.get("chosen_domain") or session_domain_data.get("name_vi", "Hệ thống Doanh nghiệp")
     domain_prompt_block = format_domain_rules_for_prompt(session_domain_data)
 
-    from core.course_nature import is_non_code_subject
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, lesson_title=lesson_title)
+    from core.course_nature import course_name_from_dir, is_non_code_subject
+    # Cùng tên môn với reviewer và cổng, để prompt không xin mã cho trang mà bộ kiểm coi là môn không có mã.
+    course_name = course_name_from_dir(state.get("course_dir_name", ""))
+    is_non_code = is_non_code_subject(tech_stack=tech_stack, course_name=course_name, lesson_title=lesson_title)
 
     # Cùng nguồn quyết định với reviewer và validator (core.session_types). Trước đây
     # hàm này không hỏi gì cả nên bài định hướng luôn được sinh như bài lập trình.
@@ -276,6 +300,14 @@ def generate_reading_html(
         print(f"  [Reading Creator SSOT] {lesson_id} là bài ĐỊNH HƯỚNG: dùng prompt định hướng, không code demo, không mô phỏng 2.4.")
     # Bài định hướng không có mã để chạy: mọi khối mã (nếu LLM vẫn viết) chỉ hiển thị tĩnh.
     static_code = is_non_code or is_orientation
+    # Lesson đầu môn là bài đọc thường cộng khối định hướng; buổi khai báo Định hướng thì không có khối này.
+    has_orientation_block = bool(state.get("is_first_lesson")) and not is_orientation
+    word_cap = READING_WORD_CAP_FIRST if has_orientation_block else READING_WORD_CAP
+    reading_minutes = READING_MINUTES_FIRST if has_orientation_block else READING_TARGET_MINUTES
+
+    from core.course_profiles import resolve_profile
+    # Mã môn có thể nằm ở tên thư mục hoặc ở khóa môn (tên tệp PM).
+    profile = None if is_orientation else resolve_profile(tech_stack, f"{course_name} {state.get('course_key') or ''}")
 
     system_prompt = render_prompt("prompts/reading_master_prompt.j2", {
         "section1_title": DEFAULT_SECTION1_TITLE,
@@ -289,9 +321,12 @@ def generate_reading_html(
         "is_non_code_subject": is_non_code,
         "is_orientation_lesson": is_orientation,
         "orientation_guideline": orientation_prompt_guideline(lesson_title) if is_orientation else "",
-        "reading_minutes": READING_TARGET_MINUTES,
+        "is_first_lesson": has_orientation_block,
+        "course_profile": profile,
+        "reading_minutes": reading_minutes,
         "word_min": READING_WORD_MIN,
         "word_max": READING_WORD_MAX,
+        "word_cap": word_cap,
         "section_budgets": section_word_budgets(),
         "self_test_word_limit": SELF_TEST_QUESTION_WORD_LIMIT,
     })
@@ -331,8 +366,14 @@ PM CONTENT TO COVER (every point, none skipped): {lesson_details}
 4. COURSE ROADMAP FROM THE PM (the ONLY source for session numbers, session types, milestones and the final product; never invent a product, a schedule, grading weights or sessions that are not listed; if the PM says a topic is decided later, say so):
 {state.get("course_roadmap") or "(không có danh sách session: không nêu số buổi cụ thể)"}"""
 
+    first_lesson_contract = f"""
+FIRST LESSON OF THE COURSE: also write "orientation_parts" (exactly 3 parts). Course-orientation points of the Curriculum Details belong only there; Sections 1-5 teach the technical topic of the lesson.
+COURSE ROADMAP FROM THE PM (the only source for course stages, session numbers, outcomes and the final product; never invent any of them):
+{state.get("course_roadmap") or "(không có danh sách session: không nêu số buổi cụ thể)"}
+""" if has_orientation_block else ""
+
     user_prompt = f"""{blueprint_context}
-Author focused reading material content (total {READING_WORD_MIN}-{READING_WORD_MAX} words, {READING_TARGET_MINUTES} minutes of reading) for:
+Author focused reading material content (Sections 1-5 together {READING_WORD_MIN}-{READING_WORD_MAX} words of prose, code not counted; {reading_minutes} minutes of reading) for:
 Session: {session_id}
 Lesson: {lesson_id} - {lesson_title}
 Curriculum Details: {lesson_details}
@@ -341,17 +382,18 @@ Target Technology Stack: {tech_stack}
 Allowed Knowledge Scope: {allowed_scope or 'Fundamentals up to current lesson'}
 Forbidden Knowledge Scope (STRICTLY PROHIBITED): {forbidden_scope or 'Future unlearned tech/syntax'}
 
+{first_lesson_contract}
 MANDATORY STRUCTURE & PEDAGOGY CONTRACT (keep every part concise to fit the word budget):
 {orientation_contract if is_orientation else '''CRITICAL NON-CODE MANDATE:
 This course is 100% NON-CODING (Theory, Process, Modeling, Methodology).
 ABSOLUTELY FORBIDDEN to include ANY programming code (NO Python, NO JavaScript, NO C/Java, NO `def `, NO `print()`, NO code demo functions).
 Section 2 MUST use Mermaid flowcharts, SVG diagrams, and parameter tables under each sub-heading (2.1, 2.2, 2.3).
 Section 3 MUST present 3 progressive business workflows / scenarios with Mermaid flowcharts, Gherkin specs, or specification cards (NO executable Python code!).
-Section 4 mistakes MUST be procedural mistakes versus best practices (tables / callouts), NOT code!
+Section 4 mistakes MUST be procedural mistakes written in the four-label form (Tình huống, Chạy thử, Vì sao, Cách sửa), NOT code!
 "interactive_visualizer" MUST be {"is_applicable": false}.''' if is_non_code else '''1. Section 2 MUST contain 3 full sub-sections (2.1, 2.2, 2.3) detailing syntax variants and mechanisms. Each sub-section adds exactly ONE increment of complexity on top of the previous one (2.1 simplest, 2.3 most advanced) — do not re-introduce the full domain scenario from scratch in every sub-section.
 2. Section 3 MUST contain 3 progressive examples (3.1 Minimal syntax — genuinely minimal, 1-2 lines, no branching; 3.2 Business logic — adds ONE new layer only; 3.3 Enterprise scenario — the only sub-section allowed full enterprise complexity). Never invert this difficulty order.
 3. STRICT KNOWLEDGE SCOPE: 100% of code examples and explanations MUST ONLY use concepts from Allowed Knowledge Scope.'''}
-4. Section 5 MUST contain exactly 3 interactive self-test MCQ questions under self_test_questions.
+4. Section 5 MUST contain exactly {SELF_TEST_COUNT} interactive self-test MCQ questions under self_test_questions.
 5. {budget_instruction}
 6. Return ONLY raw pure JSON strictly adhering to the schema.
 {retry_feedback_block(state, 'html')}{memory_prompt_block(state)}"""
@@ -469,13 +511,18 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
         from core.renderers.reading.output_blocks import protect_output_blocks
 
         know_html, ex_text, notes_html = (protect_output_blocks(t) for t in (know_html, ex_text, notes_html))
-    know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=static_code, sb_prefix="sec2")
+    # Mục 2 chỉ hiển thị mã tĩnh: trần 3 khung chạy của trang dành cho 3 ví dụ ở Mục 3.
+    know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=True, sb_prefix="sec2")
     ex_text = convert_code_to_live_sandbox(ex_text, lang_info, force_static=static_code, sb_prefix="sec3")
     notes_html = convert_code_to_live_sandbox(notes_html, lang_info, force_static=True, sb_prefix="sec4")
     know_html = re.sub(r'(<div[^>]*id="line-\d+"[^>]*>)\s*\d+\.\s*', r'\1', know_html)
 
     refs_items = sanitize_references(data.get("references", []), tech_stack)
     
+    ks26_fields = _ks26_payload_fields(data, has_orientation_block)
+    if has_orientation_block and not ks26_fields["orientation_parts"]:
+        print(f"  [Reading Creator Warning] {lesson_id} là lesson đầu môn nhưng câu trả lời thiếu khối định hướng (orientation_parts).")
+
     json_payload = {
         "section_titles": {
             "sec1": section1_title,
@@ -492,7 +539,8 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
         "context_image_url": context_img_url,
         "reference_links": refs_items,
         "show_visualizer": False,
-        "self_test_questions": data.get("self_test_questions", [])
+        "self_test_questions": data.get("self_test_questions", []),
+        **ks26_fields,
     }
     metadata = {
         "lesson_title": lesson_title,

@@ -7,7 +7,7 @@ description: Generate comprehensive session-level entrance and exit quizzes base
 
 ## 1. Objective
 
-Design and structure 2 flat-structured multiple-choice decks per session: the Entrance Quiz (45 questions) and the Exit Quiz (45 questions), with the Bloom difficulty distribution and the old/new lesson allocation below. The rules the model must obey are in section 2 (the PIPELINE-RULES block, loaded into the session quiz prompt by `core/quiz_engine.py`, together with the code-style block of `core/code_style.py`). The other sections are the procedure for the operator.
+Design and structure 2 flat-structured multiple-choice decks per theory session: the Entrance Quiz (45 questions) and the Exit Quiz (45 questions), with the Bloom difficulty distribution and the old/new lesson allocation below. The rules the model must obey are in section 2 (the PIPELINE-RULES block, loaded into the session quiz prompt by `core/quiz_engine.py`, together with the code-style block of `core/code_style.py`). The other sections are the procedure for the operator.
 
 ## 2. Rules for the model (loaded into the prompt)
 
@@ -15,6 +15,8 @@ Design and structure 2 flat-structured multiple-choice decks per session: the En
 - Write question_content, answers and explanations in 100% accented Vietnamese. Code identifiers are English (follow the code-style block of the prompt).
 - Every question has professional significance: it targets a core technical concept or a concrete developer scenario of the lesson, never general trivia that can be searched without taking the course.
 - Use a concrete scenario or a concrete code or configuration example in every question.
+- The quiz is done at level AI-0: build the question on the data, code and values of the session, not on general knowledge an AI answers without the course.
+- A student who studied the session answers each question in 30 seconds: shorten the question instead of asking for more time.
 - Write the question at the Bloom type and difficulty code given in the prompt for the group: Advanced Application (ADVANCED_APPLICATION, old lesson), Debug & Error Analysis (ANALYSIS, old lesson), Optimization & Security (ADVANCED_ANALYSIS, old lesson), Mechanical Understanding (COMPREHENSION, new lesson), Basic Application (BASIC_APPLICATION, new lesson), Basic Analysis (BASIC_ANALYSIS, new lesson), Enterprise Application (APPLICATION, exit quiz), Debug & Code Fixes (ANALYSIS, exit quiz), Creation & Optimization (CREATIVE, exit quiz). For a course without code, debug means diagnosing a wrong design, specification or setting, not code.
 - Every wrong option reflects a real misconception of a learner of this subject (a near-synonym principle, a wrong value, a wrong step), never an absurd option anyone can rule out. The 4 options have the same structure and comparable length: each at most 110 characters, longest at most 1.5 times the shortest.
 - Keep the question short: at most 220 characters of text (fenced code and tables not counted), one situation and one question, no long story.
@@ -52,7 +54,7 @@ Evaluates previous lesson knowledge retention (2/3 ratio) combined with new less
   - `STT 37-42 (6 questions)`: Basic Application | difficulty: `BASIC_APPLICATION`.
   - `STT 43-45 (3 questions)`: Basic Analysis | difficulty: `BASIC_ANALYSIS`.
 
-The first theory session of a course has no previous lesson, so it has NO entrance quiz: only the exit quiz is generated, and a stale entrance file is removed (`needs_entrance_quiz` in `cli/commands/workflow_cmd.py`). Project, hackathon, practice and exam sessions are not counted as theory sessions when looking for the "previous lesson".
+The first theory session of a course has no previous lesson, so it has NO entrance quiz: only the exit quiz is generated, and a stale entrance file is removed (`needs_entrance_quiz` in `cli/commands/workflow_cmd.py`). Only theory sessions have session quizzes. Project, hackathon, practice and exam sessions are not counted as theory sessions when looking for the "previous lesson".
 
 ### 3.2. Exit Quiz
 
@@ -91,10 +93,10 @@ The system generates and archives the full 45-question bank; it does not produce
 
 ## 4. File format of the delivered quiz
 
-Each session writes, in its `Quizz session` folder, one md and one xlsx per set (`dau_gio` for entrance, `cuoi_gio` for exit); the gate `quiz_session` reads both.
+Each set has its own folder in the session folder, with one md and one xlsx: `entrance_quiz/` (`entrance_quiz.md`, `entrance_quiz.xlsx`) and `exit_quiz/` (`exit_quiz.md`, `exit_quiz.xlsx`); the gate `quiz_session` reads both files.
 
 1. xlsx: the LMS session import template (`session_quiz_import_template.xlsx`). Sheet `Template Import Quiz`, one question per row, 14 columns in this exact order: `question_content`, `type`, `points`, `category`, `difficulty`, `answer_1`, `answer_2`, `answer_3`, `answer_4`, `isCorrect`, `explanation_1`, `explanation_2`, `explanation_3`, `explanation_4`; plus sheet `Huong dan` copied from the template. `type` is `SINGLE_CHOICE`, `points` is 1, `category` is `BAI_CU` or `BAI_MOI`, `difficulty` is the code of section 3 (the template also accepts the numbers 1-11 and the Vietnamese labels), `isCorrect` holds the position of the correct answer from 1 to 4 (1 is A), `explanation_N` explains option N. The model JSON keeps the keys of section 2; `core/quiz_excel.py` maps them to these columns.
-2. md (`quizz_dau_gio.md`, `quizz_cuoi_gio.md`): title line, then groups `## Nhóm: <Bài cũ|Bài mới> - <Bloom type> (<difficulty code>)`, each question as `### Câu N`, the question, the options `A.` to `D.`, `**Đáp án đúng:** X`, and the explanation of each option as `- A: ...` to `- D: ...`, questions separated by `---`.
+2. md: title line, then groups `## Nhóm: <Bài cũ|Bài mới> - <Bloom type> (<difficulty code>)`, each question as `### Câu N`, the question, the options `A.` to `D.`, `**Đáp án đúng:** X`, and the explanation of each option as `- A: ...` to `- D: ...`, questions separated by `---`.
 3. Cells with code are HTML (`<code>`, `<pre><code class="language-...">`), converted by `core/quiz_excel.py` through `core/lms_html.py`; the md keeps Markdown. The gate rejects a backtick left in an xlsx cell.
 4. The md and the xlsx are written from the same list after the options are rebalanced, so they agree on the correct answer.
 
@@ -106,25 +108,18 @@ Each session writes, in its `Quizz session` folder, one md and one xlsx per set 
 
 ## 6. Verification before delivery
 
-Run `python -m core.harness verify <Quizz session folder> --kind quiz_session` (exit 0 required). The gate checks the count of 45, the headers, md and xlsx agreement, referral phrases, forbidden options, answer position share (error above 40%), the difficulty and category matrix, question length (220), option length (110) and spread (1.5x), and the share of questions whose correct answer is the single longest option (error above 25%) or the single shortest (error above 35%).
+Run `python -m core.harness verify <entrance_quiz or exit_quiz folder> --kind quiz_session` (exit 0 required). The gate checks the count of 45, the headers, md and xlsx agreement, referral phrases, forbidden options, answer position share (error above 40%), the difficulty and category matrix, question length (220), option length (110) and spread (1.5x), and the share of questions whose correct answer is the single longest option (error above 25%) or the single shortest (error above 35%).
 
-Position in the session folder (names are ASCII, written by the pipeline):
+Position in the session folder (names come from `core/course_layout.py`):
 
 ```text
-Session NN - <Ten buoi hoc ASCII>/
-  Lesson NN - <Ten bai hoc ASCII>/
-  Quizz session/        quizz_dau_gio.md + xlsx (bộ đầu giờ), quizz_cuoi_gio.md + xlsx (bộ cuối giờ)
+Session NN - <English title>/
+  Lesson NN - <English title>/
+  entrance_quiz/        entrance_quiz.md, entrance_quiz.xlsx (bộ đầu giờ; buổi lý thuyết đầu tiên không có)
+  exit_quiz/            exit_quiz.md, exit_quiz.xlsx (bộ cuối giờ)
 ```
 
-## 7. Môn thuộc chương trình KS26
-
-Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chuẩn: `docs/ks26/KS26_AI_FIRST.md`, mục 3.2). Môn không thuộc KS26 giữ nguyên mọi mục trên, kể cả việc sinh cả hai bộ khi buổi có bài trước.
-
-1. **Hai bộ.** Môn KS26 làm cả bộ **đầu giờ** và bộ **cuối giờ** (mỗi bộ 45 câu ngân hàng, 15 câu đề phát theo mục 3.3). Buổi lý thuyết đầu tiên chưa có bài trước nên chỉ có bộ cuối giờ. Mỗi bộ một thư mục: `entrance_quiz/` (`entrance_quiz.md`, `.xlsx`) và `exit_quiz/` (`exit_quiz.md`, `.xlsx`).
-2. **Mỗi câu 30 giây.** Mọi câu của bộ cấp buổi cũng phải trả lời được trong 30 giây với sinh viên đã học bài; câu dài hơn thì rút gọn đề thay vì tăng thời gian.
-3. **Mức AI.** Quiz cấp buổi ở mức AI-0. Câu hỏi bám dữ liệu, mã, con số của buổi, không hỏi kiến thức chung mà AI trả lời được mà không cần học bài.
-4. **Ngân sách.** Bộ cuối giờ là hoạt động trên lớp (đề phát 15 câu), không cộng vào ngân sách chuẩn bị bài tối đa 120 phút ở nhà của buổi lý thuyết.
-5. Ma trận Bloom, định dạng 14 cột, cổng `quiz_session` và luồng sinh theo lô không đổi.
+Both sets are in-class activities (15 questions each, section 3.3), so they are not counted in the 120-minute self-study budget of a session (`docs/ks26/KS26_AI_FIRST.md`, sections 1A and 3.2).
 
 ## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
 

@@ -1,7 +1,7 @@
 """CÔNG CỤ PHỤ: xuất quiz lesson (quiz.md) sang tệp Excel 4 cột kiểu QLDT.
 
 LƯU Ý ĐỊNH DẠNG: tệp này KHÔNG phải tệp nhập LMS mà pipeline đang dùng. Pipeline
-(`core/quiz_excel.py`, `core/artifact_writer.py`) ghi `Quizz_SessionXX_LessonYY.xlsx` với sheet
+(`core/quiz_excel.py`, `core/artifact_writer.py`) ghi `lesson_quiz_sXX_lYY.xlsx` với sheet
 `Template Import Quiz` 16 cột. Công cụ này ghi định dạng 4 cột (questionName | point | answerName |
 isCorrect) vào tệp có hậu tố `_QLDT4col`, để không đè tệp của pipeline. Chỉ dùng khi hệ thống nhận
 đúng định dạng 4 cột.
@@ -22,8 +22,8 @@ giải thích, phản hồi khi chọn sai và thời gian, để người duy�
     (đề có thể có khối mã ```python ... ```)
 
 Cách dùng:
-    python export_quiz_xlsx.py "<.../Quizz lesson/quiz.md>" --session 1 --lesson 1
-    -> ghi "<.../Quizz lesson/Quizz_Session01_Lesson01_QLDT4col.xlsx>"
+    python export_quiz_xlsx.py "<.../lesson_quiz/quiz.md>" --session 1 --lesson 1
+    -> ghi "<.../lesson_quiz/Quizz_Session01_Lesson01_QLDT4col.xlsx>"
 Tùy chọn: --out <tệp xlsx>, --keep-fences (giữ ``` trong đề), --keep-backticks (giữ dấu ` quanh mã trong sheet nhập).
 Mặc định sheet nhập là văn bản thuần: bỏ dấu ``` và dấu `, giữ nguyên các dòng mã; sheet "Chi tiết" giữ nguyên Markdown.
 """

@@ -10,7 +10,7 @@ from pathlib import Path
 from core.state import AgentState
 from core.course_layout import lesson_path, session_path
 from core.llm import call_llm
-from core.reading_budget import READING_TARGET_MINUTES, READING_WORD_MIN, READING_WORD_MAX
+from core.reading_budget import READING_TARGET_MINUTES, READING_WORD_MIN, READING_WORD_MAX, SELF_TEST_COUNT
 from core.schemas.llm_schemas import CreatorStage1Schema, CreatorStage2Schema
 from core.sanitizers import (
     fix_raw_newlines_in_json_strings,
@@ -135,7 +135,7 @@ def generate_offline_master_content(session_id: str, lesson_id: str, lesson_titl
         "solution": f"### Giải pháp kỹ thuật\nSử dụng các thư viện chuẩn và tuân thủ các quy tắc của {tech_stack}.",
         "example": example_code,
         "resolve": f"### Phân tích luồng chạy\nKhi ứng dụng chạy, mã nguồn ví dụ trên sẽ khởi chạy và thực thi.",
-        "summary": "### Tổng kết\n- Hiểu rõ cơ chế hoạt động.\n- Tránh cấu hình sai.\n- Áp dụng đúng chuẩn.\n\n### 3 lỗi thường gặp\n1. **Sai cấu hình môi trường**: Lỗi phổ biến nhất.\n2. **Import sai thư viện**: Thiếu package.\n3. **Cú pháp chưa chuẩn**: Vi phạm quy chuẩn code.",
+        "summary": "### Tổng kết\n- Hiểu rõ cơ chế hoạt động.\n- Tránh cấu hình sai.\n- Áp dụng đúng chuẩn.\n\n### 2 lỗi thường gặp\n1. **Sai cấu hình môi trường**: Lỗi phổ biến nhất.\n2. **Import sai thư viện**: Thiếu package.",
         "self_test": [
             {
                 "question": f"Câu hỏi 1: Mục đích chính của {lesson_title} là gì?",
@@ -290,13 +290,13 @@ The reading material MUST contain exactly 5 sections in the following order:
   Section 2 (analysis): Syntax & Operational Mechanism — Syntax Anatomy + RAM/Stack Diagram + Comparison Card
   Section 3 (solution + example): Practical Examples — Execution Code + Interactive Tracker + Mermaid Flow
   Section 4 (summary + resolve): Production Common Errors — Common Pitfalls + Decision Matrix Table + Bad Practices
-  Section 5 (self_test): Self-Test Assessment — 3 Scenario-based MCQ questions with Anti-AI Shortcuts
+  Section 5 (self_test): Self-Test Assessment — exactly {SELF_TEST_COUNT} scenario-based MCQ questions with Anti-AI Shortcuts
 
 [DIRECTIVE 2 — {READING_TARGET_MINUTES}-MINUTE MICRO-LEARNING]
 - ABSOLUTELY FORBIDDEN to write long, monolithic text paragraphs.
 - Every piece of content MUST use Bullet Lists ('- Main point') and Sublists ('  - Supporting details').
 - Each point maximum 1-2 concise sentences with core technical keywords in **bold**.
-- Total reading length equivalent to {READING_WORD_MIN}-{READING_WORD_MAX} words INCLUDING code and the interactive simulator block (approx. {READING_TARGET_MINUTES}-minute read).
+- Total reading length equivalent to {READING_WORD_MIN}-{READING_WORD_MAX} words of prose, NOT counting code and the interactive simulator block (approx. {READING_TARGET_MINUTES}-minute read).
 - The {READING_TARGET_MINUTES}-minute limit is a HARD CAP: stay FOCUSED on ONE main problem per lesson and CUT secondary ideas rather than exceed the budget.
 
 [DIRECTIVE 3 — PROBLEM-FIRST PEDAGOGY]
@@ -350,13 +350,13 @@ The reading material MUST contain exactly 5 sections in the following order:
   Section 2 (analysis): Core Concept, Workflow & Lifecycle — Mermaid Flowchart/Sequence Diagram or Architectural Block Layout + Parameters Table
   Section 3 (solution + example): Step-by-Step Practice Guide — Terminal Commands / YAML Config Snippets / Real Scenario walkthroughs + Detailed Setup Steps
   Section 4 (summary + resolve): Common Errors & Best Practices — Avoided Mistakes + Decision Matrix Table + Process Bad Practices
-  Section 5 (self_test): Self-Test Assessment — 3 Scenario-based MCQ questions with Anti-AI Shortcuts
+  Section 5 (self_test): Self-Test Assessment — exactly {SELF_TEST_COUNT} scenario-based MCQ questions with Anti-AI Shortcuts
 
 [DIRECTIVE 2 — {READING_TARGET_MINUTES}-MINUTE MICRO-LEARNING]
 - ABSOLUTELY FORBIDDEN to write long, monolithic text paragraphs.
 - Every piece of content MUST use Bullet Lists ('- Main point') and Sublists ('  - Supporting details').
 - Each point maximum 1-2 concise sentences with core technical/business keywords in **bold**.
-- Total reading length equivalent to {READING_WORD_MIN}-{READING_WORD_MAX} words INCLUDING code and the interactive simulator block (approx. {READING_TARGET_MINUTES}-minute read).
+- Total reading length equivalent to {READING_WORD_MIN}-{READING_WORD_MAX} words of prose, NOT counting code and the interactive simulator block (approx. {READING_TARGET_MINUTES}-minute read).
 - The {READING_TARGET_MINUTES}-minute limit is a HARD CAP: stay FOCUSED on ONE main problem per lesson and CUT secondary ideas rather than exceed the budget.
 
 [DIRECTIVE 3 — PROBLEM-FIRST PEDAGOGY]
@@ -567,15 +567,6 @@ Return ONLY the raw JSON object below (no markdown wrappers):
             "reading_section": "Title of reading section containing answer",
             "options": ["Option A", "Option B", "Option C", "Option D"],
             "correct_index": 1,
-            "explanation": "Detailed explanation referencing reading section."
-        }},
-        {{
-            "id": "q3",
-            "type": "reasoning",
-            "question": "[Reasoning Type] 'If [specific situation from reading], what will occur / how will you handle it?'",
-            "reading_section": "Title of reading section containing answer",
-            "options": ["Option A", "Option B", "Option C", "Option D"],
-            "correct_index": 2,
             "explanation": "Detailed explanation referencing reading section."
         }}
     ],

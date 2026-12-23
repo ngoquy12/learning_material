@@ -13,7 +13,9 @@ The block between the `PIPELINE-RULES` markers is the rule set the pipeline load
 - No shared code section before the questions: each question carries its own excerpt. Questions 2 and 3 reuse the excerpt of question 1.
 - Never print the level names (Thông hiểu, Vận dụng, Phân tích) or any label such as "(Mức ...)" or "(Xung hướng ...)". A question starts directly with its real content and asks one thing only.
 - No abstract essay questions ("Explain why loops are used"). The student must answer from what the reading shows.
-- `explanation`: 2-4 short lines, each starting with "- " and ending with a period, giving the mechanism, the computed result and, for question 3, the fix.
+- The student answers each question in 1 or 2 short sentences, about one minute per question: ask for no new code beyond a one-line change.
+- Level AI-0: choose an excerpt that carries data of this reading (its own names, values, results) instead of a well-known code pattern, so that a generic AI answer cannot replace having read the lesson.
+- `explanation`: 2-3 short lines, each starting with "- " and ending with a period, giving the mechanism, the computed result and, for question 3, the fix.
 - Accented Vietnamese for all text. No emoji, no ALL CAPS, no square-bracket tags. Banned words: {{BANNED_WORDS}}.
 - Use only concepts from the allowed knowledge scope; a term of the forbidden scope must not appear.
 - Tooling and process subjects (CLI, Git, Docker, Agile, design): quote the command with its parameters, the configuration option, the repository or file state, the process step or the table row, and apply the same three-question shape. Non-code subjects quote a step, a rule or a specification, never code.
@@ -75,7 +77,7 @@ This document defines the technical standards for the **`reading_questions_gener
 ## 2. OUTPUT FORMAT STANDARDS (`reading_questions.md`)
 
 The reading comprehension questions MUST be formatted as a clean Markdown document saved at
-`Câu hỏi bài đọc/reading_questions.md`. There is **NO shared upfront "code snippet" section** —
+`reading_questions/reading_questions.md`. There is **NO shared upfront "code snippet" section** —
 each question embeds its own real code excerpt directly, and question titles carry **NO meta-label
 prefix** (plain "Câu N:" only, followed directly by the real question content):
 
@@ -186,13 +188,13 @@ git commit -m "thêm màn hình đặt phòng"
 The acceptance authority is the harness gate `reading_questions` (`core/harness/gates/reading_questions.py`, rules in `core/harness/reading_questions_rules.py`). The pipeline calls the same rules inside its generate-check-retry loop (up to 3 attempts, all concrete errors returned to the model). To check a lesson by hand:
 
 ```text
-python -m core.harness verify "<Lesson folder>/Câu hỏi bài đọc/reading_questions.md"
+python -m core.harness verify "<Lesson folder>/reading_questions/reading_questions.md"
 ```
 
-The gate needs the lesson's reading in `Bài đọc/`: `reading.md` when it exists (it is the copy uploaded to the LMS, so quotes must match it), otherwise `reading.html` (the old unaccented folder names `Bai doc` and `Cau hoi bai doc` are also found). The generator reads the same file. It reports an error when:
+The gate needs the lesson's reading in `reading/`: `reading.md` when it exists (it is the copy uploaded to the LMS, so quotes must match it), otherwise `reading.html`. The generator reads the same file. It reports an error when:
 
 - the file title is not `# Bộ câu hỏi kiểm tra bài đọc (...)`, or there are not exactly 3 headings `### Câu 1:` to `### Câu 3:`;
-- a question has no `> **Gợi ý trả lời & Định hướng đáp án:**` block, or the hint does not have 2-4 lines starting with `- ` and ending with a period;
+- a question has no `> **Gợi ý trả lời & Định hướng đáp án:**` block, or the number of hint lines is outside `HINT_MIN_BULLETS`-`HINT_MAX_BULLETS` (write 2-3), or a line does not start with `- ` and end with a period;
 - a question carries a level label such as "(Mức ...)" or "(Xung hướng ...)";
 - a question quotes no code, command or data line from the reading; question 1 must quote text that occurs in that reading (compared after removing all whitespace and unifying quote marks, so indentation and line wrapping do not matter), and questions 2 and 3 need at least one quoted fragment that does occur there;
 - a `reading_questions.json` from the old flow sits beside the file and asks questions that are not in `reading_questions.md` (the `.md` is the only source; the pipeline no longer writes the json and removes it when it writes new questions);
@@ -204,29 +206,16 @@ When the loop ends with errors left, the file is still written and a marker `rea
 
 ## 4. LESSON FOLDER STRUCTURE LOCATION
 
-The folder names written by the pipeline are ASCII; the gate also accepts the accented names.
+Folder and file names come from `core/course_layout.py`.
 
 ```text
-Lesson NN - <Ten bai hoc ASCII>/
-  Bai doc/              reading.md, reading.html
-  Cau hoi bai doc/      reading_questions.md
-  Quizz lesson/         quiz.json, quiz.md, Quizz_SessionNN_LessonNN.xlsx
-  Video/                SCRIPT.md
+Lesson NN - <English title>/
+  reading/              reading.md, reading.html
+  reading_questions/    reading_questions.md
+  lesson_quiz/          quiz.json, quiz.md, lesson_quiz_sNN_lNN.xlsx
 ```
 
-`reading_questions.md` is the only source of the reading questions; there is no JSON beside it.
-
----
-
-## 5. Môn thuộc chương trình KS26
-
-Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chuẩn: `docs/ks26/KS26_AI_FIRST.md`, mục 1A và 3.2). Môn không thuộc KS26 giữ nguyên mọi mục trên.
-
-1. **Ngân sách chuẩn bị bài.** Sinh viên trả lời 3 câu ở nhà trong khoảng 3-4 phút, nằm trong ngân sách tự học một buổi tối đa 120 phút. Vì vậy mỗi câu phải trả lời được trong 1-2 câu ngắn: không bài luận, không yêu cầu viết thêm mã ngoài một dòng thay đổi.
-2. **Gợi ý đáp án ngắn.** Khối gợi ý của mỗi câu giữ 2-3 gạch đầu dòng, nằm trong khoảng 2-4 dòng mà cổng `reading_questions` cho phép.
-3. **Mức AI-0 và chống tra cứu.** Câu hỏi bám mã, con số hoặc dữ liệu chỉ có trong bài đọc, để một câu trả lời chung từ AI không thay được việc đã đọc bài. Cổng đã bắt buộc trích nguyên văn từ `reading.md`; mục này chỉ nhắc chọn đoạn trích mang dữ liệu riêng của bài thay vì đoạn mã quen thuộc.
-4. **Không đổi ma trận.** Vẫn đúng 3 câu theo ba mức, nguồn duy nhất là `reading_questions.md`, đối chiếu với `reading.md` khi có.
-5. **Thư mục.** Tệp câu hỏi ở `reading_questions/reading_questions.md`, bài đọc ở `reading/`, quiz lesson ở `lesson_quiz/` (thay cây thư mục ở mục 4).
+`reading_questions.md` is the only source of the reading questions; there is no JSON beside it. The three questions take the student about 3-4 minutes at home, inside the 120-minute self-study budget of a session (`docs/ks26/KS26_AI_FIRST.md`, section 1A).
 
 ## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
 
