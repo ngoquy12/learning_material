@@ -13,6 +13,7 @@ import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy trực tiếp: tìm được gói agents
 from agents.creators.homework_creator import LEVEL_PREFIXES  # noqa: E402
+from core.course_layout import file_name, folder_name  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -126,22 +127,21 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
         # -------------------------------------------------------------
         if "Lý thuyết" in s_ht:
             # Session-level files
-            create_empty_file(session_dir / "Slide bài giảng" / "outline_bai_giang.md", f"# Đề cương Slide bài giảng: {session_folder_name}\n")
-            create_empty_file(session_dir / "Bài giảng trên lớp" / "slides.html", f"<!-- Bài giảng trên lớp: {session_folder_name} -->")
+            create_empty_file(session_dir / folder_name("slide_pptx") / "outline_bai_giang.md", f"# Đề cương Slide bài giảng: {session_folder_name}\n")
+            create_empty_file(session_dir / folder_name("slide_html") / "slides.html", f"<!-- Bài giảng trên lớp: {session_folder_name} -->")
             create_empty_file(session_dir / "Visualizer" / "index.html", f"<!-- Visualizer: {session_folder_name} -->\n")
             
-            # Quizz session (Gộp đầu giờ và cuối giờ)
-            quizz_session_dir = session_dir / "Quizz session"
-            create_empty_file(quizz_session_dir / "quizz_dau_gio.md", f"# Quizz đầu giờ: {session_folder_name}\n")
-            create_empty_file(quizz_session_dir / "quizz_dau_gio.json", "[]\n")
-            create_empty_file(quizz_session_dir / "quizz_cuoi_gio.md", f"# Quizz cuối giờ: {session_folder_name}\n")
-            create_empty_file(quizz_session_dir / "quizz_cuoi_gio.json", "[]\n")
+            # Quiz của buổi: mỗi bộ (đầu giờ, cuối giờ) một thư mục
+            for kind, label in (("entrance_quiz", "đầu giờ"), ("exit_quiz", "cuối giờ")):
+                quiz_dir = session_dir / folder_name(kind)
+                create_empty_file(quiz_dir / file_name(kind, "md"), f"# Quizz {label}: {session_folder_name}\n")
+                create_empty_file(quiz_dir / file_name(kind, "json"), "[]\n")
             # Bài thực hành: MỘT lab_guide.md cấp buổi (không còn bài thực hành theo lesson)
-            create_empty_file(session_dir / "Bài thực hành" / "lab_guide.md", f"# Hướng dẫn thực hành: {session_folder_name}\n")
+            create_empty_file(session_dir / folder_name("lab_guide") / "lab_guide.md", f"# Hướng dẫn thực hành: {session_folder_name}\n")
             total_files_created += 8
 
             # Bài tập: 15 bài theo cấp độ + bài 16 tổng hợp trên lớp (chỉ đề + tiêu chí) + tiêu chí tổng hợp ở gốc
-            hw_dir = session_dir / "Bài tập"
+            hw_dir = session_dir / folder_name("homework")
             hw_dir.mkdir(parents=True, exist_ok=True)
             create_empty_file(hw_dir / "tieu_chi_danh_gia.md", f"# Bảng tiêu chí đánh giá tổng hợp: {session_folder_name}\n")
             total_files_created += 1
@@ -155,7 +155,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 total_files_created += 2
                 total_dirs_created += 1
 
-            # Lesson-level files (3 thư mục chuẩn: Bài đọc, Câu hỏi bài đọc, Quizz lesson)
+            # Lesson-level files (3 thư mục chuẩn: reading, reading_questions, lesson_quiz)
             for l_idx, lesson_title in enumerate(lessons, 1):
                 lesson_clean = sanitize_name(lesson_title)
                 if not lesson_clean.lower().startswith("lesson"):
@@ -168,14 +168,14 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 lesson_dir.mkdir(parents=True, exist_ok=True)
                 total_dirs_created += 1
 
-                create_empty_file(lesson_dir / "Bài đọc" / "reading.html", f"<!-- Bài đọc: {lesson_folder_name} -->\n")
-                create_empty_file(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md", f"# Câu hỏi bài đọc: {lesson_folder_name}\n")
-                create_empty_file(lesson_dir / "Quizz lesson" / "quiz.md", f"# Quizz lesson: {lesson_folder_name}\n")
-                create_empty_file(lesson_dir / "Quizz lesson" / "quiz.json", "[]\n")
+                create_empty_file(lesson_dir / folder_name("reading") / "reading.html", f"<!-- Bài đọc: {lesson_folder_name} -->\n")
+                create_empty_file(lesson_dir / folder_name("reading_questions") / "reading_questions.md", f"# Câu hỏi bài đọc: {lesson_folder_name}\n")
+                create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.md", f"# Quizz lesson: {lesson_folder_name}\n")
+                create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.json", "[]\n")
                 total_files_created += 4
 
         elif "Thực hành" in s_ht:
-            practice_dir = session_dir / "Bài tập"
+            practice_dir = session_dir / folder_name("practice_exercises")
             practice_dir.mkdir(parents=True, exist_ok=True)
             create_empty_file(practice_dir / "tieu_chi_danh_gia.md", f"# Bảng tiêu chí đánh giá thực hành: {session_folder_name}\n")
             total_files_created += 1
@@ -187,29 +187,29 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 total_dirs_created += 1
 
         elif "Mini project" in s_ht:
-            test_dir = session_dir / "Bài kiểm tra đầu giờ"
+            test_dir = session_dir / folder_name("entrance_test")
             for i in range(1, 5):
                 create_empty_file(test_dir / f"bai_kiem_tra_{i:02d}_archetype_{i}.md", f"# Bài kiểm tra đầu giờ {i}: {session_folder_name}\n")
                 total_files_created += 1
 
-            create_empty_file(session_dir / "Tài liệu đặc tả SRS" / "tai_lieu_dac_ta_yeu_cau_srs.md", f"# Tài liệu đặc tả yêu cầu (SRS): {session_folder_name}\n")
-            mp_dir = session_dir / "Mini project"
+            create_empty_file(session_dir / folder_name("srs") / "tai_lieu_dac_ta_yeu_cau_srs.md", f"# Tài liệu đặc tả yêu cầu (SRS): {session_folder_name}\n")
+            mp_dir = session_dir / folder_name("mini_project")
             create_empty_file(mp_dir / "de_bai_mini_project.md", f"# Đề bài Mini Project: {session_folder_name}\n")
             create_empty_file(mp_dir / "tieu_chi_cham_diem_ai.md", f"# Tiêu chí chấm điểm (AI): {session_folder_name}\n")
             total_files_created += 3
 
         elif "Project" in s_ht:
-            create_empty_file(session_dir / "Tài liệu đặc tả SRS" / "tai_lieu_dac_ta_yeu_cau_srs.md", f"# Tài liệu đặc tả yêu cầu Capstone Project (SRS): {session_folder_name}\n")
-            mp_dir = session_dir / "Mini project"
+            create_empty_file(session_dir / folder_name("srs") / "tai_lieu_dac_ta_yeu_cau_srs.md", f"# Tài liệu đặc tả yêu cầu Capstone Project (SRS): {session_folder_name}\n")
+            mp_dir = session_dir / folder_name("mini_project")
             create_empty_file(mp_dir / "de_bai_mini_project.md", f"# Đề bài Capstone Project: {session_folder_name}\n")
             create_empty_file(mp_dir / "tieu_chi_cham_diem_ai.md", f"# Tiêu chí chấm điểm (AI): {session_folder_name}\n")
             total_files_created += 3
 
         elif "Thi" in s_ht or "giữa môn" in s_ht or "cuối môn" in s_ht or "MIDTERM" in s_ht or "FINAL" in s_ht:
-            create_empty_file(session_dir / "Đề thi thực hành" / "de_thi_thuc_hanh.md", f"# Đề thi thực hành: {session_folder_name}\n")
-            create_empty_file(session_dir / "Đề thi thực hành" / "exam.md", f"# Đề thi thực hành: {session_folder_name}\n")
-            create_empty_file(session_dir / "Đề thi trắc nghiệm" / "de_thi_trac_nghiem.json", "[]\n")
-            create_empty_file(session_dir / "Câu hỏi vấn đáp" / "cau_hoi_van_dap.md", f"# Câu hỏi vấn đáp: {session_folder_name}\n")
+            create_empty_file(session_dir / folder_name("exam_practical") / "de_thi_thuc_hanh.md", f"# Đề thi thực hành: {session_folder_name}\n")
+            create_empty_file(session_dir / folder_name("exam_practical") / "exam.md", f"# Đề thi thực hành: {session_folder_name}\n")
+            create_empty_file(session_dir / folder_name("exam_mcq") / "de_thi_trac_nghiem.json", "[]\n")
+            create_empty_file(session_dir / folder_name("exam_oral") / "cau_hoi_van_dap.md", f"# Câu hỏi vấn đáp: {session_folder_name}\n")
             create_empty_file(session_dir / "Hướng dẫn chấm và Đáp án" / "grading_guide.md", f"# Hướng dẫn chấm và Đáp án: {session_folder_name}\n")
             create_empty_file(session_dir / "Tiêu chí đánh giá" / "rubric.md", f"# Tiêu chí đánh giá bài thi: {session_folder_name}\n")
             total_files_created += 6

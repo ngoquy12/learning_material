@@ -9,6 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
+from core.course_layout import folder_name
+
 from core.renderers.lecture import (
     LOGO_URL,
     clean_title_string,
@@ -121,7 +123,7 @@ class ClassroomLectureGeneratorAgent:
         session_dir = Path(session_dir_path)
         session_dir.mkdir(parents=True, exist_ok=True)
         
-        slides_dir = session_dir / "Bài giảng trên lớp"
+        slides_dir = session_dir / folder_name("slide_html")
         slides_dir.mkdir(exist_ok=True)
 
         visualizer_dir = session_dir / "Visualizer"
@@ -170,7 +172,7 @@ class ClassroomLectureGeneratorAgent:
         out_html_file = slides_dir / "slides.html"
         
         # Check if an outline_bai_giang.md exists in Slide bài giảng or session_dir
-        outline_md = session_dir / "Slide bài giảng" / "outline_bai_giang.md"
+        outline_md = session_dir / folder_name("slide_pptx") / "outline_bai_giang.md"
         if not outline_md.exists():
             outline_md = session_dir / "Slide" / "outline_bai_giang.md"
         if not outline_md.exists():
@@ -193,7 +195,7 @@ class ClassroomLectureGeneratorAgent:
         from core.renderers.lecture.frame_deck_compiler import compile_outline_to_frame_html
         compile_outline_to_frame_html(outline_md, out_html_file, module_name=tech_stack)
         # Also sync to Slide bài giảng/slides.html if folder exists
-        slide_bg_dir = session_dir / "Slide bài giảng"
+        slide_bg_dir = session_dir / folder_name("slide_pptx")
         if slide_bg_dir.exists():
             import shutil
             shutil.copy(out_html_file, slide_bg_dir / "slides.html")

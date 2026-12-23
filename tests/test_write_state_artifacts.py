@@ -9,6 +9,7 @@ việc gộp về một đường không âm thầm đổi kết quả.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -43,17 +44,17 @@ class TestLessonLevelWrites:
 
         written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
-        assert (lesson_dir / "Bài đọc" / "reading.html").read_text(encoding="utf-8") == "<html>bài đọc</html>"
+        assert (lesson_dir / "reading" / "reading.html").read_text(encoding="utf-8") == "<html>bài đọc</html>"
         assert not (lesson_dir / "Bài thực hành").exists()  # bài thực hành là lab_guide.md cấp buổi, không ghi ở cấp lesson
-        assert (lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md").exists()
+        assert (lesson_dir / "reading_questions" / "reading_questions.md").exists()
         assert (lesson_dir / "Video" / "SCRIPT.md").exists()
 
-        assert written["html"].endswith("reading.html")
+        assert Path(written["html"]).as_posix().endswith("reading/reading.html")
         assert written["video_script"].endswith("SCRIPT.md")
 
     def test_ghi_cau_hoi_moi_go_json_cu(self, lesson_dir):
         """json của luồng sinh cũ không còn được cập nhật: ghi md mới thì gỡ json để không ai đọc nhầm."""
-        q = lesson_dir / "Câu hỏi bài đọc"
+        q = lesson_dir / "reading_questions"
         q.mkdir()
         (q / "reading_questions.json").write_text('[{"question": "câu cũ"}]', encoding="utf-8")
 
@@ -79,7 +80,7 @@ class TestRequestedPartsGating:
         written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
         assert written["html"] == "Skipped"
-        assert not (lesson_dir / "Bài đọc").exists()
+        assert not (lesson_dir / "reading").exists()
 
     def test_video_written_for_either_alias(self, lesson_dir):
         """requested_parts dùng lẫn lộn 'video' và 'video_script' — chấp nhận cả hai."""
@@ -107,7 +108,7 @@ class TestSessionLevelWrites:
 
         quiz_json_path = session_dir / "Câu hỏi Quizz" / "quiz.json"
         assert quiz_json_path.exists()
-        assert not (session_dir / "Quizz lesson").exists()
+        assert not (session_dir / "lesson_quiz").exists()
         assert (session_dir / "Câu hỏi Quizz" / "Quizz_Session05_Thuc_hanh.xlsx").exists()
         assert written["quiz"].endswith("Quizz_Session05_Thuc_hanh.xlsx")
 
@@ -116,11 +117,12 @@ class TestSessionLevelWrites:
             quiz_json={"lesson_quiz": [{"question": "Câu 1?", "options": ["A", "B"]}]}
         )
 
-        write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
+        written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
-        quiz_dir = lesson_dir / "Quizz lesson"
+        quiz_dir = lesson_dir / "lesson_quiz"
         assert json.loads((quiz_dir / "quiz.json").read_text(encoding="utf-8"))
-        assert (quiz_dir / "Quizz_Session01_Lesson01.xlsx").exists()
+        assert (quiz_dir / "lesson_quiz_s01_l01.xlsx").exists()
+        assert written["quiz"].endswith("lesson_quiz_s01_l01.xlsx")
 
 
 class TestFailureIsolation:
@@ -144,7 +146,7 @@ class TestFailureIsolation:
         written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
 
         assert (lesson_dir / "Video" / "SCRIPT.md").exists()
-        assert (lesson_dir / "Bài đọc" / "reading.html").exists()
+        assert (lesson_dir / "reading" / "reading.html").exists()
         assert written["video_script"].endswith("SCRIPT.md")
 
     def test_unresolvable_directory_returns_all_skipped(self, monkeypatch):

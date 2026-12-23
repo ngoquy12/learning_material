@@ -2,12 +2,15 @@ import sys
 import re
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from core.course_layout import folder_name  # noqa: E402
+
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
 # Root output directory containing all generated course materials
 base_dir = Path(__file__).resolve().parent.parent / "output"
-reading_files = list(base_dir.glob("**/Bài đọc/reading.html")) + list(base_dir.glob("**/reading.html"))
+reading_files = list(base_dir.glob(f"**/{folder_name('reading')}/reading.html")) + list(base_dir.glob("**/reading.html"))
 
 high_contrast_css = """
         /* High-Contrast Code Tracker Line Highlighting Standard (System Rule 1) */

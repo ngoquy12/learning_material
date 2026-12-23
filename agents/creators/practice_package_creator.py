@@ -23,9 +23,10 @@ from agents.creators.exercise_package_creator import (
     write_manual_review_file,
 )
 from agents.creators.homework_creator import slugify_vietnamese
+from core.course_layout import folder_name
 from core.domain_knowledge import is_neutral_domain
 
-EXERCISE_DIR = "Bài tập"
+EXERCISE_DIR = folder_name("practice_exercises")
 # (nhãn hiển thị, tiền tố thư mục, cấu trúc gói của exercise_package.j2)
 PRACTICE_LEVELS = (
     ("Cơ bản 1", "co_ban_1", "co_ban"),

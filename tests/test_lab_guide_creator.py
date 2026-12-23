@@ -16,7 +16,7 @@ READING_HTML = "<html><body><h1>Biến và kiểu dữ liệu</h1><p>Hàm calcul
 def _make_session(tmp_path, lessons=3):
     session = tmp_path / "Session 01 - Nhập môn"
     for i in range(1, lessons + 1):
-        folder = session / f"Lesson {i:02d} - Bài {i}" / "Bài đọc"
+        folder = session / f"Lesson {i:02d} - Bài {i}" / "reading"
         folder.mkdir(parents=True)
         (folder / "reading.html").write_text(READING_HTML, encoding="utf-8")
     return session
@@ -115,8 +115,8 @@ def test_doc_bai_doc_cua_buoi_theo_thu_tu_lesson(tmp_path):
 
 def test_buoi_khong_co_thu_muc_lesson_thi_doc_bai_doc_o_goc_buoi(tmp_path):
     session = tmp_path / "Session 02 - Một bài"
-    (session / "Bài đọc").mkdir(parents=True)
-    (session / "Bài đọc" / "reading.html").write_text(READING_HTML, encoding="utf-8")
+    (session / "reading").mkdir(parents=True)
+    (session / "reading" / "reading.html").write_text(READING_HTML, encoding="utf-8")
     assert len(lg.read_session_readings(session)) == 1
 
 

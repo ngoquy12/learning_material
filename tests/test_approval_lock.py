@@ -65,8 +65,8 @@ class TestLockEnforced(_IsolatedStorage):
         approvals.record_approval("html", "A", course="MonA", session_id="Session 02", lesson_id="Lesson 01")
         with tempfile.TemporaryDirectory() as tmp:
             lesson_dir = Path(tmp)
-            (lesson_dir / "Bài đọc").mkdir()
-            target = lesson_dir / "Bài đọc" / "reading.html"
+            (lesson_dir / "reading").mkdir()
+            target = lesson_dir / "reading" / "reading.html"
             target.write_text("BAN DA DUYET", encoding="utf-8")
             state = self._state(html_content="BAN MOI", requested_parts=["html"])
             written = write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
@@ -80,7 +80,7 @@ class TestLockEnforced(_IsolatedStorage):
             lesson_dir = Path(tmp)
             state = self._state(html_content="BAN MOI", requested_parts=["html"])
             write_state_artifacts_to_disk(state, lesson_dir=lesson_dir)
-            self.assertEqual((lesson_dir / "Bài đọc" / "reading.html").read_text(encoding="utf-8"), "BAN MOI")
+            self.assertEqual((lesson_dir / "reading" / "reading.html").read_text(encoding="utf-8"), "BAN MOI")
 
     def test_pipeline_khong_sinh_lai_tai_nguyen_da_duyet(self):
         from core import graph
@@ -119,8 +119,8 @@ class TestNoPlaceholderOverwrite(_IsolatedStorage):
 
         with tempfile.TemporaryDirectory() as tmp:
             lesson_dir = Path(tmp)
-            (lesson_dir / "Bài đọc").mkdir()
-            target = lesson_dir / "Bài đọc" / "reading.html"
+            (lesson_dir / "reading").mkdir()
+            target = lesson_dir / "reading" / "reading.html"
             target.write_text("BAN CU", encoding="utf-8")
             state = self._state(core_ssot={"session_title": "T"})
             with mock.patch("agents.creator_agents.get_lesson_dir", return_value=lesson_dir), \

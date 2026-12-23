@@ -25,6 +25,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+
+from core.course_layout import folder_name  # noqa: E402
 PROXY_URL = "http://127.0.0.1:8045/v1/models"
 LESSON_KINDS = ("reading", "reading_questions")  # rớt thì sinh lại cả lesson; quiz lesson rớt thì sửa theo câu (xem _repair_quizzes)
 THEORY_PARTS = "html,quiz,practical_lab,homework,slide"
@@ -167,7 +170,7 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
             io.wait_pid(cfg.adopt[n])
         if kind == "theory" and sdir is not None and not adopted:  # lesson đã có nội dung từ lần chạy trước: kiểm trước khi sinh tài nguyên cấp buổi
             for ldir in sorted(p for p in sdir.iterdir() if p.is_dir() and p.name.startswith("Lesson")):
-                reading = ldir / "Bài đọc" / "reading.html"
+                reading = ldir / folder_name("reading") / "reading.html"
                 if reading.is_file() and reading.stat().st_size > 500:
                     for k in failing_lessons(io.verify(ldir, False)):
                         if k not in regens:

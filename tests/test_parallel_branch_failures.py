@@ -266,7 +266,7 @@ class TestBranchIsolation:
 def test_force_chi_bo_bai_doc_tren_dia_khi_sinh_lai_bai_doc(tmp_path, monkeypatch, parts, expect_disk):
     import agents.creator_agents as ca
 
-    reading = tmp_path / "Bài đọc"
+    reading = tmp_path / "reading"
     reading.mkdir()
     disk_html = "<html><body>" + "bài đọc đã duyệt " * 40 + "</body></html>"
     (reading / "reading.html").write_text(disk_html, encoding="utf-8")

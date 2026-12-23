@@ -4,7 +4,6 @@ Core orchestration workflow executor for LangGraph Multi-Agent Learning Content 
 """
 
 import os
-import re
 import sys
 import json
 from pathlib import Path
@@ -15,6 +14,7 @@ from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
 from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
+from core.course_layout import file_name, folder_name
 from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.course_titles import apply_english_titles, translate_course_titles
 from cli.curriculum_parser import (
@@ -110,7 +110,7 @@ def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_k
 
 def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech_stack, chosen_domain,
                            allowed_scope, forbidden_scope, course_key, force, requested_parts):
-    """Bước cấp buổi: dựng `Bài thực hành/lab_guide.md` từ các bài đọc đã xong của buổi (chạy sau khi lesson có đủ, trước quiz buổi)."""
+    """Bước cấp buổi: dựng `lab_guide.md` từ các bài đọc đã xong của buổi (chạy sau khi lesson có đủ, trước quiz buổi)."""
     from agents.creators.lab_guide_creator import generate_session_lab_guide
 
     print(f"  ---> [Bài thực hành] Đang dựng lab_guide.md cho {session_id}...")
@@ -311,9 +311,9 @@ def execute_course_workflow(args):
 
             if not args.approve_pm:
                 print(f"\n  ---> [Exam Session] PM chưa được duyệt (approve-pm), chỉ tạo khung thư mục cho: {session_id} - {session_title}")
-                (session_dir / "Đề thi thực hành").mkdir(parents=True, exist_ok=True)
-                (session_dir / "Đề thi trắc nghiệm").mkdir(parents=True, exist_ok=True)
-                (session_dir / "Câu hỏi vấn đáp").mkdir(parents=True, exist_ok=True)
+                (session_dir / folder_name("exam_practical")).mkdir(parents=True, exist_ok=True)
+                (session_dir / folder_name("exam_mcq")).mkdir(parents=True, exist_ok=True)
+                (session_dir / folder_name("exam_oral")).mkdir(parents=True, exist_ok=True)
                 summary.append({
                     "session_id": session_id, "lesson_id": "", "title": session_title,
                     "html_file": "Skipped (Exam Session)", "slides_file": "Skipped (Exam Session)",
@@ -626,8 +626,8 @@ def execute_course_workflow(args):
                     loaded_published = any(final_state is done for done in already_completed_states)
                     if loaded_published:
                         # Đã xuất bản: giữ nguyên tệp trên đĩa (có thể đã sửa đúng chỗ), không ghi lại từ checkpoint.
-                        written = {"html": str(lesson_dir / "Bài đọc" / "reading.html"),
-                                   "quiz": str(lesson_dir / "Quizz lesson"), "video_script": "Skipped"}
+                        written = {"html": str(lesson_dir / folder_name("reading") / "reading.html"),
+                                   "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                     else:
                         written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
                     html_path = written["html"]
@@ -726,12 +726,12 @@ def execute_course_workflow(args):
                         
                         if is_project_or_hackathon:
                             print(f"  [Skip] Skipping AI generation for Project/Hackathon: {lesson_title}")
-                            (lesson_dir / "Bài kiểm tra đầu giờ").mkdir(exist_ok=True)
-                            (lesson_dir / "Tài liệu đặc tả SRS").mkdir(exist_ok=True)
-                            (lesson_dir / "Mini project").mkdir(exist_ok=True)
+                            (lesson_dir / folder_name("entrance_test")).mkdir(exist_ok=True)
+                            (lesson_dir / folder_name("srs")).mkdir(exist_ok=True)
+                            (lesson_dir / folder_name("mini_project")).mkdir(exist_ok=True)
                         elif is_practice:
                             print(f"  [Skip] Skipping AI generation for Practice Session: {lesson_title}")
-                            (lesson_dir / "Bài tập").mkdir(exist_ok=True)
+                            (lesson_dir / folder_name("practice_exercises")).mkdir(exist_ok=True)
                         
                         summary.append({
                             "session_id": session_id,
@@ -771,8 +771,8 @@ def execute_course_workflow(args):
                         if loaded_published:
                             # Lesson đã xuất bản: tệp trên đĩa là bản chuẩn (có thể đã được sửa đúng chỗ sau khi xuất bản).
                             # Không ghi lại từ checkpoint, nếu không mọi chỉnh sửa trên đĩa bị trả về bản cũ.
-                            written = {"html": str(lesson_dir / "Bài đọc" / "reading.html"),
-                                       "quiz": str(lesson_dir / "Quizz lesson"), "video_script": "Skipped"}
+                            written = {"html": str(lesson_dir / folder_name("reading") / "reading.html"),
+                                       "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                         else:
                             written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
                         html_path = written["html"]
@@ -848,7 +848,7 @@ def execute_course_workflow(args):
                     # 1. Sinh Slide bài giảng PowerPoint (.pptx) & Outline theo chuẩn Create_Slide 3-Skill; outline này là đầu vào của slides.html
                     try:
                         from agents.creators.slide_deck_creator import generate_session_slide_deck
-                        slide_deck_dir = session_dir / "Slide bài giảng"
+                        slide_deck_dir = session_dir / folder_name("slide_pptx")
                         print(f"  ---> [Slide bài giảng] Đang sinh file PowerPoint (.pptx) & Outline cho {session_id}...")
                         _run_session_asset(
                             summary, session_id, "Slide bài giảng", generate_session_slide_deck,
@@ -933,8 +933,8 @@ def execute_course_workflow(args):
 
                 # Session không có lesson con: artifact ghi thẳng vào thư mục session (bản đã xuất bản thì giữ nguyên tệp trên đĩa).
                 if loaded_published:
-                    written = {"html": str(session_dir / "Bài đọc" / "reading.html"),
-                               "quiz": str(session_dir / "Câu hỏi Quizz"), "video_script": "Skipped"}
+                    written = {"html": str(session_dir / folder_name("reading") / "reading.html"),
+                               "quiz": str(session_dir / folder_name("practice_quiz")), "video_script": "Skipped"}
                 else:
                     written = write_state_artifacts_to_disk(final_state, lesson_dir=session_dir)
                 html_path = written["html"]
@@ -989,7 +989,7 @@ def execute_course_workflow(args):
                                 session_title=session_title,
                                 course_name=course_clean,
                                 tech_stack=tech_stack,
-                                target_dir=session_dir / "Slide bài giảng",
+                                target_dir=session_dir / folder_name("slide_pptx"),
                                 session_dir=session_dir,
                                 chosen_domain=sess_domain.get("domain_id"),
                                 allowed_scope=session.get("allowed_scope", ""),
@@ -1021,23 +1021,15 @@ def execute_course_workflow(args):
         # Quizzes Dau Gio / Cuoi Gio
         if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons):
             print(f"  ---> Generating Session-Level Quizzes (Entrance & Exit) for {session_id}...")
-            slide_title = session["lessons"][0]["title"] if session["lessons"] else session_title
-            
-            def get_sanitized_title(title: str) -> str:
-                sanitized = re.sub(r'[\s\-\:\,\.\?\!\(\)]+', '_', title)
-                return re.sub(r'^_+|_+$', '', sanitized)
-                
-            session_num_str = session_id.replace(" ", "")
-            sanitized_slide_title = get_sanitized_title(slide_title)
-            
             session_title_str = next((s["title"] for s in sessions if s["session_id"] == session_id), "")
             session_dir = session_dir_for(course_dir, session)
             session_dir.mkdir(parents=True, exist_ok=True)
             
-            quizz_session_dir = session_dir / "Quizz session"
-            quizz_session_dir.mkdir(parents=True, exist_ok=True)
-            entrance_path = quizz_session_dir / f"{session_num_str}._Quizz_Dau_Gio_{sanitized_slide_title}.xlsx"
-            exit_path = quizz_session_dir / f"{session_num_str}._Quizz_Cuoi_Gio_{sanitized_slide_title}.xlsx"
+            # Mỗi bộ một thư mục riêng; tệp .md, .xlsx và tệp đánh dấu cần duyệt nằm cùng thư mục.
+            entrance_dir = session_dir / folder_name("entrance_quiz")
+            exit_dir = session_dir / folder_name("exit_quiz")
+            entrance_path = entrance_dir / file_name("entrance_quiz", "xlsx")
+            exit_path = exit_dir / file_name("exit_quiz", "xlsx")
             
             from core.quiz_engine import generate_entrance_quiz, generate_exit_quiz
             from core.quiz_excel import export_quiz_to_excel, write_session_quiz_markdown
@@ -1117,9 +1109,11 @@ def execute_course_workflow(args):
                         )
                     else:
                         print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
-                        for stale in list(quizz_session_dir.glob("*Dau_Gio*")) + [quizz_session_dir / "quizz_dau_gio.md"]:
+                        for stale in entrance_dir.glob(f"{folder_name('entrance_quiz')}.*"):
                             if stale.is_file():
                                 stale.unlink()
+                        if entrance_dir.is_dir() and not any(entrance_dir.iterdir()):
+                            entrance_dir.rmdir()
                     exit_qs = generate_exit_quiz(
                         session_id=session_id,
                         current_topic=current_topic,
@@ -1131,10 +1125,12 @@ def execute_course_workflow(args):
                     )
             
                     if entrance_qs is not None:
+                        entrance_dir.mkdir(parents=True, exist_ok=True)
                         export_quiz_to_excel(entrance_qs, str(entrance_path))
-                        write_session_quiz_markdown(entrance_qs, str(quizz_session_dir / "quizz_dau_gio.md"), f"Quizz đầu giờ: {session_title_str}")
+                        write_session_quiz_markdown(entrance_qs, str(entrance_dir / file_name("entrance_quiz", "md")), f"Quizz đầu giờ: {session_title_str}")
+                    exit_dir.mkdir(parents=True, exist_ok=True)
                     export_quiz_to_excel(exit_qs, str(exit_path))
-                    write_session_quiz_markdown(exit_qs, str(quizz_session_dir / "quizz_cuoi_gio.md"), f"Quizz cuối giờ: {session_title_str}")
+                    write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quizz cuối giờ: {session_title_str}")
             except Exception as quiz_err:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
                 print(f"  [Session Quiz Error] {session_id}: {quiz_err}")

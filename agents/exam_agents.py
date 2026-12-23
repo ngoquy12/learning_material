@@ -12,6 +12,7 @@ import re
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 
+from core.course_layout import folder_name
 from core.llm import call_llm
 from core.course_architecture import resolve_course_architecture, lint_document_architecture
 from core.utils.llm_parser import extract_json_from_response
@@ -348,9 +349,9 @@ def generate_exam_session(
     session_dir = Path(session_dir_path)
     session_dir.mkdir(parents=True, exist_ok=True)
 
-    pe_dir = session_dir / "Đề thi thực hành"
-    mcq_dir = session_dir / "Đề thi trắc nghiệm"
-    oral_dir = session_dir / "Câu hỏi vấn đáp"
+    pe_dir = session_dir / folder_name("exam_practical")
+    mcq_dir = session_dir / folder_name("exam_mcq")
+    oral_dir = session_dir / folder_name("exam_oral")
     pe_dir.mkdir(exist_ok=True)
     mcq_dir.mkdir(exist_ok=True)
     oral_dir.mkdir(exist_ok=True)

@@ -1,4 +1,4 @@
-"""Cổng quiz lesson và quiz session (thư mục `Quizz lesson/` và `Quizz session/`).
+"""Cổng quiz lesson và quiz session (thư mục `lesson_quiz/`, `entrance_quiz/` và `exit_quiz/`).
 
 Mỗi thư mục có đúng một tệp .md và đúng một tệp .xlsx (bỏ qua tệp khóa Office `~$*`).
 `path` có thể là thư mục quiz hoặc một tệp nằm trong đó (khi đó dùng thư mục cha).

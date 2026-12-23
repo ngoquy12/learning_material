@@ -11,6 +11,7 @@ import tempfile
 import re
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from core.course_layout import folder_name
 from core.llm import call_llm_with_images
 
 import threading
@@ -715,7 +716,7 @@ def batch_review_session(session_dir: str, session_id: str = "", auto_fix: bool 
         target_score: Target UI score for auto-fix mode (default 95)
     """
     session_path = Path(session_dir)
-    html_files = list(session_path.rglob("Bai doc/reading.html")) + list(session_path.rglob("Bài đọc/reading.html"))
+    html_files = list(session_path.rglob(f"{folder_name('reading')}/reading.html"))
 
     if not html_files:
         print(f"  [UI Reviewer] Khong tim thay file reading.html trong: {session_dir}")

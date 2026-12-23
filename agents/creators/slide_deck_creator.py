@@ -22,6 +22,7 @@ from core.renderers.pptx.deck_engine import build_deck
 from core.sanitizers.json_recoverer import robust_json_parse
 from core.llm import call_llm
 from core.skills import with_pipeline_rules
+from core.course_layout import folder_name
 from core.domain_knowledge import get_domain_blueprint, is_neutral_domain
 from agents.reviewers.slide_deck_reviewer import review_session_slide_deck
 
@@ -506,20 +507,15 @@ def extract_text_from_html(html_content: str, max_chars: int = LESSON_MAX_CHARS)
     return full_text
 
 
-READING_DIR_NAMES = ("Bài đọc", "Bai doc")
-
-
 def read_lesson_reading(lesson_dir: Union[str, Path]) -> str:
-    """Văn bản bài đọc của một lesson: reading.html (ưu tiên) hoặc reading.md trong thư mục `Bài đọc`; rỗng nếu không có."""
-    lesson_dir = Path(lesson_dir)
-    for name in READING_DIR_NAMES:
-        folder = lesson_dir / name
-        html_file, md_file = folder / "reading.html", folder / "reading.md"
-        if html_file.exists():
-            return extract_text_from_html(html_file.read_text(encoding="utf-8"))
-        if md_file.exists():
-            text = md_file.read_text(encoding="utf-8").strip()
-            return text[:LESSON_MAX_CHARS] + ("\n...[truncated]..." if len(text) > LESSON_MAX_CHARS else "")
+    """Văn bản bài đọc của một lesson: reading.html (ưu tiên) hoặc reading.md trong thư mục bài đọc của lesson; rỗng nếu không có."""
+    folder = Path(lesson_dir) / folder_name("reading")
+    html_file, md_file = folder / "reading.html", folder / "reading.md"
+    if html_file.exists():
+        return extract_text_from_html(html_file.read_text(encoding="utf-8"))
+    if md_file.exists():
+        text = md_file.read_text(encoding="utf-8").strip()
+        return text[:LESSON_MAX_CHARS] + ("\n...[truncated]..." if len(text) > LESSON_MAX_CHARS else "")
     return ""
 
 

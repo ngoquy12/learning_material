@@ -21,19 +21,20 @@ def rebuild(session_dir: Path, tech_stack: str = "") -> list[str]:
 
     deck_mod = importlib.import_module("agents.creators.slide_deck_creator")
     deck_mod = sys.modules["agents.creators.slide_deck_creator"]  # gói agents.creators che tên mô-đun bằng một đối tượng
+    from core.course_layout import folder_name
     from core.harness.gates import GATES
     from core.harness.options import VerifyOptions
     from core.renderers.lecture.frame_deck_compiler import compile_outline_to_frame_html
     from core.renderers.pptx.deck_engine import build_deck
 
-    deck_dir = session_dir / "Slide bài giảng"
+    deck_dir = session_dir / folder_name("slide_pptx")
     data = json.loads((deck_dir / deck_mod.SLIDES_DATA_FILE).read_text(encoding="utf-8"))
     slides, title = data["slides"], data.get("session_title", "")
     pptx = next(iter(sorted(deck_dir.glob("*.pptx"))), deck_dir / "Slide_Bai_Giang.pptx")
     build_deck(slides_data=slides, output_pptx_path=pptx)
     outline = deck_dir / "outline_bai_giang.md"
     deck_mod.SlideDeckCreatorAgent()._write_outline_markdown(slides, outline, title)
-    lecture_dir = session_dir / "Bài giảng trên lớp"
+    lecture_dir = session_dir / folder_name("slide_html")
     lecture_dir.mkdir(exist_ok=True)
     compile_outline_to_frame_html(outline, lecture_dir / "slides.html", module_name=tech_stack)
     shutil.copy(lecture_dir / "slides.html", deck_dir / "slides.html")

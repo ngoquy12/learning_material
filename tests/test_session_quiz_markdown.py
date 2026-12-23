@@ -47,8 +47,8 @@ def make_questions(n: int = 45):
 
 def test_md_session_co_dung_cau_truc_va_qua_cong_quiz_session(tmp_path):
     qs = make_questions()
-    xlsx = tmp_path / "Session01._Quizz_Cuoi_Gio_Tong_quan.xlsx"
-    md = tmp_path / "quizz_cuoi_gio.md"
+    xlsx = tmp_path / "exit_quiz.xlsx"
+    md = tmp_path / "exit_quiz.md"
     export_quiz_to_excel(qs, str(xlsx))
     write_session_quiz_markdown(qs, str(md), "Quizz cuối giờ: Session 01 - Tổng quan")
 
@@ -65,9 +65,9 @@ def test_md_session_co_dung_cau_truc_va_qua_cong_quiz_session(tmp_path):
 def test_md_khop_dap_an_voi_xlsx_sau_khi_xuat(tmp_path):
     """export_quiz_to_excel có thể xáo trộn câu hỏi tại chỗ; md phải được ghi từ cùng danh sách sau khi xuất."""
     qs = make_questions()
-    xlsx = tmp_path / "Session01._Quizz_Cuoi_Gio_X.xlsx"
+    xlsx = tmp_path / "exit_quiz.xlsx"
     export_quiz_to_excel(qs, str(xlsx))
-    write_session_quiz_markdown(qs, str(tmp_path / "quizz_cuoi_gio.md"), "Quizz cuối giờ: X")
+    write_session_quiz_markdown(qs, str(tmp_path / "exit_quiz.md"), "Quizz cuối giờ: X")
     messages = [f.message for f in check_quiz_session(tmp_path, VerifyOptions()).findings]
     assert not any("khác đáp án md" in m for m in messages)
 

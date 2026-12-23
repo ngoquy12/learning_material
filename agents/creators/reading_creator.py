@@ -14,6 +14,7 @@ from core.state import AgentState, require_tech_stack
 from core.llm import call_llm
 from core.skills import load_skill_content
 from core.prompts import render_prompt
+from core.course_layout import folder_name
 from core.renderers.reading_renderer import assemble_reading_html
 from core.artifact_status import ArtifactStatus
 from core.reading_budget import (
@@ -389,7 +390,7 @@ Section 4 mistakes MUST be procedural mistakes versus best practices (tables / c
             from agents.creator_agents import get_lesson_dir
             from agents.creators.common_utils import generate_image_api
             lesson_dir = get_lesson_dir(state)
-            images_dir = lesson_dir / "Bài đọc" / "images"
+            images_dir = lesson_dir / folder_name("reading") / "images"
             images_dir.mkdir(parents=True, exist_ok=True)
             image_file = images_dir / dynamic_img_name
             if image_file.exists() and image_file.stat().st_size > 1000:
@@ -522,7 +523,7 @@ def html_writer_agent(state: AgentState) -> AgentState:
         # KHÔNG ghi placeholder lên reading.html: nếu lần sinh này lỗi thì bản cũ (đã duyệt hoặc
         # chỉnh tay) đã mất. Tệp chỉ được ghi một lần, sau khi có nội dung mới hoàn chỉnh.
         lesson_dir = get_lesson_dir(state)
-        html_sub = lesson_dir / "Bài đọc"
+        html_sub = lesson_dir / folder_name("reading")
         html_sub.mkdir(parents=True, exist_ok=True)
     except Exception:
         pass

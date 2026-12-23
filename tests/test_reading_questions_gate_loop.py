@@ -55,7 +55,7 @@ def _script(monkeypatch, replies):
 
 
 def test_pass_first_time_no_marker(lesson_dir, monkeypatch):
-    marker = needs_review_path(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md")
+    marker = needs_review_path(lesson_dir / "reading_questions" / "reading_questions.md")
     marker.parent.mkdir()
     marker.write_text("{}", encoding="utf-8")  # tệp cũ phải bị xóa khi lần này đạt
     prompts = _script(monkeypatch, [GOOD])
@@ -79,7 +79,7 @@ def test_three_failures_flag_needs_review_and_keep_last(lesson_dir, monkeypatch)
     assert len(prompts) == rqc.READING_QUESTIONS_MAX_ATTEMPTS
     assert state["reading_questions_needs_review"]
     assert "while queue:" in state["reading_questions_markdown"]
-    marker = lesson_dir / "Câu hỏi bài đọc" / "reading_questions.needs_review.json"
+    marker = lesson_dir / "reading_questions" / "reading_questions.needs_review.json"
     assert json.loads(marker.read_text(encoding="utf-8"))["needs_review"] is True
 
 

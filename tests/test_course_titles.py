@@ -202,7 +202,7 @@ def test_pm_title_change_does_not_rename(tmp_path):
     apply_english_titles(sessions, _ANSWERS)
     initialize_skeleton_structure(sessions, tmp_path, ["quiz"], "all")
     assert [p.name for p in tmp_path.iterdir()] == ["Session 01 - Tên cũ"]
-    assert (old / "Quizz lesson" / "quiz.json").is_file()
+    assert (old / "lesson_quiz" / "quiz.json").is_file()
 
 
 class _Stop(Exception):

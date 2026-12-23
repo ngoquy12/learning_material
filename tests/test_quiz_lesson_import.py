@@ -82,9 +82,9 @@ def test_md_dung_dinh_dang(tmp_path):
 
 def test_md_va_xlsx_qua_cong_harness(tmp_path):
     qs = _questions()
-    folder = tmp_path / "Quizz lesson"
+    folder = tmp_path / "lesson_quiz"
     write_lesson_quiz_markdown(qs, str(folder / "quiz.md"), "Bài học mẫu")
-    export_lesson_quiz_to_excel(qs, str(folder / "Quizz_Session01_Lesson01.xlsx"))
+    export_lesson_quiz_to_excel(qs, str(folder / "lesson_quiz_s01_l01.xlsx"))
     (folder / "quiz.json").write_text(json.dumps(qs, ensure_ascii=False), encoding="utf-8")
     result = check_quiz_lesson(folder, VerifyOptions())
     errors = [f for f in result.findings if f.severity == "error"]
@@ -103,7 +103,7 @@ def test_artifact_writer_ghi_quiz_md_canh_quiz_json(tmp_path):
     }
     lesson_dir = tmp_path / "Lesson 01 - Bai hoc mau"
     write_state_artifacts_to_disk(state, lesson_dir)
-    folder = lesson_dir / "Quizz lesson"
+    folder = lesson_dir / "lesson_quiz"
     md = (folder / "quiz.md").read_text(encoding="utf-8")
     assert md.startswith("# Quizz lesson: Bài học mẫu")
     assert (folder / "quiz.json").exists()

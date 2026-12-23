@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 
 from bs4 import BeautifulSoup
 
+from core.course_layout import folder_name
 from core.reading_budget import READING_CONTEXT_CHARS
 
 
@@ -77,7 +78,7 @@ def session_reading_digest(session_dir: Any, max_chars: int = 6000) -> str:
     """
     from pathlib import Path
 
-    readings = sorted(Path(session_dir).glob("Lesson*/Bài đọc/reading.html"))
+    readings = sorted(Path(session_dir).glob(f"Lesson*/{folder_name('reading')}/reading.html"))
     if not readings:
         return ""
     budget = max(400, max_chars // len(readings))

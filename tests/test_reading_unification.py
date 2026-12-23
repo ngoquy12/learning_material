@@ -150,7 +150,7 @@ def test_cong_bat_tu_cam(tmp_path):
     from core.harness.options import VerifyOptions
 
     fixture = (ROOT / "tests" / "fixtures" / "harness" / "reading_ok.html").read_text(encoding="utf-8")
-    p = tmp_path / "Lesson 01 - Demo" / "Bài đọc" / "reading.html"
+    p = tmp_path / "Lesson 01 - Demo" / "reading" / "reading.html"
     p.parent.mkdir(parents=True)
     p.write_text(fixture.replace("</body>", "<p>Hãy làm chủ vòng lặp nhé.</p></body>"), encoding="utf-8")
     r = check_reading(p, VerifyOptions())
@@ -211,7 +211,7 @@ def test_kiem_bo_sung_khong_chay_hai_lan_trong_cong(tmp_path):
     from core.harness.options import VerifyOptions
 
     fixture = (ROOT / "tests" / "fixtures" / "harness" / "reading_ok.html").read_text(encoding="utf-8")
-    p = tmp_path / "Lesson 01 - Demo" / "Bài đọc" / "reading.html"
+    p = tmp_path / "Lesson 01 - Demo" / "reading" / "reading.html"
     p.parent.mkdir(parents=True)
     p.write_text(fixture.replace("</body>", '<button id="zz">Nút</button></body>'), encoding="utf-8")
     r = check_reading(p, VerifyOptions())
@@ -243,7 +243,7 @@ def test_cong_dua_canh_bao_ngan_sach_muc_len_muc_warning(tmp_path):
     from core.harness.options import VerifyOptions
 
     fixture = (ROOT / "tests" / "fixtures" / "harness" / "reading_ok.html").read_text(encoding="utf-8")
-    p = tmp_path / "Lesson 01 - Demo" / "Bài đọc" / "reading.html"
+    p = tmp_path / "Lesson 01 - Demo" / "reading" / "reading.html"
     p.parent.mkdir(parents=True)
     p.write_text(fixture, encoding="utf-8")
     r = check_reading(p, VerifyOptions())

@@ -48,11 +48,11 @@ def test_phan_loai_session_theo_pm():
 def test_lesson_nao_rot_cong_cap_lesson():
     mod = load()
     results = [
-        result("reading", r"X\Lesson 01 - a\Bài đọc\reading.html"),
-        result("quiz_lesson", r"X\Lesson 01 - a\Quizz lesson", ["Câu 1: lỗi"]),  # quiz sai thì sửa theo câu, không tính vào sinh lại lesson
-        result("reading", r"X\Lesson 03 - c\Bài đọc\reading.html", ["từ cấm"]),
+        result("reading", r"X\Lesson 01 - a\reading\reading.html"),
+        result("quiz_lesson", r"X\Lesson 01 - a\lesson_quiz", ["Câu 1: lỗi"]),  # quiz sai thì sửa theo câu, không tính vào sinh lại lesson
+        result("reading", r"X\Lesson 03 - c\reading\reading.html", ["từ cấm"]),
         result("exercise", r"X\Bài tập\1_co_ban", ["lỗi bài tập"]),
-        result("reading_questions", r"X\Lesson 02 - b\Câu hỏi bài đọc\reading_questions.md"),
+        result("reading_questions", r"X\Lesson 02 - b\reading_questions\reading_questions.md"),
     ]
     assert mod.failing_lessons(results) == [3]
 
@@ -130,9 +130,9 @@ def test_dieu_phoi_chay_theo_thu_tu_va_sinh_lai_lesson_rot_mot_lan(tmp_path):
     ]
     for n, name in ((1, "Session 01 - A"), (2, "Session 02 - B"), (3, "Session 03 - C")):
         (tmp_path / name).mkdir()
-    (tmp_path / "Session 01 - A" / "Lesson 02 - b" / "Bài đọc").mkdir(parents=True)
-    (tmp_path / "Session 01 - A" / "Lesson 02 - b" / "Bài đọc" / "reading.html").write_text("x" * 600, encoding="utf-8")
-    io = FakeIO(failing={"Lesson 02 - b": [result("reading", r"X\Lesson 02 - b\Bài đọc\reading.html", ["từ cấm"])]})
+    (tmp_path / "Session 01 - A" / "Lesson 02 - b" / "reading").mkdir(parents=True)
+    (tmp_path / "Session 01 - A" / "Lesson 02 - b" / "reading" / "reading.html").write_text("x" * 600, encoding="utf-8")
+    io = FakeIO(failing={"Lesson 02 - b": [result("reading", r"X\Lesson 02 - b\reading\reading.html", ["từ cấm"])]})
     summary = mod.run_course(cfg, sessions, io)
     mains = [c for c in io.commands if "--lesson" not in c]
     assert [c[c.index("--session") + 1] for c in mains] == ["Session 01", "Session 02", "Session 03"]
@@ -194,14 +194,14 @@ def test_session_nhan_nuoi_cho_tien_trinh_cu_roi_chi_chay_phan_sau(tmp_path):
 def test_quiz_lesson_loi_thi_sua_theo_cau_roi_kiem_lai_khong_sinh_lai_lesson(tmp_path):
     mod = load()
     sdir = tmp_path / "Session 01 - A"
-    (sdir / "Lesson 01 - a" / "Quizz lesson").mkdir(parents=True)
+    (sdir / "Lesson 01 - a" / "lesson_quiz").mkdir(parents=True)
     sessions = [{"session_id": "Session 01", "session_type": "Lý thuyết", "lessons": [1]}]
     state = {"fixed": False}
 
     class IO(FakeIO):
         def verify(self, directory, runtime):
             errors = [] if state["fixed"] else ["Câu 1: viện dẫn nguồn 'Mục N'"]
-            return [result("quiz_lesson", str(sdir / "Lesson 01 - a" / "Quizz lesson"), errors)]
+            return [result("quiz_lesson", str(sdir / "Lesson 01 - a" / "lesson_quiz"), errors)]
 
         def repair(self, directory):
             state["fixed"] = True
@@ -217,14 +217,14 @@ def test_quiz_lesson_loi_thi_sua_theo_cau_roi_kiem_lai_khong_sinh_lai_lesson(tmp
 def test_lesson_khong_co_quiz_thi_sinh_lai_rieng_quiz(tmp_path):
     mod = load()
     sdir = tmp_path / "Session 01 - A"
-    (sdir / "Lesson 02 - b" / "Quizz lesson").mkdir(parents=True)
+    (sdir / "Lesson 02 - b" / "lesson_quiz").mkdir(parents=True)
     sessions = [{"session_id": "Session 01", "session_type": "Lý thuyết", "lessons": [1, 2]}]
     state = {"made": False}
 
     class IO(FakeIO):
         def verify(self, directory, runtime):
             errors = [] if state["made"] else ["Quiz phải có đúng 5 câu, hiện có 0"]
-            return [result("quiz_lesson", str(sdir / "Lesson 02 - b" / "Quizz lesson"), errors)]
+            return [result("quiz_lesson", str(sdir / "Lesson 02 - b" / "lesson_quiz"), errors)]
 
         def run(self, cmd, log_path, timeout):
             if "--lesson" in cmd:

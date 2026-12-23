@@ -4,6 +4,7 @@ import re
 import os
 from typing import Dict, Any, List
 from pathlib import Path
+from core.course_layout import folder_name
 from core.llm import call_llm
 from core.course_architecture import (
     resolve_course_architecture,
@@ -329,7 +330,7 @@ MANDATORY SPECIFICATION DIRECTIVES:
      * 100% of data models, processing, and output MUST run strictly in Console / Terminal / Node.js runtime!
 1. 100% Architecture Alignment: Assignment must strictly match technology stack '{tech_stack}' and '{session_title}'.
 2. SRS Document Link: Must explicitly include link reference to SRS document:
-   *Example: "Học viên bắt buộc phải tự nghiên cứu và tuân thủ các quy định đặc tả chi tiết về cấu trúc dữ liệu, danh mục mã lỗi nghiệp vụ tại [Tài liệu đặc tả SRS](../Tài liệu đặc tả SRS/tai_lieu_dac_ta_yeu_cau_srs.md)."*
+   *Example: "Học viên bắt buộc phải tự nghiên cứu và tuân thủ các quy định đặc tả chi tiết về cấu trúc dữ liệu, danh mục mã lỗi nghiệp vụ tại [Tài liệu đặc tả SRS](../{folder_name('srs')}/tai_lieu_dac_ta_yeu_cau_srs.md)."*
 3. Professional Academic Tone: FORBIDDEN informal words, AI mentions, or tiering labels.
 4. 100% Table Width: `<table style="width: 100%; min-width: 100%; display: table; border-collapse: collapse;" width="100%">`
 5. Recommended Project Skeleton Tree (Cấu trúc Thư mục Dự án Gợi ý):
@@ -560,9 +561,9 @@ def generate_mini_project_session(session_id: str, session_title: str, session_d
     session_dir = Path(session_dir_path)
     session_dir.mkdir(parents=True, exist_ok=True)
 
-    test_dir = session_dir / "Bài kiểm tra đầu giờ"
-    srs_dir = session_dir / "Tài liệu đặc tả SRS"
-    mp_dir = session_dir / "Mini project"
+    test_dir = session_dir / folder_name("entrance_test")
+    srs_dir = session_dir / folder_name("srs")
+    mp_dir = session_dir / folder_name("mini_project")
 
     test_dir.mkdir(exist_ok=True)
     srs_dir.mkdir(exist_ok=True)

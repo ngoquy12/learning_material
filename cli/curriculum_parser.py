@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime
 import openpyxl
 
-from core.course_layout import lesson_path, session_path, to_long_path
+from core.course_layout import file_name, folder_name, lesson_path, session_path, to_long_path
 
 def sanitize_folder_name(name: str) -> str:
     """Loại bỏ các ký tự không hợp lệ cho tên thư mục trên mọi hệ điều hành và an toàn cho URL."""
@@ -370,17 +370,17 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
         is_practice = is_practice_session(session)
 
         if is_exam:
-            (session_dir / "Đề thi thực hành").mkdir(parents=True, exist_ok=True)
-            (session_dir / "Đề thi trắc nghiệm").mkdir(parents=True, exist_ok=True)
-            (session_dir / "Câu hỏi vấn đáp").mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("exam_practical")).mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("exam_mcq")).mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("exam_oral")).mkdir(parents=True, exist_ok=True)
             continue
         elif is_project_or_hackathon:
-            (session_dir / "Bài kiểm tra đầu giờ").mkdir(parents=True, exist_ok=True)
-            (session_dir / "Tài liệu đặc tả SRS").mkdir(parents=True, exist_ok=True)
-            (session_dir / "Mini project").mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("entrance_test")).mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("srs")).mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("mini_project")).mkdir(parents=True, exist_ok=True)
             continue
         elif is_practice:
-            (session_dir / "Bài tập").mkdir(parents=True, exist_ok=True)
+            (session_dir / folder_name("practice_exercises")).mkdir(parents=True, exist_ok=True)
             continue
 
         if session["lessons"]:
@@ -396,62 +396,59 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                 is_lesson_practice = is_practice
 
                 if is_lesson_project_or_hackathon:
-                    (lesson_dir / "Bài kiểm tra đầu giờ").mkdir(parents=True, exist_ok=True)
-                    (lesson_dir / "Tài liệu đặc tả SRS").mkdir(parents=True, exist_ok=True)
-                    (lesson_dir / "Mini project").mkdir(parents=True, exist_ok=True)
+                    (lesson_dir / folder_name("entrance_test")).mkdir(parents=True, exist_ok=True)
+                    (lesson_dir / folder_name("srs")).mkdir(parents=True, exist_ok=True)
+                    (lesson_dir / folder_name("mini_project")).mkdir(parents=True, exist_ok=True)
                     continue
                 elif is_lesson_practice:
-                    (lesson_dir / "Bài tập").mkdir(parents=True, exist_ok=True)
+                    (lesson_dir / folder_name("practice_exercises")).mkdir(parents=True, exist_ok=True)
                     continue
                 
                 if "html" in requested_parts:
-                    sub = lesson_dir / "Bài đọc"
+                    sub = lesson_dir / folder_name("reading")
                     sub.mkdir(parents=True, exist_ok=True)
                     if not (sub / "reading.html").exists():
                         with open(sub / "reading.html", "w", encoding="utf-8") as f:
                             f.write(f"<!-- Empty outline for {session_id} - {lesson_id}: {lesson_title} -->\n")
                     
                     # Câu hỏi bài đọc chỉ có một nguồn là reading_questions.md (artifact_writer ghi); không tạo json.
-                    (lesson_dir / "Câu hỏi bài đọc").mkdir(parents=True, exist_ok=True)
+                    (lesson_dir / folder_name("reading_questions")).mkdir(parents=True, exist_ok=True)
                 
                 # Note: Lesson-level Slides removed (Moved to Session level)
                 
                 if "quiz" in requested_parts:
-                    sub = lesson_dir / "Quizz lesson"
+                    sub = lesson_dir / folder_name("lesson_quiz")
                     sub.mkdir(parents=True, exist_ok=True)
-                    q_json = sub / "quiz.json"
+                    q_json = sub / file_name("lesson_quiz", "json")
                     if not q_json.exists():
                         with open(q_json, "w", encoding="utf-8") as f:
                             f.write("[]\n")
-                    q_md = sub / "quiz.md"
+                    q_md = sub / file_name("lesson_quiz", "md")
                     if not q_md.exists():
                         with open(q_md, "w", encoding="utf-8") as f:
                             f.write(f"# Quizz lesson: {lesson_title}\n")
 
         else:
             if "html" in requested_parts:
-                sub = session_dir / "Bài đọc"
+                sub = session_dir / folder_name("reading")
                 sub.mkdir(parents=True, exist_ok=True)
                 if not (sub / "reading.html").exists():
                     with open(sub / "reading.html", "w", encoding="utf-8") as f:
                         f.write(f"<!-- Empty outline for {session_id} -->\n")
             if "slide" in requested_parts:
-                sub = session_dir / "Bài giảng trên lớp"
+                sub = session_dir / folder_name("slide_html")
                 sub.mkdir(parents=True, exist_ok=True)
                 if not (sub / "slides.html").exists():
                     with open(sub / "slides.html", "w", encoding="utf-8") as f:
                         f.write(f"<!-- Empty slide outline for {session_id} -->\n")
             if "quiz" in requested_parts:
-                sub = session_dir / "Quizz session"
-                sub.mkdir(parents=True, exist_ok=True)
-                q_dau = sub / "quizz_dau_gio.md"
-                if not q_dau.exists():
-                    with open(q_dau, "w", encoding="utf-8") as f:
-                        f.write(f"# Quizz đầu giờ: {session_id}\n")
-                q_cuoi = sub / "quizz_cuoi_gio.md"
-                if not q_cuoi.exists():
-                    with open(q_cuoi, "w", encoding="utf-8") as f:
-                        f.write(f"# Quizz cuối giờ: {session_id}\n")
+                for kind, label in (("entrance_quiz", "đầu giờ"), ("exit_quiz", "cuối giờ")):
+                    sub = session_dir / folder_name(kind)
+                    sub.mkdir(parents=True, exist_ok=True)
+                    q_md = sub / file_name(kind, "md")
+                    if not q_md.exists():
+                        with open(q_md, "w", encoding="utf-8") as f:
+                            f.write(f"# Quizz {label}: {session_id}\n")
 
 def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts: list, requested_session: str):
     print("\n=====================================================================")
@@ -474,24 +471,24 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
         is_practice = is_practice_session(session)
 
         if is_exam:
-            if not (session_dir / "Đề thi thực hành").exists():
-                missing_elements.append(f"Thiếu thư mục 'Đề thi thực hành' tại {session_id}")
-            if not (session_dir / "Đề thi trắc nghiệm").exists():
-                missing_elements.append(f"Thiếu thư mục 'Đề thi trắc nghiệm' tại {session_id}")
-            if not (session_dir / "Câu hỏi vấn đáp").exists():
-                missing_elements.append(f"Thiếu thư mục 'Câu hỏi vấn đáp' tại {session_id}")
+            if not (session_dir / folder_name("exam_practical")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('exam_practical')}' tại {session_id}")
+            if not (session_dir / folder_name("exam_mcq")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('exam_mcq')}' tại {session_id}")
+            if not (session_dir / folder_name("exam_oral")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('exam_oral')}' tại {session_id}")
             continue
         elif is_project_or_hackathon:
-            if not (session_dir / "Bài kiểm tra đầu giờ").exists():
-                missing_elements.append(f"Thiếu thư mục 'Bài kiểm tra đầu giờ' tại {session_id}")
-            if not (session_dir / "Tài liệu đặc tả SRS").exists():
-                missing_elements.append(f"Thiếu thư mục 'Tài liệu đặc tả SRS' tại {session_id}")
-            if not (session_dir / "Mini project").exists():
-                missing_elements.append(f"Thiếu thư mục 'Mini project' tại {session_id}")
+            if not (session_dir / folder_name("entrance_test")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('entrance_test')}' tại {session_id}")
+            if not (session_dir / folder_name("srs")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('srs')}' tại {session_id}")
+            if not (session_dir / folder_name("mini_project")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('mini_project')}' tại {session_id}")
             continue
         elif is_practice:
-            if not (session_dir / "Bài tập").exists():
-                missing_elements.append(f"Thiếu thư mục 'Bài tập' tại {session_id}")
+            if not (session_dir / folder_name("practice_exercises")).exists():
+                missing_elements.append(f"Thiếu thư mục '{folder_name('practice_exercises')}' tại {session_id}")
             continue
 
         if session["lessons"]:
@@ -507,31 +504,34 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
                 is_lesson_practice = is_practice
 
                 if is_lesson_project_or_hackathon:
-                    if not (lesson_dir / "Bài kiểm tra đầu giờ").exists():
-                        missing_elements.append(f"Thiếu thư mục 'Bài kiểm tra đầu giờ' tại {session_id} -> {lesson_id}")
-                    if not (lesson_dir / "Tài liệu đặc tả SRS").exists():
-                        missing_elements.append(f"Thiếu thư mục 'Tài liệu đặc tả SRS' tại {session_id} -> {lesson_id}")
-                    if not (lesson_dir / "Mini project").exists():
-                        missing_elements.append(f"Thiếu thư mục 'Mini project' tại {session_id} -> {lesson_id}")
+                    if not (lesson_dir / folder_name("entrance_test")).exists():
+                        missing_elements.append(f"Thiếu thư mục '{folder_name('entrance_test')}' tại {session_id} -> {lesson_id}")
+                    if not (lesson_dir / folder_name("srs")).exists():
+                        missing_elements.append(f"Thiếu thư mục '{folder_name('srs')}' tại {session_id} -> {lesson_id}")
+                    if not (lesson_dir / folder_name("mini_project")).exists():
+                        missing_elements.append(f"Thiếu thư mục '{folder_name('mini_project')}' tại {session_id} -> {lesson_id}")
                     continue
                 elif is_lesson_practice:
-                    if not (lesson_dir / "Bài tập").exists():
-                        missing_elements.append(f"Thiếu thư mục 'Bài tập' tại {session_id} -> {lesson_id}")
+                    if not (lesson_dir / folder_name("practice_exercises")).exists():
+                        missing_elements.append(f"Thiếu thư mục '{folder_name('practice_exercises')}' tại {session_id} -> {lesson_id}")
                     continue
 
-                if "html" in requested_parts and not (lesson_dir / "Bài đọc" / "reading.html").exists():
+                if "html" in requested_parts and not (lesson_dir / folder_name("reading") / "reading.html").exists():
                     missing_elements.append(f"Thiếu file reading.html tại {session_id} -> {lesson_id}")
                 if "quiz" in requested_parts:
-                    has_quiz = (lesson_dir / "Quizz lesson" / "quiz.json").exists() or (lesson_dir / "Quizz lesson" / "quiz.md").exists() or (lesson_dir / "Câu hỏi Quizz" / "quiz.json").exists()
+                    quiz_dir = lesson_dir / folder_name("lesson_quiz")
+                    has_quiz = any((quiz_dir / file_name("lesson_quiz", ext)).exists() for ext in ("json", "md"))
                     if not has_quiz:
                         missing_elements.append(f"Thiếu file quiz tại {session_id} -> {lesson_id}")
         else:
-            if "html" in requested_parts and not (session_dir / "Bài đọc" / "reading.html").exists():
+            if "html" in requested_parts and not (session_dir / folder_name("reading") / "reading.html").exists():
                 missing_elements.append(f"Thiếu file reading.html tại {session_id}")
-            if "slide" in requested_parts and not (session_dir / "Bài giảng trên lớp" / "slides.html").exists():
+            if "slide" in requested_parts and not (session_dir / folder_name("slide_html") / "slides.html").exists():
                 missing_elements.append(f"Thiếu file slides.html tại {session_id}")
             if "quiz" in requested_parts:
-                has_session_quiz = (session_dir / "Quizz session" / "quizz_dau_gio.md").exists() or (session_dir / "Quizz session" / "quiz.json").exists() or (session_dir / "Câu hỏi Quizz" / "quiz.json").exists()
+                has_session_quiz = any(
+                    (session_dir / folder_name(kind) / file_name(kind, "md")).exists() for kind in ("entrance_quiz", "exit_quiz")
+                ) or (session_dir / folder_name("practice_quiz") / "quiz.json").exists()
                 if not has_session_quiz:
                     missing_elements.append(f"Thiếu file quiz tại {session_id}")
 
@@ -599,17 +599,19 @@ def verify_previous_lessons_completed(sessions, current_session_id: str, current
             
         uncompleted = []
         if "html" in requested_parts:
-            html_file = prev_dir / "Bài đọc" / "reading.html"
+            html_file = prev_dir / folder_name("reading") / "reading.html"
             if not html_file.exists() or html_file.stat().st_size < 500 or "<!-- Empty outline" in html_file.read_text(encoding="utf-8"):
-                uncompleted.append("Bài đọc/reading.html chưa được sinh nội dung chi tiết hoặc quá ngắn.")
+                uncompleted.append(f"{folder_name('reading')}/reading.html chưa được sinh nội dung chi tiết hoặc quá ngắn.")
         if "quiz" in requested_parts:
-            quiz_file = prev_dir / "Câu hỏi Quizz" / "quiz.json"
+            # Quiz lesson nằm trong lesson; buổi không có lesson con thì quiz của cả buổi.
+            quiz_dir = folder_name("lesson_quiz" if prev_lesson else "practice_quiz")
+            quiz_file = prev_dir / quiz_dir / "quiz.json"
             if not quiz_file.exists() or quiz_file.stat().st_size < 20:
-                uncompleted.append("Câu hỏi Quizz/quiz.json chưa được sinh nội dung chi tiết.")
+                uncompleted.append(f"{quiz_dir}/quiz.json chưa được sinh nội dung chi tiết.")
         if "video" in requested_parts or "video_script" in requested_parts:
-            video_file = prev_dir / "Video" / "SCRIPT.md"
+            video_file = prev_dir / folder_name("video") / "SCRIPT.md"
             if not video_file.exists() or video_file.stat().st_size < 500 or "<!-- Empty video script outline" in video_file.read_text(encoding="utf-8"):
-                uncompleted.append("Video/SCRIPT.md chưa được sinh nội dung chi tiết hoặc quá ngắn.")
+                uncompleted.append(f"{folder_name('video')}/SCRIPT.md chưa được sinh nội dung chi tiết hoặc quá ngắn.")
                 
         if uncompleted:
             feedback_details = "\n".join([f"  - {item}" for item in uncompleted])

@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from core.llm import call_llm
 from core.prompts import render_prompt
+from core.course_layout import folder_name
 from core.domain_adapters import get_domain_rules
 from core.domain_knowledge import (
     BUSINESS_DOMAINS,
@@ -1051,9 +1052,9 @@ def generate_session_homework_suite(
     # Determine target output directory
     target_homework_dir = None
     if session_dir_path:
-        target_homework_dir = Path(session_dir_path) / "Bài tập"
+        target_homework_dir = Path(session_dir_path) / folder_name("homework")
     elif course_dir:
-        target_homework_dir = course_dir / session_id / "Bài tập"
+        target_homework_dir = course_dir / session_id / folder_name("homework")
 
     # Export to disk if destination is provided
     if target_homework_dir:
@@ -1084,21 +1085,21 @@ def generate_session_homework_suite(
                 slug = slugify_vietnamese(pkg.title, max_words=5)
             else:
                 slug = extract_exercise_slug(ex["de_bai_content"], ex.get("chosen_domain", "bai_tap"))
-            folder_name = f"{prefix}_{slug}"
-            valid_folder_names.append(folder_name)
-            ex_folder = target_homework_dir / folder_name
+            exercise_folder = f"{prefix}_{slug}"
+            valid_folder_names.append(exercise_folder)
+            ex_folder = target_homework_dir / exercise_folder
             ex_folder.mkdir(parents=True, exist_ok=True)
 
             package_written = False
             if pkg is not None:
                 try:
-                    write_exercise_package(pkg, target_homework_dir, folder_name)
+                    write_exercise_package(pkg, target_homework_dir, exercise_folder)
                     package_written = True
                 except Exception as e:
                     ex["package_issues"] = list(ex.get("package_issues", [])) + [f"Không ghi được gói bài tập: {e}"]
             if ex.get("package_issues") or ex.get("package_warnings"):
                 review_items.append({
-                    "idx": idx, "title": ex.get("title", ""), "folder": folder_name,
+                    "idx": idx, "title": ex.get("title", ""), "folder": exercise_folder,
                     "issues": ex.get("package_issues", []), "warnings": ex.get("package_warnings", []),
                 })
             if package_written:

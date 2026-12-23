@@ -39,8 +39,8 @@ def course(tmp_path, monkeypatch):
 
     root = tmp_path / "Lap_trinh_Python"
     lesson = root / "Session 02 - Bien" / "Lesson 01 - Khai bao"
-    (lesson / "Bài đọc").mkdir(parents=True)
-    (lesson / "Bài đọc" / "reading.html").write_text("<h1>Bản 1</h1>", encoding="utf-8")
+    (lesson / "reading").mkdir(parents=True)
+    (lesson / "reading" / "reading.html").write_text("<h1>Bản 1</h1>", encoding="utf-8")
     (lesson / "quiz.json").write_text('{"quiz": []}', encoding="utf-8")
 
     yield root
@@ -147,7 +147,7 @@ class TestSnapshotFlow:
 
     def test_sua_noi_dung_thi_tang_patch(self, course):
         snapshot_course("Lap_trinh_Python", str(course))
-        reading = course / "Session 02 - Bien" / "Lesson 01 - Khai bao" / "Bài đọc" / "reading.html"
+        reading = course / "Session 02 - Bien" / "Lesson 01 - Khai bao" / "reading" / "reading.html"
         reading.write_text("<h1>Bản 2 khác hẳn</h1>", encoding="utf-8")
 
         result = snapshot_course("Lap_trinh_Python", str(course))
@@ -197,7 +197,7 @@ class TestStaleApprovals:
         )
         time.sleep(0.02)
 
-        reading = course / "Session 02 - Bien" / "Lesson 01 - Khai bao" / "Bài đọc" / "reading.html"
+        reading = course / "Session 02 - Bien" / "Lesson 01 - Khai bao" / "reading" / "reading.html"
         reading.write_text("<h1>Bản sinh lại, KHÁC bản đã duyệt</h1>", encoding="utf-8")
 
         result = snapshot_course("Lap_trinh_Python", str(course))

@@ -2,6 +2,7 @@ import os
 import json
 from pathlib import Path
 import jinja2
+from core.course_layout import folder_name
 from core.state import AgentState, require_tech_stack
 from core.reading_budget import READING_CONTEXT_CHARS
 from core.llm import call_llm
@@ -22,13 +23,13 @@ from core.domain_knowledge import get_domain_for_session, format_domain_rules_fo
 
 def _load_reading_html(state: AgentState) -> str:
     """Bài đọc thật: `state["html_content"]` nếu vừa sinh trong lượt chạy, không thì tệp trên đĩa, ưu tiên
-    `Bài đọc/reading.md` (bản đưa lên LMS) rồi mới tới `reading.html`. Cổng reading_questions đối chiếu cùng nguồn."""
+    `reading/reading.md` (bản đưa lên LMS) rồi mới tới `reading.html`. Cổng reading_questions đối chiếu cùng nguồn."""
     html_content = state.get("html_content", "")
     if not html_content:
         try:
             lesson_dir = get_lesson_dir(state)
             for name in ("reading.md", "reading.html"):
-                reading_file = lesson_dir / "Bài đọc" / name
+                reading_file = lesson_dir / folder_name("reading") / name
                 if reading_file.exists():
                     html_content = reading_as_html(reading_file)
                     break
@@ -43,7 +44,7 @@ def _extract_real_reading_content(state: AgentState) -> tuple:
     blueprint trung gian (`master_content`), vốn có thể lệch domain/nội dung so với bài đọc thật đã
     hoàn thiện (đã xác nhận thực tế: blueprint dùng domain khác hẳn reading.html cùng lesson).
     Ưu tiên `state["html_content"]` (nếu đã sinh trong cùng lượt chạy tuần tự), fallback đọc file
-    `Bài đọc/reading.html` trên đĩa (đã tồn tại từ lần chạy trước). Trả về (plain_text, code_snippets).
+    `reading/reading.html` trên đĩa (đã tồn tại từ lần chạy trước). Trả về (plain_text, code_snippets).
     """
     html_content = _load_reading_html(state)
 
@@ -167,7 +168,7 @@ def _sync_needs_review_marker(state: AgentState, issues: list) -> None:
         lesson_dir = get_lesson_dir(state)
         if not lesson_dir.is_dir():  # bài đọc chưa nằm trên đĩa thì chưa có chỗ đặt tệp đánh dấu
             return
-        marker = needs_review_path(lesson_dir / "Câu hỏi bài đọc" / "reading_questions.md")
+        marker = needs_review_path(lesson_dir / folder_name("reading_questions") / "reading_questions.md")
         if not issues:
             marker.unlink(missing_ok=True)
             return
@@ -208,7 +209,7 @@ def reading_questions_creator_agent(state: AgentState) -> AgentState:
         # reading_questions_generator). Chưa có bài đọc thì phải sinh bài đọc trước.
         raise RuntimeError(
             f"Không thể sinh câu hỏi bài đọc cho {session_id} - {lesson_id}: chưa có reading.html của bài này "
-            "(không có html_content trong state và không có tệp Bài đọc/reading.html trên đĩa). "
+            f"(không có html_content trong state và không có tệp {folder_name('reading')}/reading.html trên đĩa). "
             "Hãy sinh bài đọc trước rồi mới sinh câu hỏi bài đọc."
         )
 

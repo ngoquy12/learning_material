@@ -81,7 +81,7 @@ def test_sua_thu_muc_quiz_ghi_lai_json_md_va_xlsx(tmp_path):
 
     from core.quiz_repair import repair_quiz_dir
 
-    folder = tmp_path / "Lesson 01 - a" / "Quizz lesson"
+    folder = tmp_path / "Lesson 01 - a" / "lesson_quiz"
     folder.mkdir(parents=True)
     (folder / "quiz.json").write_text(json.dumps(bad_quiz(), ensure_ascii=False), encoding="utf-8")
     (folder / "quiz.md").write_text("# Quizz lesson: Lesson 01 - a\n", encoding="utf-8")
@@ -103,7 +103,7 @@ def test_sua_thu_muc_khong_hoan_tat_thi_khong_ghi_de(tmp_path):
 
     from core.quiz_repair import repair_quiz_dir
 
-    folder = tmp_path / "Quizz lesson"
+    folder = tmp_path / "lesson_quiz"
     folder.mkdir()
     (folder / "quiz.json").write_text(json.dumps(bad_quiz(), ensure_ascii=False), encoding="utf-8")
     before = (folder / "quiz.json").read_text(encoding="utf-8")
@@ -126,7 +126,7 @@ def test_the_dong_khoi_ma_gan_nhan_duoc_sua_bang_code_khong_goi_model():
 def test_quiz_rong_bao_thieu_khong_bao_dat(tmp_path):
     from core.quiz_repair import repair_quiz_dir
 
-    folder = tmp_path / "Quizz lesson"
+    folder = tmp_path / "lesson_quiz"
     folder.mkdir()
     (folder / "quiz.json").write_text("[]", encoding="utf-8")
     assert repair_quiz_dir(folder, lambda item, messages: item)["status"] == "missing"

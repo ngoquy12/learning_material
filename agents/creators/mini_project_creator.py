@@ -34,13 +34,14 @@ from agents.creators.exercise_package_creator import (
     render_criteria,
 )
 from core.code_style import fence_language
+from core.course_layout import folder_name
 from core.domain_knowledge import is_neutral_domain
 from core.harness.gates import mini_project as gate
 from core.harness.options import VerifyOptions
 from core.prompts import render_prompt
 
 MAX_ATTEMPTS = 3
-PROJECT_DIR = "Mini project"
+PROJECT_DIR = folder_name("mini_project")
 LABEL = "Mini Project"
 PROMPT_TEMPLATE = "mini_project_package.j2"
 SYSTEM_PROMPT = (
@@ -239,12 +240,12 @@ def generate_mini_project_package(
     archive_root: Optional[Path] = None,
     session_requirements: str = "",
 ) -> MiniProjectPackage:
-    """Sinh và ghi `<session_dir>/Mini project/`; bộ mini project dạng cũ (nếu có) được chuyển sang `archive_root`."""
+    """Sinh và ghi `<session_dir>/<thư mục mini project>/`; bộ mini project dạng cũ (nếu có) được chuyển sang `archive_root`."""
     pkg = build_mini_project(session_id, session_title, tech_stack, previous_lessons_text, forbidden_scope,
                              allowed_scope, chosen_domain, llm=llm, session_requirements=session_requirements)
     target = Path(session_dir) / PROJECT_DIR
     if archive_root is not None:
-        legacy = [Path(session_dir) / d for d in (PROJECT_DIR, "Bài kiểm tra đầu giờ", "Tài liệu đặc tả SRS")]
+        legacy = [Path(session_dir) / d for d in (PROJECT_DIR, folder_name("entrance_test"), folder_name("srs"))]
         legacy = [d for d in legacy if d.is_dir() and any(d.iterdir())]
         if legacy:
             dest = Path(archive_root) / f"{Path(session_dir).name}_{datetime.now():%Y%m%d_%H%M%S}"

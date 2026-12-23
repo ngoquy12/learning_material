@@ -34,14 +34,15 @@ def main(argv=None) -> int:
 
     from dotenv import load_dotenv
     load_dotenv(REPO / ".env")
+    from core.course_layout import folder_name
     from core.image_check import _default_inspector, generate_checked_image, image_problems
 
     session = Path(args.session_dir)
     archive = REPO / "storage" / "archive" / "anh_cu" / f"{session.name}_{datetime.now():%Y%m%d_%H%M%S}"
     bad = 0
     for lesson in sorted(session.glob("Lesson*")):
-        reading = lesson / "Bài đọc" / "reading.html"
-        images = sorted((lesson / "Bài đọc" / "images").glob("scene_*.png")) if reading.is_file() else []
+        reading = lesson / folder_name("reading") / "reading.html"
+        images = sorted((lesson / folder_name("reading") / "images").glob("scene_*.png")) if reading.is_file() else []
         for image in images:
             problems = image_problems(_default_inspector(image))
             if not problems:

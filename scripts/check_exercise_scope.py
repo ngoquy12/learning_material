@@ -21,6 +21,7 @@ from typing import Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from core.course_layout import folder_name, normalize_name  # noqa: E402
 from core.validators.code_scope_linter import (  # noqa: E402
     find_scope_violations,
     find_signature_drift,
@@ -66,7 +67,8 @@ def starter_for(path: Path, files: List[Path]) -> Path | None:
         return None
     n = folder[len("bai_"):]
     bai_tap = path
-    while bai_tap.name != "Bai tap" and bai_tap.parent != bai_tap:
+    exercise_dir = normalize_name(folder_name("homework"))
+    while normalize_name(bai_tap.name) != exercise_dir and bai_tap.parent != bai_tap:
         bai_tap = bai_tap.parent
     for f in files:
         if "starter" in f.parts and f.parent.parent.name.startswith(f"{n}_") and bai_tap in f.parents:

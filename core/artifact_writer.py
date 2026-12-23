@@ -13,6 +13,7 @@ từ core.graph để không phá các import sẵn có.
 from pathlib import Path
 from typing import Dict, Optional
 
+from core.course_layout import file_name, folder_name
 from core.state import DEFAULT_LESSON_PARTS, AgentState
 
 
@@ -96,9 +97,9 @@ def write_state_artifacts_to_disk(
     # 1. Bài đọc HTML
     if "html" in requested_parts and state.get("html_content") and "html" not in locked:
         try:
-            html_sub = lesson_dir / "Bài đọc"
+            html_sub = lesson_dir / folder_name("reading")
             html_sub.mkdir(parents=True, exist_ok=True)
-            html_path = html_sub / "reading.html"
+            html_path = html_sub / file_name("reading", "html")
             html_path.write_text(state["html_content"], encoding="utf-8")
             written["html"] = str(html_path)
 
@@ -110,7 +111,7 @@ def write_state_artifacts_to_disk(
                 md_content = convert_html_to_markdown(
                     str(html_path), default_lang=extract_lang_tag(str(state.get("technology_stack") or ""))
                 )
-                md_path = html_sub / "reading.md"
+                md_path = html_sub / file_name("reading", "md")
                 md_path.write_text(md_content, encoding="utf-8")
                 written["markdown"] = str(md_path)
             except Exception as me:
@@ -125,20 +126,18 @@ def write_state_artifacts_to_disk(
             l_num_str = state.get("lesson_id", "").replace(" ", "")
 
             if l_num_str:
-                quiz_sub = lesson_dir / "Quizz lesson"
-                if not quiz_sub.exists() and (lesson_dir / "Câu hỏi Quizz").exists():
-                    quiz_sub = lesson_dir / "Câu hỏi Quizz"
-                excel_name = f"Quizz_{s_num_str}_{l_num_str}.xlsx"
+                quiz_sub = lesson_dir / folder_name("lesson_quiz")
+                excel_name = file_name("lesson_quiz", "xlsx", state.get("session_id", ""), state.get("lesson_id", ""))
             else:
                 # Session không có lesson con: quiz thuộc về cả session (buổi thực hành),
                 # nên đặt thẳng trong thư mục session và đặt tên theo buổi thay vì theo lesson.
-                quiz_sub = lesson_dir / "Câu hỏi Quizz"
+                quiz_sub = lesson_dir / folder_name("practice_quiz")
                 excel_name = f"Quizz_{s_num_str}_Thuc_hanh.xlsx"
 
             quiz_sub.mkdir(parents=True, exist_ok=True)
-            with open(quiz_sub / "quiz.json", "w", encoding="utf-8") as f:
+            with open(quiz_sub / file_name("lesson_quiz", "json"), "w", encoding="utf-8") as f:
                 json.dump(state["quiz_json"], f, ensure_ascii=False, indent=2)
-            written["quiz"] = str(quiz_sub / "quiz.json")
+            written["quiz"] = str(quiz_sub / file_name("lesson_quiz", "json"))
 
             from core.quiz_excel import export_lesson_quiz_to_excel, write_lesson_quiz_markdown
             excel_path_file = quiz_sub / excel_name
@@ -152,7 +151,7 @@ def write_state_artifacts_to_disk(
             if quiz_items:
                 # quiz.md cùng nội dung với quiz.json (thay tệp giữ chỗ lúc dựng khung) để
                 # cổng quiz_lesson và giảng viên đọc được; xlsx là bản import LMS.
-                write_lesson_quiz_markdown(quiz_items, str(quiz_sub / "quiz.md"), _quiz_title(state, lesson_dir))
+                write_lesson_quiz_markdown(quiz_items, str(quiz_sub / file_name("lesson_quiz", "md")), _quiz_title(state, lesson_dir))
                 export_lesson_quiz_to_excel(quiz_items, str(excel_path_file))
                 written["quiz"] = str(excel_path_file)
         except Exception as e:
@@ -161,14 +160,14 @@ def write_state_artifacts_to_disk(
     # 4. Câu hỏi bài đọc
     if (state.get("reading_questions_markdown") or state.get("reading_questions_json")) and "reading_questions" not in locked:
         try:
-            rq_sub = lesson_dir / "Câu hỏi bài đọc"
+            rq_sub = lesson_dir / folder_name("reading_questions")
             rq_sub.mkdir(parents=True, exist_ok=True)
             rq_md = state.get("reading_questions_markdown")
             if not rq_md and state.get("reading_questions_json"):
                 from agents.creators.reading_questions_creator import format_reading_questions_to_markdown
                 rq_md = format_reading_questions_to_markdown(state["reading_questions_json"])
             if rq_md:
-                rq_path = rq_sub / "reading_questions.md"
+                rq_path = rq_sub / file_name("reading_questions", "md")
                 rq_path.write_text(rq_md, encoding="utf-8")
                 written["reading_questions"] = str(rq_path)
                 # json của luồng sinh cũ không được cập nhật nữa; để lại thì người đọc nhầm sẽ lấy câu hỏi lệch bài đọc.
@@ -180,7 +179,7 @@ def write_state_artifacts_to_disk(
     wants_video = "video" in requested_parts or "video_script" in requested_parts
     if wants_video and state.get("video_script_markdown") and "video_script" not in locked:
         try:
-            video_sub = lesson_dir / "Video"
+            video_sub = lesson_dir / folder_name("video")
             video_sub.mkdir(parents=True, exist_ok=True)
             video_path = video_sub / "SCRIPT.md"
             video_path.write_text(state["video_script_markdown"], encoding="utf-8")

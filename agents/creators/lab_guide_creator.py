@@ -12,9 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple, Union
 
+from core.course_layout import folder_name
 from core.exceptions import GenerationError
 
-LAB_DIR_NAME = "Bài thực hành"
+LAB_DIR_NAME = folder_name("lab_guide")
 LAB_FILE_NAME = "lab_guide.md"
 MANUAL_REVIEW_FILE = "can_duyet_tay.md"
 MAX_ATTEMPTS = 3
@@ -28,7 +29,6 @@ PREVIOUS_LABS_CHARS = 30000
 MIN_LAB_WORDS = 120
 PROMPT_NAME = "practical_lab_creator.j2"
 AGENT_NAME = "Lab_Guide_Creator"
-READING_DIR_NAMES = ("Bài đọc", "Bai doc")
 
 LLMFn = Callable[[str, str], str]  # (system_prompt, user_prompt) -> markdown
 
@@ -81,14 +81,13 @@ def _html_to_text(html_content: str, max_chars: int) -> str:
 
 
 def _read_one_reading(folder: Path, max_chars: int) -> str:
-    for name in READING_DIR_NAMES:
-        sub = folder / name
-        html_file, md_file = sub / "reading.html", sub / "reading.md"
-        if html_file.is_file():
-            return _html_to_text(html_file.read_text(encoding="utf-8"), max_chars)
-        if md_file.is_file():
-            text = md_file.read_text(encoding="utf-8").strip()
-            return text[:max_chars] + ("\n...[cắt bớt]..." if len(text) > max_chars else "")
+    sub = folder / folder_name("reading")
+    html_file, md_file = sub / "reading.html", sub / "reading.md"
+    if html_file.is_file():
+        return _html_to_text(html_file.read_text(encoding="utf-8"), max_chars)
+    if md_file.is_file():
+        text = md_file.read_text(encoding="utf-8").strip()
+        return text[:max_chars] + ("\n...[cắt bớt]..." if len(text) > max_chars else "")
     return ""
 
 

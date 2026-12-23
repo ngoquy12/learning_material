@@ -7,6 +7,7 @@ and session-wide unified business scenario derivations.
 import re
 from pathlib import Path
 from typing import Dict, Any, List, Optional
+from core.course_layout import folder_name
 from core.renderers.lecture.text_sanitizer import clean_title_string
 
 def derive_unified_session_scenario(session_title: str, tech_stack: str) -> str:
@@ -140,7 +141,8 @@ def extract_knowledge_from_lesson_folder(
             if l_dir.is_dir() and "lesson" in l_dir.name.lower():
                 clean_dir = clean_title_string(l_dir.name).lower()
                 if clean_target in clean_dir or any(w in clean_dir for w in clean_target.split() if len(w) > 3):
-                    for pf in [l_dir / "Bài đọc" / "reading.html", l_dir / "reading.html", l_dir / "Bài đọc" / "reading_master.md"]:
+                    for pf in [l_dir / folder_name("reading") / "reading.html", l_dir / "reading.html",
+                               l_dir / folder_name("reading") / "reading_master.md"]:
                         if pf.exists():
                             matched_file = pf
                             break

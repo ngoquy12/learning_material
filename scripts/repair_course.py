@@ -2,7 +2,7 @@
 
     python scripts/repair_course.py "<thư mục môn hoặc session>" [--tech-stack python/core] [--dry-run]
 
-Hiện sửa quiz lesson (các thư mục `Quizz lesson`): câu nào cổng báo lỗi thì chỉ câu đó được viết lại bằng một lần gọi model nhỏ,
+Hiện sửa quiz lesson (các thư mục `lesson_quiz`): câu nào cổng báo lỗi thì chỉ câu đó được viết lại bằng một lần gọi model nhỏ,
 các câu đạt giữ nguyên; ghi lại quiz.json, quiz.md và xlsx chỉ khi sửa hết lỗi. `--dry-run` chỉ liệt kê lỗi, không gọi model.
 """
 from __future__ import annotations
@@ -15,9 +15,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
+from core.course_layout import folder_name  # noqa: E402
+
 
 def quiz_dirs(root: Path):
-    return sorted(p for p in root.rglob("*") if p.is_dir() and p.name in ("Quizz lesson", "Câu hỏi Quizz") and (p / "quiz.json").is_file())
+    return sorted(p for p in root.rglob("*") if p.is_dir() and p.name in (folder_name("lesson_quiz"), folder_name("practice_quiz")) and (p / "quiz.json").is_file())
 
 
 def main(argv=None) -> int:

@@ -44,7 +44,7 @@ def test_prompt_chua_lenh_cam_va_noi_dung_bai_doc(monkeypatch):
 
 def test_tom_tat_bai_doc_cua_buoi_tu_dia(tmp_path):
     for n, title in ((1, "Tư duy đệ quy"), (2, "Call stack")):
-        d = tmp_path / f"Lesson 0{n} - {title}" / "Bài đọc"
+        d = tmp_path / f"Lesson 0{n} - {title}" / "reading"
         d.mkdir(parents=True)
         (d / "reading.html").write_text(f"<h2>{title} mục chính</h2><p>Đoạn mở đầu về {title}.</p>", encoding="utf-8")
     digest = session_reading_digest(tmp_path)

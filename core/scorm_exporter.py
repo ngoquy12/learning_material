@@ -39,6 +39,8 @@ from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Optional
 
+from core.course_layout import folder_name
+
 
 # ─────────────────────────────────────────────────────
 # SCORM 1.2 XML Templates
@@ -438,7 +440,7 @@ def export_scorm_package(
             zf.writestr(f"{base_path}/lesson.html", wrapper_html)
 
             # reading.html (nếu có)
-            reading_path = lesson["abs_path"] / "reading.html"
+            reading_path = _lesson_file(lesson["abs_path"], "reading", "reading.html")
             if reading_path.exists():
                 zf.write(reading_path, f"{base_path}/reading.html")
             else:
@@ -447,7 +449,7 @@ def export_scorm_package(
                             f"<html><body><h1>{lesson['title']}</h1><p>Nội dung đang được cập nhật.</p></body></html>")
 
             # quiz.json (nếu có)
-            quiz_path = lesson["abs_path"] / "quiz.json"
+            quiz_path = _lesson_file(lesson["abs_path"], "lesson_quiz", "quiz.json")
             if quiz_path.exists():
                 zf.write(quiz_path, f"{base_path}/quiz.json")
 
@@ -474,10 +476,16 @@ def export_scorm_package(
 # Helpers
 # ─────────────────────────────────────────────────────
 
+def _lesson_file(lesson_dir: Path, kind: str, name: str) -> Path:
+    """Tệp `name` của một lesson: trong thư mục loại `kind`, không có thì tệp nằm thẳng trong lesson."""
+    nested = lesson_dir / folder_name(kind) / name
+    return nested if nested.exists() else lesson_dir / name
+
+
 def _scan_lessons(output_dir: Path) -> List[Dict]:
     """
     Quét cấu trúc thư mục output/ để tìm tất cả bài học đã biên dịch.
-    Hỗ trợ cấu trúc: output/course/Session_XX/Lesson_XX/reading.html
+    Hỗ trợ cấu trúc: output/course/Session XX/Lesson XX/reading/reading.html
     """
     lessons = []
     for session_dir in sorted(output_dir.iterdir()):
@@ -491,8 +499,8 @@ def _scan_lessons(output_dir: Path) -> List[Dict]:
 
             # Kiểm tra có nội dung không
             has_content = (
-                (lesson_dir / "reading.html").exists()
-                or (lesson_dir / "quiz.json").exists()
+                _lesson_file(lesson_dir, "reading", "reading.html").exists()
+                or _lesson_file(lesson_dir, "lesson_quiz", "quiz.json").exists()
             )
             if not has_content:
                 continue

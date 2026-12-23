@@ -93,7 +93,7 @@ def _items_of(data: Any) -> List[Dict[str, Any]]:
 
 
 def repair_quiz_dir(quiz_dir: Any, rewrite: Rewrite, max_rounds: int = 2) -> Dict[str, Any]:
-    """Sửa tại chỗ thư mục `Quizz lesson` (quiz.json, quiz.md, xlsx). Không đụng tệp nếu quiz đã đạt hoặc sửa không hết lỗi.
+    """Sửa tại chỗ thư mục `lesson_quiz` (quiz.json, quiz.md, xlsx). Không đụng tệp nếu quiz đã đạt hoặc sửa không hết lỗi.
 
     Trả {"status": "pass" | "repaired" | "unresolved" | "missing", "fixed": [số câu], "remaining": [lỗi]}."""
     import json

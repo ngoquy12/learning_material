@@ -5,6 +5,7 @@ from typing import Dict, Any, Optional
 from core.dag_engine import Workflow, parallel, component, merge_branch_states
 from core.state import AgentState, DEFAULT_LESSON_PARTS
 from core.artifact_writer import write_state_artifacts_to_disk
+from core.course_layout import folder_name
 from core.persistence import save_checkpoint
 from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.retry_feedback import clear_retry_feedback, set_retry_feedback
@@ -572,7 +573,7 @@ def node_generate_master_content(state: AgentState) -> AgentState:
     # Đồng bộ hóa Bài đọc HTML từ đĩa (nếu có và không rỗng)
     try:
         lesson_dir = get_lesson_dir(state)
-        html_path = lesson_dir / "Bài đọc" / "reading.html"
+        html_path = lesson_dir / folder_name("reading") / "reading.html"
         # --force chỉ bỏ bản trên đĩa khi bài đọc cũng được sinh lại; sinh lại riêng quiz/câu hỏi thì phải bám bài đọc đã có.
         parts = state.get("requested_parts") or ["all"]
         reading_kept = "all" not in parts and "html" not in parts

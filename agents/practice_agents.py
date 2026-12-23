@@ -4,6 +4,7 @@ import json
 import re
 import os
 from typing import Dict, Any, List
+from core.course_layout import folder_name
 from core.llm import call_llm
 from core.domain_knowledge import get_domain_for_session, format_domain_rules_for_prompt, is_neutral_domain
 
@@ -580,7 +581,7 @@ def generate_practice_session_exercises(session_id: str, session_title: str, ses
     session_dir = pathlib.Path(session_dir_path)
     session_dir.mkdir(parents=True, exist_ok=True)
     
-    practice_dir = session_dir / "Bài tập"
+    practice_dir = session_dir / folder_name("practice_exercises")
     practice_dir.mkdir(exist_ok=True)
     
     # Run the generate-review loop
@@ -670,7 +671,7 @@ def regenerate_single_practice_exercise(session_id: str, session_title: str, ses
     session_dir = pathlib.Path(session_dir_path)
     session_dir.mkdir(parents=True, exist_ok=True)
     
-    practice_dir = session_dir / "Bài tập"
+    practice_dir = session_dir / folder_name("practice_exercises")
     practice_dir.mkdir(exist_ok=True)
     
     # Generate single exercise data using Creator and Reviewer loop
