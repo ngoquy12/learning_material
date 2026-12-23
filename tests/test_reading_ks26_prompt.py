@@ -134,11 +134,10 @@ def test_khung_loi_trong_prompt_qua_bo_kiem(stack, non_code):
     assert not [e for e in errors if e.startswith("Mục 4")], errors
 
 
-def test_trang_dung_tu_dang_cua_prompt_chi_thieu_khoi_cua_bo_dung(generate):
-    """Đi qua cả các bước làm sạch: chỉ còn khối "Học cùng AI" mà bộ dựng trang chưa phát (Task 10)."""
+def test_trang_dung_tu_dang_cua_prompt_qua_quy_tac_ks26(generate):
+    """Đi qua cả các bước làm sạch và bộ dựng trang: dạng prompt yêu cầu cho trang không có lỗi nào."""
     html = generate()["html"]
-    errors = ks26_structure_errors(html, first_lesson=False, is_orientation=False, is_non_code=False)
-    assert [e for e in errors if not e.startswith(("Học cùng AI", "Tự kiểm tra"))] == []
+    assert ks26_structure_errors(html, first_lesson=False, is_orientation=False, is_non_code=False) == []
     # Mỗi ví dụ Mục 3 một khung chạy; mã Mục 2 là thẻ tĩnh nên không vượt trần.
     assert rb.measure_html(html).sandboxes == rb.MAX_SANDBOXES
     assert not BeautifulSoup(html, "html.parser").select('#section-2 code[id^="code-sb-"]')

@@ -43,7 +43,7 @@ ai đó chạy lệnh cập nhật ở trên để "cho CI xanh lại" là bản
 mới và hàng rào tự vô hiệu hoá trong im lặng.
 
 `TestDesignInvariants` kiểm các dấu hiệu nhận diện bắt buộc — bảng màu Rikkei
-`#be111c`, font Montserrat / JetBrains Mono, đủ 5 section của bài đọc, engine
+`#be111c`, font Space Grotesk / JetBrains Mono, hệ thiết kế KS26 (`ks26-design`), đủ 5 section của bài đọc, engine
 sandbox khớp công nghệ, không sót cú pháp Jinja chưa render — **trực tiếp trên
 bản golden**, nên một lần regenerate cẩu thả vẫn bị chặn.
 

@@ -1,0 +1,482 @@
+"""Trang bài đọc KS26 do pipeline dựng: khối định hướng, thẻ tóm tắt mở hộp thoại, "Học cùng AI", hệ thiết kế."""
+import contextlib
+import importlib.util
+import io
+import json
+import re
+from pathlib import Path
+
+import pytest
+from bs4 import BeautifulSoup
+
+from agents.creators import reading_creator
+from core import reading_budget as rb
+from core.harness.gates.reading import check_reading
+from core.harness.options import VerifyOptions
+from core.reading_html_sanitizer import sanitize_reading_html
+from core.renderers.reading.ks26_blocks import render_example_cards, render_learn_with_ai, render_orientation
+from core.renderers.reading.ks26_design import DesignError, apply_ks26_design, eyebrow_text
+from core.renderers.reading_markdown import convert_html_to_markdown
+from core.renderers.reading_renderer import ReadingTemplateRenderer, assemble_reading_html
+from core.scope_gate import audit_artifact_scope
+from core.validators.reading_validator import validate_reading_material
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILL = ROOT / "goi_ky_nang_hoc_lieu" / "skills" / "reading_generator"
+EYEBROW = "IT301 · Session 01 · Lesson 02 · Bài đọc"
+
+SENTENCE = "Nhân viên kho đọc từng mã đơn trong danh sách rồi ghi lại số bước đã đi qua để đối chiếu cuối ngày. "
+PARTS = [
+    {"title": "Môn học này học gì", "summary": "Bốn chặng từ biến tới sản phẩm cuối môn.",
+     "html": '<div class="overflow-x-auto"><table><tr><th>Chặng</th><th>Nội dung</th></tr>'
+             '<tr><td>1</td><td>Biến và vòng lặp</td></tr><tr><td>2</td><td>Hàm đệ quy</td></tr></table></div>'},
+    {"title": "Học xong bạn làm được gì", "summary": "Tự viết và kiểm tra chương trình tra cứu đơn hàng.",
+     "html": "<ul><li>Đọc và sửa mã do người khác viết.</li><li>Viết sản phẩm cuối môn.</li></ul>"},
+    {"title": "Lợi ích cho bạn", "summary": "Nền cho các môn sau và cho phỏng vấn.",
+     "html": f"<p>{SENTENCE * 3}</p>"},
+]
+LEARN = {"prompt": "Hãy hỏi tôi ba câu về vòng lặp, chỉ nhận xét câu trả lời, không đưa lời giải.",
+         "verify": "So câu trả lời của AI với kết quả chạy ví dụ 3.1."}
+SUMMARIES = [f"Áp dụng mục 2.{n}: tra cứu đơn hàng ở mức {n}." for n in (1, 2, 3)]
+CODE = {
+    "Python": "total = 0\nfor price in [10, 20]:\n    total += price\nprint(total)",
+    "JavaScript": "let total = 0;\nfor (const price of [10, 20]) {\n  total += price;\n}\nconsole.log(total);",
+    "Java": "int total = 0;\nfor (int price : prices) {\n    total += price;\n}\nSystem.out.println(total);",
+    "UML": "Feature: Tra đơn hàng\n  Scenario: Mã đơn có trong kho\n    Given danh sách có 5 đơn\n    Then trả về tên khách",
+}
+LANG = {"Python": "python", "JavaScript": "javascript", "Java": "java", "UML": "gherkin"}
+
+
+def answer(stack: str) -> dict:
+    """Câu trả lời giả đúng dạng prompt yêu cầu, độ dài cỡ KS26."""
+    non_code = stack == "UML"
+    code = f'<pre><code class="language-{LANG[stack]}">{CODE[stack]}</code></pre>'
+    para = f'<p class="text-slate-600 mb-4 leading-relaxed">{SENTENCE * 4}</p>'
+    if non_code:
+        code += '<pre class="mermaid">graph TD\nA[Nhận mã] --> B[Tra danh sách]</pre>'
+    mistake = (
+        '<h3 id="sec-4-3">4.3. Lỗi bỏ sót đơn cuối</h3><p><strong>Tình huống:</strong> nhân viên tra đơn cuối ngày.</p>'
+        + ("" if non_code else code)
+        + "<p><strong>Chạy thử:</strong> danh sách 5 đơn, dừng ở đơn thứ 4.</p><p><strong>Vì sao:</strong> vi phạm mục 2.1.</p>"
+          "<p><strong>Cách sửa:</strong> xét đủ danh sách như mục 2.1.</p>")
+    return {
+        "section1_title": "Tra cứu đơn hàng cuối ngày", "section2_title": "Duyệt danh sách",
+        "problem_html": para * 2,
+        "knowledge_html": "".join(f'<h3 id="sec-2-{n}">2.{n}. Ý chính số {n}</h3>{para}{code}' for n in (1, 2, 3)),
+        "interactive_visualizer": {"is_applicable": False} if non_code else {
+            "is_applicable": True, "title": "2.4. Mô phỏng cơ chế vận hành từng bước", "explanation": "Theo dõi biến total.",
+            "code_lines": ["total = 0", "total += 10"], "variables": [{"name": "total", "label": "Tổng"}],
+            "steps": [{"line": 1, "ram": {"total": "0"}, "log": "Khởi tạo"}, {"line": 2, "ram": {"total": "10"}, "log": "Cộng"}]},
+        "example_html": "".join(
+            f'<h3 id="sec-3-{n}">3.{n}. Tra đơn mức {n}</h3><p>Áp dụng mục 2.{n}: tra một mã đơn.</p>'
+            '<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4"><p>Yêu cầu bài toán: tìm mã đơn.</p></div>'
+            f"{para}{code}" for n in (1, 2, 3)),
+        "notes_html": f'<h3 id="sec-4-1">4.1. Kiến thức trọng tâm</h3>{para}' + mistake,
+        "references": [{"title": "Tài liệu chính thức", "url": "https://docs.python.org/3/"}],
+        "self_test_questions": [
+            {"question": f"Danh sách {n} đơn, tra mã cuối thì đi qua bao nhiêu đơn?",
+             "options": ["A. 1", f"B. {n}", "C. 0", "D. 2"], "correct_idx": "B", "explanation": "Xét đủ danh sách."}
+            for n in (5, 8)],
+        "learn_with_ai": LEARN, "example_summaries": SUMMARIES, "orientation_parts": PARTS,
+    }
+
+
+@pytest.fixture
+def build(monkeypatch, tmp_path):
+    """Trang thật: prompt, bộ dựng và bước dọn HTML của html_writer_agent; chỉ mô hình và ảnh là giả."""
+    def run(stack="Python", first=False, change=None, **state):
+        data = answer(stack) | (change or {})
+        monkeypatch.setattr(reading_creator, "call_llm", lambda *a, **k: json.dumps(data, ensure_ascii=False))
+        monkeypatch.setattr("agents.creator_agents.get_lesson_dir", lambda s: tmp_path)
+        monkeypatch.setattr("agents.creators.common_utils.generate_image_api", lambda *a, **k: False)
+        base = {"session_id": "Session 01", "lesson_id": "Lesson 02", "session_kind": "THEORY",
+                "course_dir_name": "pms/PM_IT301_Mon_hoc", "is_first_lesson": first}
+        with contextlib.redirect_stdout(io.StringIO()):
+            page = reading_creator.generate_reading_html(
+                session_id="Session 01", lesson_id="Lesson 02", lesson_title="Duyệt danh sách đơn hàng", lesson_details="Duyệt",
+                expected_output="", tech_stack=stack, state=base | state)
+        return sanitize_reading_html(page)[0]
+    return run
+
+
+def soup_of(html: str) -> BeautifulSoup:
+    return BeautifulSoup(html, "html.parser")
+
+
+def ids_of(soup) -> list:
+    return [tag["id"] for tag in soup.find_all(id=True)]
+
+
+# ---------- hệ thiết kế ----------
+
+@pytest.fixture(scope="module")
+def template_page() -> str:
+    return ReadingTemplateRenderer().render({"lesson_title": "Bài", "lesson_clean_title": "Bài", "section_titles": {},
+                                             "engine_type": "pyodide", "hljs_languages": ["python"]})
+
+
+@pytest.mark.parametrize("piece", ["fonts", "tailwind", "highlight_css", "eyebrow", "style"])
+def test_each_replacement_hits_project_template(template_page, piece):
+    page = apply_ks26_design(template_page, EYEBROW)
+    soup = soup_of(page)
+    if piece == "fonts":
+        assert "Space+Grotesk" in page and "family=Montserrat" not in page
+        assert len(soup.select('link[href*="fonts.googleapis.com/css2"]')) == 1
+    elif piece == "tailwind":
+        assert page.count("tailwind.config") == 1 and "#fbf8f7" in page and 'montserrat: ["Space Grotesk"' in page
+    elif piece == "highlight_css":
+        assert "highlight.js" in template_page and not soup.select('link[href*="highlight.js"]')
+        assert soup.select('script[src*="highlight.min.js"]')
+    elif piece == "eyebrow":
+        assert soup.select_one(".ks-eyebrow").get_text() == EYEBROW
+        assert soup.select_one(".ks-eyebrow").find_next_sibling().name == "h1"
+    else:
+        assert len(soup.select("head style#ks26-design")) == 1 and "--ks-red" in page
+
+
+def test_apply_twice_is_identical(template_page):
+    once = apply_ks26_design(template_page, EYEBROW)
+    assert apply_ks26_design(once, EYEBROW) == once
+
+
+@pytest.mark.parametrize("name, pattern", [
+    ("tailwind", r"<script>\s*tailwind\.config.*?</script>"),
+    ("phông", r"<link\s+href=\"https://fonts\.googleapis\.com/css2.*?>"),
+    ("nhãn", r"<h1.*?</h1>"),
+    ("head", r"</head>"),
+])
+def test_missing_anchor_raises(template_page, name, pattern):
+    broken = re.sub(pattern, "", template_page, count=1, flags=re.S)
+    assert broken != template_page
+    with pytest.raises(DesignError, match=name):
+        apply_ks26_design(broken, EYEBROW)
+
+
+def test_eyebrow_text():
+    assert eyebrow_text("PM IT301 CTDL GT I", "Session 01", "Lesson 02") == EYEBROW
+    assert eyebrow_text("PM Python co ban", "Session 3", "Lesson 11") == "Python co ban · Session 03 · Lesson 11 · Bài đọc"
+    assert eyebrow_text("", "", "") == "Bài đọc"
+
+
+def test_eyebrow_is_escaped(template_page):
+    page = apply_ks26_design(template_page, "C & <b>C++</b> · Bài đọc")
+    assert soup_of(page).select_one(".ks-eyebrow").get_text() == "C & <b>C++</b> · Bài đọc"
+    assert apply_ks26_design(page, "C & <b>C++</b> · Bài đọc") == page
+
+
+def test_css_va_js_hop_thoai_co_trong_trang(template_page):
+    """Khung hộp thoại của mẫu trang giữ đúng bộ quy tắc trong reference/ks26_page.css."""
+    css = (SKILL / "reference" / "ks26_page.css").read_text(encoding="utf-8")
+    rules = [line for line in css.splitlines() if "ks-card" in line or "ks-modal" in line]
+    flat = re.sub(r"\s+", "", template_page)
+    assert len(rules) >= 8
+    for rule in rules:
+        assert re.sub(r"\s+", "", rule) in flat, rule
+    for name in ("openModal", "closeModal", "switchModal"):
+        assert f"function {name}(" in template_page
+
+
+# ---------- trang của lesson đầu môn và lesson khác ----------
+
+def test_first_lesson_page(build):
+    soup = soup_of(build(first=True))
+    order = [s["id"] for s in soup.select("article section")]
+    assert order == ["course-orientation"] + [f"section-{n}" for n in range(1, 6)]
+    block = soup.select_one("#course-orientation")
+    assert len(block.select("button.ks-card")) == len(block.select("dialog.ks-modal")) == len(block.find_all("h3")) == 3
+    assert [h.get_text() for h in block.find_all("h3")] == [p["title"] for p in PARTS]
+    for card, part in zip(block.select("button.ks-card"), PARTS):
+        assert part["title"] in card.get_text() and part["summary"] in card.get_text()
+    assert len(soup.select('a[href="#course-orientation"]')) == 2  # mục lục bên trái và mục lục di động
+    assert soup.select_one(".ks-eyebrow").get_text() == "IT301 · Session 01 · Lesson 02 · Bài đọc"
+
+
+def test_other_lesson_has_no_orientation(build):
+    page = build()
+    assert "course-orientation" not in {t for t in ids_of(soup_of(page))}
+    assert 'href="#course-orientation"' not in page
+
+
+def test_example_cards_replace_section_3(build):
+    sec = soup_of(build()).select_one("#section-3")
+    cards, dialogs = sec.select("button.ks-card"), sec.select("dialog.ks-modal")
+    assert len(cards) == len(dialogs) == 3
+    for n, (card, dialog) in enumerate(zip(cards, dialogs), 1):
+        assert card["id"] == f"sec-3-{n}" and SUMMARIES[n - 1] in card.get_text()
+        assert dialog.find("h3").get_text() == f"3.{n}. Tra đơn mức {n}"
+        assert dialog.select_one(".ks-modal-body code[contenteditable]")
+        assert dialog.select_one(".ks-modal-head h3")["id"] == dialog["aria-labelledby"]
+    assert not [h for h in sec.find_all("h3") if not h.find_parent("dialog")]
+
+
+def test_every_card_opens_existing_dialog(build):
+    page = build(first=True)
+    soup = soup_of(page)
+    ids = ids_of(soup)
+    assert len(ids) == len(set(ids)), sorted({i for i in ids if ids.count(i) > 1})
+    handlers = " ".join(t["onclick"] for t in soup.find_all(onclick=True))
+    targets = re.findall(r"(?:openModal|closeModal|switchModal)\(([^)]*)\)", handlers)
+    dialog_ids = {d["id"] for d in soup.find_all("dialog")}
+    assert targets and all(set(re.findall(r"'([^']+)'", t)) <= dialog_ids for t in targets)
+    assert {re.findall(r"openModal\('([^']+)'", c["onclick"])[0] for c in soup.select(".ks-card")} == dialog_ids
+    for call in re.findall(r"runPythonCode\(([^)]*)\)", handlers):
+        assert set(re.findall(r"'([^']+)'", call)) <= set(ids)
+    assert not soup.select("button:not([type])")
+
+
+def test_learn_with_ai_before_selftest_and_two_questions(build):
+    page = build()
+    soup = soup_of(page)
+    box = soup.select_one("#section-5 aside#learn-with-ai")
+    assert [li.get_text().split(":")[0] for li in box.select("ul > li")] == ["Câu lệnh mẫu", "Kiểm chứng"]
+    assert LEARN["prompt"] in box.get_text() and LEARN["verify"] in box.get_text()
+    assert page.index('id="learn-with-ai"') < page.index('id="selftest-section"')
+    assert len(soup.select(".selftest-question")) == 2
+
+
+def test_buoi_dinh_huong_khai_bao_giu_trang_nam_muc(build):
+    soup = soup_of(build(first=True, session_kind="ORIENTATION"))
+    assert not soup.select("#course-orientation, .ks-card, dialog")
+    assert len(soup.select('article section[id^="section-"]')) == 5
+    assert len(soup.select("#section-3 h3")) == 3
+
+
+# ---------- trường thiếu hoặc hỏng ----------
+
+@pytest.mark.parametrize("bad", [None, "chuỗi", 3, [], {}, ["chuỗi", None, 3], [{"title": None, "html": []}],
+                                 {"prompt": None, "verify": ["x"]}])
+def test_truong_hong_khong_lam_hong_trang(bad):
+    payload = {"sec1_html": "<p>a</p>", "sec2_html": "<p>b</p>", "sec4_html": "<p>d</p>",
+               "sec3_html": "".join(f"<h3>3.{n}. Ví dụ</h3><p>Áp dụng mục 2.{n}: ý {n}.</p>" for n in (1, 2, 3)),
+               "orientation_parts": bad, "learn_with_ai": bad, "example_summaries": bad}
+    soup = soup_of(assemble_reading_html(payload, {"tech_stack": "Python", "lesson_title": "Bài"}))
+    assert not soup.select("#course-orientation, #learn-with-ai")
+    cards = soup.select(".ks-card")
+    assert len(cards) == len(soup.select("dialog")) == 3
+    # Thiếu câu tóm tắt: lấy câu "Áp dụng mục 2.x" của chính ví dụ, không để thẻ trống.
+    assert "Áp dụng mục 2.2: ý 2." in cards[1].get_text()
+
+
+def test_dinh_huong_bo_phan_rong():
+    parts = [PARTS[0], {"title": "Rỗng", "summary": "x", "html": "<p> </p>"}, {"title": "", "html": "<p>x</p>"}]
+    block = soup_of(render_orientation(parts))
+    assert len(block.select(".ks-card")) == len(block.select("dialog")) == 1
+    assert render_orientation([]) == "" and render_orientation(parts[1:]) == ""
+
+
+def test_dinh_huong_lam_sach_noi_dung():
+    part = {"title": "Dùng <for> & 'if'", "summary": "So sánh a < b & `c`",
+            "html": '<h3 id="section-1">Tiêu đề thừa</h3><p id="x">Lệnh <code>for</code> chạy.</p></div></section><p>Hết'}
+    block = soup_of(render_orientation([part]))
+    assert len(block.find_all("section")) == len(block.find_all("h3")) == len(block.find_all("dialog")) == 1
+    assert block.h3.get_text() == part["title"] and "a < b & c" in block.select_one(".ks-card").get_text()
+    assert not block.find_all("code") and "section-1" not in ids_of(block)
+    body = block.select_one(".ks-modal-body").get_text(" ")
+    assert "Tiêu đề thừa" in body and "Lệnh for chạy." in body and "Hết" in body
+
+
+def test_hoc_cung_ai_thoat_ky_tu_va_bo_y_rong():
+    box = soup_of(render_learn_with_ai({"prompt": "Vì sao `a < b`?\n\nTrả lời <ngắn>.", "verify": " "}))
+    assert len(box.find_all("li")) == 1 and "Vì sao a < b? Trả lời <ngắn>." in box.li.get_text()
+    assert render_learn_with_ai({}) == render_learn_with_ai({"prompt": "", "verify": None}) == ""
+
+
+# ---------- tách ví dụ ----------
+
+def test_it_hon_3_vi_du_giu_nguyen_van():
+    html = "<h3>3.1. A</h3><p>x &amp; y</p><h3>3.2. B</h3><br>"
+    assert render_example_cards(html, SUMMARIES) == html
+    assert render_example_cards("", []) == ""
+
+
+@pytest.mark.parametrize("wrap", [
+    "{0}", '<div class="space-y-4">{0}</div>',
+], ids=["phang", "boc_ngoai"])
+def test_tach_vi_du_giu_du_noi_dung(wrap):
+    inner = "<p>Mở đầu.</p>" + "".join(
+        f"<h3>3.{n}. Tên {n}</h3><p>Ý {n}.</p><h3>Ghi chú {n}</h3><p>Phụ {n}.</p>" for n in (1, 2, 3))
+    soup = soup_of(render_example_cards(wrap.format(inner), []))
+    assert soup.find("p").get_text() == "Mở đầu."
+    bodies = [d.select_one(".ks-modal-body").get_text(" ") for d in soup.find_all("dialog")]
+    assert [f"Ý {n}." in b and f"Phụ {n}." in b for n, b in enumerate(bodies, 1)] == [True] * 3
+
+
+def test_tach_vi_du_boc_tung_the():
+    html = "".join(f'<div class="vd" id="sec-3-{n}"><h3 id="a-{n}">3.{n}. Tên</h3><p>Ý {n}.</p></div>' for n in (1, 2, 3))
+    soup = soup_of(render_example_cards(html, []))
+    assert len(soup.find_all("dialog")) == 3
+    ids = ids_of(soup)
+    assert len(ids) == len(set(ids))
+
+
+def test_vi_du_thieu_so_va_the_dong_thua():
+    html = "".join(f"<h3>Ví dụ '{n}' <b>đậm</b></h3><p>Ý {n}.</div></p>" for n in ("a", "b", "c"))
+    soup = soup_of(render_example_cards(html, ["", "x"]))
+    dialogs = soup.find_all("dialog")
+    assert [d.select_one(".ks-modal-foot") is not None for d in dialogs] == [True] * 3
+    assert dialogs[0].h3.get_text() == "Ví dụ 'a' đậm"
+    assert all(re.fullmatch(r"openModal\('[a-z0-9-]+'\)", c["onclick"]) for c in soup.select(".ks-card"))
+
+
+# ---------- đo, Markdown, bộ kiểm ----------
+
+def test_bo_do_bo_khung_hop_thoai(build):
+    """Mọi phần khung của hộp thoại khớp bộ chọn của measure_html; chữ trên thẻ và trong hộp thoại vẫn được đếm."""
+    page = build(first=True)
+    base = rb.measure_html(page)
+    soup = soup_of(page)
+    for tag in soup.select(".ks-modal-head, .ks-modal-foot"):
+        tag.decompose()
+    assert rb.measure_html(str(soup)).words == base.words
+    assert base.sandboxes == rb.MAX_SANDBOXES and base.has_simulator
+    for tag in soup.select(".ks-card"):
+        tag.decompose()
+    assert rb.measure_html(str(soup)).words < base.words
+
+
+def test_markdown_roundtrip(build, tmp_path):
+    html = build(first=True)
+    path = tmp_path / "reading.html"
+    path.write_text(html, encoding="utf-8")
+    md = convert_html_to_markdown(str(path), default_lang="python")
+    assert "## Định hướng môn học" in md and md.index("## Định hướng") < md.index("## 1.")
+    assert re.findall(r"^### (3\.\d)", md, re.M) == ["3.1", "3.2", "3.3"]
+    for title in [p["title"] for p in PARTS] + ["Tra đơn mức 2"]:
+        assert md.count(title) == 1, title
+    assert all(md.count(s) == 1 for s in SUMMARIES)
+    assert "Xem ví dụ" not in md and "Đóng và đọc tiếp" not in md and "Bấm vào" not in md
+    assert "Học cùng AI" in md and "Hàm đệ quy" in md and md.count("```python") >= 6
+    words = rb.measure_markdown(md).words
+    assert abs(rb.measure_html(html).words - words) / words <= 0.10
+
+
+@pytest.mark.parametrize("first", [False, True])
+@pytest.mark.parametrize("stack", ["Python", "JavaScript", "UML"])
+def test_rendered_page_passes_validator_and_gate(build, tmp_path, stack, first):
+    html = build(stack, first=first)
+    _, errors = validate_reading_material(html, {
+        "tech_stack": stack, "lesson_title": "Duyệt danh sách đơn hàng", "is_first_lesson": first,
+        "enforce_word_budget": True, "enforce_code_style": True})
+    assert errors == []
+    course = "PM_UML" if stack == "UML" else "PM_Lap_trinh"
+    path = tmp_path / course / "Session 01 - Loops" / "Lesson 02 - Lists" / "reading" / "reading.html"
+    path.parent.mkdir(parents=True)
+    path.write_text(html, encoding="utf-8")
+    assert [f.message for f in check_reading(path, VerifyOptions()).findings if f.severity == "error"] == []
+
+
+def test_mermaid_trong_hop_thoai_ve_khi_mo(build):
+    """Mermaid đo chữ khi vẽ nên không vẽ được trong hộp thoại đang đóng: chỉ vẽ khi hộp thoại mở."""
+    page = build("UML")
+    assert soup_of(page).select("dialog .mermaid")
+    assert "dialog:not([open])" in page and "renderMermaid(" in page
+
+
+# ---------- khối mã tĩnh ----------
+
+@pytest.mark.parametrize("stack, language", [("Python", "python"), ("Java", "java")])
+def test_the_ma_tinh_giu_nhan_va_khong_long_khung(build, stack, language):
+    code = f'<pre><code class="language-{language}">total = 0;</code></pre>'
+    page = build(stack, change={"knowledge_html": "".join(f"<h3>2.{n}. Ý</h3>{code}" for n in (1, 2, 3))})
+    cards = soup_of(page).select("#section-2 pre > code.hljs")
+    assert len(cards) == 3 and "Đặc tả cấu trúc nghiệp vụ" not in page
+    for node in cards:
+        box = node.parent.parent
+        assert "rounded-xl" in box["class"] and f"Cú pháp mẫu {stack}" in box.find("div").get_text()
+
+
+def test_khoi_ket_qua_co_nhan_ket_qua(build):
+    output = '<p>Kết quả:</p><pre><code class="language-text">30</code></pre>'
+    page = build("Java", change={"knowledge_html": answer("Java")["knowledge_html"] + output})
+    box = soup_of(page).select("#section-2 pre")[-1].parent
+    assert "Kết quả in ra" in box.get_text() and "Đặc tả" not in page
+
+
+def test_hop_dac_ta_dat_pre_ngay_trong_khung(build):
+    box = soup_of(build("UML")).select_one("#section-2 pre > code.hljs").parent.parent
+    assert "rounded-xl" in box["class"] and "Gherkin" in box.find("div").get_text()
+
+
+# ---------- phạm vi kiến thức ----------
+
+SCOPE = {"forbidden_scope": ["đệ quy"], "technology_stack": "Python", "is_first_lesson": True}
+
+
+def test_pham_vi_bo_qua_khoi_dinh_huong_cua_lesson_dau(build):
+    page = build(first=True)
+    assert audit_artifact_scope(page, SCOPE, "html").violations == []
+    # Lesson khác, hoặc từ nằm ngoài khối định hướng: vẫn bị bắt.
+    assert audit_artifact_scope(page, SCOPE | {"is_first_lesson": False}, "html").violations == ["đệ quy"]
+    outside = build(first=True, change={"problem_html": "<p>Bài này dùng đệ quy.</p>"})
+    assert audit_artifact_scope(outside, SCOPE, "html").violations == ["đệ quy"]
+
+
+def test_pham_vi_khoi_dinh_huong_van_chiu_kiem_khac(build):
+    """Chỉ phần từ khóa của buổi sau được miễn: framework cấm và bối cảnh nghiệp vụ vẫn xét cả trang."""
+    parts = [PARTS[0] | {"html": "<p>Cuối môn dùng django.</p>"}, *PARTS[1:]]
+    page = build(first=True, change={"orientation_parts": parts})
+    assert audit_artifact_scope(page, SCOPE, "html").violations == ["django (framework nâng cao của PYTHON)"]
+
+
+def test_pham_vi_khong_bat_chu_trong_css_thiet_ke(build):
+    assert "hộp thoại" in build()
+    state = SCOPE | {"forbidden_scope": ["hộp thoại"], "is_first_lesson": False}
+    assert audit_artifact_scope(build(), state, "html").violations == []
+
+
+@pytest.mark.parametrize("checker, extra", [
+    ("check_knowledge_scope_violations", {"future_lessons": [{"title": "Recursion", "details": ""}]}),
+    ("check_forbidden_keywords", {"forbidden_scope": ["recursion"]}),
+])
+def test_bo_soat_bo_qua_khoi_dinh_huong_cua_lesson_dau(build, monkeypatch, checker, extra):
+    from agents import reviewer_agents
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr(reviewer_agents, "call_llm", lambda *a, **k: '{"status": "APPROVED", "feedback": ""}')
+    parts = [PARTS[0] | {"html": "<p>Chặng 2: recursion.</p>"}, *PARTS[1:]]
+
+    def review(html, first=True):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return reviewer_agents.html_ux_reviewer({
+                "session_id": "Session 01", "lesson_id": "Lesson 02", "tech_stack": "Python", "session_kind": "THEORY",
+                "is_first_lesson": first, "lesson_title": "Duyệt danh sách", "html_content": html,
+                "core_ssot": {"session_title": "Duyệt danh sách"}, **extra})
+
+    page = build(first=True, change={"orientation_parts": parts})
+    assert review(page)["status"] == "APPROVED", review(page)
+    outside = answer("Python")["problem_html"] + "<p>Bài này dùng recursion.</p>"
+    rejected = review(build(first=True, change={"problem_html": outside}))
+    assert rejected["status"] == "REJECTED" and "recursion" in rejected["feedback"].lower()
+
+
+# ---------- skill ----------
+
+def _skill_script(name: str):
+    spec = importlib.util.spec_from_file_location(f"_ks26_{name}", SKILL / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_trang_cua_skill_co_id_khoi_ks26(tmp_path):
+    folder = tmp_path / "reading"
+    folder.mkdir()
+    (folder / "reading.md").write_text(
+        "# Bài\n\n## Định hướng môn học\n<!-- layout=cards -->\n"
+        + "".join(f"### Phần {n}\nTóm tắt: ý {n}.\n\nNội dung {n}.\n\n" for n in (1, 2, 3))
+        + "## 5. Tự kiểm tra\n\n**Học cùng AI (mức AI-1)**\n- Câu lệnh mẫu: hỏi tôi.\n- Kiểm chứng: chạy lại.\n\n"
+          "**Câu 1.** Hỏi?\n- A. x\n- B. y\n", encoding="utf-8")
+    page = _skill_script("md_to_reading_html").Builder(folder).build().read_text(encoding="utf-8")
+    soup = soup_of(page)
+    assert len(soup.select("#learn-with-ai")) == len(soup.select("#course-orientation")) == 1
+    assert len(soup.select("#section-5 #learn-with-ai li")) == 2
+    apply = _skill_script("apply_design").apply
+    assert apply(page) == page
+
+
+def test_mau_tham_chieu_qua_bo_kiem():
+    html = (ROOT / "docs" / "ks26" / "mau" / "reading_ks26.html").read_text(encoding="utf-8")
+    _, errors = validate_reading_material(html, {
+        "tech_stack": "python", "lesson_title": "Giới thiệu môn học", "is_first_lesson": True, "enforce_word_budget": True,
+        "enforce_ks26": True, "enforce_code_style": True, "enforce_extra_checks": False})
+    assert errors == []

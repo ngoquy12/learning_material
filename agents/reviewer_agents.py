@@ -446,9 +446,14 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
 
     import re
     # Strip HTML tags, CSS and JS for strict textual knowledge checks
-    text_for_scope = re.sub(r'<style[^>]*>.*?</style>', ' ', html_content, flags=re.DOTALL | re.IGNORECASE)
-    text_for_scope = re.sub(r'<script[^>]*>.*?</script>', ' ', text_for_scope, flags=re.DOTALL | re.IGNORECASE)
-    text_for_scope = re.sub(r'<[^>]+>', ' ', text_for_scope)
+    def visible_text(page: str) -> str:
+        page = re.sub(r'<style[^>]*>.*?</style>', ' ', page, flags=re.DOTALL | re.IGNORECASE)
+        page = re.sub(r'<script[^>]*>.*?</script>', ' ', page, flags=re.DOTALL | re.IGNORECASE)
+        return re.sub(r'<[^>]+>', ' ', page)
+
+    # Khối định hướng của lesson đầu môn nêu chủ đề của các buổi sau theo đúng thiết kế.
+    from core.scope_gate import without_orientation_block
+    text_for_scope = visible_text(without_orientation_block(html_content, state))
 
     # 2. Programmatic Knowledge Scope Boundary Check
     scope_feedback = check_knowledge_scope_violations(text_for_scope, session_id, state=state)
@@ -458,7 +463,8 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
 
     # 3. Programmatic stack isolation & dynamic forbidden scope check
     forbidden_scope = state.get("forbidden_scope") if state else None
-    forbidden_feedback = check_forbidden_keywords(text_for_scope, tech_stack, forbidden_scope)
+    forbidden_feedback = (check_forbidden_keywords(text_for_scope, tech_stack, forbidden_scope)
+                          or check_forbidden_keywords(visible_text(html_content), tech_stack))
     if forbidden_feedback:
         print(f"  - Result: REJECTED (Programmatic Stack Isolation check failed). Feedback: '{forbidden_feedback}'")
         return {"status": "REJECTED", "feedback": forbidden_feedback}

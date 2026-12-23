@@ -197,10 +197,11 @@
       .mobile-toc-link:hover {
         color: #0f172a !important;
       }
-      .bg-amber-50 *,
-      .bg-rose-50 *,
-      .bg-emerald-50 *,
-      .bg-sky-50 * {
+      /* Chữ trong khung mã giữ màu của khung mã tối */
+      .bg-amber-50 *:not(pre *),
+      .bg-rose-50 *:not(pre *),
+      .bg-emerald-50 *:not(pre *),
+      .bg-sky-50 *:not(pre *) {
         color: #1e293b !important;
       }
 
@@ -270,10 +271,22 @@
       }
 
       pre {
-        white-space: pre-wrap;
-        word-break: break-all;
+        white-space: pre; /* Dòng mã dài thì cuộn ngang, không ngắt giữa tên biến */
+        overflow-x: auto;
         overflow-wrap: break-word;
       }
+
+      /* 5. Thẻ tóm tắt và khung chi tiết: cùng bộ quy tắc với reference/ks26_page.css của skill reading_generator */
+      .ks-card { transition: border-color .15s, box-shadow .15s; }
+      .ks-card:focus-visible { outline: 2px solid #be111c; outline-offset: 2px; }
+      dialog.ks-modal { width: min(880px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: none; border-radius: 1rem; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, .35); overflow: hidden; background: #fff; color: #1e293b; }
+      dialog.ks-modal[open] { display: flex; flex-direction: column; }
+      dialog.ks-modal::backdrop { background: rgba(15, 23, 42, .55); }
+      .ks-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid #e2e8f0; }
+      .ks-modal-body { padding: 1.25rem 1.5rem 1.5rem; overflow-y: auto; flex: 1; }
+      .ks-modal-foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .75rem 1.5rem; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+      body.modal-open { overflow: hidden; }
+      @media (max-width: 640px) { .ks-modal-head, .ks-modal-body, .ks-modal-foot { padding-left: 1rem; padding-right: 1rem; } }
 
       /* 9. STRAY CHARACTER PREVENTION */
       body
@@ -330,6 +343,13 @@
           <nav
             class="flex flex-col border-l border-slate-200 space-y-1 text-sm"
           >
+            {% if orientation_html %}
+            <a
+              href="#course-orientation"
+              class="toc-link pl-4 py-1.5 border-l-2 border-transparent text-slate-600 hover:text-slate-900 font-semibold transition-all"
+              >Định hướng môn học</a
+            >
+            {% endif %}
             <a
               href="#section-1"
               class="toc-link pl-4 py-1.5 border-l-2 border-transparent text-slate-600 hover:text-slate-900 font-semibold transition-all"
@@ -395,6 +415,14 @@
               </button>
             </div>
             <nav class="flex flex-col space-y-2 text-sm">
+              {% if orientation_html %}
+              <a
+                href="#course-orientation"
+                onclick="toggleMobileToc()"
+                class="mobile-toc-link p-2 rounded-lg text-slate-700 font-semibold hover:bg-slate-100"
+                >Định hướng môn học</a
+              >
+              {% endif %}
               <a
                 href="#section-1"
                 onclick="toggleMobileToc()"
@@ -442,6 +470,11 @@
           </h1>
         </div>
 
+        {% if orientation_html %}
+        <!-- Định hướng môn học: chỉ có ở lesson đầu môn -->
+        {{ orientation_html | safe }}
+
+        {% endif %}
         <!-- SECTION 1: PROBLEM STATEMENT -->
         <section id="section-1" class="mb-10 scroll-mt-24">
           <h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">
@@ -519,6 +552,10 @@
             </ul>
           </div>
 
+          {% if learn_with_ai_html %}
+          {{ learn_with_ai_html | safe }}
+          {% endif %}
+
           <!-- Self-Test Component -->
           {% if self_test_questions %}
           <div id="selftest-section" class="mt-8 pt-6 border-t border-slate-200">
@@ -580,6 +617,32 @@
         const drawer = document.getElementById("mobile-toc-drawer");
         drawer.classList.toggle("hidden");
       }
+
+      {# Thẻ tóm tắt mở hộp thoại, theo reference/ks26_page.js. Sự kiện ks-open báo cho phần nội dung chỉ vẽ được khi đang hiện
+         (sơ đồ do core/reading_html_sanitizer.py nạp). #}
+      function openModal(id) {
+        const d = document.getElementById(id);
+        if (!d) return;
+        if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", "");
+        document.body.classList.add("modal-open");
+        const body = d.querySelector(".ks-modal-body");
+        if (body) body.scrollTop = 0;
+        d.dispatchEvent(new Event("ks-open", { bubbles: true }));
+      }
+      function closeModal(id) {
+        const d = document.getElementById(id);
+        if (!d) return;
+        if (typeof d.close === "function") d.close(); else d.removeAttribute("open");
+        document.body.classList.remove("modal-open");
+      }
+      function switchModal(fromId, toId) { closeModal(fromId); openModal(toId); }
+      document.querySelectorAll("dialog.ks-modal").forEach((d) => {
+        {# close đến sau khi thẻ kế tiếp đã mở: chỉ bỏ khóa cuộn khi không còn hộp thoại nào mở. #}
+        d.addEventListener("close", () => {
+          if (!document.querySelector("dialog[open]")) document.body.classList.remove("modal-open");
+        });
+        d.addEventListener("click", (e) => { if (e.target === d) closeModal(d.id); });
+      });
 
       {% if engine_type == 'js_worker' %}
       // JavaScript Live In-Browser Sandbox Engine
@@ -962,7 +1025,7 @@
           });
         }, observerOptions);
 
-        document.querySelectorAll("section[id^='section-']").forEach((section) => {
+        document.querySelectorAll("section[id^='section-'], #course-orientation").forEach((section) => {
           observer.observe(section);
         });
       });

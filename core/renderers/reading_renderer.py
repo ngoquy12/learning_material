@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 import jinja2
 
+from core.renderers.reading.ks26_blocks import render_example_cards, render_learn_with_ai, render_orientation
+from core.renderers.reading.ks26_design import apply_ks26_design, eyebrow_text
+
 # Directory containing templates
 TEMPLATES_HTML_DIR = Path(__file__).resolve().parent.parent.parent / "templates" / "html"
 TEMPLATES_ROOT_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
@@ -203,6 +206,11 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
     # References: chỉ liên kết do mô hình cung cấp; không bịa URL dự phòng (validator đòi liên kết thật ở Mục 5).
     references = json_payload.get("reference_links") or []
 
+    # Buổi khai báo Định hướng giữ trang 5 mục riêng: Mục 3 là sản phẩm cuối môn, không phải 3 ví dụ để tách thẻ.
+    sec3_html = json_payload.get("sec3_html", "<p>Ví dụ thực hành đang được cập nhật...</p>")
+    if not metadata.get("is_orientation"):
+        sec3_html = render_example_cards(sec3_html, json_payload.get("example_summaries"))
+
     context = {
         "lesson_title": lesson_title,
         "lesson_clean_title": lesson_clean_title,
@@ -216,7 +224,9 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
         "sec1_html": json_payload.get("sec1_html", "<p>Nội dung đang được cập nhật...</p>"),
         "sec1_visual_html": json_payload.get("sec1_visual_html"),
         "sec2_html": sec2_raw or "<p>Nội dung cú pháp đang được cập nhật...</p>",
-        "sec3_html": json_payload.get("sec3_html", "<p>Ví dụ thực hành đang được cập nhật...</p>"),
+        "sec3_html": sec3_html,
+        "orientation_html": render_orientation(json_payload.get("orientation_parts")),
+        "learn_with_ai_html": render_learn_with_ai(json_payload.get("learn_with_ai")),
         "sec4_html": json_payload.get("sec4_html", "<p>Tổng kết đang được cập nhật...</p>"),
         "context_image_url": json_payload.get("context_image_url"),
         "reference_links": references,
@@ -227,4 +237,5 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
 
     renderer = ReadingTemplateRenderer()
     raw_html = renderer.render(context)
-    return sanitize_and_repair_dom(raw_html)
+    eyebrow = eyebrow_text(metadata.get("course_name", ""), metadata.get("session_id", ""), metadata.get("lesson_id", ""))
+    return apply_ks26_design(sanitize_and_repair_dom(raw_html), eyebrow)

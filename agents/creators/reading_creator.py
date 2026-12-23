@@ -546,7 +546,9 @@ Section 4 mistakes MUST be procedural mistakes written in the four-label form (T
         "lesson_title": lesson_title,
         "tech_stack": tech_stack,
         "session_id": session_id,
-        "lesson_id": lesson_id
+        "lesson_id": lesson_id,
+        "course_name": course_name,
+        "is_orientation": is_orientation,
     }
     full_html = assemble_reading_html(json_payload, metadata)
 

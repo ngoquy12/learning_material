@@ -174,8 +174,9 @@ class TestDesignInvariants:
 
     def test_giu_nguyen_bo_font(self, golden_texts):
         for name, html in golden_texts.items():
-            for font in ("Montserrat", "JetBrains Mono"):
+            for font in ("Space Grotesk", "JetBrains Mono"):
                 assert font in html, f"{name}: thiếu font bắt buộc '{font}'"
+            assert 'id="ks26-design"' in html, f"{name}: thiếu hệ thiết kế KS26"
 
     def test_bai_doc_giu_du_5_section(self, golden_texts):
         """Kiến trúc 5 phần cố định là chỉ thị sư phạm số 1 của AGENTS.md."""

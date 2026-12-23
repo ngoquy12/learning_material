@@ -195,6 +195,23 @@ def semantic_scope_audit(
     return confirmed
 
 
+def without_orientation_block(html_text: str, state: Dict[str, Any]) -> str:
+    """Bỏ khối #course-orientation trước khi so với khái niệm chưa học, chỉ ở lesson đầu môn.
+
+    Khối này giới thiệu cả môn nên nêu tên chủ đề của các buổi sau theo đúng thiết kế. Mọi phép kiểm khác vẫn nhận cả trang.
+    """
+    if not state.get("is_first_lesson"):
+        return html_text
+    return re.sub(r'<section\b[^>]*\bid="course-orientation".*?</section>', " ", html_text, flags=re.S | re.I)
+
+
+def _lesson_text(html_text: str) -> str:
+    """Chữ người học thấy: bỏ CSS, script giao diện và thẻ HTML. Giữ script window.vizSteps vì đó là nội dung mô phỏng."""
+    text = re.sub(r"<style\b[^>]*>.*?</style>", " ", html_text, flags=re.S | re.I)
+    text = re.sub(r"<script\b[^>]*>(?!window\.vizSteps).*?</script>", " ", text, flags=re.S | re.I)
+    return re.sub(r"</?[a-zA-Z][^>]*>", " ", text)
+
+
 def audit_artifact_scope(
     text: str,
     state: Dict[str, Any],
@@ -224,11 +241,18 @@ def audit_artifact_scope(
     forbidden = extract_forbidden_scope(state)
     tech_stack = state.get("technology_stack") or state.get("tech_stack") or ""
 
+    scoped = without_orientation_block(text, state) if artifact == "html" else text
+
     if forbidden:
         # TẦNG 1 — đối sánh từ khoá: rẻ, tất định, chạy mọi lần.
         try:
             from core.scope_calculator import validate_text_against_scope
-            violations = validate_text_against_scope(text, forbidden, tech_stack)
+            if artifact == "html":
+                violations = validate_text_against_scope(_lesson_text(scoped), forbidden, tech_stack)
+                # Framework cấm của môn vẫn bị bắt ở mọi nơi, kể cả khối định hướng.
+                violations += [v for v in validate_text_against_scope(_lesson_text(text), set(), tech_stack) if v not in violations]
+            else:
+                violations = validate_text_against_scope(text, forbidden, tech_stack)
         except Exception as e:
             print(f"  [Scope Gate] Không chạy được kiểm định phạm vi cho '{artifact}': {e}")
 
@@ -238,7 +262,7 @@ def audit_artifact_scope(
             from agents.creators.quiz_creator import extract_lang_tag
             from core.validators.code_scope_linter import find_scope_violations_in_text
 
-            for finding in find_scope_violations_in_text(text, extract_lang_tag(tech_stack), forbidden):
+            for finding in find_scope_violations_in_text(scoped, extract_lang_tag(tech_stack), forbidden):
                 violations.append(f"mã dùng '{finding.construct}' (chưa dạy): {finding.snippet.strip()[:60]}")
         except Exception as e:
             print(f"  [Scope Gate] Không chạy được kiểm tra cấu trúc mã cho '{artifact}': {e}")
@@ -249,7 +273,7 @@ def audit_artifact_scope(
         use_semantic = SEMANTIC_SCOPE_AUDIT_ENABLED if semantic is None else semantic
         if use_semantic and not violations:
             semantic_hits = semantic_scope_audit(
-                text,
+                scoped,
                 forbidden,
                 tech_stack,
                 session_id=str(state.get("session_id", "")),

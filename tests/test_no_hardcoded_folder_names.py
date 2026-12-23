@@ -56,6 +56,7 @@ ALLOWED_LABELS: dict[tuple[str, str], tuple[int, str]] = {
     ("core/renderers/lecture/frame_deck_compiler.py", "Bài tập"): (1, _SLIDE),
     ("core/renderers/lecture/frame_deck_compiler.py", "Bài giảng trên lớp"): (1, _SLIDE),
     ("core/renderers/lecture/outline_deck_compiler.py", "Slide Bài Giảng"): (1, _SLIDE),
+    ("core/renderers/reading/ks26_design.py", "Bài đọc"): (1, "nhãn đầu bài hiển thị trên trang"),
     ("core/sanitizers/diacritics_sanitizer.py", "bài đọc"): (1, "khôi phục dấu tiếng Việt trong văn xuôi"),
     ("core/sanitizers/diacritics_sanitizer.py", "Bài đọc"): (1, "khôi phục dấu tiếng Việt trong văn xuôi"),
     ("core/session_types.py", "mini project"): (1, _SESSION_TYPE),

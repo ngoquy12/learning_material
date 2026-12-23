@@ -3,7 +3,7 @@ core/renderers/reading_markdown.py
 Chuyển reading.html (bản chuẩn của pipeline) sang reading.md để sinh viên đọc/chép mã dễ dàng.
 
 Giữ nguyên reading.html. Bỏ phần giao diện (sidebar, header, trình mô phỏng, sandbox, nút sao
-chép), giữ lại tiêu đề, 5 section nội dung, khối mã và bảng.
+chép), giữ lại tiêu đề, khối định hướng, 5 section nội dung, khối mã và bảng.
 
 Ngôn ngữ mặc định của khối mã KHÔNG đoán từ đường dẫn tệp: người gọi truyền vào từ tech_stack
 của môn (xem agents.creators.quiz_creator.extract_lang_tag).
@@ -174,7 +174,12 @@ def convert_code_block(pre_tag, is_terminal_output=False, default_lang="text"):
         
     classes = " ".join(pre_tag.get("class", []) + (code_tag.get("class", []) if code_tag else [])).lower()
     class_tokens = classes.split()
-    if any(k in classes for k in ["javascript", "language-javascript", "language-js", "js"]) or "node" in classes:
+    named = re.search(r"\blanguage-([\w+#-]+)", classes)
+    if named:
+        # Lớp hljs có chứa "js" nên phải đọc tên ngôn ngữ trong language-x trước, không dò chuỗi con.
+        lang = {"plaintext": "text", "txt": "text", "output": "text", "xml": "html", "js": "javascript",
+                "py": "python", "shell": "bash", "sh": "bash"}.get(named.group(1), named.group(1))
+    elif any(k in classes for k in ["javascript", "language-javascript", "language-js", "js"]) or "node" in classes:
         lang = "javascript"
     elif any(k in classes for k in ["python", "language-python", "py"]):
         lang = "python"
@@ -254,6 +259,22 @@ def convert_selftest_section(sec5_soup, raw_html):
     """Self-test section is omitted in Markdown per LMS requirements."""
     return ""
 
+def convert_modal(dialog, raw_html, default_lang):
+    """Hộp thoại chi tiết thành một mục "### tiêu đề", câu "Tóm tắt:" của thẻ mở nó và nội dung; bỏ khung và nút."""
+    title = dialog.select_one(".ks-modal-head h3")
+    body = dialog.select_one(".ks-modal-body")
+    if title is None or body is None:
+        return ""
+    body.name = "section"  # nội dung hộp thoại chuyển như một mục, không phải khối bọc mã
+    text = convert_node_to_markdown(body, raw_html, default_lang=default_lang).strip()
+    section = dialog.find_parent("section")
+    opener = f"openModal('{dialog.get('id', '')}')"
+    card = section.find("button", onclick=opener) if section else None
+    summary = card.select_one(".ks-card-summary") if card else None
+    summary_text = summary.get_text(" ", strip=True) if summary else ""
+    lead = f"Tóm tắt: {summary_text}\n\n" if summary_text and summary_text not in body.get_text(" ") else ""
+    return f"\n### {clean_inline_text(title).strip()}\n\n{lead}{text}\n\n"
+
 def convert_node_to_markdown(node, raw_html="", default_lang="text"):
     """Recursively convert DOM node to clean Markdown."""
     if isinstance(node, NavigableString):
@@ -269,6 +290,12 @@ def convert_node_to_markdown(node, raw_html="", default_lang="text"):
     tag_name = node.name.lower()
     classes = " ".join(node.get("class", []))
     node_id = node.get("id", "")
+
+    # Thẻ, câu mời bấm và khung kết quả chạy là giao diện; nội dung thẻ nằm ở hộp thoại nó mở.
+    if tag_name == 'button' or "ks-card-hint" in classes or node_id.startswith("container-sb-"):
+        return ""
+    if tag_name == 'dialog':
+        return convert_modal(node, raw_html, default_lang)
     
     if tag_name == 'h2':
         text = clean_inline_text(node).strip()
@@ -426,7 +453,7 @@ def convert_html_to_markdown(html_path, default_lang: str = "text"):
     content_sections = []
     for s in sections:
         s_id = s.get("id", "")
-        if s_id in ["section-1", "section-2", "section-3", "section-4", "section-5"] or re.match(r'section-[1-5]', s_id):
+        if s_id == "course-orientation" or s_id in ["section-1", "section-2", "section-3", "section-4", "section-5"] or re.match(r'section-[1-5]', s_id):
             content_sections.append(s)
             
     if not content_sections:

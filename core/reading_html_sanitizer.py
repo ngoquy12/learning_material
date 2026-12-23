@@ -117,13 +117,20 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
             fontFamily: 'Inter, sans-serif'
           }
         });
-        document.querySelectorAll('.mermaid').forEach((el, idx) => {
-          mermaid.run({ nodes: [el] }).catch(err => {
-            console.warn("Mermaid render error on diagram #" + (idx + 1), err);
-          });
-        });
+        renderMermaid(document);
       }
     }
+    // Sơ đồ đo chữ khi vẽ nên không vẽ được trong hộp thoại đang đóng: đợi openModal phát ks-open.
+    function renderMermaid(root) {
+      if (typeof mermaid === "undefined") return;
+      root.querySelectorAll('.mermaid:not([data-processed])').forEach((el, idx) => {
+        if (el.closest('dialog:not([open])')) return;
+        mermaid.run({ nodes: [el] }).catch(err => {
+          console.warn("Mermaid render error on diagram #" + (idx + 1), err);
+        });
+      });
+    }
+    document.addEventListener("ks-open", (e) => renderMermaid(e.target));
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", initMermaid);
     } else {
@@ -131,18 +138,6 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     }
   </script>
 </head>"""
-
-    if "cdn.jsdelivr.net/npm/mermaid" in content:
-        content = re.sub(
-            r'<!-- Mermaid\.js for Visual Diagram Rendering -->.*?</head>',
-            mermaid_head,
-            content,
-            flags=re.DOTALL
-        )
-    elif "</head>" in content and "mermaid" in content.lower():
-        # Chỉ nạp thư viện Mermaid (kèm CSS và mã khởi tạo) khi trang THỰC SỰ có sơ đồ Mermaid.
-        # Bản trước chèn vào mọi bài đọc: thêm phụ thuộc CDN và CSS !important cho cả trang không có sơ đồ.
-        content = content.replace("</head>", mermaid_head, 1)
 
     # 2. Transform Mermaid code boxes into visual diagram containers
     def replace_mermaid_code_box(m):
@@ -189,6 +184,19 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
         flags=re.DOTALL
     )
 
+    # Xét sau khi đổi khối mã thành sơ đồ: trước bước đó thẻ mã không còn chữ "mermaid" nên thư viện không được nạp.
+    if "cdn.jsdelivr.net/npm/mermaid" in content:
+        content = re.sub(
+            r'<!-- Mermaid\.js for Visual Diagram Rendering -->.*?</head>',
+            mermaid_head,
+            content,
+            flags=re.DOTALL
+        )
+    elif "</head>" in content and "mermaid" in content.lower():
+        # Chỉ nạp thư viện Mermaid (kèm CSS và mã khởi tạo) khi trang THỰC SỰ có sơ đồ Mermaid.
+        # Bản trước chèn vào mọi bài đọc: thêm phụ thuộc CDN và CSS !important cho cả trang không có sơ đồ.
+        content = content.replace("</head>", mermaid_head, 1)
+
     # 3. Convert specification / Gherkin BDD code boxes (remove copy button & Mac dots)
     def replace_specification_box(m):
         code_attrs, code_content = m.group(1), m.group(2)
@@ -199,34 +207,32 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
         if any(kw in first_part for kw in ["Tính năng:", "Kịch bản:", "Scenario:", "Given ", "Feature:", "Giả sử"]):
             title = "Đặc tả kịch bản kiểm thử nghiệp vụ (Gherkin BDD)"
             badge = "Quy chuẩn BDD"
-            icon = "ph-clipboard-text text-sky-600"
-            badge_cls = "bg-sky-50 text-sky-700 border border-sky-200"
+            icon = "ph-clipboard-text"
         elif any(kw in first_part for kw in ["SELECT ", "CREATE TABLE", "INSERT INTO", "UPDATE "]):
             title = "Mã truy vấn cơ sở dữ liệu (SQL)"
             badge = "Cơ sở dữ liệu"
-            icon = "ph-database text-amber-600"
-            badge_cls = "bg-amber-50 text-amber-700 border border-amber-200"
+            icon = "ph-database"
         elif any(kw in first_part for kw in ["git ", "npm ", "docker ", "mvn ", "mkdir "]):
             title = "Lệnh thao tác hệ thống (CLI)"
             badge = "Dòng lệnh"
-            icon = "ph-terminal-window text-slate-600"
-            badge_cls = "bg-slate-100 text-slate-700 border border-slate-200"
+            icon = "ph-terminal-window"
+        elif "Kết quả in ra" in m.group(0) or 'data-code="1"' in code_attrs or not re.search(r"language-(?:plaintext|markdown|text)\b", code_attrs):
+            # Mã của một ngôn ngữ lập trình hoặc kết quả chạy: giữ thẻ gốc với nhãn và nút sao chép.
+            return m.group(0)
         else:
             title = "Đặc tả cấu trúc nghiệp vụ"
             badge = "Đặc tả nghiệp vụ"
-            icon = "ph-file-text text-slate-600"
-            badge_cls = "bg-slate-100 text-slate-700 border border-slate-200"
+            icon = "ph-file-text"
 
+        # <pre> nằm ngay trong thẻ: CSS KS26 tô cả thẻ thành một khung mã, thêm một lớp bọc sẽ thành khung tối lồng khung sáng.
         return f'''<div class="my-6 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm">
   <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
     <span class="flex items-center gap-2 font-semibold text-xs text-slate-800">
       <i class="ph-bold {icon} text-sm"></i> {title}
     </span>
-    <span class="text-[11px] px-2 py-0.5 rounded {badge_cls} font-medium">{badge}</span>
+    <span class="text-[11px] px-2 py-0.5 rounded border border-slate-500 font-medium">{badge}</span>
   </div>
-  <div class="p-4 bg-slate-50/60 text-slate-800 font-mono text-xs overflow-x-auto leading-relaxed">
-    <pre class="m-0 whitespace-pre text-slate-800 font-sans sm:font-mono"><code{code_attrs}>{escaped_display}</code></pre>
-  </div>
+  <pre class="m-0 overflow-x-auto"><code{code_attrs}>{escaped_display}</code></pre>
 </div>'''
 
     content = re.sub(

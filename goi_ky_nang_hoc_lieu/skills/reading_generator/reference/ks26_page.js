@@ -142,7 +142,10 @@ function closeModal(id) {
 function switchModal(fromId, toId) { closeModal(fromId); openModal(toId); }
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll("dialog.ks-modal").forEach(function (d) {
-    d.addEventListener("close", function () { document.body.classList.remove("modal-open"); });
+    d.addEventListener("close", function () {
+      // Sự kiện close đến sau khi thẻ kế tiếp đã mở: chỉ bỏ khóa cuộn khi không còn hộp thoại nào mở.
+      if (!document.querySelector("dialog[open]")) document.body.classList.remove("modal-open");
+    });
     d.addEventListener("click", function (e) { if (e.target === d) closeModal(d.id); });
   });
 });

@@ -247,6 +247,8 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
 </div>'''
         else:
             block_label = f"Cú pháp mẫu {lang_name.capitalize()}" if force_static else f"Mã nguồn minh họa {lang_name.capitalize()}"
+            if is_output:
+                block_label = "Kết quả in ra"
             # Kết quả in ra không phải mã: nhãn plaintext và không đánh dấu, để không bị đếm dòng.
             code_class = "language-plaintext" if is_output else hljs_class
             code_mark = ' data-code="1"' if lang_meta.get("mark_code") and not is_output else ""

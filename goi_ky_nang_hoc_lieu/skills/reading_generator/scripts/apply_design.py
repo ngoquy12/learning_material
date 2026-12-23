@@ -1,6 +1,7 @@
 """Áp hệ thiết kế KS26 (cùng slide bài giảng) cho một trang bài đọc đã sinh.
 Dùng: python apply_design.py reading.html --eyebrow "IT-301 · Session 01 · Lesson 02"
 Chạy lại nhiều lần vẫn an toàn: phần đã áp được thay mới, không chồng thêm."""
+import html as html_lib
 import re, sys, pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -23,14 +24,16 @@ TW = ('<script>tailwind.config = { theme: { extend: { colors: { '
 
 
 def apply(html: str, eyebrow: str = "") -> str:
+    """Nhận trang của md_to_reading_html.py và trang của pipeline (thẻ link, script viết trên nhiều dòng)."""
     css = CSS_PATH.read_text(encoding="utf-8")
-    html = re.sub(r'<link href="https://fonts\.googleapis\.com/css2\?family=Inter[^"]*" rel="stylesheet" />', FONTS, html, count=1)
-    html = re.sub(r'<script>tailwind\.config = .*?</script>', TW, html, count=1, flags=re.S)
-    html = re.sub(r'\s*<link rel="stylesheet" href="https://cdnjs\.cloudflare\.com/ajax/libs/highlight\.js/[^"]*/styles/[^"]*" />', '', html)
-    html = re.sub(r'\n?<style id="ks26-design">.*?</style>', '', html, flags=re.S)
+    html = re.sub(r'<link\s+href="https://fonts\.googleapis\.com/css2\?family=Inter[^"]*"\s+rel="stylesheet"\s*/>', lambda m: FONTS, html, count=1)
+    html = re.sub(r'<script>\s*tailwind\.config\s*=.*?</script>', lambda m: TW, html, count=1, flags=re.S)
+    html = re.sub(r'\s*<link\s+rel="stylesheet"\s+href="https://cdnjs\.cloudflare\.com/ajax/libs/highlight\.js/[^"]*/styles/[^"]*"\s*/>', '', html)
+    html = re.sub(r'<style id="ks26-design">.*?</style>\n?', '', html, flags=re.S)
     html = re.sub(r'<div class="ks-eyebrow">.*?</div>', '', html)
     if eyebrow:
-        html = re.sub(r'(<div class="border-b border-slate-200 pb-6 mb-8">)(<h1)', lambda m: m.group(1) + f'<div class="ks-eyebrow">{eyebrow}</div>' + m.group(2), html, count=1)
+        label = f'<div class="ks-eyebrow">{html_lib.escape(eyebrow, quote=False)}</div>'
+        html = re.sub(r'(<div\s+class="border-b border-slate-200 pb-6 mb-8">\s*)(<h1)', lambda m: m.group(1) + label + m.group(2), html, count=1)
     html = html.replace('</head>', f'<style id="ks26-design">\n{css}</style>\n</head>', 1)
     return html
 

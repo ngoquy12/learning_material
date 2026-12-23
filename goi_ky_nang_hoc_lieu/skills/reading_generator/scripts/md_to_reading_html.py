@@ -228,7 +228,7 @@ class Builder:
                 if questions and questions[-1]["opts"] is None:
                     questions[-1]["opts"] = items
                 elif out and out[-1] == "__AI__":
-                    out[-1] = f'<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-2 flex items-center gap-2"><i class="ph-bold ph-sparkle"></i> {E(self.ai_title)}</p>{ul(items)}</div>'
+                    out[-1] = f'<div id="learn-with-ai" class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4"><p class="font-bold text-sky-900 mb-2 flex items-center gap-2"><i class="ph-bold ph-sparkle"></i> {E(self.ai_title)}</p>{ul(items)}</div>'
                 elif out and out[-1] == "__REFS__":
                     links = ""
                     for it in items:
