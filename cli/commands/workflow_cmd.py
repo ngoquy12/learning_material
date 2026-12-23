@@ -440,6 +440,17 @@ def execute_course_workflow(args):
             })
             continue
 
+        # Bộ sinh cất bộ bài đang có vào storage/archive rồi sinh lại, nên chỉ chạy khi --parts gồm phần bài tập.
+        if is_practice and not is_project_or_hackathon and not {"homework", "practical_lab"} & set(requested_parts):
+            print(f"  [Practice] {session_id}: bỏ qua bộ bài thực hành vì --parts không gồm homework hoặc practical_lab.")
+            summary.append({
+                "session_id": session_id, "lesson_id": "", "title": session_title,
+                "html_file": "Skipped (Practice Session)", "slides_file": "Skipped (Practice Session)",
+                "quiz_file": "Skipped (Practice Session)", "video_script_file": "Skipped (Practice Session)",
+                "status": "SKIPPED", "review_count": 0
+            })
+            continue
+
         if is_project_or_hackathon or is_practice:
             print(f"\n  ---> Processing Session-Level: {session_id} - {session_title}")
             

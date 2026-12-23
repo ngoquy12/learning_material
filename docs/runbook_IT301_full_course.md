@@ -10,7 +10,7 @@ Phạm vi: 26 session của PM `output/pms/Cấu_trúc_dữ_liệu_và_giải_th
 | Loại | Session | Nhánh pipeline | Tài nguyên sinh ra | Cổng kiểm của harness |
 |---|---|---|---|---|
 | Lý thuyết (11) | 01, 03, 05, 07, 09, 13, 15, 17, 19, 21, 23 | Mỗi buổi 4 lesson + tài nguyên cấp buổi | Bài đọc, câu hỏi bài đọc, quiz lesson; `lab_guide.md`, bộ bài tập 15 + 1, quiz session, slide (pptx + outline), bài giảng trên lớp | `reading`, `reading_questions`, `quiz_lesson`, `lab`, `exercise`, `quiz_session`, `slide_pptx`, `slide_html` |
-| Thực hành (11) | 02, 04, 06, 08, 10, 14, 16, 18, 20, 22, 24 | `practice_agents` (không theo `--parts`) | Bộ bài thực hành của buổi | CHƯA CÓ (harness xếp là `unknown`) |
+| Thực hành (11) | 02, 04, 06, 08, 10, 14, 16, 18, 20, 22, 24 | `practice_agents` (cần `--parts` có `homework` hoặc `practical_lab`; mặc định `all` là đủ) | Bộ bài thực hành của buổi | CHƯA CÓ (harness xếp là `unknown`) |
 | Mini project (2) | 11, 25 | `project_agents` | Đề và mẫu mini project | CHƯA CÓ |
 | Hackathon (1) | 12 | `project_agents` | Đề hackathon | CHƯA CÓ |
 | Project (1) | 26 | `project_agents` | Mẫu project (đề tài chưa chốt trong PM) | CHƯA CÓ |
@@ -54,7 +54,7 @@ Buổi thực hành, mini project, hackathon, project (NN = 02, 04, 06, 08, 10, 
 python main.py --pm $PM --session "Session NN" --tech-stack "python/core" --domain none --approve-pm
 ```
 
-Cờ `--parts` không ảnh hưởng nhóm này. Video script không nằm trong `--parts` ở trên: chỉ thêm `video_script` nếu người duyệt yêu cầu.
+Không truyền `--parts` cho nhóm này: buổi thực hành chỉ sinh bộ bài khi `--parts` là `all` (mặc định) hoặc có `homework`/`practical_lab`; mini project, hackathon, project không phụ thuộc `--parts`. Video script không nằm trong `--parts` ở trên: chỉ thêm `video_script` nếu người duyệt yêu cầu.
 
 ## 5. Kiểm một buổi lý thuyết (sau lệnh của buổi đó)
 

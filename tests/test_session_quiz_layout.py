@@ -21,8 +21,8 @@ def _pm():
     ]
 
 
-def _run(tmp_path, monkeypatch, session="all", force=False, prepare=None):
-    course, calls, args = _setup(tmp_path, monkeypatch, "quiz", force=force)
+def _run(tmp_path, monkeypatch, session="all", force=False, prepare=None, parts="quiz"):
+    course, calls, args = _setup(tmp_path, monkeypatch, parts, force=force)
     monkeypatch.setattr(workflow_cmd, "parse_all_sessions", lambda p: _pm())
     # Buổi thực hành, mini project và thi có bộ sinh riêng (gọi LLM), không thuộc phạm vi các test này.
     for target in ("agents.creators.practice_package_creator.generate_practice_suite",
@@ -428,7 +428,7 @@ def test_combined_type_stays_a_practice_session(kind):
     assert _sets(sessions) == [("exit_quiz",), (), ("entrance_quiz", "exit_quiz")]
 
 
-def _workflow_one(tmp_path, monkeypatch, kind, title):
+def _workflow_one(tmp_path, monkeypatch, kind, title, parts="quiz,homework"):
     """Chạy workflow thật cho một buổi; bộ sinh đề thi, thực hành, mini project là bản giả có ghi lời gọi."""
     agents = []
 
@@ -443,8 +443,18 @@ def _workflow_one(tmp_path, monkeypatch, kind, title):
         ):
             monkeypatch.setattr(target, lambda _name=name, **k: agents.append(_name) or {"approved": True})
 
-    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare)
+    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare, parts=parts)
     return course / "Session 01", agents, generated
+
+
+@pytest.mark.parametrize("parts, expected", [
+    ("html,reading_questions,quiz", []), ("homework", ["practice"]), ("practical_lab", ["practice"]),
+])
+def test_practice_set_is_generated_only_when_exercises_are_requested(tmp_path, monkeypatch, capsys, parts, expected):
+    """Bộ sinh cất bộ đang có vào storage/archive rồi sinh lại: lượt chỉ làm bài đọc và quiz không được chạm tới nó."""
+    _, agents, _ = _workflow_one(tmp_path, monkeypatch, "Thực hành", "Luyện tập vòng lặp", parts=parts)
+    assert agents == expected
+    assert ("bỏ qua bộ bài thực hành" in capsys.readouterr().out) == (not expected)
 
 
 @pytest.mark.parametrize("kind, title", [("Kiểm tra", "Thi cuối môn"), ("Kiểm tra cuối môn", "Thi thực hành cuối kỳ")])
