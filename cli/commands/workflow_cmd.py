@@ -5,6 +5,7 @@ Core orchestration workflow executor for LangGraph Multi-Agent Learning Content 
 
 import os
 import re
+import sys
 import json
 from pathlib import Path
 from typing import List, Dict, Any
@@ -14,6 +15,7 @@ from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
 from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
+from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.course_titles import apply_english_titles, translate_course_titles
 from cli.curriculum_parser import (
     parse_all_sessions,
@@ -212,6 +214,12 @@ def execute_course_workflow(args):
     else:
         course_clean = excel_path_obj.stem.replace("PM_Generated_", "").replace("_Updated", "").strip()
         course_dir = output_base_dir / course_clean
+    # Kiểm trước khi tạo thư mục và trước mọi lời gọi LLM.
+    try:
+        ensure_ks26_layout(course_dir)
+    except LegacyLayoutError as exc:
+        print(f"Lỗi: {exc}")
+        sys.exit(1)
     course_dir.mkdir(parents=True, exist_ok=True)
     course_dir_name = f"pms/{course_dir.name}"
 
