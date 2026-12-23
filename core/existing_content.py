@@ -32,7 +32,7 @@ def is_placeholder_html(html: str) -> bool:
     return text.startswith("<!--") and text.endswith("-->") and "\n" not in text and "<" not in text[4:]
 
 
-def _read(path: Path) -> str | None:
+def read_text(path: Path) -> str | None:
     """Nội dung tệp (chịu được đường dẫn quá 260 ký tự), None nếu không có tệp."""
     long_path = to_long_path(path)
     if not long_path.is_file():
@@ -48,7 +48,7 @@ def is_placeholder(path: Path) -> bool:
     path = Path(path)
     if path.suffix == ".xlsx":  # khung không bao giờ tạo xlsx
         return not to_long_path(path).is_file()
-    text = _read(path)
+    text = read_text(path)
     if text is None or not text.strip():
         return True
     if path.suffix == ".json":

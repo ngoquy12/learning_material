@@ -96,6 +96,7 @@ class _FakeWorkflow:
 def _quiz_with_flag(**kwargs):
     questions = make_questions()
     questions[0]["needs_review"] = True
+    questions[0]["explanation_answer_1"] = "Theo bài giảng, sum cộng mọi phần tử."  # vi phạm thật: kiểm lại vẫn không đạt
     return questions
 
 
@@ -141,3 +142,62 @@ def test_pipeline_runs_twice_on_one_course(tmp_path, monkeypatch):
     assert "Session 02/Lesson 01/lesson_quiz/lesson_quiz_s02_l01.xlsx" in first
     assert "Session 02/Lesson 01/reading/reading.html" in first
     assert "Session 02/Lesson 01/reading_questions/reading_questions.md" in first
+
+
+class _PublishingWorkflow(_FakeWorkflow):
+    def run(self, state):
+        state = super().run(state)
+        state["artifacts_status"].update(html="Approved", quiz="Approved", reading_questions="Approved", session="PUBLISHED")
+        return state
+
+
+def _run_with_checkpoints(tmp_path, monkeypatch, generate):
+    """Lượt chạy có điểm lưu trong bộ nhớ, chỉ xét quiz cuối giờ của Session 01."""
+    pm = tmp_path / "Mon.xlsx"
+    pm.write_bytes(b"")
+    store = {}
+    monkeypatch.chdir(tmp_path)
+    for name, value in (("handle_approval_command", lambda a: False), ("handle_xapi_ingest", lambda a: False),
+                        ("parse_all_sessions", lambda p: _course()), ("translate_course_titles", lambda s, c, llm=None: {}),
+                        ("compile_learning_content_workflow", _PublishingWorkflow), ("set_cache_namespace_prefix", lambda name: None),
+                        ("stamp_course_version", lambda *a: None), ("write_review_dashboard", lambda *a: None),
+                        ("is_session_asset_locked", lambda *a: False)):
+        monkeypatch.setattr(workflow_cmd, name, value)
+    monkeypatch.setattr("core.persistence.load_checkpoint", store.get)
+    monkeypatch.setattr("core.persistence.save_checkpoint", store.__setitem__)
+    monkeypatch.setattr("core.quiz_engine.generate_entrance_quiz", generate)
+    monkeypatch.setattr("core.quiz_engine.generate_exit_quiz", generate)
+    args = Namespace(pm=str(pm), cache_stats=False, scorm=False, obsidian=False, scaffold=False, parts="html,quiz",
+                     session="Session 01", lesson="", domain="auto", tech_stack="python", approve_pm=True, force=False)
+    return lambda: workflow_cmd.execute_course_workflow(args), tmp_path / "output" / "pms" / "Mon" / "Session 01"
+
+
+def test_untouched_session_quiz_draft_is_regenerated_and_archived(tmp_path, monkeypatch):
+    drafts = [_quiz_with_flag(), make_questions()]
+    run, session = _run_with_checkpoints(tmp_path, monkeypatch, lambda **kw: drafts.pop(0))
+    assert run() == 1
+    old = (session / "exit_quiz" / "exit_quiz.md").read_bytes()
+    assert run() == 0 and drafts == []
+    assert (session / "legacy" / "exit_quiz" / "exit_quiz.md").read_bytes() == old
+    assert {p.name for p in (session / "exit_quiz").iterdir()} == {"exit_quiz.md", "exit_quiz.xlsx"}
+
+
+def test_hand_edited_session_quiz_draft_is_only_reviewed_again(tmp_path, monkeypatch):
+    drafts = [_quiz_with_flag()]
+    run, session = _run_with_checkpoints(tmp_path, monkeypatch, lambda **kw: drafts.pop(0))
+    assert run() == 1
+    folder = session / "exit_quiz"
+    fixed = make_questions()
+    fixed[0]["explanation_answer_1"] = "Đúng vì hàm sum cộng mọi phần tử lại."
+    bad = [dict(q) for q in fixed]
+    bad[1]["answer_4"] = "Không đáp án nào đúng"
+    from core.quiz_excel import write_session_quiz_set
+
+    for questions, code in ((bad, 1), (fixed, 0)):
+        write_session_quiz_set(questions, folder / "exit_quiz.xlsx", folder / "exit_quiz.md", "Quiz cuối giờ")
+        (folder / "exit_quiz.needs_review.json").write_text('{"needs_review": true}', encoding="utf-8")
+        before = {p.name: p.read_bytes() for p in folder.glob("exit_quiz.[mx]*")}
+        assert run() == code  # generate_exit_quiz hết bản trả về: gọi tới là IndexError
+        assert {p.name: p.read_bytes() for p in folder.glob("exit_quiz.[mx]*")} == before
+        assert (folder / "exit_quiz.needs_review.json").exists() == bool(code)
+    assert not (session / "legacy").exists()

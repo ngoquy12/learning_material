@@ -172,6 +172,37 @@ def _batch_errors(qs: List[Dict[str, Any]], forbidden_scope: str) -> List[str]:
     return errors
 
 
+def review_edited_session_quiz(xlsx_path, forbidden_scope: str, label: str) -> List[str]:
+    """
+    Kiểm lại một bộ quiz buổi chờ duyệt mà có người đã sửa: cổng quiz_session và phạm vi bị cấm từ PM. Đạt thì gỡ tệp
+    đánh dấu, chưa đạt thì cập nhật lý do; không bao giờ đụng vào chính bộ quiz.
+    """
+    import openpyxl
+
+    from core.harness.gates.quiz import check_quiz_session
+    from core.harness.options import VerifyOptions
+    from core.quiz_excel import sync_lesson_quiz_marker
+    from core.scope_calculator import validate_text_against_scope
+
+    problems = [f.message for f in check_quiz_session(xlsx_path.parent, VerifyOptions()).findings if f.severity == "error"]
+    try:
+        _, *rows = openpyxl.load_workbook(xlsx_path).worksheets[0].iter_rows(values_only=True)
+    except Exception as err:  # noqa: BLE001 - tệp hỏng hay đang mở: chưa kiểm được thì chưa đạt
+        problems.append(f"không đọc được {xlsx_path.name}: {err}")
+    else:
+        forbidden = {item.strip() for item in re.split(r"[,;\n•]", forbidden_scope) if item.strip()}
+        for k, row in enumerate((r for r in rows if any(r)), 1):
+            violations = validate_text_against_scope("\n".join(str(v) for v in row if v), forbidden)
+            if violations:
+                problems.append(f"Câu {k}: vi phạm khái niệm cấm từ PM ({', '.join(violations)})")
+    sync_lesson_quiz_marker(xlsx_path, problems)
+    if problems:
+        print(f"  [Bản sửa tay] {label}: chưa đạt kiểm duyệt, giữ nguyên và chờ duyệt tay (dùng --force để sinh lại). Lý do: {problems[0][:300]}")
+    else:
+        print(f"  [Bản sửa tay] {label}: kiểm lại đạt, giữ nguyên.")
+    return problems
+
+
 def _finalize(qs: List[Dict[str, Any]], current_stt: int, difficulty: str, category: str, bloom: str) -> None:
     for idx, q in enumerate(qs):
         q["STT"] = current_stt + idx

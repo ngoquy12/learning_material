@@ -8,8 +8,8 @@ from core.state import AgentState, DEFAULT_LESSON_PARTS
 from core.artifact_writer import write_state_artifacts_to_disk
 from core.course_layout import folder_name, to_long_path
 from core.persistence import lesson_checkpoint_key, save_checkpoint
-from core.existing_content import KEPT_NOTE, is_placeholder_html, reading_path
-from core.artifact_status import ArtifactStatus, is_approved, skipped
+from core.existing_content import KEPT_NOTE, is_placeholder_html, read_text, reading_path
+from core.artifact_status import ArtifactStatus, is_approved, is_failed, needs_human_review, skipped
 from core.retry_feedback import clear_retry_feedback, set_retry_feedback
 from core.exceptions import GenerationError, PrerequisiteBlockedError
 from core.scope_gate import STATUS_SCOPE_WARNING, audit_artifact_scope, record_scope_audit
@@ -251,18 +251,136 @@ def skip_if_locked(state: AgentState, artifact: str) -> bool:
         return True
     if artifact in (state.get("kept_parts") or []):
         print(f"  [Giữ bản cũ] '{artifact}': {KEPT_NOTE} (dùng --force để sinh lại).")
-        state.setdefault("artifacts_status", {})[artifact] = ArtifactStatus.KEPT
+        if not is_approved(state.setdefault("artifacts_status", {}).get(artifact)):  # đã duyệt ở lượt trước thì vẫn là đã duyệt
+            state["artifacts_status"][artifact] = ArtifactStatus.KEPT
         return True
     return False
+
+
+# Nội dung trong state của từng phần; các nhánh chạy song song chỉ được ghi phần của chính mình.
+_PART_CONTENT = {"html": ("html_content",), "quiz": ("quiz_json",), "reading_questions": ("reading_questions_markdown", "reading_questions_json"),
+                 "video_script": ("video_script_markdown",)}
+
+
+def _write_part(state: AgentState, part: str) -> Dict[str, str]:
+    """Ghi riêng `part`. Nhánh câu hỏi bài đọc còn mang bộ quiz của lượt trước: ghi cả state thì đè lên bộ mà nhánh quiz vừa sinh."""
+    others = {key for other, keys in _PART_CONTENT.items() if other != part for key in keys}
+    view = {key: value for key, value in state.items() if key not in others}
+    written = write_state_artifacts_to_disk(view) or {}
+    if "written_hashes" in view:
+        state["written_hashes"] = view["written_hashes"]
+    return written
+
+
+def _review_reading_on_disk(state: AgentState) -> bool:
+    """Kiểm bài đọc đang có trên đĩa (đã nạp vào state) và ghi trạng thái; False kèm phản hồi khi chưa đạt."""
+    review = html_ux_reviewer(state)
+    if review["status"] != "APPROVED":
+        state.setdefault("review_logs", []).append({
+            "source": "UX_Reviewer",
+            "feedback": f"Bản trên đĩa chưa đạt chuẩn: {review['feedback']}"
+        })
+        set_retry_feedback(state, "html", review["feedback"])
+        save_state_checkpoint(state)
+        return False
+    # Bản trên đĩa có thể do người chỉnh tay nên KHÔNG tự sinh lại đè lên; nhưng
+    # vi phạm phạm vi vẫn phải hiện ra thay vì được duyệt âm thầm.
+    disk_audit = audit_artifact_scope(state.get("html_content", ""), state, "html")
+    if disk_audit.is_clean:
+        state["artifacts_status"]["html"] = ArtifactStatus.APPROVED
+    else:
+        record_scope_audit(state, disk_audit)
+        state["artifacts_status"]["html"] = STATUS_SCOPE_WARNING
+    save_state_checkpoint(state)
+    return True
+
+
+def review_edited_part(state: AgentState, part: str) -> bool:
+    """
+    Phần có thể đã sửa tay (core/draft_guard.py): chỉ kiểm lại bản trên đĩa, không sinh và không ghi đè. Đạt thì được duyệt;
+    chưa đạt thì chờ người duyệt. False khi `part` không thuộc diện này.
+    """
+    reason = (state.get("edited_parts") or {}).get(part)
+    if not reason:
+        return False
+    statuses = state.setdefault("artifacts_status", {})
+    if is_approved(statuses.get(part)):
+        return True  # đã duyệt ở lượt trước và không có dấu hiệu đổi từ đó
+    if part == "html":
+        problems = [] if _review_reading_on_disk(state) else [state["review_logs"][-1]["feedback"]]
+    else:
+        problems = _edited_quiz_problems(state) if part == "quiz" else _edited_questions_problems(state)
+        statuses[part] = ArtifactStatus.PENDING_HUMAN_REVIEW if problems else ArtifactStatus.APPROVED
+    if problems:
+        statuses[part] = ArtifactStatus.PENDING_HUMAN_REVIEW
+        if part != "html":
+            state.setdefault("review_logs", []).append({"source": "Edited_Draft_Review", "feedback": "; ".join(problems)})
+        print(f"  [Bản sửa tay] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: chưa đạt kiểm duyệt, "
+              f"giữ nguyên và chờ duyệt tay (dùng --force để sinh lại). Lý do: {problems[0][:300]}")
+    else:
+        print(f"  [Bản sửa tay] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: kiểm lại đạt, giữ nguyên.")
+    if part == "html":
+        _write_part(state, part)  # bản sửa không bị ghi lại; chỉ reading.md theo kịp khi bài đọc đạt
+    save_state_checkpoint(state)
+    return True
+
+
+def _edited_quiz_problems(state: AgentState) -> list:
+    """Lỗi của bộ quiz đã sửa trên đĩa: cổng quiz_lesson trước, rồi người phản biện đọc đúng tệp đã sửa."""
+    from agents.creator_agents import get_lesson_dir
+    from core.draft_guard import edited_files, edited_quiz_questions, part_files
+    from core.harness.gates.quiz import check_quiz_lesson
+    from core.harness.options import VerifyOptions
+    from core.harness.quiz_rules import needs_review_path
+    from core.quiz_excel import sync_lesson_quiz_marker
+
+    unit_dir = get_lesson_dir(state)
+    files = part_files(unit_dir, "quiz")
+    xlsx = next((p for p in files.values() if p.suffix == ".xlsx"), None)
+    problems = []
+    if state.get("lesson_id"):  # quiz của buổi thực hành chưa có cổng
+        folder = next(iter(files.values())).parent
+        marker = needs_review_path(xlsx).name if xlsx else ""
+        problems = [f.message for f in check_quiz_lesson(folder, VerifyOptions()).findings
+                    if f.severity == "error" and not (marker and marker in f.message)]
+    if not problems:
+        changed = edited_files(unit_dir, "quiz", (state.get("written_hashes") or {}).get("quiz"), str(state.get("technology_stack") or ""))
+        questions = edited_quiz_questions(unit_dir, changed or list(files))
+        review = sandbox_testing_agent({**state, "quiz_json": questions})
+        problems = [] if review["status"] == "APPROVED" else [review["feedback"]]
+    if xlsx:
+        sync_lesson_quiz_marker(xlsx, problems)
+    return problems
+
+
+def _edited_questions_problems(state: AgentState) -> list:
+    """Lỗi của câu hỏi bài đọc đã sửa trên đĩa, theo đúng cổng reading_questions."""
+    from agents.creator_agents import get_lesson_dir
+    from agents.creators.reading_questions_creator import sync_needs_review_marker
+    from core.draft_guard import part_files
+    from core.harness.gates.reading_questions import check_reading_questions
+    from core.harness.options import VerifyOptions
+
+    path = next(iter(part_files(get_lesson_dir(state), "reading_questions").values()))
+    problems = [f.message for f in check_reading_questions(path, VerifyOptions()).findings if f.severity == "error"]
+    sync_needs_review_marker(state, problems)
+    return problems
+
+
+def skip_unrequested(state: AgentState, part: str) -> None:
+    """Phần không được yêu cầu: bỏ qua, nhưng phần còn hỏng hay chờ duyệt từ lượt trước không được biến mất khỏi báo cáo."""
+    status = state.setdefault("artifacts_status", {}).get(part)
+    if not (is_failed(status) or needs_human_review(status)):
+        state["artifacts_status"][part] = ArtifactStatus.SKIPPED
 
 
 @component
 def pipeline_html_production(state: AgentState) -> AgentState:
     """Vòng lặp phản biện (Critique Loop) tự động cho bài đọc HTML"""
     if "requested_parts" in state and "html" not in state["requested_parts"]:
-        state["artifacts_status"]["html"] = ArtifactStatus.SKIPPED
+        skip_unrequested(state, "html")
         return state
-    if skip_if_locked(state, "html"):
+    if skip_if_locked(state, "html") or review_edited_part(state, "html"):
         return state
     approved = False
     scope_audit = None
@@ -277,32 +395,17 @@ def pipeline_html_production(state: AgentState) -> AgentState:
         # thì ưu tiên kiểm định trực tiếp nội dung trên đĩa trước
         if attempt == 0 and not state.get("force_rebuild", False) and not is_placeholder_html(state.get("html_content") or ""):
             print("  [HTML_Production] Phát hiện nội dung bài đọc từ đĩa. Đang kiểm định trực tiếp...")
-            review = html_ux_reviewer(state)
-            if review["status"] == "APPROVED":
-                # Bản trên đĩa có thể do người chỉnh tay nên KHÔNG tự sinh lại đè lên; nhưng
-                # vi phạm phạm vi vẫn phải hiện ra thay vì được duyệt âm thầm.
-                disk_audit = audit_artifact_scope(state.get("html_content", ""), state, "html")
-                if disk_audit.is_clean:
-                    state["artifacts_status"]["html"] = ArtifactStatus.APPROVED
-                else:
-                    record_scope_audit(state, disk_audit)
-                    state["artifacts_status"]["html"] = STATUS_SCOPE_WARNING
-                save_state_checkpoint(state)
+            if _review_reading_on_disk(state):
                 approved = True
                 break
-            else:
-                state.setdefault("review_logs", []).append({
-                    "source": "UX_Reviewer", 
-                    "feedback": f"Bản trên đĩa chưa đạt chuẩn: {review['feedback']}"
-                })
-                set_retry_feedback(state, "html", review["feedback"])
-                save_state_checkpoint(state)
-                # Tiếp tục vòng lặp để AI sinh/sửa đổi tự động
-                continue
+            # Tiếp tục vòng lặp để AI sinh/sửa đổi tự động
+            continue
 
         state = html_writer_agent(state)
-        # Ghi đĩa bản nháp HTML lập tức kể cả khi lỗi để người dùng sửa đổi/theo dõi
-        write_state_artifacts_to_disk(state)
+        # Ghi đĩa bản nháp HTML lập tức kể cả khi lỗi để người dùng sửa đổi/theo dõi; băm của nó vào điểm lưu ngay,
+        # nếu không lượt chạy bị ngắt giữa chừng để lại bản nháp mà lượt sau tưởng là có người sửa.
+        _write_part(state, "html")
+        save_state_checkpoint(state)
 
         review = html_ux_reviewer(state)
         if review["status"] == "APPROVED":
@@ -327,7 +430,7 @@ def pipeline_html_production(state: AgentState) -> AgentState:
             save_state_checkpoint(state)
 
     # Ghi đĩa bản nháp HTML lập tức kể cả khi lỗi để người dùng sửa đổi
-    write_state_artifacts_to_disk(state)
+    _write_part(state, "html")
 
     if not approved:
         # Phân biệt 2 loại hỏng: sai phạm vi kiến thức (nội dung sai về sư phạm) khác
@@ -406,9 +509,9 @@ def pipeline_quiz_production(state: AgentState) -> AgentState:
         return state
 
     if "requested_parts" in state and "quiz" not in state["requested_parts"]:
-        state.setdefault("artifacts_status", {})["quiz"] = ArtifactStatus.SKIPPED
+        skip_unrequested(state, "quiz")
         return state
-    if skip_if_locked(state, "quiz"):
+    if skip_if_locked(state, "quiz") or review_edited_part(state, "quiz"):
         return state
     approved = False
     for attempt in range(3):
@@ -425,7 +528,8 @@ def pipeline_quiz_production(state: AgentState) -> AgentState:
             set_retry_feedback(state, "quiz", str(err))
             save_state_checkpoint(state)
             continue
-        write_state_artifacts_to_disk(state)
+        _write_part(state, "quiz")
+        save_state_checkpoint(state)
         review = sandbox_testing_agent(state)
         if review["status"] == "APPROVED":
             state.setdefault("artifacts_status", {})["quiz"] = ArtifactStatus.APPROVED
@@ -451,7 +555,7 @@ def pipeline_quiz_production(state: AgentState) -> AgentState:
         )
         state.setdefault("artifacts_status", {})["quiz"] = ArtifactStatus.PENDING_HUMAN_REVIEW
         save_state_checkpoint(state)
-    written = write_state_artifacts_to_disk(state) or {}
+    written = _write_part(state, "quiz")
     if str(written.get("quiz", "")).endswith(".xlsx"):
         from core.quiz_excel import sync_lesson_quiz_marker
 
@@ -466,10 +570,10 @@ def pipeline_reading_questions_production(state: AgentState) -> AgentState:
 
     requested = state.get("requested_parts", ["all"])
     if "reading_questions" not in requested and "all" not in requested and "html" not in requested and "quiz" not in requested:
-        state.setdefault("artifacts_status", {})["reading_questions"] = ArtifactStatus.SKIPPED
+        skip_unrequested(state, "reading_questions")
         return state
     
-    if skip_if_locked(state, "reading_questions"):
+    if skip_if_locked(state, "reading_questions") or review_edited_part(state, "reading_questions"):
         return state
 
     # Import inside function to avoid circular imports
@@ -486,7 +590,7 @@ def pipeline_reading_questions_production(state: AgentState) -> AgentState:
     state.setdefault("artifacts_status", {})["reading_questions"] = (
         ArtifactStatus.PENDING_HUMAN_REVIEW if needs_review else ArtifactStatus.APPROVED
     )
-    write_state_artifacts_to_disk(state)
+    _write_part(state, "reading_questions")
     save_state_checkpoint(state)
     return state
 
@@ -512,7 +616,7 @@ def pipeline_video_script_production(state: AgentState) -> AgentState:
 
     requested = state.get("requested_parts", ["all"])
     if "video_script" not in requested and "video" not in requested and "all" not in requested:
-        state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.SKIPPED
+        skip_unrequested(state, "video_script")
         return state
 
     if skip_if_locked(state, "video_script"):
@@ -552,7 +656,7 @@ def pipeline_video_script_production(state: AgentState) -> AgentState:
             state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.PENDING_HUMAN_REVIEW
         else:
             state.setdefault("artifacts_status", {})["video_script"] = ArtifactStatus.FAILED
-    write_state_artifacts_to_disk(state)
+    _write_part(state, "video_script")
     save_state_checkpoint(state)
     return state
 
@@ -621,9 +725,8 @@ def node_generate_master_content(state: AgentState) -> AgentState:
         # --force chỉ bỏ bản trên đĩa khi bài đọc cũng được sinh lại; sinh lại riêng quiz/câu hỏi thì phải bám bài đọc đã có.
         parts = state.get("requested_parts") or ["all"]
         reading_kept = "all" not in parts and "html" not in parts
-        if kept or ((not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300):
-            with open(html_path, "r", encoding="utf-8") as f:
-                disk_html = f.read()
+        if kept or "html" in (state.get("edited_parts") or {}) or ((not state.get("force_rebuild", False) or reading_kept) and html_path.exists() and html_path.stat().st_size > 300):
+            disk_html = read_text(html_path) or ""
             if not is_placeholder_html(disk_html):
                 # Chỉ nạp nếu nội dung trong state trống hoặc khác với đĩa
                 if not state.get("html_content") or state["html_content"] != disk_html:

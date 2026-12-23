@@ -40,6 +40,10 @@ class AgentState(TypedDict, total=False):
     technology_stack: NotRequired[str]
     force_rebuild: NotRequired[bool]
     kept_parts: NotRequired[List[str]]  # phần đã có trên đĩa, không sinh lại và không ghi đè
+    # Phần trên đĩa có thể đã sửa tay (core/draft_guard.py): {phần: lý do}; chỉ kiểm lại, không sinh đè.
+    edited_parts: NotRequired[Dict[str, str]]
+    written_hashes: NotRequired[Dict[str, Dict[str, str]]]  # băm các tệp mà pipeline ghi lần cuối, theo phần
+    replaced_drafts: NotRequired[Dict[str, Dict[str, str]]]  # băm bản nháp được sinh lại, chuyển vào legacy/ khi có bản mới
     course_key: NotRequired[str]  # khóa khóa-học, dùng tra hồ sơ duyệt (--approve)
     scope_source: NotRequired[str]  # 'full_course' khi phạm vi đã tính trên toàn khóa
     retry_feedback: NotRequired[Dict[str, str]]  # phản hồi reviewer cho lần sinh lại kế tiếp

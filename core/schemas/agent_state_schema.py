@@ -66,6 +66,9 @@ class AgentStateSchema(BaseModel):
     course_curriculum: Optional[str] = None
     prerequisite_data: Optional[Dict[str, Any]] = None
     prerequisite_checked: Optional[bool] = None
+    edited_parts: Optional[Dict[str, str]] = None
+    written_hashes: Optional[Dict[str, Dict[str, str]]] = None
+    replaced_drafts: Optional[Dict[str, Dict[str, str]]] = None
     self_test_markdown: Optional[str] = None
 
     # Domain Anchor

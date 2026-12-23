@@ -138,6 +138,9 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     "scope_source":         override,
     "course_key":           override,
     "kept_parts":           override,
+    "edited_parts":         override,
+    "replaced_drafts":      override,
+    "written_hashes":       merge_dict,
 }
 
 

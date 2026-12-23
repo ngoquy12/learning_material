@@ -160,7 +160,7 @@ def _check_questions_payload(data) -> str:
     return ""
 
 
-def _sync_needs_review_marker(state: AgentState, issues: list) -> None:
+def sync_needs_review_marker(state: AgentState, issues: list) -> None:
     """Còn lỗi: ghi `reading_questions.needs_review.json` cạnh reading_questions.md; hết lỗi: xóa tệp đánh dấu cũ.
 
     Cùng cơ chế với quiz (`<tên>.needs_review.json`); cổng reading_questions đọc tệp này và báo cảnh báo.
@@ -336,7 +336,7 @@ Mỗi phần tử trong schema trên chỉ mô tả vai trò của câu hỏi; h
             "Không dùng bộ câu hỏi dự phòng dựng sẵn; hãy chạy lại bước câu hỏi bài đọc."
         )
 
-    _sync_needs_review_marker(state, issues)
+    sync_needs_review_marker(state, issues)
     if issues:
         print(f"  [Reading_Questions_Agent] Còn {len(issues)} lỗi sau {READING_QUESTIONS_MAX_ATTEMPTS} lần sinh; "
               "đánh dấu cần giảng viên duyệt tay.")

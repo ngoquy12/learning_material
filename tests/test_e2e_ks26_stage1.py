@@ -430,6 +430,86 @@ def test_rejected_lesson_quiz_waits_for_a_person(tmp_path):
     assert errors_of(course.verify()) == []
 
 
+# ---------------------------------------------------------------- bản đã có người sửa
+
+EDIT = "<p>Câu do giảng viên thêm tay.</p>"
+
+
+def _draft_waiting(tmp_path, **fake_options) -> tuple[Factory, Path]:
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.run(*PARTS, "--session", "Session 03", exit_code=1, **fake_options)
+    return course, to_long_path(course.course / S3 / "Lesson 01 - Combined Rules")
+
+
+def _edit(path: Path, old: str, new: str) -> bytes:
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    return path.read_bytes()
+
+
+def test_hand_edited_draft_survives_the_next_runs(tmp_path):
+    course, lesson = _draft_waiting(tmp_path, long_reading=True)
+    page = lesson / "reading" / "reading.html"
+    edited = _edit(page, "<p>Đoạn kể thêm số 0 ", EDIT + "<p>Đoạn kể thêm số 0 ")
+    # Vẫn chưa đạt: giữ nguyên, chỉ kiểm lại, một dòng nói rõ.
+    run = course.run(*PARTS, "--session", "Session 03", exit_code=1)
+    assert page.read_bytes() == edited and "Reading_Creator_SSOT" not in run.agents()
+    lines = [l for l in run.output.splitlines() if l.startswith("  [Bản sửa tay]") and "'html'" in l]
+    assert len(lines) == 1 and "sửa tay" in lines[0] and "--force" in lines[0]
+    # Người sửa bỏ phần thừa: kiểm lại đạt thì xuất bản đúng bản của người đó.
+    text = page.read_text(encoding="utf-8")
+    page.write_text(re.sub(r"<p>Đoạn kể thêm số \d+.*?</p>", "", text), encoding="utf-8")
+    edited = page.read_bytes()
+    run = course.run(*PARTS, "--session", "Session 03")
+    assert page.read_bytes() == edited and "Reading_Creator_SSOT" not in run.agents()
+    assert "- Status: PUBLISHED" in run.output
+    assert "Câu do giảng viên thêm tay" in (page.parent / "reading.md").read_text(encoding="utf-8")
+    assert not (lesson / "legacy").exists()
+
+
+def test_untouched_draft_is_regenerated_and_the_old_one_kept_in_legacy(tmp_path):
+    course, lesson = _draft_waiting(tmp_path, long_reading=True)
+    draft = (lesson / "reading" / "reading.html").read_bytes()
+    course.run(*PARTS, "--session", "Session 03", long_reading=True, exit_code=1)
+    assert not (lesson / "legacy" / "reading").exists()  # sinh lại ra đúng nội dung cũ: không có gì để cất
+    course.run(*PARTS, "--session", "Session 03")
+    assert {p.name for p in (lesson / "legacy" / "reading").iterdir()} == {"reading.html", "reading.md"}
+    assert (lesson / "legacy" / "reading" / "reading.html").read_bytes() == draft
+    report = course.verify()
+    assert errors_of(report) == [] and not [r for r in report["results"] if "legacy" in r["path"]]
+
+
+def test_draft_of_an_older_checkpoint_counts_as_hand_edited(tmp_path):
+    course, lesson = _draft_waiting(tmp_path, long_reading=True)
+    before = (lesson / "reading" / "reading.html").read_bytes()
+    seed = ("from core.persistence import load_checkpoint, save_checkpoint\n"
+            "key = 'ks26_KS26_Session 03_Lesson 01'\nstate = load_checkpoint(key)\nassert state.pop('written_hashes')\nsave_checkpoint(key, state)\n")
+    done = course.python("-c", seed)
+    assert done.returncode == 0, done.stderr
+    run = course.run(*PARTS, "--session", "Session 03", exit_code=1)
+    assert (lesson / "reading" / "reading.html").read_bytes() == before and "Reading_Creator_SSOT" not in run.agents()
+    run = course.run(*PARTS, "--session", "Session 03", "--force")
+    assert run.agents()["Reading_Creator_SSOT"] == 1 and "- Status: PUBLISHED" in run.output
+
+
+def test_hand_edited_quiz_survives_and_is_published_when_it_passes(tmp_path):
+    course, lesson = _draft_waiting(tmp_path, reject_quiz=True)
+    path = next((lesson / "lesson_quiz").glob("*.xlsx"))
+    workbook = openpyxl.load_workbook(path)
+    cell = workbook.worksheets[0].cell(row=2, column=1)
+    cell.value = f"{cell.value} (giảng viên sửa)"
+    workbook.save(path)
+    files = {p.name: p.read_bytes() for p in path.parent.iterdir() if "needs_review" not in p.name}
+    run = course.run(*PARTS, "--session", "Session 03", reject_quiz=True, exit_code=1)
+    assert "Quiz_Agent" not in run.agents()
+    sent = [c["user"] for c in run.calls if c["agent"] == "Sandbox_Agent"]
+    assert len(sent) == 1 and "giảng viên sửa" in sent[0]
+    run = course.run(*PARTS, "--session", "Session 03")
+    assert "- Status: PUBLISHED" in run.output
+    assert {p.name: p.read_bytes() for p in path.parent.iterdir()} == files  # tệp đánh dấu đã gỡ, bản sửa còn nguyên
+
+
 # ---------------------------------------------------------------- buổi vi phạm tiên quyết
 
 

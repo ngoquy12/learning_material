@@ -575,17 +575,7 @@ def html_writer_agent(state: AgentState) -> AgentState:
     expected_output = core_ssot.get("expected_output", "")
     tech_stack = require_tech_stack(state, "html_writer_agent")
     
-    from agents.creator_agents import get_lesson_dir
-    html_sub = None
-    try:
-        # KHÔNG ghi placeholder lên reading.html: nếu lần sinh này lỗi thì bản cũ (đã duyệt hoặc
-        # chỉnh tay) đã mất. Tệp chỉ được ghi một lần, sau khi có nội dung mới hoàn chỉnh.
-        lesson_dir = get_lesson_dir(state)
-        html_sub = lesson_dir / folder_name("reading")
-        html_sub.mkdir(parents=True, exist_ok=True)
-    except Exception:
-        pass
-
+    # Không ghi gì ra đĩa ở đây: đường ghi duy nhất là core/artifact_writer.py, sau khi có nội dung mới hoàn chỉnh.
     html_content = generate_reading_html(
         session_id=session_id,
         lesson_id=lesson_id,
@@ -608,13 +598,6 @@ def html_writer_agent(state: AgentState) -> AgentState:
     # vòng duyệt coi bản vừa bị từ chối là "đã duyệt" và nhận nó không review lại.
     state.setdefault("artifacts_status", {})["html"] = ArtifactStatus.PENDING
     
-    if html_sub:
-        try:
-            with open(html_sub / "reading.html", "w", encoding="utf-8") as f:
-                f.write(html_content)
-        except Exception:
-            pass
-            
     return state
 
 # Stub helpers for compatibility

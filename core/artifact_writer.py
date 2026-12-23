@@ -10,11 +10,14 @@ không còn đọc được đồ thị trong một màn hình.
 từ core.graph để không phá các import sẵn có.
 """
 
+import threading
 from pathlib import Path
 from typing import Dict, Optional
 
 from core.course_layout import file_name, folder_name, to_long_path
 from core.course_migration import LEGACY_DIR
+from core.artifact_status import is_approved
+from core.draft_guard import edited_files, replacing_draft, snapshot
 from core.existing_content import KEPT_NOTE, is_placeholder
 from core.state import DEFAULT_LESSON_PARTS, AgentState
 
@@ -71,7 +74,17 @@ def _retire_questions_json(lesson_dir: Path) -> None:
     print(f"  [Câu hỏi bài đọc] Chuyển {old.name} của luồng cũ vào {LEGACY_DIR}/{folder}/{target.name}")
 
 
-def write_state_artifacts_to_disk(
+# Các nhánh quiz và câu hỏi bài đọc của cùng lesson chạy song song: băm hay chép tệp khi nhánh kia đang ghi dở sẽ sai.
+_WRITE_LOCK = threading.Lock()
+
+
+def write_state_artifacts_to_disk(state: AgentState, lesson_dir: Optional[Path] = None) -> Dict[str, str]:
+    """Ghi các artifact cấp lesson trong `state`; xem `_write_state_artifacts`."""
+    with _WRITE_LOCK:
+        return _write_state_artifacts(state, lesson_dir)
+
+
+def _write_state_artifacts(
     state: AgentState,
     lesson_dir: Optional[Path] = None
 ) -> Dict[str, str]:
@@ -124,7 +137,30 @@ def write_state_artifacts_to_disk(
     kept = set(state.get("kept_parts") or []) - locked
     for a in sorted(kept):
         print(f"  [Giữ bản cũ] '{a}': {KEPT_NOTE}, không ghi lại.")
-    locked |= kept
+    # Phần có thể đã sửa tay (core/draft_guard.py) chỉ được kiểm lại, không bao giờ ghi đè.
+    edited = set(state.get("edited_parts") or {}) - locked - kept
+    locked |= kept | edited
+    tech_stack = str(state.get("technology_stack") or "")
+    drafts = state.get("replaced_drafts") or {}
+
+    def record(part: str) -> None:
+        """Cất băm của bản vừa ghi để lượt sau biết tệp có bị sửa tay hay không."""
+        state["written_hashes"] = {**(state.get("written_hashes") or {}), part: snapshot(lesson_dir, part, tech_stack)}
+
+    def write_reading_markdown(html_path: Path, html_sub: Path) -> None:
+        """reading.md song hành cùng reading.html theo chuẩn LMS."""
+        try:
+            from agents.creators.quiz_creator import extract_lang_tag
+            from core.renderers.reading_markdown import convert_html_to_markdown
+
+            md_content = convert_html_to_markdown(
+                str(html_path), default_lang=extract_lang_tag(str(state.get("technology_stack") or ""))
+            )
+            md_path = html_sub / file_name("reading", "md")
+            md_path.write_text(md_content, encoding="utf-8")
+            written["markdown"] = str(md_path)
+        except Exception as me:
+            print(f"  [Write Disk Warning] Lỗi sinh reading.md: {me}")
 
     # Mỗi artifact ghi trong try riêng: một artifact lỗi không được làm chết những
     # artifact còn lại. Trước đây cả khối nằm chung 1 try — chỉ cần lab thiếu
@@ -137,24 +173,23 @@ def write_state_artifacts_to_disk(
             html_sub = lesson_dir / folder_name("reading")
             html_sub.mkdir(parents=True, exist_ok=True)
             html_path = html_sub / file_name("reading", "html")
-            html_path.write_text(state["html_content"], encoding="utf-8")
-            written["html"] = str(html_path)
-
-            # Tự động sinh reading.md song hành cùng reading.html theo chuẩn LMS
-            try:
-                from agents.creators.quiz_creator import extract_lang_tag
-                from core.renderers.reading_markdown import convert_html_to_markdown
-
-                md_content = convert_html_to_markdown(
-                    str(html_path), default_lang=extract_lang_tag(str(state.get("technology_stack") or ""))
-                )
-                md_path = html_sub / file_name("reading", "md")
-                md_path.write_text(md_content, encoding="utf-8")
-                written["markdown"] = str(md_path)
-            except Exception as me:
-                print(f"  [Write Disk Warning] Lỗi sinh reading.md: {me}")
+            with replacing_draft(lesson_dir, "html", drafts.get("html"), tech_stack):
+                html_path.write_text(state["html_content"], encoding="utf-8")
+                written["html"] = str(html_path)
+                write_reading_markdown(html_path, html_sub)
+            record("html")
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi reading.html: {e}")
+
+    if "html" in edited and is_approved((state.get("artifacts_status") or {}).get("html")):
+        # Bài đọc sửa tay đã đạt: reading.md theo kịp bản sửa, trừ khi chính reading.md cũng được sửa.
+        recorded = (state.get("written_hashes") or {}).get("html") or {}
+        markdown = f"{folder_name('reading')}/{file_name('reading', 'md')}"
+        if markdown in recorded and markdown not in edited_files(lesson_dir, "html", recorded, tech_stack):
+            html_sub = lesson_dir / folder_name("reading")
+            write_reading_markdown(html_sub / file_name("reading", "html"), html_sub)
+            fresh = snapshot(lesson_dir, "html", tech_stack).get(markdown, "")
+            state["written_hashes"] = {**state["written_hashes"], "html": {**recorded, markdown: fresh}}
 
     # 2. Quizz (JSON + Excel)
     if "quiz" in requested_parts and state.get("quiz_json") and "quiz" not in locked:
@@ -191,12 +226,14 @@ def write_state_artifacts_to_disk(
                 # quiz.md cùng nội dung với quiz.json (thay tệp giữ chỗ lúc dựng khung) để cổng quiz_lesson và
                 # giảng viên đọc được; xlsx là bản import LMS. Ba tệp được ghi trọn bộ hoặc giữ nguyên cả.
                 title = _quiz_title(state, lesson_dir)
-                write_together([
-                    (quiz_sub / excel_name, lambda path: export_lesson_quiz_to_excel(quiz_items, str(path))),
-                    (json_path, write_json),
-                    (quiz_sub / file_name("lesson_quiz", "md"),
-                     lambda path: write_lesson_quiz_markdown(quiz_items, str(path), title)),
-                ])
+                with replacing_draft(lesson_dir, "quiz", drafts.get("quiz"), tech_stack):
+                    write_together([
+                        (quiz_sub / excel_name, lambda path: export_lesson_quiz_to_excel(quiz_items, str(path))),
+                        (json_path, write_json),
+                        (quiz_sub / file_name("lesson_quiz", "md"),
+                         lambda path: write_lesson_quiz_markdown(quiz_items, str(path), title)),
+                    ])
+                record("quiz")
                 written["quiz"] = str(quiz_sub / excel_name)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi quiz: {e}")
@@ -212,8 +249,10 @@ def write_state_artifacts_to_disk(
                 rq_md = format_reading_questions_to_markdown(state["reading_questions_json"])
             if rq_md:
                 rq_path = rq_sub / file_name("reading_questions", "md")
-                rq_path.write_text(rq_md, encoding="utf-8")
+                with replacing_draft(lesson_dir, "reading_questions", drafts.get("reading_questions"), tech_stack):
+                    rq_path.write_text(rq_md, encoding="utf-8")
                 written["reading_questions"] = str(rq_path)
+                record("reading_questions")
                 _retire_questions_json(lesson_dir)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi câu hỏi bài đọc: {e}")
@@ -231,5 +270,5 @@ def write_state_artifacts_to_disk(
             print(f"  [Write Disk Warning] Lỗi ghi kịch bản video: {e}")
 
     for a in locked:
-        written[a] = "Kept" if a in kept else "Locked"
+        written[a] = "Kept" if a in kept | edited else "Locked"
     return written
