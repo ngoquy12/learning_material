@@ -278,9 +278,9 @@ def get_context_curriculum(sessions: list, current_session_id: str) -> list:
 
 def is_exam_session(session: dict) -> bool:
     """Kiểm tra xem session có phải là dạng bài thi (Thi giữa kỳ, Thi thực hành, Thi cuối kỳ...)"""
-    from core.session_types import declared_session_type
+    from core.session_types import flow_session_type
 
-    declared = declared_session_type(session)
+    declared = flow_session_type(session)
     if declared is not None:
         return declared == "EXAM"
 
@@ -307,9 +307,9 @@ def is_exam_session(session: dict) -> bool:
 
 def is_project_or_hackathon_session(session: dict) -> bool:
     """Kiểm tra xem session có phải là dạng Mini Project / Capstone Project / Hackathon hay không"""
-    from core.session_types import declared_session_type
+    from core.session_types import flow_session_type
 
-    declared = declared_session_type(session)
+    declared = flow_session_type(session)
     if declared is not None:
         return declared in ("MINI_PROJECT", "FINAL_PROJECT", "HACKATHON")
 
@@ -351,9 +351,9 @@ def is_practice_session(session: dict) -> bool:
     if is_orientation_session(session):
         return False
 
-    from core.session_types import declared_session_type
+    from core.session_types import flow_session_type
 
-    declared = declared_session_type(session)
+    declared = flow_session_type(session)
     if declared is not None:
         return declared == "PRACTICE"
 

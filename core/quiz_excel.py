@@ -57,7 +57,14 @@ def write_together(outputs: List[tuple]) -> None:
         for target, (_, write) in zip(targets, outputs):
             built.append(Path(tmp) / target.name)
             write(built[-1])
-        previous = [target.read_bytes() if target.is_file() else None for target in targets]
+        previous = []
+        for target in targets:
+            try:
+                previous.append(target.read_bytes() if target.is_file() else None)
+            except OSError as exc:
+                raise QuizWriteError(
+                    f"không đọc được {target.name} đang có (tệp bị khóa hay thiếu quyền?); cả bộ được giữ nguyên, "
+                    f"xử lý tệp rồi chạy lại ({exc})") from exc
         for done, (source, target) in enumerate(zip(built, targets)):
             try:
                 os.replace(source, target)

@@ -15,6 +15,7 @@ Supported Session Types & Deliverables:
 """
 
 import os
+import re
 from enum import Enum
 from core.utils.text_match import has_any_term
 from typing import Any, Dict, List, Optional, Tuple
@@ -133,9 +134,30 @@ _DECLARED_TYPE_PREFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
 )
 
 
+# Hai loại đã khai báo nhưng KHÔNG tự chọn luồng sinh học liệu (tên buổi chọn, như khi chưa có khai báo):
+# "TEST" ("Kiểm tra") và "COMBINED" (ghép lý thuyết với thực hành). Cả hai đều không có quiz đầu/cuối giờ.
+_FLOW_BY_TITLE = ("TEST", "COMBINED")
+_COMBINED_SEPARATORS = re.compile(r"\s*(?:\+|/|,|&|\bvà\b)\s*")
+
+
+def _is_combined_type(value: str) -> bool:
+    """"Lý thuyết + Thực hành" và các cách viết tương tự (thứ tự bất kỳ)."""
+    parts = _COMBINED_SEPARATORS.split(value)
+    return all(
+        any(part.startswith(prefixes) for part in parts)
+        for kind, prefixes in _DECLARED_TYPE_PREFIXES if kind in ("THEORY", "PRACTICE")
+    )
+
+
+def flow_session_type(session_data: Dict[str, Any]) -> Optional[str]:
+    """Loại khai báo dùng để chọn luồng; None nếu phải suy từ tên buổi (không khai báo, "Kiểm tra", loại ghép)."""
+    declared = declared_session_type(session_data)
+    return None if declared in _FLOW_BY_TITLE else declared
+
+
 def declared_session_type(session_data: Dict[str, Any]) -> Optional[str]:
     """
-    Loại buổi PM khai báo (một khoá của `_DECLARED_TYPE_PREFIXES`), None nếu PM không ghi hoặc ghi giá trị lạ.
+    Loại buổi PM khai báo (một khoá của `_DECLARED_TYPE_PREFIXES` hoặc "COMBINED"), None nếu PM không ghi hoặc ghi giá trị lạ.
 
     Loại đã khai báo THẮNG từ khoá trong tên buổi ("REST API best practice" ghi "Lý thuyết" là buổi lý thuyết);
     chỉ khi trả None mới suy từ tên. `type_missing` đánh dấu giá trị mặc định bộ đọc PM tự điền.
@@ -145,6 +167,8 @@ def declared_session_type(session_data: Dict[str, Any]) -> Optional[str]:
         value = " ".join(str(session_data.get(field, "") or "").split()).casefold()
         if value == "thi":
             return "EXAM"
+        if _is_combined_type(value):
+            return "COMBINED"
         for kind, prefixes in _DECLARED_TYPE_PREFIXES:
             if value.startswith(prefixes):
                 return kind
@@ -155,10 +179,10 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
     """
     Detects the explicit SessionType based on session title, type field, or metadata.
     """
-    declared = declared_session_type(session_data)
+    declared = flow_session_type(session_data)
     if declared is not None:
-        # Buổi thi, kiểm tra không có SessionType riêng: như trước, không bỏ bớt phần học liệu nào của buổi.
-        if declared in ("EXAM", "TEST"):
+        # Buổi thi không có SessionType riêng: như trước, không bỏ bớt phần học liệu nào của buổi.
+        if declared == "EXAM":
             return SessionType.THEORY
         return SessionType.FINAL_PROJECT if declared == "HACKATHON" else SessionType[declared]
 
@@ -168,6 +192,10 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
     # (quyết định bỏ quiz/bài thực hành) giữ nguyên như trước.
     lesson_details = str(session_data.get("lesson_details", "") or "").lower()
     
+    explicit_code = str(session_data.get("session_code", "")).upper().strip()
+    if explicit_code in SessionType.__members__:
+        return SessionType[explicit_code]
+
     raw_type = str(session_data.get("session_type", "")).lower().strip()
 
     # Buổi định hướng xét TRƯỚC các loại khác: tên buổi định hướng thường kèm chữ
@@ -236,6 +264,8 @@ def is_theory_session(session: Dict[str, Any]) -> bool:
 
 def quiz_skip_reason(session: Dict[str, Any]) -> str:
     """Vì sao buổi không có quiz đầu/cuối giờ (chỉ dùng khi `is_theory_session` trả False)."""
+    if declared_session_type(session) == "COMBINED":
+        return f"PM ghi hình thức ghép '{session.get('session_type')}', không tính là buổi lý thuyết"
     if declared_session_type(session) is not None and not session.get("type_missing"):
         return f"PM ghi hình thức '{session.get('session_type') or session.get('session_code', '')}', không phải buổi lý thuyết"
     kind = detect_session_type(session)

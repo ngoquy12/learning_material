@@ -37,6 +37,9 @@ def _run_gate(kind: str, path: Path, opts: VerifyOptions) -> GateResult:
     return result
 
 
+_SKIPPED_GATE = "registry_skip"
+
+
 def _unknown(path: Path, severity: str, message: str) -> GateResult:
     return GateResult(kind="unknown", path=str(path), gate="registry",
                       findings=[Finding(severity, "registry", message)])
@@ -58,7 +61,8 @@ def _retired_layout_error(target: Path) -> str | None:
 
 
 def _verify_tree(target: Path, opts: VerifyOptions) -> list[GateResult]:
-    found, unknown = discover(target)
+    skipped: list[tuple[Path, str]] = []
+    found, unknown = discover(target, skipped)
     results: list[GateResult] = []
     if opts.kind in GATES:
         # --kind trên cây nhiều tài nguyên: chỉ chạy các tài nguyên đúng loại đó.
@@ -76,6 +80,11 @@ def _verify_tree(target: Path, opts: VerifyOptions) -> list[GateResult]:
         results.append(_run_gate(k, p, opts))
     for p in unknown:
         results.append(_unknown(p, "info", _NOT_RESOURCE))
+    for p, reason in skipped:
+        # Loại "unknown", mức info: chỉ liệt kê, không đổi mã thoát.
+        note = _unknown(p, "info", reason)
+        note.gate = _SKIPPED_GATE
+        results.append(note)
     return results
 
 
@@ -108,6 +117,9 @@ def _summary(report: Report, report_dir: Path) -> str:
         for f in r.findings:
             if f.severity == "error":
                 lines.append(f"[{r.kind}] {r.path}: {f.message}")
+    for r in report.results:
+        if r.gate == _SKIPPED_GATE:
+            lines.extend(f"Không kiểm {r.path}: {f.message}" for f in r.findings)
     for r in report.results:
         if r.skipped_reason:
             lines.append(f"Bỏ qua [{r.kind}] {r.path}: {r.skipped_reason}")

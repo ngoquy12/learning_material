@@ -368,3 +368,172 @@ def test_open_lesson_quiz_file_keeps_the_three_files_together(tmp_path, monkeypa
 
     assert _files_bytes(tmp_path) == before
     assert written["quiz"] == "Skipped" and locked in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- "Kiểm tra": tên buổi chọn luồng; loại ghép giữ cách cũ
+
+
+def _flow(session):
+    from cli import curriculum_parser as cp
+    from core.session_types import detect_session_type
+
+    flow = ("exam" if cp.is_exam_session(session) else "project" if cp.is_project_or_hackathon_session(session)
+            else "practice" if cp.is_practice_session(session) else "lesson")
+    return flow, detect_session_type(session).value
+
+
+def _one(kind, title, code=""):
+    return {"session_id": "Session 01", "session_type": kind, "session_code": code, "title": title, "lessons": []}
+
+
+# (hình thức, mã, tên buổi) -> (luồng, loại) đúng như ở 7e10b73.
+@pytest.mark.parametrize("kind, code, title, expected", [
+    # Danh sách của bộ sinh PM và PM_Template_Standard.xlsx.
+    ("Lý thuyết", "THEORY", "Vòng lặp", ("lesson", "THEORY")),
+    ("Thực hành", "PRACTICE", "Vòng lặp", ("practice", "PRACTICE")),
+    ("Mini project", "MINI_PROJECT", "Vòng lặp", ("project", "MINI_PROJECT")),
+    ("Mini Project", "MINI_PROJECT", "Vòng lặp", ("project", "MINI_PROJECT")),
+    ("Thi giữa môn", "MIDTERM", "Vòng lặp", ("exam", "THEORY")),
+    ("Thi cuối môn", "FINAL", "Vòng lặp", ("exam", "THEORY")),
+    ("Orientation", "ORIENTATION", "Vòng lặp", ("lesson", "ORIENTATION")),
+    ("Dự án cuối khóa", "FINAL_PROJECT", "Vòng lặp", ("project", "FINAL_PROJECT")),
+    # "Kiểm tra": tên buổi chọn luồng.
+    ("Kiểm tra", "", "Vòng lặp", ("lesson", "THEORY")),
+    ("Kiểm tra", "", "Thi cuối môn", ("exam", "THEORY")),
+    ("Kiểm tra cuối môn", "", "Thi thực hành cuối kỳ", ("exam", "PRACTICE")),
+    ("Kiểm tra", "", "Mini project kho", ("project", "MINI_PROJECT")),
+    ("Kiểm tra", "", "Hackathon", ("project", "THEORY")),
+    ("Kiểm tra", "", "Thực hành biến", ("practice", "PRACTICE")),
+    ("Kiểm tra", "", "Định hướng môn học", ("lesson", "ORIENTATION")),
+])
+def test_flow_and_kind_match_the_behaviour_before_this_task(kind, code, title, expected):
+    assert _flow(_one(kind, title, code)) == expected
+
+
+@pytest.mark.parametrize("title", ["Vòng lặp", "Thi cuối môn", "Mini project kho", "Thực hành biến"])
+def test_test_type_never_has_session_quizzes(title):
+    sessions = _sessions(("Lý thuyết", "Biến"), ("Kiểm tra", title), ("Lý thuyết", "Hàm"))
+    assert _sets(sessions) == [("exit_quiz",), (), ("entrance_quiz", "exit_quiz")]
+
+
+COMBINED = ["Lý thuyết + Thực hành", "Thực hành + Lý thuyết", "Lý thuyết/Thực hành", "Thực hành và Lý thuyết",
+            "Lý thuyết, Thực hành", "lý thuyết+thực hành", "Lý thuyết & Thực hành"]
+
+
+@pytest.mark.parametrize("kind", COMBINED)
+def test_combined_type_stays_a_practice_session(kind):
+    flow = _flow(_one(kind, "Vòng lặp"))
+    assert flow == ("practice", "THEORY")
+    sessions = _sessions(("Lý thuyết", "Biến"), (kind, "Vòng lặp"), ("Lý thuyết", "Hàm"))
+    assert _sets(sessions) == [("exit_quiz",), (), ("entrance_quiz", "exit_quiz")]
+
+
+def _workflow_one(tmp_path, monkeypatch, kind, title):
+    """Chạy workflow thật cho một buổi; bộ sinh đề thi, thực hành, mini project là bản giả có ghi lời gọi."""
+    agents = []
+
+    def prepare(course):
+        monkeypatch.setattr(workflow_cmd, "parse_all_sessions", lambda p: _sessions((kind, title)))
+        for name, target in (
+            ("exam", "agents.exam_agents.generate_exam_session"),
+            ("practice", "agents.creators.practice_package_creator.generate_practice_suite"),
+            ("practice", "agents.practice_agents.generate_practice_session_exercises"),
+            ("mini", "agents.creators.mini_project_creator.generate_mini_project_package"),
+            ("mini", "agents.project_agents.generate_mini_project_session"),
+        ):
+            monkeypatch.setattr(target, lambda _name=name, **k: agents.append(_name) or {"approved": True})
+
+    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare)
+    return course / "Session 01", agents, generated
+
+
+@pytest.mark.parametrize("kind, title", [("Kiểm tra", "Thi cuối môn"), ("Kiểm tra cuối môn", "Thi thực hành cuối kỳ")])
+def test_test_session_with_exam_title_gets_its_exam(tmp_path, monkeypatch, kind, title):
+    from agents import exam_agents
+    from core.course_layout import folder_name
+
+    real_exam = exam_agents.generate_exam_session
+    calls = []
+
+    def prepare(course):
+        monkeypatch.setattr(workflow_cmd, "parse_all_sessions", lambda p: _sessions((kind, title)))
+        # Bộ sinh đề thi thật (dựng thư mục, ghi tệp), chỉ các bước gọi LLM là bản giả.
+        monkeypatch.setattr(exam_agents, "generate_exam_session", lambda **k: calls.append(k["session_id"]) or real_exam(**k))
+        monkeypatch.setattr(exam_agents, "exam_practical_creator", lambda *a: {"content": "# Đề"})
+        monkeypatch.setattr(exam_agents, "exam_mcq_creator", lambda *a: [])
+        monkeypatch.setattr(exam_agents, "exam_oral_questions_creator", lambda *a: "# Vấn đáp")
+        monkeypatch.setattr(exam_agents, "exam_reviewer_agent", lambda *a: {"status": "APPROVED", "feedback": ""})
+        monkeypatch.setattr(exam_agents, "generate_and_link_srs_diagram", lambda content, *a: content)
+
+    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare)
+
+    session = course / "Session 01"
+    assert calls == ["Session 01"] and generated == []
+    assert all((session / folder_name(k)).is_dir() for k in ("exam_practical", "exam_mcq", "exam_oral"))
+    assert not list(session.glob("Lesson*"))
+
+
+def test_combined_session_gets_the_practice_set_and_says_so(tmp_path, monkeypatch, capsys):
+    session, agents, generated = _workflow_one(tmp_path, monkeypatch, "Lý thuyết + Thực hành", "Vòng lặp")
+    assert agents == ["practice"] and generated == []
+    out = capsys.readouterr().out
+    lines = [line for line in out.splitlines() if "hình thức ghép" in line and "[Session Kind]" in line]
+    assert len(lines) == 1 and "Lý thuyết + Thực hành" in lines[0] and "buổi thực hành" in lines[0]
+
+
+@pytest.mark.parametrize("kind", ["Lý thuyết + Thực hành", "thực hành và lý thuyết"])
+def test_scaffold_treats_a_combined_type_as_practice(tmp_path, capsys, kind):
+    from core.course_layout import folder_name
+    from scripts.scaffold_course_resources import scaffold_course_resources
+
+    pm = _excel(tmp_path / "pm.xlsx", ("Session", "Loại session", "Mã session", "Tên tiêu đề session", "Tên lesson"),
+                [("Session 01", kind, None, "Vòng lặp", "Lesson 01: Bài")], 6)
+    scaffold_course_resources(pm, str(tmp_path / "mon"))
+    session = tmp_path / "mon" / "Session 01 - Vòng lặp"
+    exercises = session / folder_name("practice_exercises")
+    assert (exercises / "1_bai_tap_muc_do_de").is_dir() and not list(exercises.glob("*co_ban*"))
+    assert not (session / folder_name("exit_quiz")).exists()
+    assert "hình thức ghép" in capsys.readouterr().out.lower()
+
+
+def test_skipped_skeleton_entrance_quiz_is_reported(tmp_path):
+    from core.harness.verify import VerifyOptions, _summary, verify_path
+
+    course = _scaffolded_course(tmp_path)
+    report = verify_path(course, VerifyOptions())
+    text = _summary(report, tmp_path)
+    lines = [line for line in text.splitlines() if "Session 02 - Variables" in line and "đầu giờ" in line
+             and "buổi lý thuyết đầu tiên" in line]
+    assert len(lines) == 1, text
+    assert "Session 03 - Loops" not in lines[0]
+
+
+def test_unreadable_quiz_file_does_not_stop_the_next_set(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    course, _, args = _setup(tmp_path, monkeypatch, "quiz")
+    monkeypatch.setattr(workflow_cmd, "parse_all_sessions",
+                        lambda p: _sessions(("Lý thuyết", "Biến"), ("Lý thuyết", "Hàm")))
+    args.session = "Session 02"
+    workflow_cmd.execute_course_workflow(args)
+    session = course / "Session 02"
+    before = _files_bytes(session / "entrance_quiz")
+    (session / "exit_quiz" / "exit_quiz.md").write_text("cũ", encoding="utf-8")
+    args.force = True
+    real = Path.read_bytes
+
+    def read_bytes(path):
+        if path.name == "entrance_quiz.xlsx":
+            raise PermissionError(13, "không đọc được", str(path))
+        return real(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+    capsys.readouterr()
+
+    workflow_cmd.execute_course_workflow(args)
+
+    monkeypatch.setattr(Path, "read_bytes", real)
+    out = capsys.readouterr().out
+    assert _files_bytes(session / "entrance_quiz") == before
+    assert (session / "exit_quiz" / "exit_quiz.md").read_text(encoding="utf-8").count("### Câu ") == 45
+    assert "entrance_quiz.xlsx" in out and "FAILED" in out

@@ -14,7 +14,7 @@ import openpyxl
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy trực tiếp: tìm được gói agents
 from agents.creators.homework_creator import LEVEL_PREFIXES  # noqa: E402
 from core.course_layout import file_name, folder_name  # noqa: E402
-from core.session_types import session_quiz_sets  # noqa: E402
+from core.session_types import declared_session_type, session_quiz_sets  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -134,7 +134,12 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
         # -------------------------------------------------------------
         # 1. PHÂN LOẠI THEO HÌNH THỨC BUỔI HỌC
         # -------------------------------------------------------------
-        if "Lý thuyết" in s_ht:
+        # Hình thức ghép lý thuyết + thực hành là buổi thực hành, như pipeline.
+        combined = declared_session_type({"session_type": s_ht}) == "COMBINED"
+        if combined:
+            print(f"    Hình thức ghép '{s_ht}': dựng như buổi thực hành.")
+
+        if "Lý thuyết" in s_ht and not combined:
             # Session-level files
             create_empty_file(session_dir / folder_name("slide_pptx") / "outline_bai_giang.md", f"# Đề cương Slide bài giảng: {session_folder_name}\n")
             create_empty_file(session_dir / folder_name("slide_html") / "slides.html", f"<!-- Bài giảng trên lớp: {session_folder_name} -->")
@@ -186,7 +191,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
                 create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.json", "[]\n")
                 total_files_created += 4
 
-        elif "Thực hành" in s_ht:
+        elif combined or "Thực hành" in s_ht:
             practice_dir = session_dir / folder_name("practice_exercises")
             practice_dir.mkdir(parents=True, exist_ok=True)
             create_empty_file(practice_dir / "tieu_chi_danh_gia.md", f"# Bảng tiêu chí đánh giá thực hành: {session_folder_name}\n")

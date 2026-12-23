@@ -126,8 +126,11 @@ def _is_unused_entrance_skeleton(directory: Path) -> bool:
     )
 
 
-def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
-    """Duyệt cây môn học: (các đích có kind, các tệp không nhận diện được)."""
+def discover(root: Path, skipped: list[tuple[Path, str]] | None = None) -> tuple[list[tuple[str, Path]], list[Path]]:
+    """
+    Duyệt cây môn học: (các đích có kind, các tệp không nhận diện được).
+    `skipped` (nếu truyền) nhận từng thư mục cố ý không kiểm kèm lý do, để người gọi báo lại.
+    """
     root = Path(root)
     found: list[tuple[str, Path]] = []
     unknown: list[Path] = []
@@ -145,6 +148,11 @@ def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
                 found.append(("mini_project", child))
                 continue
             if _is_unused_entrance_skeleton(child):
+                if skipped is not None:
+                    skipped.append((child, (
+                        f"{current.name}: không kiểm khung quiz đầu giờ (chỉ có tệp giữ chỗ) vì đây được coi là "
+                        "buổi lý thuyết đầu tiên (buổi số nhỏ nhất của môn có thư mục quiz buổi), "
+                        "buổi đó không có bộ đầu giờ")))
                 continue
             quiz_kind = _quiz_dir_kind(child)
             if quiz_kind and _has_quiz_files(child):

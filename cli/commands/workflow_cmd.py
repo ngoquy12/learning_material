@@ -53,7 +53,7 @@ from cli.publisher import (
 )
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
-from core.session_types import detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
+from core.session_types import declared_session_type, detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
 
 def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
@@ -330,6 +330,10 @@ def execute_course_workflow(args):
         # sau chỉ đọc khai báo này thay vì tự đoán lại từ mã buổi.
         session_kind = detect_session_type(session).value
         print(f"  [Session Kind] {session_id} được phân loại là: {session_kind}")
+        if declared_session_type(session) == "COMBINED":
+            choice = ("bài thi" if is_exam else "dự án" if is_project_or_hackathon
+                      else "buổi thực hành (sinh bộ bài thực hành)" if is_practice else "buổi bài đọc")
+            print(f"  [Session Kind] {session_id} ghi hình thức ghép '{session.get('session_type')}': xử lý như {choice}.")
         if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons) and not is_theory_session(session):
             print(f"  [Session Quiz] {session_id} không có quiz đầu/cuối giờ: {quiz_skip_reason(session)}.")
 
