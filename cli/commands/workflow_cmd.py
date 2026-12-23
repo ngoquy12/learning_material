@@ -117,6 +117,21 @@ def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_k
         return None
 
 
+def _failed_lesson_row(session_id, lesson_id, title, err) -> dict:
+    """Dòng báo cáo của một lesson dừng vì ngoại lệ, giống nhau ở chế độ tuần tự và song song."""
+    return {
+        "session_id": session_id,
+        "lesson_id": lesson_id,
+        "title": title,
+        "html_file": "ERROR",
+        "slides_file": "ERROR",
+        "quiz_file": "ERROR",
+        "video_script_file": "ERROR",
+        "status": f"FAILED ({err})",
+        "review_count": 0,
+    }
+
+
 def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech_stack, chosen_domain,
                            allowed_scope, forbidden_scope, course_key, force, requested_parts):
     """Bước cấp buổi: dựng `lab_guide.md` từ các bài đọc đã xong của buổi (chạy sau khi lesson có đủ, trước quiz buổi)."""
@@ -675,41 +690,52 @@ def execute_course_workflow(args):
                     lesson_id = final_state.get("lesson_id", "")
                     lesson_title = final_state.get("lesson_title", "")
                     
-                    session_dir = session_dir_for(course_dir, session)
-                    lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
-                    lesson_dir.mkdir(parents=True, exist_ok=True)
+                    if "batch_error" in final_state:
+                        # Lesson dừng vì ngoại lệ: không có gì mới để ghi, cũng không làm ngữ cảnh cho phần cấp buổi.
+                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, final_state["batch_error"]))
+                        continue
 
-                    loaded_published = any(final_state is done for done in already_completed_states)
-                    if loaded_published:
-                        # Đã xuất bản: giữ nguyên tệp trên đĩa (có thể đã sửa đúng chỗ), không ghi lại từ checkpoint.
-                        written = {"html": str(lesson_dir / folder_name("reading") / "reading.html"),
-                                   "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
-                    else:
-                        written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
-                    html_path = written["html"]
-                    quiz_reported_path = written["quiz"]
-                    video_script_path = written["video_script"]
+                    try:
+                        session_dir = session_dir_for(course_dir, session)
+                        lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
+                        lesson_dir.mkdir(parents=True, exist_ok=True)
 
-                    summary.append({
-                        "session_id": session_id,
-                        "lesson_id": lesson_id,
-                        "title": lesson_title,
-                        "html_file": str(html_path),
-                        "slides_file": "Moved to Session Level",
-                        "quiz_file": quiz_reported_path,
-                        "video_script_file": str(video_script_path),
-                        "status": final_state.get("artifacts_status", {}).get("session", ArtifactStatus.FAILED),
-                        "review_count": len(final_state.get("review_logs", []))
-                    })
+                        loaded_published = any(final_state is done for done in already_completed_states)
+                        if loaded_published:
+                            # Đã xuất bản: giữ nguyên tệp trên đĩa (có thể đã sửa đúng chỗ), không ghi lại từ checkpoint.
+                            written = {"html": str(lesson_dir / folder_name("reading") / "reading.html"),
+                                       "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
+                        else:
+                            written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
+                        html_path = written["html"]
+                        quiz_reported_path = written["quiz"]
+                        video_script_path = written["video_script"]
+
+                        summary.append({
+                            "session_id": session_id,
+                            "lesson_id": lesson_id,
+                            "title": lesson_title,
+                            "html_file": str(html_path),
+                            "slides_file": "Moved to Session Level",
+                            "quiz_file": quiz_reported_path,
+                            "video_script_file": str(video_script_path),
+                            "status": final_state.get("artifacts_status", {}).get("session", ArtifactStatus.FAILED),
+                            "review_count": len(final_state.get("review_logs", []))
+                        })
                     
-                    master_c = final_state.get("master_content", {})
-                    rich_summary = build_lesson_summary(lesson_title, final_state)
+                        master_c = final_state.get("master_content", {})
+                        rich_summary = build_lesson_summary(lesson_title, final_state)
 
-                    previous_lessons.append({
-                        "lesson_id": lesson_id,
-                        "title": lesson_title,
-                        "html_summary": rich_summary
-                    })
+                        previous_lessons.append({
+                            "lesson_id": lesson_id,
+                            "title": lesson_title,
+                            "html_summary": rich_summary
+                        })
+                    except Exception as e:
+                        import traceback
+                        traceback.print_exc()
+                        print(f"❌ Error processing {session_id} - {lesson_id}: {e}")
+                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, e))
             else:
                 # Standard Sequential Execution (Default)
                 for idx, lesson in enumerate(session["lessons"]):
@@ -865,17 +891,7 @@ def execute_course_workflow(args):
                         import traceback
                         traceback.print_exc()
                         print(f"❌ Error processing {session_id} - {lesson_id}: {e}")
-                        summary.append({
-                            "session_id": session_id,
-                            "lesson_id": lesson_id,
-                            "title": lesson_title,
-                            "html_file": "ERROR",
-                            "slides_file": "ERROR",
-                            "quiz_file": "ERROR",
-                            "video_script_file": "ERROR",
-                            "status": f"FAILED ({e})",
-                            "review_count": 0
-                        })
+                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, e))
 
             # Automatically generate Session-Level Assets (Session Slides & Session Homework Exercises)
             if args.approve_pm and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):

@@ -65,6 +65,34 @@ class TestBatchLessonExecutor(unittest.TestCase):
         self.assertTrue(results[2].get("processed"))
         self.assertFalse(results[1].get("processed", False))
 
+    def _run_failing(self, count, max_workers, error):
+        def workflow(st):
+            if st["lesson_id"] == "Lesson_01":
+                raise error
+            return {**st, "processed": True}
+
+        states = [{"lesson_id": f"Lesson_0{i}"} for i in range(1, count + 1)]
+        return execute_lessons_batch_parallel(states, workflow, max_workers=max_workers)
+
+    def test_every_path_reports_a_failing_task_the_same_way(self):
+        """Một tác vụ, một luồng và nhiều luồng: cùng dạng kết quả, các lesson còn lại vẫn chạy."""
+        pool = self._run_failing(2, 4, KeyError("tech_stack"))
+        single = self._run_failing(1, 4, KeyError("tech_stack"))
+        one_worker = self._run_failing(2, 1, KeyError("tech_stack"))
+        self.assertEqual(single[0], pool[0])
+        self.assertEqual(one_worker, pool)
+        self.assertEqual(pool[0]["artifacts_status"]["session"], "FAILED")
+        self.assertIn("KeyError", pool[0]["review_logs"][0]["feedback"])
+        self.assertEqual(pool[0]["batch_error"], "'tech_stack'")
+        self.assertTrue(pool[1]["processed"])
+        self.assertNotIn("batch_error", pool[1])
+
+    def test_user_interrupt_still_stops_the_run(self):
+        for error in (KeyboardInterrupt, SystemExit):
+            for count, workers in ((1, 4), (2, 1), (2, 4)):
+                with self.subTest(error=error.__name__, count=count, workers=workers), self.assertRaises(error):
+                    self._run_failing(count, workers, error())
+
 
 if __name__ == "__main__":
     unittest.main()

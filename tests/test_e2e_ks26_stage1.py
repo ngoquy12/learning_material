@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import openpyxl
@@ -400,3 +400,45 @@ def test_failed_reading_is_not_reported_as_passed(tmp_path):
     again = course.run(*PARTS, "--session", "Session 03")
     assert again.agents()["Reading_Creator_SSOT"] >= 1 and "- Status: PUBLISHED" in again.output
     assert errors_of(course.verify()) == []
+
+
+# ---------------------------------------------------------------- buổi vi phạm tiên quyết
+
+
+def summary_rows(run: Run) -> dict[str, list[str]]:
+    """{"Session 01 - Lesson 01": các dòng của đơn vị đó trong báo cáo cuối}."""
+    report = run.output.split("FINAL GENERATION REPORT:", 1)[1].split("CẢNH BÁO:", 1)[0]
+    rows = {}
+    for block in report.split("Unit: ")[1:]:
+        head, *lines = [line for line in block.splitlines() if line.strip("= ")]
+        session, lesson, *_ = head.split(" - ")
+        if lesson.startswith("Lesson "):
+            rows[f"{session} - {lesson}"] = lines
+    return rows
+
+
+BLOCKED_S1 = replace(PYTHON, known="Biến")  # dạy câu lệnh if mà cả môn không có toán tử so sánh
+BLOCKED_S3 = replace(PYTHON, sessions=(*PYTHON.sessions[:2], ("Kế thừa lớp đơn hàng", PYTHON.sessions[2][1])))
+
+
+@pytest.mark.parametrize("stack, argv, blocked, published", [
+    pytest.param(BLOCKED_S3, (), ["Session 03 - Lesson 01"], ["Session 01 - Lesson 01", "Session 01 - Lesson 02"], id="buoi-3-mot-lesson"),
+    pytest.param(BLOCKED_S1, ("--concurrency", "1"), ["Session 01 - Lesson 01", "Session 01 - Lesson 02"], ["Session 03 - Lesson 01"],
+                 id="buoi-1-mot-luong"),
+    pytest.param(BLOCKED_S1, (), ["Session 01 - Lesson 01", "Session 01 - Lesson 02"], ["Session 03 - Lesson 01"], id="buoi-1-nhieu-luong"),
+])
+def test_blocked_session_does_not_end_a_parallel_run(tmp_path, stack, argv, blocked, published):
+    """Một lesson hỏng ở chế độ --parallel từng làm cả lượt chạy thoát bằng traceback, các buổi sau không được dựng."""
+    course = Factory.create(tmp_path / "f", stack)
+    parallel = course.run(*PARTS, "--parallel", *argv)
+    rows = summary_rows(parallel)
+    assert sorted(rows) == sorted(blocked + published)
+    for unit in published:
+        assert "- Status: PUBLISHED" in rows[unit][0], rows[unit]
+    for unit in blocked:
+        assert "FAILED (" in rows[unit][0] and "HTML Reading: ERROR" in "".join(rows[unit]), rows[unit]
+    assert f"CẢNH BÁO: {len(blocked)} đơn vị CHƯA ĐẠT" in parallel.output
+    # Chế độ tuần tự báo cùng lesson hỏng bằng đúng những dòng đó.
+    session = blocked[0].split(" - ")[0]
+    sequential = summary_rows(course.run(*PARTS, "--session", session))
+    assert {unit: rows[unit] for unit in blocked} == sequential

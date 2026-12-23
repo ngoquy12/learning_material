@@ -9,6 +9,7 @@ STRICT CONTRACT: Zero mutation to Agent internal logic.
 
 import time
 import os
+import traceback
 import concurrent.futures
 from typing import List, Dict, Any, Callable, Tuple
 
@@ -17,6 +18,29 @@ class BatchLessonExecutor:
     Executes a list of lesson states concurrently using a managed ThreadPoolExecutor.
     """
     
+    @staticmethod
+    def _run_isolated(workflow_fn: Callable, state: Dict[str, Any], index: int) -> Tuple[Dict[str, Any], Any]:
+        """
+        Chạy một lesson; lesson hỏng chỉ hỏng riêng nó. Mọi đường chạy (một tác vụ, một luồng, nhiều luồng) dùng chung hàm
+        này để cho cùng dạng kết quả. KeyboardInterrupt và SystemExit không bị bắt: người dùng vẫn dừng được cả lượt.
+        """
+        lesson_id = state.get("lesson_id", f"Lesson_{index+1}")
+        try:
+            res_state = workflow_fn(state)
+            print(f"  [Batch Executor] [SUCCESS] Successfully finished: {lesson_id}")
+            return res_state, None
+        except Exception as exc:
+            traceback.print_exc()
+            print(f"  [Batch Executor] [FAILED] Error processing {lesson_id}: {exc}")
+            # Trả lại state nguyên vẹn sẽ khiến lesson hỏng hiện ra là "Pending" như
+            # chưa chạy. Ghi rõ FAILED và nguyên nhân để báo cáo cuối không bỏ sót.
+            state.setdefault("artifacts_status", {})["session"] = "FAILED"
+            state.setdefault("review_logs", []).append(
+                {"source": "Batch_Executor", "feedback": f"{type(exc).__name__}: {exc}"}
+            )
+            state["batch_error"] = str(exc)
+            return state, exc
+
     @staticmethod
     def execute_batch(
         lesson_states: List[Dict[str, Any]],
@@ -33,10 +57,7 @@ class BatchLessonExecutor:
             
         if total_tasks == 1 or max_workers <= 1:
             print(f"  [Batch Executor] Sequential execution for {total_tasks} task(s)...")
-            results = []
-            for state in lesson_states:
-                results.append(workflow_fn(state))
-            return results
+            return [BatchLessonExecutor._run_isolated(workflow_fn, state, index)[0] for index, state in enumerate(lesson_states)]
             
         effective_workers = min(max_workers, total_tasks)
         print(f"\n=====================================================================")
@@ -47,21 +68,9 @@ class BatchLessonExecutor:
         completed_results: Dict[int, Dict[str, Any]] = {}
         
         def _worker_wrapper(index: int, state: Dict[str, Any]) -> Tuple[int, Dict[str, Any], Exception]:
-            lesson_id = state.get("lesson_id", f"Lesson_{index+1}")
-            try:
-                print(f"  [Worker Thread] Started processing: {lesson_id}...")
-                res_state = workflow_fn(state)
-                print(f"  [Worker Thread] [SUCCESS] Successfully finished: {lesson_id}")
-                return index, res_state, None
-            except Exception as exc:
-                print(f"  [Worker Thread] [FAILED] Error processing {lesson_id}: {exc}")
-                # Trả lại state nguyên vẹn sẽ khiến lesson hỏng hiện ra là "Pending" như
-                # chưa chạy. Ghi rõ FAILED và nguyên nhân để báo cáo cuối không bỏ sót.
-                state.setdefault("artifacts_status", {})["session"] = "FAILED"
-                state.setdefault("review_logs", []).append(
-                    {"source": "Batch_Executor", "feedback": f"{type(exc).__name__}: {exc}"}
-                )
-                return index, state, exc
+            print(f"  [Worker Thread] Started processing: {state.get('lesson_id', f'Lesson_{index+1}')}...")
+            res_state, exc = BatchLessonExecutor._run_isolated(workflow_fn, state, index)
+            return index, res_state, exc
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=effective_workers) as executor:
             future_to_idx = {
