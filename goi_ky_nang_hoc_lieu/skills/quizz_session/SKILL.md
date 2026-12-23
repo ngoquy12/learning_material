@@ -54,7 +54,7 @@ Evaluates previous lesson knowledge retention (2/3 ratio) combined with new less
   - `STT 37-42 (6 questions)`: Basic Application | difficulty: `BASIC_APPLICATION`.
   - `STT 43-45 (3 questions)`: Basic Analysis | difficulty: `BASIC_ANALYSIS`.
 
-The first theory session of a course has no previous lesson, so it has NO entrance quiz: only the exit quiz is generated, and a stale entrance file is removed (`needs_entrance_quiz` in `cli/commands/workflow_cmd.py`). Only theory sessions have session quizzes. Project, hackathon, practice and exam sessions are not counted as theory sessions when looking for the "previous lesson".
+The first theory session of a course has no previous lesson, so it has NO entrance quiz: only the exit quiz is generated, and an entrance quiz already on disk is left untouched (`session_quiz_sets` in `core/session_types.py`). Only theory sessions have session quizzes. A session type written in the PM wins over words in the session title. Project, hackathon, practice, orientation and exam sessions are not counted as theory sessions when looking for the "previous lesson".
 
 ### 3.2. Exit Quiz
 

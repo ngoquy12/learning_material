@@ -20,6 +20,15 @@ def check_quiz_referral_violations(text: str) -> List[str]:
     return find_referral_phrases(text)
 
 
+def count_valid_session_questions(questions: Sequence[Any]) -> int:
+    """Số câu đủ đề và 4 phương án; câu rỗng hoặc sai dạng (mô hình trả rác) không được tính."""
+    keys = ("question_content", "answer_1", "answer_2", "answer_3", "answer_4")
+    return sum(
+        1 for q in questions
+        if isinstance(q, dict) and all(q.get(k) is not None and str(q[k]).strip() for k in keys)
+    )
+
+
 # --------------------------------------------------------------------------- cân bằng vị trí đáp án đúng
 def balanced_targets(n: int, rng: Optional[random.Random] = None) -> List[int]:
     """Vị trí đích (0-3) của đáp án đúng cho `n` câu: dàn đều bốn vị trí, không quá 2 câu liên tiếp cùng vị trí,

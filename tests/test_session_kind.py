@@ -28,7 +28,7 @@ from core.session_types import (
 )
 
 
-def _session(title: str, session_id: str = "Session 01", session_type: str = "Lý thuyết") -> dict:
+def _session(title: str, session_id: str = "Session 01", session_type: str = "") -> dict:
     return {
         "session_id": session_id,
         "session_code": session_id,

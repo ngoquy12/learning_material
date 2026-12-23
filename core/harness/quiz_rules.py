@@ -89,6 +89,8 @@ EXIT_PLAN: tuple[tuple[int, str, str, str], ...] = (
     (15, "ANALYSIS", NEW_LESSON, "Debug & Code Fixes"),
     (12, "CREATIVE", NEW_LESSON, "Creation & Optimization"),
 )
+# Số câu của một bộ quiz buổi (đầu giờ và cuối giờ cùng cỡ).
+SESSION_QUIZ_SIZE = sum(row[0] for row in EXIT_PLAN)
 NEEDS_REVIEW_SUFFIX = ".needs_review.json"
 
 # Quiz lesson: đúng 5 câu theo thứ tự STT. Môn có mã dùng bộ nhãn thứ nhất, môn không viết mã (thiết kế, phân tích, quy trình)

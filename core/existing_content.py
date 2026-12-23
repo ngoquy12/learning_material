@@ -5,13 +5,18 @@ import json
 import re
 from pathlib import Path
 
+import openpyxl
+
 from core.artifact_status import ArtifactStatus
 from core.course_layout import file_name, folder_name, to_long_path
+from core.harness.quiz_rules import SESSION_IMPORT_HEADERS, SESSION_IMPORT_SHEET
 from core.session_types import SessionType, is_part_allowed
 
 KEPT_NOTE = "giữ bản cũ, chưa theo KS26"
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+# Dòng mở đầu của bộ quiz 0 câu do bản cũ ghi ra khi mô hình không trả câu nào.
+_EMPTY_BANK = re.compile(r"Bộ ngân hàng 0 câu trắc nghiệm")
 
 
 def is_placeholder_html(html: str) -> bool:
@@ -54,7 +59,8 @@ def is_placeholder(path: Path) -> bool:
         # Rỗng là [], {} hoặc đối tượng chỉ bọc các danh sách rỗng.
         return data == [] or (isinstance(data, dict) and all(value == [] for value in data.values()))
     if path.suffix == ".md":
-        return all(not line.strip() or line.lstrip().startswith(("#", "<!--")) for line in text.splitlines())
+        return all(not line.strip() or line.lstrip().startswith(("#", "<!--")) or _EMPTY_BANK.match(line)
+                   for line in text.splitlines())
     return is_placeholder_html(text)
 
 
@@ -63,6 +69,29 @@ def _has_quiz(folder: Path, kind: str) -> bool:
         return True
     long_folder = to_long_path(folder)
     return long_folder.is_dir() and any(not p.name.startswith("~$") for p in long_folder.glob("*.xlsx"))
+
+
+def _is_empty_quiz_xlsx(path: Path) -> bool:
+    """xlsx theo mẫu import quiz buổi nhưng chỉ có hàng tiêu đề. Tệp khác dạng hoặc không mở được vẫn là nội dung."""
+    try:
+        workbook = openpyxl.load_workbook(to_long_path(path), read_only=True)
+        try:
+            rows = workbook[SESSION_IMPORT_SHEET].iter_rows(values_only=True)
+            header = next(rows)
+            return tuple(header) == SESSION_IMPORT_HEADERS and not any(any(row) for row in rows)
+        finally:
+            workbook.close()
+    except Exception:  # noqa: BLE001 - đang mở, hỏng, thiếu sheet: giữ nguyên
+        return False
+
+
+def holds_only_skeletons(folder: Path) -> bool:
+    """Thư mục có tệp và mọi tệp trong đó đều là khung rỗng."""
+    long_folder = to_long_path(folder)
+    if not long_folder.is_dir():
+        return False
+    files = [p for p in long_folder.rglob("*") if p.is_file() and not p.name.startswith("~$")]
+    return bool(files) and all(is_placeholder(p) for p in files)
 
 
 def reading_path(lesson_dir: Path) -> Path:
@@ -87,11 +116,15 @@ def lesson_parts_on_disk(lesson_dir: Path) -> set[str]:
 
 
 def session_quizzes_on_disk(session_dir: Path) -> set[str]:
-    """Bộ quiz buổi đã có: tập con của {"entrance_quiz", "exit_quiz"}."""
-    return {
-        kind for kind in ("entrance_quiz", "exit_quiz")
-        if any(not is_placeholder(Path(session_dir) / folder_name(kind) / file_name(kind, ext)) for ext in ("md", "xlsx"))
-    }
+    """Bộ quiz buổi đã có: tập con của {"entrance_quiz", "exit_quiz"}. Bộ 0 câu không tính là đã có."""
+    found = set()
+    for kind in ("entrance_quiz", "exit_quiz"):
+        folder = Path(session_dir) / folder_name(kind)
+        xlsx = folder / file_name(kind, "xlsx")
+        if not is_placeholder(folder / file_name(kind, "md")) or (
+                not is_placeholder(xlsx) and not _is_empty_quiz_xlsx(xlsx)):
+            found.add(kind)
+    return found
 
 
 def kept_parts(lesson_dir: Path, checkpoint: dict | None, force: bool) -> set[str]:

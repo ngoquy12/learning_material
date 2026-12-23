@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core.course_layout import FOLDERS, file_name, folder_name
+from core.existing_content import holds_only_skeletons
 from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.harness.course_spec import CourseSpec, SessionSpec
 from core.harness.registry import SKIP_DIRS, accepted_names, normalize_name
@@ -117,15 +118,21 @@ def _quiz_sets(spec: CourseSpec, si: int, course_dir: Path) -> list[str]:
     """Các bộ quiz của một buổi.
 
     Chỉ buổi lý thuyết cần quiz; buổi lý thuyết đầu tiên chỉ có bộ cuối giờ.
-    Bộ đã có trên đĩa thì luôn được liệt kê."""
+    Bộ đã có trên đĩa thì luôn được liệt kê, trừ khung rỗng của bộ đầu giờ ở buổi lý thuyết đầu tiên."""
     session = spec.sessions[si]
     needed = set()
     if session.kind == "theory":
         needed.add("exit_quiz")
         if any(s.kind == "theory" for s in spec.sessions[:si]):
             needed.add("entrance_quiz")
-    return [kind for kind in ("entrance_quiz", "exit_quiz")
-            if kind in needed or resolve_target(course_dir, [session.folder, folder_name(kind)]) is not None]
+    out = []
+    for kind in ("entrance_quiz", "exit_quiz"):
+        if kind not in needed:
+            found = resolve_target(course_dir, [session.folder, folder_name(kind)])
+            if found is None or (session.kind == "theory" and holds_only_skeletons(found)):
+                continue
+        out.append(kind)
+    return out
 
 
 def _sid(si: int) -> str:

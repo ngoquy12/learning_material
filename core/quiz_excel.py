@@ -1,10 +1,12 @@
 import json
 import openpyxl
 import os
+import tempfile
 from openpyxl.styles import Font, Alignment, PatternFill
 from pathlib import Path
 from typing import List, Dict, Any
 
+from core.course_layout import to_long_path
 from core.lms_html import to_lms_html
 from core.harness.quiz_rules import (
     DIFFICULTY_CODES,
@@ -34,6 +36,49 @@ def _write_needs_review_marker(questions: List[Dict[str, Any]], xlsx_path: str) 
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"[Quiz Excel] Bộ quiz CẦN DUYỆT TAY ({len(flagged)} câu còn vi phạm): {marker}")
+
+
+class QuizWriteError(RuntimeError):
+    """Không ghi được trọn bộ tệp quiz; các tệp đang có được giữ nguyên."""
+
+
+def write_together(outputs: List[tuple]) -> None:
+    """
+    Ghi nhóm tệp cùng một bộ quiz: hoặc thay được tất cả, hoặc giữ nguyên tất cả.
+
+    `outputs` là [(đường dẫn đích, hàm ghi ra một đường dẫn)], cùng một thư mục; tệp dễ bị khóa (xlsx đang mở
+    trong Excel) nên đứng đầu. Mọi tệp được dựng ở thư mục tạm trước, rồi mới thay từng tệp đích.
+    """
+    targets = [to_long_path(path) for path, _ in outputs]
+    parent = targets[0].parent
+    parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".tmp", dir=parent) as tmp:
+        built = []
+        for target, (_, write) in zip(targets, outputs):
+            built.append(Path(tmp) / target.name)
+            write(built[-1])
+        previous = [target.read_bytes() if target.is_file() else None for target in targets]
+        for done, (source, target) in enumerate(zip(built, targets)):
+            try:
+                os.replace(source, target)
+            except OSError as exc:
+                for old_target, old_bytes in zip(targets[:done], previous[:done]):
+                    if old_bytes is None:
+                        old_target.unlink()
+                    else:
+                        old_target.write_bytes(old_bytes)
+                raise QuizWriteError(
+                    f"không ghi được {target.name} (tệp đang mở trong Excel hay trình soạn thảo?); "
+                    f"cả bộ được giữ nguyên, đóng tệp rồi chạy lại ({exc})") from exc
+
+
+def write_session_quiz_set(questions: List[Dict[str, Any]], xlsx_path: Path, md_path: Path, title: str) -> None:
+    """xlsx và md của một bộ quiz buổi từ cùng một danh sách câu; tệp đánh dấu cần duyệt đổi theo sau khi ghi được."""
+    write_together([
+        (xlsx_path, lambda path: export_quiz_to_excel(questions, str(path), mark_review=False)),
+        (md_path, lambda path: write_session_quiz_markdown(questions, str(path), title)),
+    ])
+    _write_needs_review_marker(questions, str(to_long_path(xlsx_path)))
 
 
 # Sheet hướng dẫn chép đúng sheet `Huong dan` của session_quiz_import_template.xlsx.
@@ -68,7 +113,7 @@ def _session_import_row(q: Dict[str, Any]) -> List[Any]:
     ]
 
 
-def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
+def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str, mark_review: bool = True):
     """
     Xuất bộ quiz session theo chuẩn import LMS (session_quiz_import_template.xlsx): sheet `Template Import Quiz`, 14 cột
     `question_content, type, points, category, difficulty, answer_1..4, isCorrect, explanation_1..4`, cùng sheet `Huong dan`.
@@ -117,7 +162,8 @@ def export_quiz_to_excel(questions: List[Dict[str, Any]], file_path: str):
         wb.save(alt_path)
         saved_path = alt_path[4:] if alt_path.startswith('\\\\?\\') else alt_path
         print(f"[Quiz Excel Warning] File locked by external process. Saved to: {alt_path}")
-    _write_needs_review_marker(questions, saved_path)
+    if mark_review:
+        _write_needs_review_marker(questions, saved_path)
 
 # Chuẩn import quiz lesson của LMS (tệp mẫu quiz_import_template.xlsx): một câu một hàng,
 # 16 cột đúng thứ tự dưới đây. Cổng core/harness/gates/quiz.py kiểm tra đúng tên sheet và hàng tiêu đề này.

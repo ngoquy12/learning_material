@@ -59,7 +59,7 @@ ALLOWED_LABELS: dict[tuple[str, str], tuple[int, str]] = {
     ("core/renderers/reading/ks26_design.py", "Bài đọc"): (1, "nhãn đầu bài hiển thị trên trang"),
     ("core/sanitizers/diacritics_sanitizer.py", "bài đọc"): (1, "khôi phục dấu tiếng Việt trong văn xuôi"),
     ("core/sanitizers/diacritics_sanitizer.py", "Bài đọc"): (1, "khôi phục dấu tiếng Việt trong văn xuôi"),
-    ("core/session_types.py", "mini project"): (1, _SESSION_TYPE),
+    ("core/session_types.py", "mini project"): (2, _SESSION_TYPE),
     ("scripts/generate_pm_template.py", "Mini Project"): (1, _SESSION_TYPE),
     ("scripts/scaffold_course_resources.py", "Mini project"): (1, _SESSION_TYPE),
 }

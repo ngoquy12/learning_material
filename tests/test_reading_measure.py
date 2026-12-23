@@ -290,7 +290,7 @@ def test_minutes_and_sandbox_limits():
 # ---------------------------------------------------------------- lesson đầu môn
 
 
-def _session(number: int, title: str, kind: str = "Lý thuyết") -> dict:
+def _session(number: int, title: str, kind: str = "") -> dict:
     return {"session_id": f"Session {number:02d}", "title": title, "session_type": kind,
             "lessons": [{"lesson_id": "Lesson 01", "title": title}]}
 

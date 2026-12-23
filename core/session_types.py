@@ -119,24 +119,55 @@ SESSION_QUANTITIES: Dict[str, int] = {
     "TOTAL_HOMEWORK_COUNT": 6
 }
 
+# Hình thức buổi học người soạn PM ghi (tiếng Việt, tiếng Anh hoặc tên enum), so theo đầu chuỗi đã casefold.
+# "EXAM", "TEST", "HACKATHON" không có SessionType riêng nhưng vẫn là loại đã khai báo, không phải lý thuyết.
+_DECLARED_TYPE_PREFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("THEORY", ("lý thuyết", "theory")),
+    ("PRACTICE", ("thực hành", "practice")),
+    ("MINI_PROJECT", ("mini project", "mini-project", "mini_project")),
+    ("HACKATHON", ("hackathon",)),
+    ("FINAL_PROJECT", ("dự án", "đồ án", "project", "capstone", "final project", "final_project")),
+    ("EXAM", ("thi ", "midterm", "final exam", "exam")),
+    ("TEST", ("kiểm tra",)),
+    ("ORIENTATION", ("định hướng", "orientation", "khai giảng")),
+)
+
+
+def declared_session_type(session_data: Dict[str, Any]) -> Optional[str]:
+    """
+    Loại buổi PM khai báo (một khoá của `_DECLARED_TYPE_PREFIXES`), None nếu PM không ghi hoặc ghi giá trị lạ.
+
+    Loại đã khai báo THẮNG từ khoá trong tên buổi ("REST API best practice" ghi "Lý thuyết" là buổi lý thuyết);
+    chỉ khi trả None mới suy từ tên. `type_missing` đánh dấu giá trị mặc định bộ đọc PM tự điền.
+    """
+    fields = [] if session_data.get("type_missing") else ["session_type"]
+    for field in fields + ["session_code"]:
+        value = " ".join(str(session_data.get(field, "") or "").split()).casefold()
+        if value == "thi":
+            return "EXAM"
+        for kind, prefixes in _DECLARED_TYPE_PREFIXES:
+            if value.startswith(prefixes):
+                return kind
+    return None
+
+
 def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
     """
     Detects the explicit SessionType based on session title, type field, or metadata.
     """
-    explicit_type = str(session_data.get("session_type", "")).upper().strip()
-    if explicit_type in SessionType.__members__:
-        return SessionType[explicit_type]
-        
+    declared = declared_session_type(session_data)
+    if declared is not None:
+        # Buổi thi, kiểm tra không có SessionType riêng: như trước, không bỏ bớt phần học liệu nào của buổi.
+        if declared in ("EXAM", "TEST"):
+            return SessionType.THEORY
+        return SessionType.FINAL_PROJECT if declared == "HACKATHON" else SessionType[declared]
+
     title = str(session_data.get("session_title", "") or session_data.get("title", "")).lower()
     # Chi tiết của LESSON (mô tả PM) chỉ được xét khi người gọi truyền tường minh khoá
     # `lesson_details`. Cố ý KHÔNG đọc khoá "details" của dict buổi học: phân loại buổi
     # (quyết định bỏ quiz/bài thực hành) giữ nguyên như trước.
     lesson_details = str(session_data.get("lesson_details", "") or "").lower()
     
-    explicit_code = str(session_data.get("session_code", "")).upper().strip()
-    if explicit_code in SessionType.__members__:
-        return SessionType[explicit_code]
-
     raw_type = str(session_data.get("session_type", "")).lower().strip()
 
     # Buổi định hướng xét TRƯỚC các loại khác: tên buổi định hướng thường kèm chữ
@@ -188,7 +219,10 @@ def is_orientation_lesson(
 
 
 def is_theory_session(session: Dict[str, Any]) -> bool:
-    """Buổi lý thuyết: không phải thi, dự án/hackathon, thực hành hay định hướng."""
+    """Buổi lý thuyết: theo loại PM khai báo; không khai báo thì không phải thi, dự án, thực hành hay định hướng theo tên."""
+    declared = declared_session_type(session)
+    if declared is not None:
+        return declared == "THEORY"
     # Import tại chỗ: cli.curriculum_parser cũng import module này.
     from cli.curriculum_parser import is_exam_session, is_practice_session, is_project_or_hackathon_session
 
@@ -198,6 +232,17 @@ def is_theory_session(session: Dict[str, Any]) -> bool:
         or is_practice_session(session)
         or detect_session_type(session) is not SessionType.THEORY
     )
+
+
+def quiz_skip_reason(session: Dict[str, Any]) -> str:
+    """Vì sao buổi không có quiz đầu/cuối giờ (chỉ dùng khi `is_theory_session` trả False)."""
+    if declared_session_type(session) is not None and not session.get("type_missing"):
+        return f"PM ghi hình thức '{session.get('session_type') or session.get('session_code', '')}', không phải buổi lý thuyết"
+    kind = detect_session_type(session)
+    label = {SessionType.PRACTICE: "buổi thực hành", SessionType.ORIENTATION: "buổi định hướng",
+             SessionType.MINI_PROJECT: "buổi mini project", SessionType.FINAL_PROJECT: "buổi dự án"}.get(
+                 kind, "buổi thi hoặc dự án")
+    return f"PM không ghi hình thức nhận ra được, tên buổi cho thấy đây là {label}"
 
 
 def first_theory_lesson(all_sessions: List[Dict[str, Any]]) -> Optional[Tuple[str, str]]:

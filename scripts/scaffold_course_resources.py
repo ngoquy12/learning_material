@@ -14,6 +14,7 @@ import openpyxl
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # chạy trực tiếp: tìm được gói agents
 from agents.creators.homework_creator import LEVEL_PREFIXES  # noqa: E402
 from core.course_layout import file_name, folder_name  # noqa: E402
+from core.session_types import session_quiz_sets  # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding='utf-8')
@@ -60,6 +61,7 @@ def parse_pm_excel(excel_path: str):
             current_session = {
                 "session_num": str(sess_col).strip(),
                 "hinh_thuc": str(ht_col).strip() if ht_col else "Lý thuyết",
+                "type_missing": not ht_col,
                 "session_title": str(stitle_col).strip() if stitle_col else str(sess_col).strip(),
                 "lessons": []
             }
@@ -100,6 +102,13 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
     sessions = parse_pm_excel(excel_path)
     print(f"  - Tổng số Session cần khởi tạo: {len(sessions)} buổi\n")
 
+    # Loại buổi cho quiz buổi: cùng quy tắc với pipeline.
+    quiz_sessions = [
+        {"session_id": s["session_num"], "session_type": s["hinh_thuc"], "type_missing": s["type_missing"],
+         "title": s["session_title"], "lessons": []}
+        for s in sessions
+    ]
+
     total_files_created = 0
     total_dirs_created = 0
 
@@ -132,13 +141,16 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
             create_empty_file(session_dir / "Visualizer" / "index.html", f"<!-- Visualizer: {session_folder_name} -->\n")
             
             # Quiz của buổi: mỗi bộ (đầu giờ, cuối giờ) một thư mục
+            quiz_sets = session_quiz_sets(quiz_sessions, s_num)
             for kind, label in (("entrance_quiz", "đầu giờ"), ("exit_quiz", "cuối giờ")):
+                if kind not in quiz_sets:
+                    continue
                 quiz_dir = session_dir / folder_name(kind)
-                create_empty_file(quiz_dir / file_name(kind, "md"), f"# Quizz {label}: {session_folder_name}\n")
+                create_empty_file(quiz_dir / file_name(kind, "md"), f"# Quiz {label}: {session_folder_name}\n")
                 create_empty_file(quiz_dir / file_name(kind, "json"), "[]\n")
             # Bài thực hành: MỘT lab_guide.md cấp buổi (không còn bài thực hành theo lesson)
             create_empty_file(session_dir / folder_name("lab_guide") / "lab_guide.md", f"# Hướng dẫn thực hành: {session_folder_name}\n")
-            total_files_created += 8
+            total_files_created += 4 + 2 * len(quiz_sets)
 
             # Bài tập: 15 bài theo cấp độ + bài 16 tổng hợp trên lớp (chỉ đề + tiêu chí) + tiêu chí tổng hợp ở gốc
             hw_dir = session_dir / folder_name("homework")
@@ -170,7 +182,7 @@ def scaffold_course_resources(excel_path: str, output_base_dir: str = None):
 
                 create_empty_file(lesson_dir / folder_name("reading") / "reading.html", f"<!-- Bài đọc: {lesson_folder_name} -->\n")
                 create_empty_file(lesson_dir / folder_name("reading_questions") / "reading_questions.md", f"# Câu hỏi bài đọc: {lesson_folder_name}\n")
-                create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.md", f"# Quizz lesson: {lesson_folder_name}\n")
+                create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.md", f"# Quiz lesson: {lesson_folder_name}\n")
                 create_empty_file(lesson_dir / folder_name("lesson_quiz") / "quiz.json", "[]\n")
                 total_files_created += 4
 

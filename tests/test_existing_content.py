@@ -330,7 +330,7 @@ def _multiline_course():
 def test_skeleton_with_multiline_title_is_not_content(tmp_path):
     initialize_skeleton_structure(_multiline_course(), tmp_path, ["html", "quiz"], "all")
     lesson = tmp_path / "Session 01" / "Lesson 01"
-    assert (lesson / "lesson_quiz" / "quiz.md").read_text(encoding="utf-8") == "# Quizz lesson: Khai báo biến trong Python\n"
+    assert (lesson / "lesson_quiz" / "quiz.md").read_text(encoding="utf-8") == "# Quiz lesson: Khai báo biến trong Python\n"
     assert "\n" not in (lesson / "reading" / "reading.html").read_text(encoding="utf-8").strip()
     assert lesson_parts_on_disk(lesson) == set()
     assert "quiz" in missing_parts(["html", "quiz"], "THEORY", kept_parts(lesson, None, force=False))

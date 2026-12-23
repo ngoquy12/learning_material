@@ -99,7 +99,7 @@ def repair_quiz_dir(quiz_dir: Any, rewrite: Rewrite, max_rounds: int = 2) -> Dic
     import json
     from pathlib import Path
 
-    from core.quiz_excel import export_lesson_quiz_to_excel, write_lesson_quiz_markdown
+    from core.quiz_excel import export_lesson_quiz_to_excel, write_lesson_quiz_markdown, write_together
 
     folder = Path(quiz_dir)
     json_path = folder / "quiz.json"
@@ -120,14 +120,16 @@ def repair_quiz_dir(quiz_dir: Any, rewrite: Rewrite, max_rounds: int = 2) -> Dic
         data[key] = repaired
     else:
         data = repaired
-    json_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     md_path = folder / "quiz.md"
     title = folder.parent.name
     if md_path.is_file():
         first = md_path.read_text(encoding="utf-8").splitlines()[:1]
         if first and first[0].startswith("# "):
             title = first[0][2:].split(":", 1)[-1].strip() or title
-    write_lesson_quiz_markdown(repaired, str(md_path), title)
-    for xlsx in folder.glob("*.xlsx"):
-        export_lesson_quiz_to_excel(repaired, str(xlsx))
+    outputs = [(xlsx, lambda path: export_lesson_quiz_to_excel(repaired, str(path))) for xlsx in folder.glob("*.xlsx")]
+    outputs += [
+        (json_path, lambda path: path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")),
+        (md_path, lambda path: write_lesson_quiz_markdown(repaired, str(path), title)),
+    ]
+    write_together(outputs)
     return {"status": "repaired", "fixed": changed, "remaining": []}

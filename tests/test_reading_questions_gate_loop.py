@@ -148,3 +148,20 @@ def test_json_khung_rong_duoc_xoa(tmp_path, skeleton):
     old.write_text(skeleton, encoding="utf-8")
     _write_questions(tmp_path)
     assert not old.exists() and not (tmp_path / "legacy").exists()
+
+
+def test_khong_chuyen_duoc_json_cu_thi_bao_dung_loi_va_khong_de_lai_legacy_rong(tmp_path, monkeypatch, capsys):
+    from pathlib import Path
+
+    old = tmp_path / "reading_questions" / "reading_questions.json"
+    old.parent.mkdir()
+    old.write_text('[{"question": "Cũ?"}]', encoding="utf-8")
+
+    def locked(self, target):
+        raise PermissionError(13, "tệp đang mở", str(self))
+
+    monkeypatch.setattr(Path, "rename", locked)
+    _write_questions(tmp_path)
+    out = capsys.readouterr().out
+    assert old.exists() and not (tmp_path / "legacy").exists()
+    assert "Không chuyển được reading_questions.json" in out and "Lỗi ghi câu hỏi" not in out

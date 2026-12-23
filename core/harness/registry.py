@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 from core.course_layout import FOLDERS, is_retired_name, normalize_name
+from core.existing_content import holds_only_skeletons
 
 KINDS = (
     "reading", "reading_questions", "slide_pptx", "slide_html",
@@ -102,6 +103,29 @@ def _has_quiz_files(directory: Path) -> bool:
     )
 
 
+def _session_number(directory: Path) -> int | None:
+    match = re.match(r"^session\s*(\d+)", normalize_name(directory.name))
+    return int(match.group(1)) if match else None
+
+
+def _is_unused_entrance_skeleton(directory: Path) -> bool:
+    """
+    Khung bộ đầu giờ (chỉ có tệp giữ chỗ) ở buổi lý thuyết đầu tiên: buổi đó không có bộ này nên không kiểm.
+    Cổng không có PM: buổi lý thuyết đầu tiên là buổi số nhỏ nhất trong môn có thư mục quiz buổi.
+    """
+    if normalize_name(directory.name) not in _keys("entrance_quiz") or not holds_only_skeletons(directory):
+        return False
+    session = directory.resolve().parent
+    number = _session_number(session)
+    if number is None:
+        return False
+    return not any(
+        (_session_number(other) or number) < number
+        and any(_quiz_dir_kind(child) == "quiz_session" for child in other.iterdir() if child.is_dir())
+        for other in session.parent.iterdir() if other.is_dir()
+    )
+
+
 def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
     """Duyệt cây môn học: (các đích có kind, các tệp không nhận diện được)."""
     root = Path(root)
@@ -119,6 +143,8 @@ def discover(root: Path) -> tuple[list[tuple[str, Path]], list[Path]]:
                 continue
             if _is_mini_project_dir(child):
                 found.append(("mini_project", child))
+                continue
+            if _is_unused_entrance_skeleton(child):
                 continue
             quiz_kind = _quiz_dir_kind(child)
             if quiz_kind and _has_quiz_files(child):

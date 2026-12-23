@@ -54,14 +54,19 @@ def _pm(path: Path, rows) -> Path:
 
 
 def test_scaffold_creates_the_new_tree(tmp_path):
-    pm = _pm(tmp_path / "PM.xlsx", [("Session 01", "Lý thuyết", "Biến", "Khai báo biến")])
+    pm = _pm(tmp_path / "PM.xlsx", [("Session 01", "Lý thuyết", "Biến", "Khai báo biến"),
+                                    ("Session 02", "Lý thuyết", "Vòng lặp", "Vòng lặp for")])
     root = tmp_path / "mon"
     scaffold_course_resources(str(pm), str(root))
 
     session = root / "Session 01 - Biến"
     files = _files(session)
+    # Buổi lý thuyết đầu tiên chỉ có khung bộ cuối giờ; buổi sau có cả hai bộ.
+    assert {"exit_quiz/exit_quiz.md", "exit_quiz/exit_quiz.json"} <= files
+    assert not (session / "entrance_quiz").exists()
+    second = _files(root / "Session 02 - Vòng lặp")
     for kind in ("entrance_quiz", "exit_quiz"):
-        assert {f"{kind}/{kind}.md", f"{kind}/{kind}.json"} <= files
+        assert {f"{kind}/{kind}.md", f"{kind}/{kind}.json"} <= second
     lesson = "Lesson 01 - Khai báo biến"
     assert {f"{lesson}/reading/reading.html", f"{lesson}/reading_questions/reading_questions.md",
             f"{lesson}/lesson_quiz/quiz.md", f"{lesson}/lesson_quiz/quiz.json"} <= files

@@ -53,7 +53,7 @@ from cli.publisher import (
 )
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
-from core.session_types import detect_session_type, first_theory_lesson, is_theory_session, session_quiz_sets
+from core.session_types import detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
 
 def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
@@ -330,6 +330,8 @@ def execute_course_workflow(args):
         # sau chỉ đọc khai báo này thay vì tự đoán lại từ mã buổi.
         session_kind = detect_session_type(session).value
         print(f"  [Session Kind] {session_id} được phân loại là: {session_kind}")
+        if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons) and not is_theory_session(session):
+            print(f"  [Session Quiz] {session_id} không có quiz đầu/cuối giờ: {quiz_skip_reason(session)}.")
 
         if is_exam:
             session_dir = session_dir_for(course_dir, session)
@@ -1072,8 +1074,9 @@ def execute_course_workflow(args):
             entrance_path = entrance_dir / file_name("entrance_quiz", "xlsx")
             exit_path = exit_dir / file_name("exit_quiz", "xlsx")
             
-            from core.quiz_engine import generate_entrance_quiz, generate_exit_quiz
-            from core.quiz_excel import export_quiz_to_excel, write_session_quiz_markdown
+            from core.quiz_engine import count_valid_session_questions, generate_entrance_quiz, generate_exit_quiz
+            from core.harness.quiz_rules import SESSION_QUIZ_SIZE
+            from core.quiz_excel import QuizWriteError, write_session_quiz_set
             
             current_topic = session_title_str
             s_idx = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
@@ -1158,14 +1161,26 @@ def execute_course_workflow(args):
                             current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
                         )
             
-                    if entrance_qs is not None:
-                        entrance_dir.mkdir(parents=True, exist_ok=True)
-                        export_quiz_to_excel(entrance_qs, str(entrance_path))
-                        write_session_quiz_markdown(entrance_qs, str(entrance_dir / file_name("entrance_quiz", "md")), f"Quiz đầu giờ: {session_title_str}")
-                    if exit_qs is not None:
-                        exit_dir.mkdir(parents=True, exist_ok=True)
-                        export_quiz_to_excel(exit_qs, str(exit_path))
-                        write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quiz cuối giờ: {session_title_str}")
+                    # Mỗi bộ ghi độc lập: bộ thiếu câu không được thay bộ đang có, cũng không để lại tệp rỗng.
+                    failures = []
+                    for kind, label, questions, folder, xlsx in (
+                        ("entrance_quiz", "đầu giờ", entrance_qs, entrance_dir, entrance_path),
+                        ("exit_quiz", "cuối giờ", exit_qs, exit_dir, exit_path),
+                    ):
+                        if questions is None:
+                            continue
+                        valid = count_valid_session_questions(questions)
+                        if valid < SESSION_QUIZ_SIZE:
+                            failures.append(f"bộ {label} chỉ có {valid}/{SESSION_QUIZ_SIZE} câu hợp lệ nên không ghi, "
+                                            "tệp đang có được giữ nguyên; chạy lại để sinh")
+                            continue
+                        try:
+                            write_session_quiz_set(questions, xlsx, folder / file_name(kind, "md"),
+                                                   f"Quiz {label}: {session_title_str}")
+                        except QuizWriteError as write_err:
+                            failures.append(f"bộ {label}: {write_err}")
+                    if failures:
+                        raise RuntimeError("; ".join(failures))
             except Exception as quiz_err:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
                 print(f"  [Session Quiz Error] {session_id}: {quiz_err}")

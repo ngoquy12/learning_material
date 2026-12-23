@@ -44,6 +44,7 @@ def parse_all_sessions(excel_path: str):
             sess = {
                 "session_id": s.get("session_id", ""),
                 "session_type": s.get("session_type", "THEORY"),
+                "type_missing": not s.get("session_type"),
                 "session_code": s.get("session_id", ""),
                 "title": s.get("session_title", ""),
                 "forbidden_scope": "",
@@ -103,6 +104,7 @@ def parse_all_sessions(excel_path: str):
                 current_session = {
                     "session_id": f"Session {stt_str.zfill(2)}" if stt_str.isdigit() else f"Session {stt_str}",
                     "session_type": str(hinh_thuc).strip() if hinh_thuc else "Lý thuyết",
+                    "type_missing": not hinh_thuc,
                     "session_code": f"SESS_{stt_str}",
                     "title": str(session_title).strip() if session_title else "",
                     "forbidden_scope": "",
@@ -276,6 +278,12 @@ def get_context_curriculum(sessions: list, current_session_id: str) -> list:
 
 def is_exam_session(session: dict) -> bool:
     """Kiểm tra xem session có phải là dạng bài thi (Thi giữa kỳ, Thi thực hành, Thi cuối kỳ...)"""
+    from core.session_types import declared_session_type
+
+    declared = declared_session_type(session)
+    if declared is not None:
+        return declared == "EXAM"
+
     session_code = str(session.get("session_code", "")).strip().upper()
     session_title = str(session.get("title", "")).strip().lower()
     session_type = str(session.get("session_type", "")).strip().lower()
@@ -299,6 +307,12 @@ def is_exam_session(session: dict) -> bool:
 
 def is_project_or_hackathon_session(session: dict) -> bool:
     """Kiểm tra xem session có phải là dạng Mini Project / Capstone Project / Hackathon hay không"""
+    from core.session_types import declared_session_type
+
+    declared = declared_session_type(session)
+    if declared is not None:
+        return declared in ("MINI_PROJECT", "FINAL_PROJECT", "HACKATHON")
+
     session_code = str(session.get("session_code", "")).strip().upper()
     session_title = str(session.get("title", "")).strip().lower()
     session_type = str(session.get("session_type", "")).strip().lower()
@@ -336,6 +350,12 @@ def is_practice_session(session: dict) -> bool:
         return False
     if is_orientation_session(session):
         return False
+
+    from core.session_types import declared_session_type
+
+    declared = declared_session_type(session)
+    if declared is not None:
+        return declared == "PRACTICE"
 
     session_code = str(session.get("session_code", "")).strip().upper()
     session_title = str(session.get("title", "")).strip().lower()
@@ -429,7 +449,7 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                     q_md = sub / file_name("lesson_quiz", "md")
                     if not q_md.exists():
                         with open(q_md, "w", encoding="utf-8") as f:
-                            f.write(f"# Quizz lesson: {lesson_title}\n")
+                            f.write(f"# Quiz lesson: {lesson_title}\n")
 
         else:
             if "html" in requested_parts:
