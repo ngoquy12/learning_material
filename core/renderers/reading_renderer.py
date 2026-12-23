@@ -209,7 +209,9 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
     # Buổi khai báo Định hướng giữ trang 5 mục riêng: Mục 3 là sản phẩm cuối môn, không phải 3 ví dụ để tách thẻ.
     sec3_html = json_payload.get("sec3_html", "<p>Ví dụ thực hành đang được cập nhật...</p>")
     if not metadata.get("is_orientation"):
-        sec3_html = render_example_cards(sec3_html, json_payload.get("example_summaries"))
+        other_parts = "".join(str(json_payload.get(key) or "") for key in ("sec1_html", "sec1_visual_html", "sec2_html", "sec4_html"))
+        taken_ids = re.findall(r'\sid="([^"{]+)"', other_parts + (TEMPLATES_HTML_DIR / "reading_master.html.j2").read_text(encoding="utf-8"))
+        sec3_html = render_example_cards(sec3_html, json_payload.get("example_summaries"), taken_ids)
 
     context = {
         "lesson_title": lesson_title,

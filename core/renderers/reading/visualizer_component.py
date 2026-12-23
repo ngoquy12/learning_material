@@ -97,11 +97,11 @@ def build_domain_adaptive_visualizer(lesson_title: str, tech_stack: str, viz_spe
     # 1. Build Code Display Lines
     code_lines_html = []
     for idx, line in enumerate(code_lines, 1):
-        highlighted = highlight_code_syntax(str(line), clean_lang)
+        highlighted = highlight_code_syntax(str(line), clean_lang).replace("text-slate-400 italic", "text-slate-700")
         code_lines_html.append(f"""        <div id="viz-line-{idx}" class="p-1.5 rounded transition-all duration-200 flex items-center justify-between font-mono text-xs whitespace-pre">
-          <div class="flex items-center min-w-0">
+          <div class="flex items-center">
             <span class="w-6 text-slate-400 text-[10px] select-none text-right mr-3 font-mono shrink-0">{idx}</span>
-            <span class="truncate">{highlighted}</span>
+            <span class="viz-code-text whitespace-pre">{highlighted}</span>
           </div>
           <span id="viz-badge-{idx}" class="hidden text-[10px] font-sans px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold border border-amber-300 ml-2 shrink-0 animate-pulse"></span>
         </div>""")

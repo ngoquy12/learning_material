@@ -1,5 +1,6 @@
 """Trang bài đọc KS26 do pipeline dựng: khối định hướng, thẻ tóm tắt mở hộp thoại, "Học cùng AI", hệ thiết kế."""
 import contextlib
+import html as html_lib
 import importlib.util
 import io
 import json
@@ -50,7 +51,8 @@ LANG = {"Python": "python", "JavaScript": "javascript", "Java": "java", "UML": "
 def answer(stack: str) -> dict:
     """Câu trả lời giả đúng dạng prompt yêu cầu, độ dài cỡ KS26."""
     non_code = stack == "UML"
-    code = f'<pre><code class="language-{LANG[stack]}">{CODE[stack]}</code></pre>'
+    # Công nghệ không có mã riêng ở trên: bài kiểm tra tự đưa mã của mình vào.
+    code = f'<pre><code class="language-{LANG.get(stack, "javascript")}">{CODE.get(stack, CODE["JavaScript"])}</code></pre>'
     para = f'<p class="text-slate-600 mb-4 leading-relaxed">{SENTENCE * 4}</p>'
     if non_code:
         code += '<pre class="mermaid">graph TD\nA[Nhận mã] --> B[Tra danh sách]</pre>'
@@ -480,3 +482,168 @@ def test_mau_tham_chieu_qua_bo_kiem():
         "tech_stack": "python", "lesson_title": "Giới thiệu môn học", "is_first_lesson": True, "enforce_word_budget": True,
         "enforce_ks26": True, "enforce_code_style": True, "enforce_extra_checks": False})
     assert errors == []
+
+
+# ---------- chữ của bài học không làm hỏng bước áp thiết kế ----------
+
+LESSON_SNIPPETS = {
+    "tailwind": "<p>Mở tệp <code>tailwind.config.js</code>.</p><pre><code class=\"language-html\">&lt;script&gt;tailwind.config = {}&lt;/script&gt;</code></pre>",
+    "font": '<pre><code class="language-html">&lt;link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700" rel="stylesheet" /&gt;</code></pre>',
+}
+
+
+@pytest.mark.parametrize("name", list(LESSON_SNIPPETS))
+def test_chu_trong_bai_khong_lam_hong_buoc_ap_thiet_ke(build, name):
+    base = answer("JavaScript")["knowledge_html"]
+    soup = soup_of(build("HTML/CSS Tailwind", change={"knowledge_html": base + LESSON_SNIPPETS[name]}))
+    text = soup.select_one("#section-2").get_text()
+    assert ("tailwind.config = {}" if name == "tailwind" else "family=Montserrat:wght@700") in text
+
+
+def test_ap_thiet_ke_khong_doi_chu_trong_script_cua_bai(template_page):
+    """Lời giải câu hỏi nằm nguyên văn trong script nên có thể chứa thẻ HTML thật."""
+    lesson = ('<script>const explanations = {"1": "<link rel=\\"stylesheet\\" href=\\"x\\"> '
+              '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" /> '
+              '<style id="ks26-design">a</style><div class="ks-eyebrow">b</div> tailwind.config family=Montserrat"};</script>')
+    page = apply_ks26_design(template_page.replace("</body>", lesson + "</body>"), EYEBROW)
+    assert lesson in page and apply_ks26_design(page, EYEBROW) == page
+
+
+@pytest.mark.parametrize("course, label", [("PM HTML5 va CSS3", "HTML5 va CSS3"), ("PM JavaScript ES6", "JavaScript ES6"), ("PM IT-301 Web", "IT-301")])
+def test_ma_mon_co_ba_chu_so(course, label):
+    assert eyebrow_text(course, "", "") == f"{label} · Bài đọc"
+
+
+# ---------- phạm vi: chữ người học thấy ngoài thân bài ----------
+
+@pytest.mark.parametrize("explanation", ["Dùng đệ quy để duyệt.", "Đúng.\nĐệ quy là đáp án."])
+def test_pham_vi_xet_loi_giai_tu_kiem_tra(build, explanation):
+    questions = [q | {"explanation": explanation} for q in answer("Python")["self_test_questions"]]
+    page = build(change={"self_test_questions": questions})
+    assert audit_artifact_scope(page, SCOPE | {"is_first_lesson": False}, "html").violations == ["đệ quy"]
+
+
+def test_pham_vi_xet_mo_phong_va_chu_thay_anh():
+    for page in ('<script>window.vizSteps = [{"log": "a\\nđệ quy"}];</script>', '<img src="a.png" alt="Sơ đồ đệ quy" />'):
+        assert audit_artifact_scope(page, SCOPE, "html").violations == ["đệ quy"], page
+    assert audit_artifact_scope("<script>function badge() { const recursion = 1; }</script>",
+                                SCOPE | {"forbidden_scope": ["recursion", "badge"]}, "html").violations == []
+
+
+# ---------- dấu Markdown trong tiêu đề và tóm tắt ----------
+
+def test_dau_sao_cua_ma_khong_bi_xoa():
+    title = "3.1. Dùng **kwargs và 2 ** 3"
+    html = f"<h3>{title}</h3><p>a</p><h3>3.2. B</h3><p>b</p><h3>3.3. C</h3><p>c</p>"
+    summaries = ["Áp dụng mục 2.1: *args và **kwargs, 2 ** 3", "Mục **2.2** và `a**b**c`", "Lệnh `x`"]
+    soup = soup_of(render_example_cards(html, summaries))
+    assert soup.find("h3").get_text() == title
+    assert [s.get_text() for s in soup.select(".ks-card-summary")] == [summaries[0], "Mục 2.2 và a**b**c", "Lệnh x"]
+    box = soup_of(render_learn_with_ai({"prompt": "Giải thích **kwargs và 2 ** 3", "verify": "**Chạy** lại"}))
+    assert "Giải thích **kwargs và 2 ** 3" in box.get_text() and "Chạy lại" in box.get_text()
+
+
+def test_tieu_de_va_van_xuoi_giu_dau_sao_qua_ca_quy_trinh(build):
+    html = answer("Python")["example_html"].replace("Tra đơn mức 1", "Dùng **kwargs và 2 ** 3")
+    assert "Dùng **kwargs và 2 ** 3" in soup_of(build(change={"example_html": html})).select_one("#section-3 dialog h3").get_text()
+
+
+# ---------- mã nguồn không bị thay đổi ----------
+
+EXACT_CODE = {
+    "js_template": ("JavaScript", "javascript", "const n = 3;\nconsole.log(`Cần đặt ${n} kệ`);"),
+    "js_nhieu_dong": ("JavaScript", "javascript", "const n = 1;\nconst text = `Dòng một\n    dòng hai ${n}\n> dòng ba`;\nconsole.log(text);"),
+    "js_sao": ("JavaScript", "javascript", "const a = 2 ** 3 ** 1;\n/* *nhấn* **đậm** _nghiêng_ */\nconsole.log(a * a * a);"),
+    "py_backtick": ("Python", "python", "# Gọi `print` để in, vô cùng ngắn\ntext = \"`a` và `b`\"\nprint(\"Lần lặp\", text, 2 ** 3 ** 1)"),
+    "py_can_cot": ("Python", "python", "data = {\n    \"a\":     1,  # số    đầu\n    \"bb\": 2,\n}\n\n\n\nprint(data, \"Tuyệt vời, bẫy lỗi\")"),
+    "sql_ten": ("SQL", "sql", "SELECT `order id`, `total`\nFROM `orders`\nWHERE `total` > 5;"),
+    "shell": ("Bash", "bash", "files=`ls *.txt`\necho \"Có `date` và $(pwd)\" | sort\n> out.txt"),
+}
+
+
+@pytest.mark.parametrize("name", list(EXACT_CODE))
+def test_ma_nguon_giu_nguyen_tung_ky_tu(build, tmp_path, name):
+    stack, lang, source = EXACT_CODE[name]
+    block = f'<pre><code class="language-{lang}">{html_lib.escape(source)}</code></pre>'
+    example = "".join(f"<h3>3.{n}. Ví dụ</h3><p>Áp dụng mục 2.{n}: ý.</p>{block}" for n in (1, 2, 3))
+    page = build(stack, change={"knowledge_html": f"<h3>2.1. Ý</h3><p>Mã:</p>{block}", "example_html": example})
+    soup = soup_of(page)
+    codes = soup.select("#section-2 pre code") + soup.select("#section-3 pre code")
+    assert len(codes) == 4 and [c.get_text() for c in codes] == [source] * 4
+    runnable = soup.select("#section-3 code[data-original]")
+    assert len(runnable) == (3 if stack in ("Python", "JavaScript") else 0)
+    assert all(c["data-original"] == source for c in runnable)
+    path = tmp_path / "reading.html"
+    path.write_text(page, encoding="utf-8")
+    assert convert_html_to_markdown(str(path), default_lang=lang).count(f"\n{source}\n```") == 4
+
+
+def test_ma_trong_van_xuoi_va_khoi_rao_markdown(build):
+    from core.renderers.reading import ensure_html
+
+    assert soup_of(ensure_html("<p>Viết <code>`a ${b}`</code> và <code>2 ** 3 ** 1</code>.</p>")).get_text() == "Viết `a ${b}` và 2 ** 3 ** 1."
+    source = "for i in x:\n    print(`i`)\n\n- không phải danh sách\n"
+    code = soup_of(ensure_html(f"Mở đầu\n\n```python\n{source}```\n\nKết")).find_all("code")
+    assert [c.get_text() for c in code] == [source.rstrip("\n")]
+
+
+def test_mo_phong_giu_thut_dau_dong(build):
+    lines = ["for price in prices:", "    total += price", '    print("vô cùng", price > 5, `x`)']
+    viz = answer("Python")["interactive_visualizer"] | {"code_lines": lines}
+    page = build(change={"interactive_visualizer": viz})
+    # Đọc chuỗi HTML gốc: BeautifulSoup gộp khoảng trắng đứng riêng ngoài <pre>.
+    shown = re.findall(r'<span class="viz-code-text ([^"]*)">(.*?)</span>\s*</div>', page, flags=re.S)
+    assert [html_lib.unescape(re.sub(r"<[^>]+>", "", body)) for _, body in shown] == lines
+    assert all("whitespace-pre" in cls.split() for cls, _ in shown)
+    soup = soup_of(page)
+    assert not soup.select('[id^="viz-line-"] .truncate, [id^="viz-line-"] .min-w-0')
+    assert "overflow-x-auto" in soup.select_one("#viz-code-display")["class"]
+
+
+# ---------- nhãn khối mã, id, khối định hướng, dấu đầu dòng ----------
+
+def test_ma_that_mang_nhan_plaintext_van_la_ma_trong_markdown(build, tmp_path):
+    source = 'package main\n\nfunc main() {}'
+    block = f'<pre><code class="language-go">{source}</code></pre>'
+    path = tmp_path / "reading.html"
+    path.write_text(build("Go", change={"knowledge_html": f"<h3>2.1. Ý</h3>{block}"}), encoding="utf-8")
+    assert f"```go\n{source}" in convert_html_to_markdown(str(path), default_lang="go")
+    assert f"```code\n{source}" in convert_html_to_markdown(str(path), default_lang="text")
+
+
+def test_id_the_khong_trung_id_san_co():
+    body = '<p id="example-2">x</p><p id="modal-example-3">y</p>'
+    html = f'<h3 id="a">3.1. A</h3>{body}<h3 id="a">3.2. B</h3><p>b</p><h3 id="section-2">3.3. C</h3><p>c</p>'
+    soup = soup_of(render_example_cards(html, [], taken_ids=["section-2"]))
+    ids = ids_of(soup)
+    assert len(ids) == len(set(ids)) and "section-2" not in ids
+    assert len({c["onclick"] for c in soup.select(".ks-card")}) == 3
+
+
+def test_id_the_khong_trung_id_muc_khac(build):
+    example = answer("Python")["example_html"].replace('id="sec-3-1"', 'id="sec-2-1"').replace('id="sec-3-2"', 'id="section-4"')
+    ids = ids_of(soup_of(build(change={"example_html": example})))
+    assert len(ids) == len(set(ids))
+
+
+@pytest.mark.parametrize("bad", ['<meta http-equiv="refresh" content="0;url=https://x.vn">', '<link rel="stylesheet" href="https://x.vn/a.css">',
+                                 '<base href="https://x.vn">', '<a href="java&#9;script:alert(1)">a</a>', '<a href=" &#1;JavaScript:alert(1)">a</a>'])
+def test_dinh_huong_chan_the_va_lien_ket_nguy_hiem(bad):
+    block = soup_of(render_orientation([{"title": "T", "summary": "S", "html": f"<p>Nội dung</p>{bad}"}]))
+    assert not block.select("meta, link, base, a[href]") and "Nội dung" in block.get_text()
+
+
+def test_danh_sach_cua_mo_hinh_co_dau_dau_dong(template_page):
+    assert "article ul:not(.list-none)" in template_page and "list-style-type: disc" in template_page
+
+
+def test_ma_sai_o_muc_4_khong_mang_nhan_cu_phap_mau(build, tmp_path):
+    fixed = '<pre><code class="language-python">total = 1</code></pre>'
+    extra = f'<h3 id="sec-4-4">4.4. Mẫu nên dùng</h3>{fixed}'
+    page = build(change={"notes_html": answer("Python")["notes_html"] + fixed + extra})
+    labels = [pre.parent.find("div").select_one(".ml-2").get_text() for pre in soup_of(page).select("#section-4 pre")]
+    assert labels == ["Mã đang có lỗi", "Cú pháp mẫu Python", "Cú pháp mẫu Python"]
+    path = tmp_path / "reading.html"
+    path.write_text(page, encoding="utf-8")
+    md = convert_html_to_markdown(str(path), default_lang="python")
+    assert md.count("**Mã đang có lỗi:**") == 1 and "Cú pháp mẫu" not in md

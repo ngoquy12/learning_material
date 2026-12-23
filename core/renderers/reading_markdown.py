@@ -15,6 +15,9 @@ import re
 import json
 from bs4 import BeautifulSoup, NavigableString, Tag
 
+from core.renderers.reading.code_guard import CodeStash
+from core.renderers.reading.code_sandbox_renderer import WRONG_CODE_LABEL
+
 
 def clean_inline_text(node):
     """Convert inline HTML formatting (strong, em, code, a) to Markdown."""
@@ -51,8 +54,8 @@ def clean_inline_text(node):
     
     elif tag_name == 'code':
         code_text = node.get_text()
-        code_text = code_text.replace('`', '\\`')
-        return f"`{code_text}`"
+        # Mã có dấu ` thì bọc bằng hai dấu, không chèn ký tự thoát vào mã.
+        return f"`` {code_text} ``" if '`' in code_text else f"`{code_text}`"
     
     elif tag_name == 'a':
         href = node.get('href', '#')
@@ -179,6 +182,9 @@ def convert_code_block(pre_tag, is_terminal_output=False, default_lang="text"):
         # Lớp hljs có chứa "js" nên phải đọc tên ngôn ngữ trong language-x trước, không dò chuỗi con.
         lang = {"plaintext": "text", "txt": "text", "output": "text", "xml": "html", "js": "javascript",
                 "py": "python", "shell": "bash", "sh": "bash"}.get(named.group(1), named.group(1))
+        if lang == "text" and code_tag is not None and code_tag.get("data-code") == "1":
+            # Mã thật của ngôn ngữ chưa có bộ tô màu (Go, PHP, Rust): giữ tên ngôn ngữ để vẫn được đếm dòng mã.
+            lang = default_lang if default_lang not in ("text", "plaintext", "") else "code"
     elif any(k in classes for k in ["javascript", "language-javascript", "language-js", "js"]) or "node" in classes:
         lang = "javascript"
     elif any(k in classes for k in ["python", "language-python", "py"]):
@@ -347,6 +353,8 @@ def convert_node_to_markdown(node, raw_html="", default_lang="text"):
             is_terminal = any(k in header_text.lower() or k in classes.lower() for k in ["terminal", "kết quả", "console", "output"])
             code_md = convert_code_block(pre, is_terminal_output=is_terminal, default_lang=default_lang)
             
+            if WRONG_CODE_LABEL in header_text:
+                return f"**{WRONG_CODE_LABEL}:**\n\n{code_md}"
             if re.search(r'\b[a-zA-Z0-9_\-]+\.(c|h|py|sh|js|ts)\b', header_text):
                 fname = re.search(r'\b[a-zA-Z0-9_\-]+\.(c|h|py|sh|js|ts)\b', header_text).group(0)
                 return f"**Tập tin: `{fname}`**\n\n{code_md}"
@@ -481,14 +489,17 @@ def convert_html_to_markdown(html_path, default_lang: str = "text"):
             
     full_md = "".join(md_doc)
     
+    # Các bước dọn dưới đây chỉ dành cho văn xuôi: giấu khối mã trước, trả lại ở cuối.
+    stash = CodeStash()
+    full_md = re.sub(r'(?ms)^```[^\n]*\n.*?^```[ \t]*$', lambda m: stash.hide(m.group(0)), full_md)
+
     # Cleanup: remove 3+ consecutive newlines -> 2
     full_md = re.sub(r'\n{3,}', '\n\n', full_md).strip() + "\n"
     
     # Cleanup leftover artifacts
     full_md = re.sub(r'thường gặp thường gặp', 'thường gặp', full_md, flags=re.I)
     full_md = re.sub(r'(?m)^\s*Sao chép\s*$', '', full_md)
-    full_md = re.sub(r'(?m)^\s*Mã nguồn minh họa (C|JavaScript|Python|JS)\s*$', '', full_md, flags=re.I)
-    full_md = re.sub(r'(?m)^\s*Cú pháp mẫu (C|JavaScript|Python|JS)\s*$', '', full_md, flags=re.I)
+    full_md = re.sub(r'(?m)^[ \t]*(?:Mã nguồn minh họa|Cú pháp mẫu) [\w+#/ ]{1,20}$', '', full_md, flags=re.I)
     full_md = re.sub(r'\n{3,}', '\n\n', full_md).strip() + "\n"
     
-    return full_md
+    return stash.restore(full_md)

@@ -182,13 +182,16 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
         counter += 1
         sb_id = f"{sb_prefix}-{counter}"
         code_clean = re.sub(r'</?(?:code|span|div|p|br|em|strong|b|i)\b[^>]*>', '', code_str)
-        raw_code = html.unescape(code_clean.strip())
+        raw_code = re.sub(r'^\s*\n', '', html.unescape(code_clean)).rstrip()
+        is_one_line = "\n" not in raw_code
         
-        if any(kw in raw_code for kw in ["Mã nguồn thi hành", "Mã nguồn đang thực thi", "Màn hình Console", "Màn hình in kết quả", "Chương trình sẵn sàng", "Lần lặp"]):
+        # Chữ giao diện mà mô hình đặt nhầm vào <pre>; một dòng có ký hiệu của mã thì là mã.
+        if is_one_line and not re.search(r"""[()=;{}"'`]""", raw_code) and any(kw in raw_code for kw in ["Mã nguồn thi hành", "Mã nguồn đang thực thi", "Màn hình Console", "Màn hình in kết quả", "Chương trình sẵn sàng", "Lần lặp"]):
             return f'<div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">{raw_code}</div>'
             
-        raw_code = re.sub(r'(:)[ \t]{4,}(\S)', r':\n    \2', raw_code)
-        raw_code = re.sub(r'(#[^\n]*?)[ \t]{4,}(\S)', r'\1\n\2', raw_code)
+        if is_one_line:  # khối bị mất ký tự xuống dòng; khối nhiều dòng thì khoảng trắng là của tác giả
+            raw_code = re.sub(r'(:)[ \t]{4,}(\S)', r':\n    \2', raw_code)
+            raw_code = re.sub(r'(#[^\n]*?)[ \t]{4,}(\S)', r'\1\n\2', raw_code)
 
         escaped_code = html.escape(raw_code)
         attr_code = escaped_code.replace('\n', '&#10;').replace('\r', '')
@@ -388,3 +391,23 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
 
     result = strip_llm_card_wrappers(result)
     return result
+
+
+WRONG_CODE_LABEL = "Mã đang có lỗi"
+_STATIC_LABEL = re.compile(r'(<span class="ml-2 font-semibold text-slate-800">)Cú pháp mẫu [^<]*(</span>)')
+
+
+def label_mistake_code(notes_html: str) -> str:
+    """Mục 4: khối mã của một lỗi (mục con có nhãn "Tình huống:", mã đứng trước "Cách sửa:") mang nhãn trung tính thay cho "Cú pháp mẫu"."""
+    # Tìm nhãn trên bản đã che mã, cùng độ dài, để chữ trong mã không bị coi là nhãn.
+    prose = _PRE_BLOCK.sub(lambda m: " " * len(m.group(0)), notes_html or "")
+    starts = [0] + [m.start() for m in re.finditer(r"<h[34]\b", prose)] + [len(prose)]
+    out = []
+    for start, end in zip(starts, starts[1:]):
+        part, seen = notes_html[start:end], prose[start:end]
+        if re.search(r"Tình huống\s*(?:</\w+>\s*)*:", seen):
+            fix = re.search(r"Cách sửa\s*(?:</\w+>\s*)*:", seen)
+            cut = fix.start() if fix else len(part)
+            part = _STATIC_LABEL.sub(rf"\g<1>{WRONG_CODE_LABEL}\g<2>", part[:cut]) + part[cut:]
+        out.append(part)
+    return "".join(out)

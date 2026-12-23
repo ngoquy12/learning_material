@@ -7,6 +7,8 @@ import re
 import html
 import unicodedata
 
+from core.renderers.reading.code_guard import CodeStash
+
 def ensure_sentence_ending_period(text: str) -> str:
     """Ensures text string ends with a proper punctuation mark (., ?, !, :, >)."""
     t = text.strip()
@@ -28,6 +30,32 @@ def slugify_id(text: str) -> str:
     clean = re.sub(r'[^a-zA-Z0-9]+', '-', no_accent.lower()).strip('-')
     return f"sec-{clean}" if clean else "sec-anchor"
 
+# Khối và đoạn mã, theo thứ tự xuất hiện: nội dung của chúng không phải Markdown.
+_CODE_SPANS = re.compile(r'<pre\b.*?</pre>|```(?P<lang>[\w+#-]*)[ \t]*\n(?P<fence>.*?)```|<code\b.*?</code>|`(?P<tick>[^`]+)`', re.DOTALL | re.IGNORECASE)
+
+
+def _hide_code(text: str, stash: CodeStash) -> str:
+    """Đổi khối rào và `mã` sang HTML rồi giấu mọi đoạn mã khỏi các bước đổi chữ đậm, chữ nghiêng, danh sách."""
+    def convert(match):
+        if match.group("fence") is not None:
+            lang = match.group("lang") or "text"
+            code_content = html.escape(match.group("fence").strip("\r\n"))
+            return stash.hide(f'<div class="my-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm"><div class="px-4 py-2 bg-slate-100 text-xs font-mono text-slate-700 border-b border-slate-200 flex justify-between"><span>{lang.upper()} CODE</span></div><pre class="p-4 m-0 overflow-x-auto"><code class="hljs language-{lang}">{code_content}</code></pre></div>')
+        if match.group("tick") is not None:
+            return stash.hide(f'<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{html.escape(match.group("tick"))}</code>')
+        return stash.hide(match.group(0))
+
+    return _CODE_SPANS.sub(convert, text)
+
+
+def _emphasis(text: str) -> str:
+    """Chữ đậm và nghiêng của Markdown. Dấu * phải sát chữ và không nằm giữa từ, để **kwargs, 2 ** 3, a*b*c giữ nguyên."""
+    text = re.sub(r'(?<![\w*])\*\*(?=[^\s*])([^*]+)(?<!\s)\*\*(?![\w*])', r'<strong class="font-semibold text-slate-900 dark:text-white">\1</strong>', text)
+    # Prompt cấm chữ nghiêng nhưng mô hình vẫn viết: đổi thành <em> để bước sau bỏ thẻ, không lộ dấu * hay _ ra trang.
+    text = re.sub(r'(?<![\w*])\*(?!\*)([^\s*][^*\n]*?)(?<!\s)\*(?![\w*])', r'<em>\1</em>', text)
+    return re.sub(r'(?<![\w_])_([^\s_][^_\n]*?)_(?![\w_])', r'<em>\1</em>', text)
+
+
 def convert_inline_markdown(text: str) -> str:
     """
     Converts inline markdown (fenced/backtick code, **bold**, *italic*/_italic_) to HTML,
@@ -40,30 +68,8 @@ def convert_inline_markdown(text: str) -> str:
     if not text:
         return ""
 
-    def _replace_code_block(match):
-        lang = match.group(1) or "text"
-        code_content = html.escape(match.group(2).strip())
-        return f'<div class="my-4 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm"><div class="px-4 py-2 bg-slate-100 text-xs font-mono text-slate-700 border-b border-slate-200 flex justify-between"><span>{lang.upper()} CODE</span></div><pre class="p-4 m-0 overflow-x-auto"><code class="hljs language-{lang}">{code_content}</code></pre></div>'
-
-    text = re.sub(r'```(\w+)?\n(.*?)```', _replace_code_block, text, flags=re.DOTALL)
-
-    # Inline code with html.escape for safety
-    text = re.sub(r'`([^`]+)`', lambda m: f'<code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{html.escape(m.group(1))}</code>', text)
-
-    # Bold text
-    text = re.sub(r'\*\*([^*]+)\*\*', r'<strong class="font-semibold text-slate-900 dark:text-white">\1</strong>', text)
-
-    # Italic text (*text* / _text_) — previously there was NO conversion for single-asterisk/
-    # underscore markdown italics anywhere in the pipeline. The prompt tries to ban italics
-    # outright, but LLMs frequently ignore such instructions; when that happened, raw '*'/'_'
-    # characters leaked straight into rendered prose as literal text instead of being rendered
-    # (or at minimum stripped safely). Runs AFTER bold conversion so '**bold**' pairs are
-    # already consumed and can't be mis-split into two italic matches. Word-boundary guards on
-    # '_' avoid mangling identifiers like variable_name_here in prose outside <code> blocks.
-    text = re.sub(r'(?<!\*)\*(?!\*)([^\s*][^*\n]*?)\*(?!\*)', r'<em>\1</em>', text)
-    text = re.sub(r'(?<![\w_])_([^\s_][^_\n]*?)_(?![\w_])', r'<em>\1</em>', text)
-
-    return text
+    stash = CodeStash()
+    return stash.restore(_emphasis(_hide_code(text, stash)))
 
 
 def convert_markdown_to_html(md_text: str) -> str:
@@ -71,7 +77,8 @@ def convert_markdown_to_html(md_text: str) -> str:
     if not md_text:
         return ""
 
-    md_text = convert_inline_markdown(md_text)
+    stash = CodeStash()
+    md_text = _emphasis(_hide_code(md_text, stash))
 
     # Process paragraphs and lists
     lines = md_text.splitlines()
@@ -85,6 +92,15 @@ def convert_markdown_to_html(md_text: str) -> str:
                 html_lines.append("</ul>")
                 in_list = False
             continue
+
+        block = stash.only(stripped)
+        if block.startswith(("<div", "<pre")):
+            if in_list:
+                html_lines.append("</ul>")
+                in_list = False
+            html_lines.append(block)
+            continue
+        stripped = stash.restore(stripped)
             
         if stripped.startswith("- ") or stripped.startswith("* "):
             if not in_list:

@@ -2,6 +2,9 @@ import re
 import html
 from typing import Tuple
 
+from core.renderers.reading.code_guard import CodeStash
+from core.renderers.reading.code_sandbox_renderer import WRONG_CODE_LABEL
+
 def repair_mermaid_code(raw: str) -> str:
     """Repair syntax errors in Mermaid diagrams to ensure flawless browser rendering."""
     code = html.unescape(raw).strip()
@@ -200,8 +203,11 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     # 3. Convert specification / Gherkin BDD code boxes (remove copy button & Mac dots)
     def replace_specification_box(m):
         code_attrs, code_content = m.group(1), m.group(2)
+        header = m.group(0).split("<pre", 1)[0]
+        if WRONG_CODE_LABEL in header or "Kết quả in ra" in header:
+            return m.group(0)
         unescaped = html.unescape(code_content).strip()
-        escaped_display = html.escape(unescaped)
+        escaped_display = html.escape(html.unescape(code_content).strip("\r\n"))
         
         first_part = unescaped[:200]
         if any(kw in first_part for kw in ["Tính năng:", "Kịch bản:", "Scenario:", "Given ", "Feature:", "Giả sử"]):
@@ -216,8 +222,8 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
             title = "Lệnh thao tác hệ thống (CLI)"
             badge = "Dòng lệnh"
             icon = "ph-terminal-window"
-        elif "Kết quả in ra" in m.group(0) or 'data-code="1"' in code_attrs or not re.search(r"language-(?:plaintext|markdown|text)\b", code_attrs):
-            # Mã của một ngôn ngữ lập trình hoặc kết quả chạy: giữ thẻ gốc với nhãn và nút sao chép.
+        elif 'data-code="1"' in code_attrs or not re.search(r"language-(?:plaintext|markdown|text)\b", code_attrs):
+            # Mã của một ngôn ngữ lập trình: giữ thẻ gốc với nhãn ngôn ngữ và nút sao chép.
             return m.group(0)
         else:
             title = "Đặc tả cấu trúc nghiệp vụ"
@@ -241,6 +247,10 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
         content,
         flags=re.DOTALL
     )
+
+    # Từ bước này chỉ sửa văn xuôi và lớp CSS: mã nguồn giữ nguyên từng ký tự.
+    stash = CodeStash()
+    content = stash.hide_code(content)
 
     # 4. Fix text-white on pastel backgrounds
     def fix_pastel_text(m):
@@ -356,5 +366,6 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     ]
     for pattern, repl in replacements:
         content = re.sub(pattern, repl, content)
+    content = stash.restore(content)
 
     return content, (content != orig)

@@ -18,6 +18,7 @@ chỗ và trả kết quả có cấu trúc để pipeline có thể sinh lại 
 """
 
 from core.domain_knowledge import text_mentions_domain
+import json
 import os
 import re
 from dataclasses import dataclass, field
@@ -205,10 +206,33 @@ def without_orientation_block(html_text: str, state: Dict[str, Any]) -> str:
     return re.sub(r'<section\b[^>]*\bid="course-orientation".*?</section>', " ", html_text, flags=re.S | re.I)
 
 
+_SCRIPT_DATA = re.compile(r"(?:window\.vizSteps|const explanations)\s*=\s*(.+?);?[ \t]*$", re.M)
+
+
+def _json_strings(raw: str) -> str:
+    """Mọi giá trị chuỗi trong một đoạn JSON, mỗi chuỗi một dòng. Không đọc được JSON thì trả nguyên đoạn."""
+    def walk(value):
+        if isinstance(value, dict):
+            value = list(value.values())
+        if isinstance(value, list):
+            return [text for item in value for text in walk(item)]
+        return [value] if isinstance(value, str) else []
+
+    try:
+        return "\n".join(walk(json.loads(raw)))
+    except ValueError:
+        return raw
+
+
 def _lesson_text(html_text: str) -> str:
-    """Chữ người học thấy: bỏ CSS, script giao diện và thẻ HTML. Giữ script window.vizSteps vì đó là nội dung mô phỏng."""
+    """Chữ người học thấy: bỏ CSS, script giao diện và thẻ HTML. Giữ dữ liệu bài học nằm trong script (các bước mô phỏng,
+    lời giải câu tự kiểm tra) và chữ thay ảnh."""
+    def script_text(match: "re.Match") -> str:
+        return "\n" + "\n".join(_json_strings(raw) for raw in _SCRIPT_DATA.findall(match.group(1))) + "\n"
+
     text = re.sub(r"<style\b[^>]*>.*?</style>", " ", html_text, flags=re.S | re.I)
-    text = re.sub(r"<script\b[^>]*>(?!window\.vizSteps).*?</script>", " ", text, flags=re.S | re.I)
+    text = re.sub(r"<script\b[^>]*>(.*?)</script>", script_text, text, flags=re.S | re.I)
+    text = re.sub(r"""<img\b[^>]*?\balt\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>""", lambda m: f"\n{m.group(1) or m.group(2) or ''}\n", text, flags=re.I)
     return re.sub(r"</?[a-zA-Z][^>]*>", " ", text)
 
 

@@ -26,16 +26,18 @@ TW = ('<script>tailwind.config = { theme: { extend: { colors: { '
 def apply(html: str, eyebrow: str = "") -> str:
     """Nhận trang của md_to_reading_html.py và trang của pipeline (thẻ link, script viết trên nhiều dòng)."""
     css = CSS_PATH.read_text(encoding="utf-8")
-    html = re.sub(r'<link\s+href="https://fonts\.googleapis\.com/css2\?family=Inter[^"]*"\s+rel="stylesheet"\s*/>', lambda m: FONTS, html, count=1)
-    html = re.sub(r'<script>\s*tailwind\.config\s*=.*?</script>', lambda m: TW, html, count=1, flags=re.S)
-    html = re.sub(r'\s*<link\s+rel="stylesheet"\s+href="https://cdnjs\.cloudflare\.com/ajax/libs/highlight\.js/[^"]*/styles/[^"]*"\s*/>', '', html)
-    html = re.sub(r'<style id="ks26-design">.*?</style>\n?', '', html, flags=re.S)
-    html = re.sub(r'<div class="ks-eyebrow">.*?</div>', '', html)
-    if eyebrow:
-        label = f'<div class="ks-eyebrow">{html_lib.escape(eyebrow, quote=False)}</div>'
-        html = re.sub(r'(<div\s+class="border-b border-slate-200 pb-6 mb-8">\s*)(<h1)', lambda m: m.group(1) + label + m.group(2), html, count=1)
-    html = html.replace('</head>', f'<style id="ks26-design">\n{css}</style>\n</head>', 1)
-    return html
+    # Chỉ sửa <head> và khối tiêu đề, không đụng tới nội dung bài (bài về Tailwind, HTML có thể chứa chính các chuỗi này).
+    head, sep, body = html.partition("</head>")
+    head = re.sub(r'<link\s+href="https://fonts\.googleapis\.com/css2\?family=Inter[^"]*"\s+rel="stylesheet"\s*/>', lambda m: FONTS, head, count=1)
+    head = re.sub(r'<script>\s*tailwind\.config\s*=.*?</script>', lambda m: TW, head, count=1, flags=re.S)
+    head = re.sub(r'\s*<link\s+rel="stylesheet"\s+href="https://cdnjs\.cloudflare\.com/ajax/libs/highlight\.js/[^"]*/styles/[^"]*"\s*/>', '', head)
+    head = re.sub(r'<style id="ks26-design">.*?</style>\n?', '', head, flags=re.S)
+    if sep:
+        head += f'<style id="ks26-design">\n{css}</style>\n'
+    label = f'<div class="ks-eyebrow">{html_lib.escape(eyebrow, quote=False)}</div>' if eyebrow else ""
+    body = re.sub(r'(<div\s+class="border-b border-slate-200 pb-6 mb-8">\s*)(?:<div class="ks-eyebrow">.*?</div>)?(<h1)',
+                  lambda m: m.group(1) + label + m.group(2), body, count=1)
+    return head + sep + body
 
 
 if __name__ == "__main__":

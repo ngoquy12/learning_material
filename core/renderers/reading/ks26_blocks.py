@@ -9,28 +9,37 @@ from __future__ import annotations
 import html
 import re
 from html.parser import HTMLParser
+from itertools import chain, count
 
 from bs4 import BeautifulSoup, Comment
 
 _ORIENTATION_TITLE = "Định hướng môn học"
 _ORIENTATION_ICONS = ("ph-map-trifold", "ph-target", "ph-hand-heart", "ph-lightbulb")
 _VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+_ANY_ID = re.compile(r"""\sid\s*=\s*["']([^"']+)["']""")
 _H3 = re.compile(r"<h3\b([^>]*)>(.*?)</h3\s*>", re.S | re.I)
 _NUMBERED = re.compile(r"\s*3\.\d+\b")
 _WRAPPER_BEFORE = re.compile(r"(?:<(?:div|section|article)\b[^>]*>\s*)+$", re.I)
 _APPLIES = re.compile(r"Áp dụng mục\s+2\.\d", re.I)
+_MARKED = re.compile(r"`([^`]+)`|(?<![\w*])\*\*(?=[^\s*])([^*]+)(?<!\s)\*\*(?![\w*])")
 _SAFE_ID = re.compile(r"[A-Za-z][\w-]*", re.A)
 
 
 def _plain(value) -> str:
-    """Một dòng chữ thường: gộp khoảng trắng, bỏ dấu ` và ** của Markdown. Không phải chuỗi thì coi như trống."""
+    """Một dòng chữ thường từ chuỗi Markdown của mô hình: bỏ cặp ` và cặp ** bọc chữ, giữ **kwargs và 2 ** 3.
+    Không phải chuỗi thì coi như trống."""
     if not isinstance(value, str):
         return ""
-    return re.sub(r"\s+", " ", value.replace("`", "").replace("**", "")).strip()
+    return _one_line(_MARKED.sub(lambda m: m.group(1) or m.group(2), value))
+
+
+def _one_line(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _text_of(fragment: str) -> str:
-    return _plain(BeautifulSoup(fragment, "html.parser").get_text())
+    """Chữ của một đoạn HTML; dấu * hay ` trong đó là nội dung, không phải Markdown."""
+    return _one_line(BeautifulSoup(fragment, "html.parser").get_text())
 
 
 # ---------- khung thẻ và hộp thoại ----------
@@ -85,7 +94,8 @@ def _orientation_body(fragment) -> str:
     soup = BeautifulSoup(fragment, "html.parser")
     for comment in soup.find_all(string=lambda s: isinstance(s, Comment)):
         comment.extract()
-    for tag in soup.find_all(["script", "style", "iframe", "object", "embed", "form", "button", "input", "textarea", "select"]):
+    for tag in soup.find_all(["script", "style", "iframe", "object", "embed", "form", "button", "input", "textarea", "select",
+                              "meta", "link", "base", "noscript", "template", "frame", "frameset", "applet", "animate", "set"]):
         tag.decompose()
     for tag in soup.find_all(["section", "article", "main", "aside", "dialog", "code"]):
         tag.unwrap()
@@ -95,8 +105,9 @@ def _orientation_body(fragment) -> str:
         elif tag.name == "pre":
             tag.name, tag.attrs = "p", {}
         for name in list(tag.attrs):
-            value = str(tag.attrs[name]).strip().lower()
-            if name == "id" or name.startswith("on") or (name in ("href", "src") and value.startswith("javascript:")):
+            # Trình duyệt bỏ qua khoảng trắng và ký tự điều khiển trong tên giao thức.
+            value = re.sub(r"[\x00-\x20]+", "", str(tag.attrs[name])).lower()
+            if name == "id" or name.startswith("on") or name == "srcdoc" or value.startswith(("javascript:", "vbscript:", "data:text")):
                 del tag.attrs[name]
     if not soup.get_text(strip=True) and not soup.find(["img", "svg"]):
         return ""
@@ -176,11 +187,11 @@ def _balanced(fragment: str) -> str:
     return str(BeautifulSoup(fragment, "html.parser"))
 
 
-def render_example_cards(sec3_html: str, summaries: list[str]) -> str:
+def render_example_cards(sec3_html: str, summaries: list[str], taken_ids=()) -> str:
     """Tách Mục 3 theo h3 thành thẻ tóm tắt mở hộp thoại; không đủ 3 h3 thì trả nguyên văn.
 
     Có đủ 3 tiêu đề đánh số "3.x" thì chỉ tách ở các tiêu đề đó, h3 khác là tiêu đề phụ trong ví dụ. Thiếu câu tóm tắt
-    thì lấy câu "Áp dụng mục 2.x" của chính ví dụ."""
+    thì lấy câu "Áp dụng mục 2.x" của chính ví dụ. taken_ids: id đã có ở phần khác của trang."""
     heads = list(_H3.finditer(sec3_html or ""))
     numbered = [m for m in heads if _NUMBERED.match(_text_of(m.group(2)))]
     if numbered:
@@ -195,18 +206,25 @@ def render_example_cards(sec3_html: str, summaries: list[str]) -> str:
         starts.append(wrapper.start() if wrapper else m.start())
     ends = starts[1:] + [len(sec3_html)]
 
-    items, used = [], set()
+    # Tiêu đề h3 được thay bằng thẻ nên id của nó dùng lại được, trừ khi phần khác đã có id đó.
+    kept = "".join([sec3_html[:heads[0].start()]] + [sec3_html[m.end():n.start()] for m, n in zip(heads, heads[1:])]
+                   + [sec3_html[heads[-1].end():]])
+    items, used = [], set(taken_ids) | set(_ANY_ID.findall(kept))
+
+    def is_free(anchor: str) -> bool:
+        return not {anchor, f"modal-{anchor}", f"modal-{anchor}-title"} & used
+
     for k, (m, start, end) in enumerate(zip(heads, starts, ends), 1):
         heading = _text_of(m.group(2)) or f"Ví dụ {k}"
         found = re.search(r"""\bid\s*=\s*["']([^"']*)["']""", m.group(1))
         anchor = found.group(1) if found else ""
-        if not _SAFE_ID.fullmatch(anchor) or anchor in used:
-            anchor = f"example-{k}"
-        used.add(anchor)
+        if not _SAFE_ID.fullmatch(anchor) or not is_free(anchor):
+            anchor = next(a for a in chain([f"example-{k}"], (f"example-{k}-{n}" for n in count(2))) if is_free(a))
+        used |= {anchor, f"modal-{anchor}", f"modal-{anchor}-title"}
         body = _balanced(sec3_html[start:m.start()] + sec3_html[m.end():end]).strip()
         summary = _plain(summaries[k - 1]) if k <= len(summaries) else ""
         if not summary:
-            paragraphs = (_plain(p.get_text()) for p in BeautifulSoup(body, "html.parser").find_all("p"))
+            paragraphs = (_one_line(p.get_text()) for p in BeautifulSoup(body, "html.parser").find_all("p"))
             summary = next((p for p in paragraphs if _APPLIES.match(p)), "")
         items.append({"anchor": anchor, "label": f"Ví dụ {k}", "heading": heading,
                       "short": re.sub(r"^\d+\.\d+\.?\s*", "", heading) or heading,

@@ -19,7 +19,8 @@ from core.renderers.reading.code_sandbox_renderer import (
     resolve_language_info,
     get_clean_language_name,
     highlight_code_syntax,
-    convert_code_to_live_sandbox
+    convert_code_to_live_sandbox,
+    label_mistake_code
 )
 
 from core.renderers.reading.visualizer_component import (
@@ -54,6 +55,7 @@ __all__ = [
     "get_clean_language_name",
     "highlight_code_syntax",
     "convert_code_to_live_sandbox",
+    "label_mistake_code",
     "generate_fallback_visualizer_steps",
     "build_domain_adaptive_visualizer",
     "validate_scope_boundary",

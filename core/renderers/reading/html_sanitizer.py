@@ -6,6 +6,7 @@ HTML sanitizers, typography cleaners, reference validators, and deep-link genera
 import re
 from typing import Dict, Any, List
 from core.harness.text_rules import BANNED_WORDS
+from core.renderers.reading.code_guard import CodeStash
 from core.renderers.reading.markdown_parser import slugify_id, convert_markdown_to_html, convert_inline_markdown
 
 # Từ cấm trong tiêu đề mục: dùng đúng danh sách duy nhất của core/harness/text_rules.py (không giữ bản riêng).
@@ -116,7 +117,9 @@ def inject_subheading_ids(html_content: str) -> str:
 def clean_stray_chars(html_str: str) -> str:
     """Cleans unwanted classes, dark styling, AI clichés, and formatting artifacts."""
     if not html_str: return ""
-    c = re.sub(r'\bdark:[a-zA-Z0-9_/-]+\b', '', html_str)
+    stash = CodeStash()
+    c = stash.hide_code(html_str)
+    c = re.sub(r'\bdark:[a-zA-Z0-9_/-]+\b', '', c)
     c = re.sub(r'\bvô cùng\b', 'cực kỳ', c, flags=re.IGNORECASE)
     c = re.sub(r'\btuyệt vời\b', 'hiệu quả', c, flags=re.IGNORECASE)
     c = re.sub(r'\bbậc nhất\b', 'hàng đầu', c, flags=re.IGNORECASE)
@@ -198,7 +201,7 @@ def clean_stray_chars(html_str: str) -> str:
     c = re.sub(r'<pre\b[^>]*>\s*(?:<code\b[^>]*>\s*</code>)?\s*</pre>', '', c)
     c = re.sub(r'<div\s+class="[^"]*\b(?:bg-slate-900|bg-black)\b[^"]*">\s*</div>', '', c)
     c = re.sub(r'<div\s+class="[^"]*p-4[^"]*rounded-xl[^"]*"[^>]*>\s*(?:<h[1-6][^>]*>.*?</h[1-6]>\s*)?(<pre\b[^>]*>.*?</pre>)\s*</div>', r'\1', c, flags=re.DOTALL)
-    return c
+    return stash.restore(c)
 
 def ensure_html(val: str) -> str:
     """Ensures input value is HTML string, converting markdown if necessary."""

@@ -230,6 +230,11 @@
         overflow-wrap: break-word;
       }
 
+      /* Danh sách của bài: Tailwind bỏ dấu đầu dòng nên phải đặt lại; .list-none là danh sách cố ý không có dấu */
+      article ul:not(.list-none) { list-style-type: disc; padding-left: 1.5rem; }
+      article ol:not(.list-none) { list-style-type: decimal; padding-left: 1.5rem; }
+      article li::marker { color: #be111c; }
+
       /* 5. Thẻ tóm tắt và khung chi tiết: cùng bộ quy tắc với reference/ks26_page.css của skill reading_generator */
       .ks-card { transition: border-color .15s, box-shadow .15s; }
       .ks-card:focus-visible { outline: 2px solid #be111c; outline-offset: 2px; }

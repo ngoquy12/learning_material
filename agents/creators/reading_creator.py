@@ -45,6 +45,7 @@ from core.renderers.reading import (
     get_clean_language_name,
     highlight_code_syntax,
     convert_code_to_live_sandbox,
+    label_mistake_code,
     generate_fallback_visualizer_steps,
     build_domain_adaptive_visualizer,
     validate_scope_boundary,
@@ -515,6 +516,8 @@ Section 4 mistakes MUST be procedural mistakes written in the four-label form (T
     know_html = convert_code_to_live_sandbox(know_html, lang_info, force_static=True, sb_prefix="sec2")
     ex_text = convert_code_to_live_sandbox(ex_text, lang_info, force_static=static_code, sb_prefix="sec3")
     notes_html = convert_code_to_live_sandbox(notes_html, lang_info, force_static=True, sb_prefix="sec4")
+    if not is_orientation:
+        notes_html = label_mistake_code(notes_html)
     know_html = re.sub(r'(<div[^>]*id="line-\d+"[^>]*>)\s*\d+\.\s*', r'\1', know_html)
 
     refs_items = sanitize_references(data.get("references", []), tech_stack)
