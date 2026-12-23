@@ -1,0 +1,366 @@
+"""Kiểm thử đầu cuối đợt 1 KS26: `main.py` thật chạy trong bản sao mã nguồn, chỉ LLM, sinh ảnh và mạng là giả.
+
+Mỗi môn mẫu có ba buổi (lý thuyết, thực hành, lý thuyết). Lượt chạy là một tiến trình riêng với thư mục làm việc là bản sao
+trong thư mục tạm, nên output/, storage/, dist/ của kho mã không bị ghi. Xem `tests/fixtures/ks26_e2e/`.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+from core.course_layout import FOLDERS, to_long_path
+from core.course_migration import find_retired_folders
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "ks26_e2e"
+SOURCES = ("agents", "cli", "config", "core", "goi_ky_nang_hoc_lieu", "scripts", "templates")
+PARTS = ("--parts", "html,reading_questions,quiz")
+
+PM_HEADER = ("Session", "Loại Session", "Mã Session", "Tên tiêu đề session", "Tên lesson", "Nội dung chi tiết", "Kết quả mong đợi",
+             "Phạm vi cấm", "Kiến thức đã học", "Tech stack")
+
+
+@dataclass(frozen=True)
+class Stack:
+    """Một môn mẫu: công nghệ ghi trong PM, kiến thức có sẵn, khái niệm chưa học và tên các buổi, lesson."""
+    name: str
+    tech_stack: str
+    known: str
+    forbidden: str  # khối định hướng của lesson đầu môn có nêu, bài đọc thì không
+    sessions: tuple
+
+
+PYTHON = Stack("python", "python/core", "Biến, toán tử so sánh, câu lệnh if", "từ điển", (
+    ("Vòng lặp for", (("Vòng lặp for và biến tích lũy", "Vòng lặp for, biến tích lũy"),
+                      ("Lọc dữ liệu trong vòng lặp", "Điều kiện if trong vòng lặp"))),
+    ("Thực hành vòng lặp for", ()),
+    ("Tổng hợp đơn hàng cuối ngày", (("Tổng hợp đơn hàng theo điều kiện", "Cộng và đếm có điều kiện"),))))
+JAVASCRIPT = Stack("javascript", "javascript", "Biến, hàm mũi tên, mảng", "sự kiện", (
+    ("Lọc dữ liệu trong mảng", (("Lọc mảng bằng phương thức filter", "Hàm kiểm tra, mảng kết quả"),
+                                ("Tìm sản phẩm theo thuộc tính", "Đọc thuộc tính trong hàm kiểm tra"))),
+    ("Thực hành lọc mảng", ()),
+    ("Kết hợp nhiều điều kiện", (("Nối điều kiện khi lọc", "Hai điều kiện cùng đúng, một trong hai đúng"),))))
+UML = Stack("uml", "uml", "Đọc hiểu quy trình bằng lời", "quan hệ", (
+    ("Sơ đồ hoạt động", (("Ký hiệu và nhánh quyết định", "Việc làm, câu hỏi, mũi tên"),
+                         ("Từ sơ đồ tới kịch bản kiểm tra", "Mỗi đường đi là một kịch bản"))),
+    ("Thực hành vẽ sơ đồ", ()),
+    ("Vòng quay lại trong quy trình", (("Nhánh quay lại bước trước", "Điều kiện kết thúc của vòng quay lại"),))))
+
+
+@dataclass
+class Run:
+    exit_code: int
+    output: str
+    calls: list = field(default_factory=list)
+
+    def agents(self) -> Counter:
+        return Counter(re.sub(r"_Att\d+$", "", c["agent"]) for c in self.calls)
+
+
+class Factory:
+    """Bản sao mã nguồn của một môn mẫu; mỗi `run` là một lần gọi `python main.py`."""
+
+    def __init__(self, box: Path, stack: Stack):
+        self.box, self.stack = box, stack
+        self.course = box / "output" / "pms" / "KS26"
+
+    @classmethod
+    def create(cls, box: Path, stack: Stack) -> "Factory":
+        box.mkdir(parents=True)
+        for name in SOURCES:
+            shutil.copytree(ROOT / name, box / name, ignore=shutil.ignore_patterns(".pytest_cache"))
+        shutil.copy2(ROOT / "main.py", box)
+        factory = cls(box, stack)
+        factory._write_pm()
+        return factory
+
+    def clone(self, box: Path) -> "Factory":
+        """Bản sao cả mã nguồn lẫn kết quả đã sinh, để kiểm thử làm thay đổi mà không ảnh hưởng kiểm thử khác."""
+        shutil.copytree(to_long_path(self.box), to_long_path(box))
+        return Factory(box, self.stack)
+
+    def _write_pm(self) -> None:
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Chương trình đào tạo chi tiết"
+        ws.append(PM_HEADER)
+        for n, (title, lessons) in enumerate(self.stack.sessions, 1):
+            kind = "Lý thuyết" if lessons else "Thực hành"
+            ws.append((f"Session {n:02d}", kind, "", title, "", "", "", "", "", self.stack.tech_stack))
+            for i, (lesson, details) in enumerate(lessons, 1):
+                ws.append(("", "", "", "", f"Lesson {i:02d}: {lesson}", details, "Bài làm có kết quả đúng", self.stack.forbidden,
+                           self.stack.known, self.stack.tech_stack))
+        wb.save(self.box / "KS26.xlsx")
+
+    def python(self, *argv) -> subprocess.CompletedProcess:
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "STORAGE_DIR": str(self.box / "storage"), "PYTHONPATH": str(self.box)}
+        return subprocess.run([sys.executable, *map(str, argv)], cwd=self.box, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=300)
+
+    def run(self, *argv, long_reading: bool = False) -> Run:
+        log, config = self.box / "llm.jsonl", self.box / "run.json"
+        log.write_text("", encoding="utf-8")
+        config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log),
+                                      "long_reading": long_reading}), encoding="utf-8")
+        done = self.python(FIXTURES / "run_cli.py", config, "--pm", "KS26.xlsx", "--approve-pm", "--domain", "none", *argv)
+        calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        result = Run(done.returncode, done.stdout + done.stderr, calls)
+        strange = [c for c in calls if c["agent"] in ("UNKNOWN", "NETWORK")]
+        assert not strange, f"Yêu cầu LLM chưa biết hoặc cố mở mạng: {strange[0]['system']} {strange[0]['user'][:500]}"
+        assert done.returncode == 0, result.output[-3000:]
+        assert "Mã nguồn không bị thay đổi" in result.output
+        return result
+
+    def verify(self) -> dict:
+        report_dir = self.box / "harness"
+        done = self.python("-m", "core.harness", "verify", self.course, "--report-dir", report_dir)
+        report = json.loads((report_dir / "report.json").read_text(encoding="utf-8"))
+        assert report["exit_code"] == done.returncode, done.stdout + done.stderr
+        return report
+
+    def files(self, folder: Path | None = None) -> dict[str, str]:
+        """{đường dẫn tương đối: băm nội dung} của mọi tệp trong `folder` (mặc định: thư mục môn)."""
+        root = to_long_path(folder or self.course)
+        return {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}
+
+    def data_files(self) -> dict[str, str]:
+        """Mọi tệp mà lượt chạy có thể ghi: cả bản sao trừ mã nguồn, PM và tệp của chính kiểm thử."""
+        skip = (*SOURCES, "harness")
+        return {rel: digest for rel, digest in self.files(self.box).items()
+                if rel.split("/")[0] not in skip and "/" in rel}
+
+
+def errors_of(report: dict) -> list[str]:
+    return [f"{r['path']}: {f['message']}" for r in report["results"] for f in r["findings"] if f["severity"] == "error"]
+
+
+def stage_1_tree(course: Path) -> set[str]:
+    """Mọi tệp trong các buổi (không chỉ thư mục đợt 1, để tệp lạc cũng lộ ra); tên ảnh theo tiêu đề nên gộp thành `*.png`."""
+    root = to_long_path(course)
+    return {re.sub(r"images/[^/]+\.png$", "images/*.png", p.relative_to(root).as_posix())
+            for session in root.glob("Session*") for p in session.rglob("*") if p.is_file()}
+
+
+def _lesson_files(session: str, number: int, lesson: str) -> set[str]:
+    s = int(session[8:10])
+    return {f"{session}/{lesson}/{rel}" for rel in (
+        "Blueprint/lesson_blueprint.json", "reading/reading.html", "reading/reading.md", "reading/images/*.png",
+        "reading_questions/reading_questions.md", "lesson_quiz/quiz.json", "lesson_quiz/quiz.md",
+        f"lesson_quiz/lesson_quiz_s{s:02d}_l{number:02d}.xlsx")}
+
+
+S1, S2, S3 = "Session 01 - Core Ideas", "Session 02 - Guided Practice", "Session 03 - Going Further"
+TREE_S1 = (_lesson_files(S1, 1, "Lesson 01 - First Steps") | _lesson_files(S1, 2, "Lesson 02 - Next Steps")
+           | {f"{S1}/exit_quiz/exit_quiz.{ext}" for ext in ("md", "xlsx")})
+TREE_S3 = (_lesson_files(S3, 1, "Lesson 01 - Combined Rules")
+           | {f"{S3}/{kind}/{kind}.{ext}" for kind in ("entrance_quiz", "exit_quiz") for ext in ("md", "xlsx")})
+EXPECTED_TREE = TREE_S1 | TREE_S3  # buổi thực hành không có tệp nào của đợt 1
+
+
+@pytest.fixture(scope="module", params=[PYTHON, JAVASCRIPT, UML], ids=lambda s: s.name)
+def stack(request, tmp_path_factory):
+    """Môn đã chạy trọn một lượt; các kiểm thử dùng chung, kiểm thử nào làm thay đổi thì dùng `clone`."""
+    if request.param is PYTHON:
+        return request.getfixturevalue("python_course")
+    factory = Factory.create(tmp_path_factory.mktemp(request.param.name) / "f", request.param)
+    factory.first_run = factory.run(*PARTS)
+    return factory
+
+
+@pytest.fixture(scope="module")
+def python_course(tmp_path_factory):
+    factory = Factory.create(tmp_path_factory.mktemp("base") / "f", PYTHON)
+    factory.first_run = factory.run(*PARTS)
+    return factory
+
+
+# ---------------------------------------------------------------- một lượt chạy trọn môn
+
+
+def test_course_tree(stack):
+    course = stack.course
+    assert stage_1_tree(course) == EXPECTED_TREE  # buổi 1: exit_quiz; buổi 2: không quiz; buổi 3: cả hai bộ
+    assert find_retired_folders(course) == []
+    assert {p.name for p in course.glob("Session*")} == {S1, S2, S3}
+
+
+def test_every_lesson_is_published_without_retry(stack):
+    """Câu trả lời đạt chuẩn phải đi thẳng qua mọi bộ kiểm: mỗi agent chỉ được gọi một lần cho mỗi lesson."""
+    agents = stack.first_run.agents()
+    for name in ("Reading_Creator_SSOT", "UX_Reviewer", "Quiz_Agent", "Sandbox_Agent", "Reading_Questions_Agent", "Blueprint_Creator"):
+        assert agents[name] == 3, (name, agents)
+    assert agents["Session_Quiz_Agent"] == 3 * 15  # ba bộ 45 câu, mỗi lần gọi 3 câu
+    assert "Quiz_Repair_Agent" not in agents
+    assert agents["PrerequisiteGuard_ConceptExtractor"] == agents["Course Title Translator"] == 1
+    assert stack.first_run.output.count("- Status: PUBLISHED") == 3
+    dashboard = (stack.course / "review_dashboard.html").read_text(encoding="utf-8")
+    rows = re.findall(r"<tr.*?</tr>", dashboard, re.S)
+    quiz_rows = [r for r in rows if re.search(r">\s*(?:<[^>]+>)?quiz<", r)]
+    assert len(quiz_rows) == 3 and all("Đạt chuẩn" in r for r in quiz_rows)
+
+
+def test_only_first_lesson_has_orientation(stack):
+    pages = {p.parent.parent.name: p.read_text(encoding="utf-8") for p in to_long_path(stack.course).rglob("reading.html")}
+    assert {name: 'id="course-orientation"' in page for name, page in pages.items()} == {
+        "Lesson 01 - First Steps": True, "Lesson 02 - Next Steps": False, "Lesson 01 - Combined Rules": False}
+
+
+def test_reading_title_is_the_lesson_title_of_the_pm(stack):
+    titles = [title for _, lessons in stack.stack.sessions for title, _ in lessons]
+    pages = sorted(to_long_path(stack.course).rglob("reading.html"))
+    for page, title in zip(pages, titles, strict=True):
+        assert title in re.search(r"<title>(.*?)</title>", page.read_text(encoding="utf-8"), re.S).group(1)
+
+
+def test_harness_verify(stack):
+    report = stack.verify()
+    tools_available = shutil.which("node") is not None
+    assert errors_of(report) == []
+    assert report["exit_code"] in ({0} if tools_available else {0, 2})
+    kinds = Counter(r["kind"] for r in report["results"] if r["kind"] in FOLDERS or r["kind"].startswith("quiz"))
+    assert kinds == {"reading": 3, "reading_questions": 3, "quiz_lesson": 3, "quiz_session": 3}
+
+
+# Tệp được phép đổi ở lượt chạy lại dù học liệu không đổi: báo cáo cấu trúc (có dấu thời gian) và cơ sở dữ liệu của hệ thống.
+MAY_CHANGE = {"output/pms/KS26/structure_review_report.md", "output/pms/KS26/review_dashboard.html",
+              "storage/knowledge_store.db", "storage/state_store_v2.db"}
+
+
+def test_second_run_makes_no_llm_call_and_no_change(stack):
+    before = stack.data_files()
+    second = stack.run(*PARTS)
+    after = stack.data_files()
+    assert second.calls == []
+    assert set(after) == set(before)
+    assert {rel for rel in before if after[rel] != before[rel]} <= MAY_CHANGE
+
+
+# ---------------------------------------------------------------- các cách chạy khác (môn Python)
+
+
+def _prompts(run: Run, session: str) -> dict:
+    """Lời nhắc của các agent cấp lesson trong một buổi, trừ Sandbox_Agent: lời nhắc của nó chứa quiz đã xáo phương án ngẫu nhiên."""
+    return {(c["agent"], c["lesson"]): (c["system"], c["user"]) for c in run.calls
+            if c["session"] == session and c["agent"] != "Sandbox_Agent"}
+
+
+def test_one_session_alone_matches_the_full_run(python_course, tmp_path):
+    alone = Factory.create(tmp_path / "f", PYTHON)
+    run = alone.run(*PARTS, "--session", "Session 03")
+    assert stage_1_tree(alone.course) == TREE_S3
+    page = next(to_long_path(alone.course).rglob("reading.html")).read_text(encoding="utf-8")
+    assert 'id="course-orientation"' not in page
+    assert errors_of(alone.verify()) == []
+    # Cùng lời nhắc thì cùng bài: buổi chạy riêng không được mất ngữ cảnh của cả môn.
+    alone_prompts = _prompts(run, "Session 03")
+    assert "Reading_Creator_SSOT" in {agent for agent, _ in alone_prompts}
+    assert alone_prompts == _prompts(python_course.first_run, "Session 03")
+
+
+def test_force_regenerates_without_leftovers(python_course, tmp_path):
+    course = python_course.clone(tmp_path / "f")
+    first = course.files()
+    run = course.run(*PARTS, "--force")
+    agents = run.agents()
+    assert (agents["Reading_Creator_SSOT"], agents["Quiz_Agent"], agents["Reading_Questions_Agent"]) == (3, 3, 3)
+    assert agents["Session_Quiz_Agent"] == 45
+    assert stage_1_tree(course.course) == EXPECTED_TREE
+    assert set(course.files()) == set(first)
+    assert errors_of(course.verify()) == []
+
+
+# ---------------------------------------------------------------- môn chuyển từ tên cũ
+
+OLD_NAMES = {f"/{FOLDERS[kind].new}/": f"/{FOLDERS[kind].old[0]}/" for kind in ("reading", "reading_questions", "lesson_quiz")}
+
+
+def _to_old_layout(factory: Factory) -> None:
+    """Đổi cây KS26 đã sinh về đúng tên mà bản trước đợt 1 ghi ra, và bỏ cơ sở dữ liệu của lượt đã chạy."""
+    root = to_long_path(factory.course)
+    for path in [p for p in root.rglob("*") if p.is_file()]:
+        rel = path.relative_to(root).as_posix()
+        new = rel
+        for ks26, old in OLD_NAMES.items():
+            new = new.replace(ks26, old)
+        new = re.sub(r"lesson_quiz_s(\d+)_l(\d+)\.xlsx", r"Quizz_Session\1_Lesson\2.xlsx", new)
+        new = re.sub(r"(Session (\d+) [^/]*)/exit_quiz/exit_quiz\.(md)", r"\1/Quizz session/quizz_cuoi_gio.md", new)
+        new = re.sub(r"(Session (\d+) [^/]*)/entrance_quiz/entrance_quiz\.(md)", r"\1/Quizz session/quizz_dau_gio.md", new)
+        new = re.sub(r"(Session (\d+) [^/]*)/exit_quiz/exit_quiz\.xlsx", r"\1/Quizz session/Session\2._Quizz_Cuoi_Gio_Mon.xlsx", new)
+        new = re.sub(r"(Session (\d+) [^/]*)/entrance_quiz/entrance_quiz\.xlsx", r"\1/Quizz session/Session\2._Quizz_Dau_Gio_Mon.xlsx", new)
+        if new != rel:
+            target = root / new
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.rename(target)
+    for folder in sorted((p for p in root.rglob("*") if p.is_dir()), reverse=True):
+        if not any(folder.iterdir()) and folder.name in {f.new for f in FOLDERS.values()}:
+            folder.rmdir()
+    shutil.rmtree(factory.box / "storage")
+
+
+def _migrated_course(python_course, box: Path) -> Factory:
+    course = python_course.clone(box)
+    _to_old_layout(course)
+    assert find_retired_folders(course.course)
+    done = course.python("scripts/migrate_course_to_ks26.py", course.course, "--apply")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert find_retired_folders(course.course) == []
+    return course
+
+
+def test_migrated_course_keeps_its_reading_and_quizzes(python_course, tmp_path):
+    course = _migrated_course(python_course, tmp_path / "f")
+    before = {rel: digest for rel, digest in course.files().items() if rel.startswith("Session")}
+    run = course.run(*PARTS)
+    assert run.calls == []
+    after = {rel: digest for rel, digest in course.files().items() if rel.startswith("Session")}
+    assert after == before
+
+
+def test_checkpoint_from_before_the_migration_does_not_hide_missing_parts(python_course, tmp_path):
+    """Điểm lưu cũ ghi mọi lesson đã PUBLISHED; phần thiếu trên đĩa vẫn phải được sinh, phần đang có vẫn được giữ."""
+    course = _migrated_course(python_course, tmp_path / "f")
+    lesson = course.course / S1 / "Lesson 02 - Next Steps"
+    shutil.rmtree(to_long_path(lesson / "lesson_quiz"))
+    reading = to_long_path(lesson / "reading" / "reading.html").read_bytes()
+    seed = ("from core.persistence import save_checkpoint\n"
+            "for s, l in (('01', '01'), ('01', '02'), ('03', '01')):\n"
+            "    save_checkpoint(f'KS26_Session {s}_Lesson {l}', {'html_content': 'bản cũ', 'artifacts_status': "
+            "{'html': 'Approved', 'quiz': 'Approved', 'session': 'PUBLISHED'}})\n")
+    done = course.python("-c", seed)
+    assert done.returncode == 0, done.stderr
+    run = course.run(*PARTS)
+    assert run.agents()["Quiz_Agent"] == 1 and "Reading_Creator_SSOT" not in run.agents()
+    assert stage_1_tree(course.course) == EXPECTED_TREE
+    assert to_long_path(lesson / "reading" / "reading.html").read_bytes() == reading
+
+
+# ---------------------------------------------------------------- bài đọc không đạt
+
+
+def test_failed_reading_is_not_reported_as_passed(tmp_path):
+    """LLM luôn trả bài khoảng 2.000 từ: có bản nháp, trạng thái chờ duyệt tay, verify thoát 1."""
+    course = Factory.create(tmp_path / "f", PYTHON)
+    run = course.run(*PARTS, "--session", "Session 03", long_reading=True)
+    assert run.agents()["Reading_Creator_SSOT"] == 3
+    draft = to_long_path(course.course / S3 / "Lesson 01 - Combined Rules" / "reading" / "reading.html")
+    assert "Đoạn kể thêm số 69" in draft.read_text(encoding="utf-8")
+    assert "- Status: PUBLISHED" not in run.output and "CHƯA ĐẠT kiểm duyệt" in run.output
+    assert "Cần người rà lại" in (course.course / "review_dashboard.html").read_text(encoding="utf-8")
+    report = course.verify()
+    assert report["exit_code"] == 1
+    assert any("reading.html" in line or "reading" in line for line in errors_of(report))
+    # Lượt sau vẫn thử lại bài hỏng thay vì coi là xong.
+    again = course.run(*PARTS, "--session", "Session 03")
+    assert again.agents()["Reading_Creator_SSOT"] >= 1 and "- Status: PUBLISHED" in again.output
+    assert errors_of(course.verify()) == []

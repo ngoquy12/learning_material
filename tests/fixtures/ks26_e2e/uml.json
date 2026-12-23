@@ -1,0 +1,159 @@
+{
+ "reading": {
+  "section1_title": "Quy trình đổi hàng mà mỗi người hiểu một kiểu",
+  "section2_title": "Sơ đồ hoạt động và các điểm rẽ nhánh",
+  "problem_html": "<p class=\"text-slate-600 mb-4 leading-relaxed\">Một cửa hàng giày cho khách đổi sản phẩm trong 7 ngày. Quản lý mô tả quy trình bằng lời trong một buổi họp ngắn, rồi giao cho nhân viên bán hàng, nhân viên kho và nhóm phần mềm cùng thực hiện.</p><p class=\"text-slate-600 mb-4 leading-relaxed\">Sau một tuần, ba nhóm làm ba kiểu. Nhân viên bán hàng nhận đổi cả đơn đã quá hạn. Nhân viên kho đợi phiếu đổi mới kiểm tra giày. Nhóm phần mềm không biết phải hiện thông báo gì khi yêu cầu bị từ chối, vì buổi họp không nhắc tới trường hợp đó.</p><p class=\"text-slate-600 mb-4 leading-relaxed\">Nguyên nhân chung là lời kể chỉ đi theo một đường thuận lợi. Bài này dùng sơ đồ hoạt động để ghi lại đủ thứ tự việc làm, chỗ phải quyết định và mọi điểm kết thúc, để ba nhóm cùng đọc một bản.</p>",
+  "knowledge_html": "<h3>2.1. Các ký hiệu cơ bản</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Sơ đồ hoạt động mô tả một quy trình bằng các việc nối với nhau theo thứ tự. Người đọc đi theo mũi tên từ điểm bắt đầu tới điểm kết thúc,</p><div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Ký hiệu</th><th>Ý nghĩa</th><th>Cách đặt tên</th></tr></thead><tbody><tr><td>Hình bo tròn</td><td>Bắt đầu hoặc kết thúc</td><td>Bắt đầu, Kết thúc</td></tr><tr><td>Hình chữ nhật</td><td>Một việc do một người hoặc hệ thống làm</td><td>Động từ đứng trước: Lập phiếu đổi</td></tr><tr><td>Hình thoi</td><td>Một câu hỏi phải trả lời để đi tiếp</td><td>Câu hỏi ngắn: Còn trong 7 ngày?</td></tr><tr><td>Mũi tên</td><td>Thứ tự thực hiện</td><td>Ghi câu trả lời nếu đi ra từ hình thoi</td></tr></tbody></table></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Mỗi hình chữ nhật chỉ chứa một việc. Nếu tên việc cần chữ “và” để nối hai hành động của hai người khác nhau, hãy tách thành hai hình.</p><h3>2.2. Rẽ nhánh và điều kiện</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Hình thoi là nơi quy trình tách thành nhiều đường. Mỗi đường đi ra phải ghi rõ câu trả lời, và các câu trả lời phải phủ hết tình huống có thể xảy ra. Với quy trình đổi hàng, câu hỏi “Còn trong 7 ngày?” có đúng hai câu trả lời là Có và Không.</p><pre class=\"mermaid\">graph TD\n    A([Bắt đầu]) --&gt; B[Khách gửi yêu cầu đổi hàng]\n    B --&gt; C{Còn trong 7 ngày?}\n    C --&gt;|Không| D[Từ chối và nêu lý do]\n    C --&gt;|Có| E[Kho kiểm tra sản phẩm]\n    E --&gt; F[Lập phiếu đổi]\n    D --&gt; G([Kết thúc])\n    F --&gt; G</pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Đọc sơ đồ theo nhánh Có: kho kiểm tra sản phẩm, lập phiếu đổi, rồi kết thúc. Đọc theo nhánh Không: từ chối, nêu lý do, rồi kết thúc. Cả hai nhánh đều đi tới điểm kết thúc, nên không có khách nào bị bỏ lửng giữa chừng.</p><h3>2.3. Từ sơ đồ sang kịch bản kiểm tra</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Mỗi đường đi từ điểm bắt đầu tới điểm kết thúc là một kịch bản cần kiểm tra. Viết kịch bản theo ba phần: bối cảnh có sẵn, hành động xảy ra và kết quả mong đợi. Người không viết phần mềm vẫn đọc và xác nhận được.</p><pre><code class=\"language-gherkin\">Feature: Đổi hàng trong 7 ngày\n  Scenario: Yêu cầu quá hạn\n    Given đơn hàng đã giao được 9 ngày\n    When khách gửi yêu cầu đổi hàng\n    Then hệ thống từ chối và nêu lý do quá hạn</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Sơ đồ có hai đường đi thì cần ít nhất hai kịch bản. Thiếu một kịch bản nghĩa là có một nhánh chưa ai xác nhận.</p>",
+  "interactive_visualizer": {
+   "is_applicable": false
+  },
+  "example_html": "<h3>3.1. Đọc sơ đồ đổi hàng</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.1: xác định việc làm, câu hỏi và điểm kết thúc của một sơ đồ có sẵn.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Dựa vào sơ đồ ở mục 2.2, liệt kê việc kho phải làm và nêu điều kiện để việc đó xảy ra.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Kho xuất hiện ở hình “Kho kiểm tra sản phẩm”. Mũi tên đi vào hình này xuất phát từ hình thoi, kèm câu trả lời Có. Vì vậy kho chỉ kiểm tra khi yêu cầu còn hạn.</p><div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Tình huống</th><th>Đường đi</th><th>Kết quả</th></tr></thead><tbody><tr><td>Giao được 3 ngày</td><td>Nhánh Có</td><td>Lập phiếu đổi</td></tr><tr><td>Giao được 9 ngày</td><td>Nhánh Không</td><td>Từ chối, nêu lý do</td></tr></tbody></table></div><h3>3.2. Vẽ quy trình đặt lịch khám</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.2: thêm nhánh quay lại khi giờ khám đã có người đặt.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Bệnh nhân chọn giờ khám. Nếu giờ còn trống thì giữ chỗ và gửi mã hẹn, nếu không thì gợi ý ba giờ gần nhất để chọn lại.</p></div><pre class=\"mermaid\">graph TD\n    A([Bắt đầu]) --&gt; B[Bệnh nhân chọn giờ khám]\n    B --&gt; C{Giờ còn trống?}\n    C --&gt;|Có| D[Giữ chỗ và gửi mã hẹn]\n    C --&gt;|Không| E[Gợi ý ba giờ gần nhất]\n    E --&gt; B\n    D --&gt; F([Kết thúc])</pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Kiểm tra vòng quay lại: mỗi lần đi qua, bệnh nhân nhận ba giờ mới để chọn, nên quy trình có cơ hội kết thúc.</p><h3>3.3. Viết kịch bản cho đặt lịch khám</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.3: chuyển nhánh Không của sơ đồ đặt lịch thành kịch bản kiểm tra.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Viết một kịch bản cho trường hợp giờ khám đã có người đặt.</p></div><pre><code class=\"language-gherkin\">Feature: Đặt lịch khám\n  Scenario: Giờ khám đã có người đặt\n    Given giờ 9:00 ngày thứ Hai đã kín\n    When bệnh nhân chọn giờ 9:00 ngày thứ Hai\n    Then hệ thống gợi ý ba giờ gần nhất\n    And bệnh nhân được chọn lại</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Given là tình trạng trước hình thoi, Then là việc nằm trên nhánh Không, And ghi mũi tên quay lại bước chọn giờ.</p>",
+  "notes_html": "<h3>4.1. Kiến thức trọng tâm</h3><ul><li>Hình chữ nhật là việc làm, hình thoi là câu hỏi, hình bo tròn là điểm bắt đầu hoặc kết thúc.</li><li>Mỗi mũi tên ra khỏi hình thoi phải ghi câu trả lời, và các câu trả lời phủ hết tình huống.</li><li>Mỗi đường đi từ đầu tới cuối là một kịch bản cần kiểm tra.</li></ul><h3>4.2. Lỗi bỏ trống nhánh từ chối</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Tình huống:</strong> người vẽ chỉ nối nhánh Có của câu hỏi “Còn trong 7 ngày?”.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Chạy thử:</strong> lấy đơn đã giao 9 ngày và đi theo sơ đồ, bạn dừng ở hình thoi mà không có mũi tên nào để đi tiếp.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Vì sao:</strong> sơ đồ vi phạm mục 2.2, các câu trả lời chưa phủ hết tình huống.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Cách sửa:</strong> vẽ thêm nhánh Không dẫn tới việc từ chối và điểm kết thúc.</p><h3>4.3. Lỗi gộp hai việc vào một hình</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Tình huống:</strong> một hình ghi “Kho kiểm tra và bán hàng lập phiếu”.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Chạy thử:</strong> hỏi hai nhân viên ai làm trước, mỗi người trả lời một kiểu.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Vì sao:</strong> sơ đồ vi phạm mục 2.1, một hình chỉ chứa một việc của một người.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Cách sửa:</strong> tách thành hai hình và nối bằng mũi tên theo đúng thứ tự.</p>",
+  "references": [
+   {
+    "title": "Mermaid: Flowcharts",
+    "url": "https://mermaid.js.org/syntax/flowchart.html"
+   },
+   {
+    "title": "Cucumber: Gherkin Reference",
+    "url": "https://cucumber.io/docs/gherkin/reference/"
+   }
+  ],
+  "self_test_questions": [
+   {
+    "question": "Sơ đồ có một hình thoi với hai nhánh, cả hai đều đi tới điểm kết thúc. Cần ít nhất bao nhiêu kịch bản kiểm tra?",
+    "options": [
+     "A. 1",
+     "B. 2",
+     "C. 3",
+     "D. 4"
+    ],
+    "correct_idx": "B",
+    "explanation": "Mỗi đường đi từ đầu tới cuối là một kịch bản, sơ đồ này có hai đường đi."
+   },
+   {
+    "question": "Đơn đã giao 9 ngày đi theo nhánh nào trong sơ đồ ở mục 2.2?",
+    "options": [
+     "A. Nhánh Có",
+     "B. Cả hai nhánh",
+     "C. Nhánh Không",
+     "D. Không đi vào hình thoi"
+    ],
+    "correct_idx": "C",
+    "explanation": "9 ngày đã quá hạn 7 ngày nên câu trả lời là Không."
+   }
+  ],
+  "learn_with_ai": {
+   "prompt": "Đây là mô tả quy trình đổi hàng của tôi. Hãy hỏi tôi ba câu về các tình huống tôi có thể đã bỏ sót, không vẽ sơ đồ thay tôi.",
+   "verify": "Đi thử từng tình huống AI nêu trên sơ đồ ở mục 2.2 và ghi lại nhánh nào còn thiếu."
+  },
+  "example_summaries": [
+   "Áp dụng mục 2.1: tìm việc của kho và điều kiện để việc đó xảy ra.",
+   "Áp dụng mục 2.2: thêm nhánh quay lại khi giờ khám đã kín.",
+   "Áp dụng mục 2.3: viết kịch bản cho giờ khám đã có người đặt."
+  ]
+ },
+ "orientation_parts": [
+  {
+   "title": "Môn học này học gì",
+   "summary": "Ba chặng, từ quy trình tới bản thiết kế hoàn chỉnh.",
+   "html": "<div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Chặng</th><th>Nội dung chính</th></tr></thead><tbody><tr><td>1. Quy trình</td><td>Việc làm, câu hỏi, nhánh</td></tr><tr><td>2. Đối tượng</td><td>Lớp và quan hệ</td></tr><tr><td>3. Sản phẩm</td><td>Bản thiết kế cho một cửa hàng</td></tr></tbody></table></div>"
+  },
+  {
+   "title": "Học xong bạn làm được gì",
+   "summary": "Đọc, vẽ và kiểm tra sơ đồ của một quy trình thật.",
+   "html": "<ul><li>Đọc được sơ đồ của người khác.</li><li>Vẽ sơ đồ từ mô tả bằng lời.</li><li>Chỉ ra nhánh còn thiếu.</li></ul>"
+  },
+  {
+   "title": "Lợi ích cho bạn",
+   "summary": "Nền cho các môn phát triển phần mềm phía sau.",
+   "html": "<ul><li><strong>Môn sau:</strong> bản thiết kế rõ thì viết phần mềm ít phải làm lại.</li><li><strong>Đi làm:</strong> trao đổi được với cả nhóm bằng một bản vẽ.</li></ul>"
+  }
+ ],
+ "lesson_quiz": [
+  {
+   "question_type": "CONCEPT",
+   "question": "Trong sơ đồ hoạt động, hình thoi biểu diễn điều gì?",
+   "options": [
+    "Một câu hỏi cần trả lời",
+    "Một việc do kho thực hiện",
+    "Một điểm kết thúc quy trình",
+    "Một tài liệu được lưu trữ"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Hình thoi là chỗ quy trình tách đường, mỗi đường ra ứng với một câu trả lời.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn ý nghĩa từng ký hiệu; hiểu lầm hay gặp là dùng hình thoi cho một việc làm.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "PROCESS_FLOW",
+   "question": "Khách gửi yêu cầu đổi hàng đã quá hạn 7 ngày. Bước tiếp theo là gì?",
+   "options": [
+    "Kho kiểm tra sản phẩm",
+    "Từ chối và nêu lý do",
+    "Lập phiếu đổi cho khách",
+    "Gợi ý ba giờ gần nhất"
+   ],
+   "correct_option_index": 1,
+   "explanation": "Câu trả lời ở hình thoi là Không nên quy trình đi theo nhánh từ chối và nêu lý do.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn cách đi theo nhánh của hình thoi; hiểu lầm hay gặp là luôn đi theo nhánh thuận lợi.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "SPEC_OR_DIAGRAM_TRACE",
+   "question": "Sơ đồ có hai đường đi từ điểm bắt đầu tới điểm kết thúc. Cần ít nhất mấy kịch bản kiểm tra?",
+   "options": [
+    "Một kịch bản",
+    "Ba kịch bản",
+    "Hai kịch bản",
+    "Bốn kịch bản"
+   ],
+   "correct_option_index": 2,
+   "explanation": "Mỗi đường đi từ đầu tới cuối là một trường hợp phải kiểm tra riêng.",
+   "instant_feedback": "Chưa chính xác! Hãy đếm số đường đi; nhiều bạn chỉ kiểm tra đường thuận lợi.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "COMPARISON",
+   "question": "Hình chữ nhật và hình thoi khác nhau ở điểm nào?",
+   "options": [
+    "Hình chữ nhật luôn đứng cuối quy trình",
+    "Hình thoi chỉ dùng cho việc của kho",
+    "Hai hình có thể thay thế cho nhau",
+    "Hình chữ nhật là việc, thoi là câu hỏi"
+   ],
+   "correct_option_index": 3,
+   "explanation": "Việc làm đặt trong hình chữ nhật, còn quyết định rẽ nhánh đặt trong hình thoi.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn vai trò của hai ký hiệu; hiểu lầm hay gặp là chọn hình theo sở thích trình bày.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "ANTI_PATTERN_DETECTION",
+   "question": "Một hình thoi chỉ có một mũi tên đi ra ghi chữ Có. Sơ đồ này sai ở đâu?",
+   "options": [
+    "Thiếu nhánh cho câu trả lời Không",
+    "Thừa mũi tên ghi câu trả lời Có",
+    "Đặt sai vị trí điểm bắt đầu",
+    "Dùng sai hình cho điểm kết thúc"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Các câu trả lời phải phủ hết tình huống, thiếu một nhánh thì quy trình bị bỏ lửng.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn yêu cầu phủ hết tình huống; hiểu lầm hay gặp là chỉ vẽ đường thuận lợi.",
+   "time_limit_sec": 30
+  }
+ ],
+ "reading_questions": [
+  {
+   "question": "Trong sơ đồ đổi hàng có hình `Kho kiểm tra sản phẩm`. Hình này cho biết điều gì về công việc của kho?",
+   "explanation": "- Đây là một việc làm nên được đặt trong hình chữ nhật.\n- Kho chỉ thực hiện việc này khi yêu cầu còn trong hạn."
+  },
+  {
+   "question": "Vẫn với hình `Kho kiểm tra sản phẩm`, nếu đơn hàng đã giao được 9 ngày thì việc này có xảy ra không?",
+   "explanation": "- Đơn đã quá hạn nên câu trả lời ở hình thoi là Không.\n- Quy trình đi theo nhánh từ chối, kho không phải kiểm tra."
+  },
+  {
+   "question": "Nếu câu hỏi `Còn trong 7 ngày?` không có nhánh Không thì chuyện gì xảy ra và sửa thế nào?",
+   "explanation": "- Yêu cầu quá hạn dừng ở hình thoi vì không có đường đi tiếp.\n- Cách sửa là vẽ thêm nhánh dẫn tới việc từ chối và điểm kết thúc."
+  }
+ ]
+}

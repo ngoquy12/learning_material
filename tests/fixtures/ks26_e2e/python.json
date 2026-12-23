@@ -1,0 +1,244 @@
+{
+ "reading": {
+  "section1_title": "Tổng tiền đơn hàng cuối ngày",
+  "section2_title": "Vòng lặp for và biến tích lũy",
+  "problem_html": "<p class=\"text-slate-600 mb-4 leading-relaxed\">Cửa hàng văn phòng phẩm Minh Tâm bán khoảng 40 đơn mỗi ngày. Cuối ngày, chị Hoa mở sổ, bấm máy tính cộng từng đơn rồi ghi tổng tiền. Việc này mất chừng mười phút và thỉnh thoảng sót một đơn vì mắt nhảy dòng.</p><p class=\"text-slate-600 mb-4 leading-relaxed\">Đến mùa tựu trường, số đơn tăng lên 600. Chị Hoa cộng ba lần ra ba kết quả khác nhau. Sổ không sai, chỉ là một việc lặp đi lặp lại 600 lần vượt quá sức tập trung của con người. Máy tính lại làm rất tốt loại việc này: cùng một thao tác, áp dụng lần lượt cho từng phần tử, không mệt và không bỏ sót.</p>",
+  "diagram_svg": "<svg viewBox=\"0 0 800 300\" class=\"rikkei-diagram\" role=\"img\" aria-label=\"Số đơn mỗi ngày tăng từ 40 lên 600\"><rect x=\"0\" y=\"0\" width=\"800\" height=\"300\" fill=\"#fbf8f7\"/><rect x=\"60\" y=\"60\" width=\"300\" height=\"180\" rx=\"16\" fill=\"#ffffff\" stroke=\"#e7dfde\"/><text x=\"210\" y=\"110\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"700\" fill=\"#171719\">Ngày thường</text><text x=\"210\" y=\"160\" text-anchor=\"middle\" font-size=\"34\" font-weight=\"700\" fill=\"#19704a\">40 đơn</text><text x=\"210\" y=\"205\" text-anchor=\"middle\" font-size=\"16\" fill=\"#4d484c\">Cộng tay khoảng 10 phút</text><rect x=\"440\" y=\"60\" width=\"300\" height=\"180\" rx=\"16\" fill=\"#ffffff\" stroke=\"#be111c\"/><text x=\"590\" y=\"110\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"700\" fill=\"#171719\">Mùa tựu trường</text><text x=\"590\" y=\"160\" text-anchor=\"middle\" font-size=\"34\" font-weight=\"700\" fill=\"#be111c\">600 đơn</text><text x=\"590\" y=\"205\" text-anchor=\"middle\" font-size=\"16\" fill=\"#4d484c\">Ba lần cộng, ba kết quả</text></svg>",
+  "knowledge_html": "<h3>2.1. Vòng lặp for xét từng phần tử</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Vòng lặp <code>for</code> lấy lần lượt từng phần tử của danh sách, gán vào biến lặp rồi chạy khối lệnh thụt vào bên dưới. Danh sách có bao nhiêu phần tử thì khối lệnh chạy bấy nhiêu lần, theo đúng thứ tự từ trái sang phải.</p><pre><code class=\"language-python\">prices = [12000, 45000, 8000]\nfor price in prices:\n    print(price)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Đọc đoạn mã thành lời: với mỗi giá trong danh sách, in giá đó ra màn hình. Phần thụt vào bốn dấu cách là phần được lặp. Dòng nào lùi ra ngoài thì chỉ chạy một lần, sau khi vòng lặp kết thúc.</p><h3>2.2. Biến tích lũy</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Để cộng dồn, cần một biến giữ tổng tạm thời. Biến này nhận giá trị 0 trước vòng lặp, rồi mỗi vòng cộng thêm một phần tử. Đặt phép gán 0 ở đâu quyết định kết quả đúng hay sai: phải ở ngoài vòng lặp.</p><pre><code class=\"language-python\">total = 0\nfor price in prices:\n    total += price\nprint(total)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Lệnh <code>total += price</code> là cách viết gọn của <code>total = total + price</code>: lấy tổng cũ, cộng giá đang xét, rồi cất lại vào chính biến đó.</p><h3>2.3. Lọc bằng điều kiện trong vòng lặp</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Không phải đơn nào cũng cần cộng. Đặt câu lệnh <code>if</code> trong khối lặp thì chỉ những phần tử thỏa điều kiện mới được xử lý, phần tử khác bị bỏ qua và vòng lặp đi tiếp.</p><pre><code class=\"language-python\">large_orders = 0\nfor price in prices:\n    if price &gt;= 10000:\n        large_orders += 1\nprint(large_orders)</code></pre>",
+  "interactive_visualizer": {
+   "is_applicable": true,
+   "title": "2.4. Mô phỏng cơ chế vận hành từng bước",
+   "explanation": "Bấm Tiếp theo và theo dõi biến total sau mỗi vòng.",
+   "code_lines": [
+    "total = 0",
+    "for price in [12000, 45000, 8000]:",
+    "    total += price",
+    "print(total)"
+   ],
+   "variables": [
+    {
+     "name": "price",
+     "label": "Giá đang xét"
+    },
+    {
+     "name": "total",
+     "label": "Tổng tạm thời"
+    }
+   ],
+   "steps": [
+    {
+     "line": 1,
+     "ram": {
+      "price": "---",
+      "total": "0"
+     },
+     "log": "Khởi tạo total bằng 0"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "price": "12000",
+      "total": "0"
+     },
+     "log": "Lấy phần tử thứ nhất"
+    },
+    {
+     "line": 3,
+     "ram": {
+      "price": "12000",
+      "total": "12000"
+     },
+     "log": "Cộng 12000"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "price": "45000",
+      "total": "12000"
+     },
+     "log": "Lấy phần tử thứ hai"
+    },
+    {
+     "line": 3,
+     "ram": {
+      "price": "45000",
+      "total": "57000"
+     },
+     "log": "Cộng 45000"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "price": "8000",
+      "total": "57000"
+     },
+     "log": "Lấy phần tử thứ ba"
+    },
+    {
+     "line": 3,
+     "ram": {
+      "price": "8000",
+      "total": "65000"
+     },
+     "log": "Cộng 8000"
+    },
+    {
+     "line": 4,
+     "ram": {
+      "price": "8000",
+      "total": "65000"
+     },
+     "log": "Hết danh sách, in 65000"
+    }
+   ]
+  },
+  "example_html": "<h3>3.1. In phiếu từng đơn</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.1: xét lần lượt từng đơn trong danh sách.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Cho danh sách bốn mã đơn, in mỗi mã trên một dòng kèm chữ \"Đã nhận\".</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Mỗi vòng, biến <code>order_code</code> giữ đúng một mã đơn. Khối lặp chỉ có một lệnh in, nên bốn đơn cho bốn dòng.</p><pre><code class=\"language-python\">order_codes = [&quot;DH01&quot;, &quot;DH02&quot;, &quot;DH03&quot;, &quot;DH04&quot;]\nfor order_code in order_codes:\n    print(order_code, &quot;Đã nhận&quot;)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Thử thêm mã <code>\"DH05\"</code> vào cuối danh sách rồi chạy lại: chương trình in năm dòng mà không phải sửa vòng lặp.</p><h3>3.2. Tổng tiền trong ngày</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.2: cộng dồn giá trị từng đơn vào một biến.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Cho giá trị năm đơn hàng, tính tổng tiền và in một dòng kết quả.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Biến <code>total</code> nhận giá trị 0 trước vòng lặp. Sau vòng thứ nhất nó bằng đơn đầu tiên, sau vòng cuối nó bằng tổng cả danh sách. Lệnh in nằm ngoài vòng lặp nên chỉ in kết quả cuối.</p><pre><code class=\"language-python\">order_values = [120000, 45000, 80000, 15000, 240000]\ntotal = 0\nfor value in order_values:\n    total += value\nprint(&quot;Tổng tiền:&quot;, total)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Kết quả là 500000. Đổi một giá trị rồi tự cộng nhẩm để đối chiếu với màn hình.</p><h3>3.3. Đếm đơn được miễn phí giao</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.3: chỉ xử lý những đơn thỏa điều kiện.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Đơn từ 100000 đồng trở lên được miễn phí giao. Đếm số đơn được miễn phí và tổng giá trị của chúng.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Bài này cần hai biến tích lũy: một biến đếm tăng 1, một biến tổng tăng theo giá trị đơn. Cả hai cùng nằm trong khối <code>if</code>, vì chỉ đơn đủ điều kiện mới được tính.</p><pre><code class=\"language-python\">order_values = [120000, 45000, 80000, 15000, 240000]\nfree_count = 0\nfree_total = 0\nfor value in order_values:\n    if value &gt;= 100000:\n        free_count += 1\n        free_total += value\nprint(&quot;Số đơn miễn phí giao:&quot;, free_count)\nprint(&quot;Tổng giá trị:&quot;, free_total)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Chương trình in 2 đơn và 360000 đồng. Đổi mốc thành 50000 để xem số đơn thay đổi ra sao.</p>",
+  "notes_html": "<h3>4.1. Kiến thức trọng tâm</h3><ul><li>Vòng lặp <code>for</code> chạy khối lệnh một lần cho mỗi phần tử (mục 2.1).</li><li>Biến tích lũy được khởi tạo trước vòng lặp và cập nhật trong vòng lặp (mục 2.2).</li><li>Điều kiện <code>if</code> trong vòng lặp quyết định phần tử nào được xử lý (mục 2.3).</li></ul><h3>4.2. Đặt lại biến tổng trong vòng lặp</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Tình huống:</strong> tính tổng ba đơn nhưng kết quả luôn bằng đơn cuối cùng.</p><pre><code class=\"language-python\">for price in [12000, 45000, 8000]:\n    total = 0\n    total += price\nprint(total)</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Chạy thử:</strong> chương trình in 8000, trong khi tổng đúng là 65000.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Vì sao:</strong> mỗi vòng, <code>total</code> bị gán lại 0 nên mất phần đã cộng, trái với quy tắc khởi tạo ở mục 2.2.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Cách sửa:</strong> đưa dòng <code>total = 0</code> lên trước vòng lặp như ví dụ 3.2.</p><h3>4.3. Chọn cách viết</h3><div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Việc cần làm</th><th>Cách viết</th><th>Mục</th></tr></thead><tbody><tr><td>Xử lý mọi phần tử</td><td>Vòng lặp for</td><td>2.1</td></tr><tr><td>Tính một con số từ cả danh sách</td><td>Thêm biến tích lũy</td><td>2.2</td></tr><tr><td>Chỉ tính một số phần tử</td><td>Thêm điều kiện if</td><td>2.3</td></tr></tbody></table></div>",
+  "references": [
+   {
+    "title": "Python Tutorial: for Statements",
+    "url": "https://docs.python.org/3/tutorial/controlflow.html#for-statements"
+   },
+   {
+    "title": "Python Tutorial: Lists",
+    "url": "https://docs.python.org/3/tutorial/introduction.html#lists"
+   }
+  ],
+  "self_test_questions": [
+   {
+    "question": "Danh sách có 5 giá trị đơn hàng. Trong ví dụ 3.2, lệnh total += value chạy bao nhiêu lần?",
+    "options": [
+     "A. 1 lần",
+     "B. 4 lần",
+     "C. 5 lần",
+     "D. 6 lần"
+    ],
+    "correct_idx": "C",
+    "explanation": "Khối lặp chạy một lần cho mỗi phần tử, danh sách có 5 phần tử."
+   },
+   {
+    "question": "Ở mục 4.2, vì sao chương trình in 8000 thay vì 65000?",
+    "options": [
+     "A. Vòng lặp chỉ chạy một lần",
+     "B. Biến total bị gán lại 0 ở mỗi vòng",
+     "C. Lệnh print nằm sai chỗ",
+     "D. Danh sách thiếu phần tử"
+    ],
+    "correct_idx": "B",
+    "explanation": "Mỗi vòng total về 0 rồi mới cộng, nên cuối cùng chỉ còn giá trị của đơn cuối."
+   }
+  ],
+  "learn_with_ai": {
+   "prompt": "Tôi vừa học vòng lặp for trong Python. Hãy hỏi tôi 3 câu về giá trị của biến tổng sau từng vòng, chỉ nhận xét câu trả lời, không đưa lời giải.",
+   "verify": "Chạy lại ví dụ 3.2 với đúng danh sách AI đưa ra và so từng giá trị."
+  },
+  "example_summaries": [
+   "Áp dụng mục 2.1: in phiếu nhận cho từng mã đơn.",
+   "Áp dụng mục 2.2: cộng dồn giá trị năm đơn hàng.",
+   "Áp dụng mục 2.3: chỉ đếm đơn từ 100000 đồng."
+  ]
+ },
+ "orientation_parts": [
+  {
+   "title": "Môn học này học gì",
+   "summary": "Bốn chặng, từ câu lệnh đầu tiên tới chương trình quản lý cửa hàng.",
+   "html": "<div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Chặng</th><th>Nội dung chính</th></tr></thead><tbody><tr><td>1. Câu lệnh cơ bản</td><td>Biến, điều kiện, vòng lặp</td></tr><tr><td>2. Tổ chức mã</td><td>Hàm, mô-đun, xử lý lỗi</td></tr><tr><td>3. Dữ liệu</td><td>Danh sách, từ điển, đọc ghi tệp</td></tr><tr><td>4. Sản phẩm</td><td>Chương trình quản lý cửa hàng chạy trên dòng lệnh</td></tr></tbody></table></div>"
+  },
+  {
+   "title": "Học xong bạn làm được gì",
+   "summary": "Tự viết, chạy thử và sửa một chương trình nhỏ.",
+   "html": "<ul><li>Đọc một đoạn mã Python và nói được nó làm gì.</li><li>Viết chương trình xử lý danh sách đơn hàng có kiểm tra dữ liệu nhập.</li><li>Tìm và sửa lỗi bằng cách theo dõi giá trị của biến.</li></ul>"
+  },
+  {
+   "title": "Lợi ích cho bạn",
+   "summary": "Nền cho các môn sau và cho công việc lập trình viên.",
+   "html": "<ul><li><strong>Môn sau:</strong> cấu trúc dữ liệu, web và phân tích dữ liệu đều dùng lại vòng lặp và hàm.</li><li><strong>Đi làm:</strong> tự động hóa việc cộng sổ, đổi tên tệp, lọc bảng.</li><li><strong>Dùng AI đúng cách:</strong> hiểu mã thì mới biết đoạn mã AI viết sai ở đâu.</li></ul>"
+  }
+ ],
+ "lesson_quiz": [
+  {
+   "question_type": "SYNTAX",
+   "question": "Dòng lệnh nào mở đúng một vòng lặp duyệt danh sách `prices`?",
+   "options": [
+    "`for price in prices:`",
+    "`for prices in price:`",
+    "`for price of prices:`",
+    "`for (price in prices)`"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Từ khóa `in` nối biến lặp với danh sách, và dòng mở khối lệnh kết thúc bằng dấu hai chấm.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn thứ tự biến lặp, từ khóa `in` và danh sách; nhiều bạn nhầm với cú pháp của ngôn ngữ khác.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "EXECUTION_FLOW",
+   "question": "Danh sách có 4 giá đơn hàng. Khối lệnh thụt vào trong vòng lặp `for` chạy mấy lần?",
+   "options": [
+    "Chạy 3 lần",
+    "Chạy 4 lần",
+    "Chạy 5 lần",
+    "Chạy 1 lần"
+   ],
+   "correct_option_index": 1,
+   "explanation": "Vòng lặp chạy khối lệnh một lần cho mỗi phần tử, danh sách có 4 phần tử nên chạy 4 lần.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn quan hệ giữa số phần tử và số vòng lặp; hiểu lầm hay gặp là bỏ sót phần tử đầu.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "CODE_TRACE",
+   "question": "Đoạn mã sau in ra giá trị nào?\n\n```python\ntotal = 0\nfor price in [3000, 5000, 2000]:\n    total += price\nprint(total)\n```",
+   "options": [
+    "2000",
+    "8000",
+    "10000",
+    "5000"
+   ],
+   "correct_option_index": 2,
+   "explanation": "Biến tổng lần lượt bằng 3000, 8000 rồi 10000, và lệnh in chỉ chạy sau khi vòng lặp kết thúc.",
+   "instant_feedback": "Chưa chính xác! Hãy theo dõi giá trị của biến tích lũy sau từng vòng; hiểu lầm hay gặp là chỉ lấy phần tử cuối.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "COMPARISON",
+   "question": "Đặt `total = 0` trước vòng lặp khác gì so với đặt bên trong vòng lặp?",
+   "options": [
+    "Đặt trước thì chương trình chạy nhanh hơn",
+    "Đặt trong thì chương trình báo lỗi cú pháp",
+    "Hai cách viết luôn cho cùng một kết quả",
+    "Đặt trước thì tổng được giữ qua các vòng"
+   ],
+   "correct_option_index": 3,
+   "explanation": "Biến khởi tạo ngoài vòng lặp giữ được phần đã cộng, còn gán lại trong vòng lặp làm mất phần đó.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn vị trí khởi tạo biến tích lũy; nhiều bạn nghĩ vị trí đó chỉ là cách trình bày.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "TRAP_PREDICTION",
+   "question": "Lệnh `print(total)` bị thụt vào trong khối lặp của danh sách 3 đơn. Hiện tượng nào xảy ra?",
+   "options": [
+    "Màn hình có 3 dòng tổng tạm thời",
+    "Màn hình chỉ có 1 dòng tổng cuối cùng",
+    "Chương trình dừng ngay vì lỗi thụt lề",
+    "Biến tổng luôn bằng 0 ở mọi dòng in"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Lệnh in thuộc khối lặp nên chạy một lần mỗi vòng và hiện tổng tạm thời của vòng đó.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn vai trò của thụt lề; hiểu lầm hay gặp là coi lệnh in cuối luôn chạy một lần.",
+   "time_limit_sec": 30
+  }
+ ],
+ "reading_questions": [
+  {
+   "question": "Trong bài có dòng `total += price`. Dòng này làm gì với biến `total` ở mỗi vòng lặp?",
+   "explanation": "- Lệnh lấy giá trị cũ của biến tổng, cộng thêm giá đang xét rồi cất lại vào chính biến đó.\n- Sau vòng cuối, biến tổng bằng tổng của mọi phần tử trong danh sách."
+  },
+  {
+   "question": "Vẫn với dòng `total += price` và danh sách `prices = [12000, 45000, 8000]`, nếu giá 8000 đổi thành 10000 thì kết quả in ra là bao nhiêu?",
+   "explanation": "- Hai vòng đầu không đổi nên biến tổng vẫn bằng 57000 trước vòng thứ ba.\n- Vòng thứ ba cộng 10000, kết quả in ra là 67000."
+  },
+  {
+   "question": "Nếu dòng `total = 0` nằm trong khối lặp cùng với `total += price` thì kết quả sai ra sao và sửa thế nào?",
+   "explanation": "- Mỗi vòng, biến tổng bị gán lại 0 nên chỉ còn giá trị của phần tử cuối.\n- Cách sửa là đưa dòng khởi tạo lên trước vòng lặp."
+  }
+ ]
+}

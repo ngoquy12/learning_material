@@ -1,0 +1,219 @@
+{
+ "reading": {
+  "section1_title": "Lọc sản phẩm sắp hết hàng",
+  "section2_title": "Phương thức filter của mảng",
+  "problem_html": "<p class=\"text-slate-600 mb-4 leading-relaxed\">Trang quản trị của cửa hàng điện thoại Nam Phong hiển thị 320 sản phẩm. Mỗi sáng, nhân viên kho kéo hết trang để tìm những sản phẩm còn dưới năm chiếc rồi đặt hàng. Hôm nào vội, họ lướt qua vài dòng và khách phải nhận tin hết hàng sau khi đã đặt.</p><p class=\"text-slate-600 mb-4 leading-relaxed\">Đội phát triển viết vòng lặp để tìm sản phẩm sắp hết. Tuần sau, bộ phận bán hàng cần danh sách sản phẩm đang giảm giá, rồi kế toán cần danh sách sản phẩm trên mười triệu đồng. Ba yêu cầu chỉ khác nhau ở điều kiện, nhưng đoạn vòng lặp bị chép lại ba lần. Cần một cách viết mà phần lặp dùng chung, chỉ điều kiện thay đổi.</p>",
+  "diagram_svg": "<svg viewBox=\"0 0 800 260\" class=\"rikkei-diagram\" role=\"img\" aria-label=\"Mảng qua điều kiện lọc cho mảng mới\"><rect x=\"0\" y=\"0\" width=\"800\" height=\"260\" fill=\"#fbf8f7\"/><rect x=\"30\" y=\"80\" width=\"200\" height=\"100\" rx=\"14\" fill=\"#ffffff\" stroke=\"#e7dfde\"/><text x=\"130\" y=\"125\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\" fill=\"#171719\">Mảng gốc</text><text x=\"130\" y=\"152\" text-anchor=\"middle\" font-size=\"15\" fill=\"#4d484c\">320 sản phẩm</text><rect x=\"300\" y=\"80\" width=\"200\" height=\"100\" rx=\"14\" fill=\"#fbe9e8\" stroke=\"#be111c\"/><text x=\"400\" y=\"125\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\" fill=\"#be111c\">Điều kiện</text><text x=\"400\" y=\"152\" text-anchor=\"middle\" font-size=\"15\" fill=\"#4d484c\">stock &lt; 5</text><rect x=\"570\" y=\"80\" width=\"200\" height=\"100\" rx=\"14\" fill=\"#ffffff\" stroke=\"#e7dfde\"/><text x=\"670\" y=\"125\" text-anchor=\"middle\" font-size=\"18\" font-weight=\"700\" fill=\"#171719\">Mảng mới</text><text x=\"670\" y=\"152\" text-anchor=\"middle\" font-size=\"15\" fill=\"#4d484c\">Sản phẩm sắp hết</text><path d=\"M232 130 L296 130 M502 130 L566 130\" stroke=\"#706b70\" stroke-width=\"3\"/></svg>",
+  "knowledge_html": "<h3>2.1. filter giữ lại phần tử thỏa điều kiện</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Phương thức <code>filter</code> nhận một hàm kiểm tra và gọi hàm đó cho từng phần tử của mảng. Phần tử nào làm hàm trả về <code>true</code> thì được đưa vào kết quả, phần tử còn lại bị bỏ qua. Thứ tự các phần tử được giữ nguyên.</p><pre><code class=\"language-javascript\">const stocks = [12, 3, 0, 25];\nconst lowStocks = stocks.filter((stock) =&gt; stock &lt; 5);\nconsole.log(lowStocks);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Đọc đoạn mã thành lời: lấy những số tồn kho nhỏ hơn 5. Hàm mũi tên chỉ trả lời câu hỏi giữ hay bỏ, còn việc duyệt mảng do <code>filter</code> đảm nhận.</p><pre class=\"mermaid\">graph LR\n    A[Mảng sản phẩm] --&gt; B[Lấy một phần tử] --&gt; C{Tồn kho dưới 5?}\n    C --&gt;|Có| D[Đưa vào mảng mới] --&gt; E{Còn phần tử?}\n    C --&gt;|Không| E\n    E --&gt;|Có| B\n    E --&gt;|Không| F[Trả về mảng mới] --&gt; G[Hiện danh sách cần đặt]</pre><h3>2.2. Kết quả là mảng mới</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><code>filter</code> không sửa mảng gốc. Nó tạo một mảng khác chứa các phần tử được giữ lại, nên phải gán kết quả vào một biến để dùng tiếp. Nếu không phần tử nào thỏa điều kiện, kết quả là mảng rỗng, không phải <code>null</code>.</p><pre><code class=\"language-javascript\">const prices = [500, 900];\nconst expensive = prices.filter((price) =&gt; price &gt; 1000);\nconsole.log(expensive.length);\nconsole.log(prices.length);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Đoạn mã in 0 rồi in 2: mảng kết quả rỗng, còn mảng gốc vẫn đủ hai phần tử.</p><h3>2.3. Lọc mảng đối tượng theo nhiều điều kiện</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Với mảng đối tượng, hàm kiểm tra đọc thuộc tính của từng đối tượng. Hai điều kiện phải cùng đúng thì nối bằng <code>&amp;&amp;</code>; chỉ cần một điều kiện đúng thì nối bằng <code>||</code>.</p><pre><code class=\"language-javascript\">const isUrgent = (product) =&gt; product.stock &lt; 5 &amp;&amp; product.isSelling;\nconst urgentProducts = products.filter(isUrgent);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Đặt tên cho hàm kiểm tra giúp dòng lọc đọc như một câu và dùng lại được ở nhiều chỗ.</p>",
+  "interactive_visualizer": {
+   "is_applicable": true,
+   "title": "2.4. Mô phỏng cơ chế vận hành từng bước",
+   "explanation": "Theo dõi mảng kết quả lớn dần sau mỗi lần kiểm tra.",
+   "code_lines": [
+    "const stocks = [12, 3, 0];",
+    "const lowStocks = stocks.filter((stock) => stock < 5);",
+    "console.log(lowStocks);"
+   ],
+   "variables": [
+    {
+     "name": "stock",
+     "label": "Phần tử đang xét"
+    },
+    {
+     "name": "result",
+     "label": "Mảng kết quả"
+    }
+   ],
+   "steps": [
+    {
+     "line": 1,
+     "ram": {
+      "stock": "---",
+      "result": "[]"
+     },
+     "log": "Khai báo mảng tồn kho"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "stock": "12",
+      "result": "[]"
+     },
+     "log": "Số 12 không nhỏ hơn 5, bỏ qua"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "stock": "3",
+      "result": "[3]"
+     },
+     "log": "Số 3 nhỏ hơn 5, giữ lại"
+    },
+    {
+     "line": 2,
+     "ram": {
+      "stock": "0",
+      "result": "[3, 0]"
+     },
+     "log": "Số 0 nhỏ hơn 5, giữ lại"
+    },
+    {
+     "line": 3,
+     "ram": {
+      "stock": "---",
+      "result": "[3, 0]"
+     },
+     "log": "In mảng kết quả"
+    }
+   ]
+  },
+  "example_html": "<h3>3.1. Lọc số tồn kho thấp</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.1: giữ lại phần tử làm hàm kiểm tra trả về true.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Cho mảng số tồn kho của sáu kệ hàng, in các số nhỏ hơn 5.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Mỗi phần tử là một con số nên hàm kiểm tra so sánh trực tiếp. Sáu lần kiểm tra cho ra ba phần tử được giữ lại, theo đúng thứ tự xuất hiện trong mảng gốc.</p><pre><code class=\"language-javascript\">const stocks = [12, 3, 0, 25, 4, 9];\nconst lowStocks = stocks.filter((stock) =&gt; stock &lt; 5);\nconsole.log(lowStocks.join(&quot;, &quot;));</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Kết quả là 3, 0, 4. Đổi mốc 5 thành 10 và đoán trước kết quả rồi mới bấm chạy.</p><h3>3.2. Kiểm tra trước khi đặt hàng</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.2: kết quả là mảng mới, có thể rỗng.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>In số kệ cần đặt hàng. Nếu không có kệ nào, in \"Đủ hàng\". Cuối cùng in số kệ của mảng gốc.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Vì kết quả luôn là một mảng, chỉ cần xem độ dài để biết có phần tử nào hay không. Dòng in cuối cho thấy mảng gốc không thay đổi sau khi lọc.</p><pre><code class=\"language-javascript\">const stocks = [12, 30, 25];\nconst lowStocks = stocks.filter((stock) =&gt; stock &lt; 5);\nif (lowStocks.length === 0) {\n  console.log(&quot;Đủ hàng&quot;);\n} else {\n  console.log(`Cần đặt ${lowStocks.length} kệ`);\n}\nconsole.log(stocks.length);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Chương trình in \"Đủ hàng\" rồi in 3. Thêm số 2 vào mảng để xem nhánh còn lại hoạt động.</p><h3>3.3. Danh sách cần nhập gấp</h3><p class=\"text-slate-600 mb-4 leading-relaxed\">Áp dụng mục 2.3: lọc mảng đối tượng bằng hai điều kiện.</p><div class=\"p-4 rounded-xl border border-sky-200 bg-sky-50/60 my-4\"><p class=\"font-bold\">Yêu cầu bài toán</p><p>Sản phẩm cần nhập gấp khi còn dưới 5 chiếc và vẫn đang bán. In tên các sản phẩm đó.</p></div><p class=\"text-slate-600 mb-4 leading-relaxed\">Điều kiện thứ hai loại những mẫu đã ngừng kinh doanh: chúng hết hàng nhưng không cần nhập thêm. Hàm kiểm tra được đặt tên để dòng lọc nói rõ ý định.</p><pre><code class=\"language-javascript\">const products = [\n  { name: &quot;Tai nghe A1&quot;, stock: 2, isSelling: true },\n  { name: &quot;Ốp lưng cũ&quot;, stock: 0, isSelling: false },\n  { name: &quot;Sạc nhanh 20W&quot;, stock: 40, isSelling: true },\n  { name: &quot;Cáp USB-C&quot;, stock: 4, isSelling: true },\n];\nconst isUrgent = (product) =&gt; product.stock &lt; 5 &amp;&amp; product.isSelling;\nconst urgentProducts = products.filter(isUrgent);\nfor (const product of urgentProducts) {\n  console.log(product.name);\n}</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\">Màn hình có hai tên: Tai nghe A1 và Cáp USB-C.</p>",
+  "notes_html": "<h3>4.1. Kiến thức trọng tâm</h3><ul><li>Hàm kiểm tra trả về <code>true</code> thì phần tử được giữ lại (mục 2.1).</li><li>Mảng gốc không đổi, kết quả là mảng mới và có thể rỗng (mục 2.2).</li><li>Nhiều điều kiện được nối bằng <code>&amp;&amp;</code> hoặc <code>||</code> trong cùng hàm kiểm tra (mục 2.3).</li></ul><h3>4.2. Quên trả về giá trị trong hàm có ngoặc nhọn</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Tình huống:</strong> thêm ngoặc nhọn cho hàm mũi tên để viết nhiều dòng, sau đó mảng kết quả luôn rỗng.</p><pre><code class=\"language-javascript\">const stocks = [12, 3, 0];\nconst lowStocks = stocks.filter((stock) =&gt; {\n  stock &lt; 5;\n});\nconsole.log(lowStocks.length);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Chạy thử:</strong> chương trình in 0 dù có hai số nhỏ hơn 5, và không báo lỗi nào.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Vì sao:</strong> hàm không có <code>return</code> nên trả về <code>undefined</code>, được coi là sai; theo mục 2.1, mọi phần tử đều bị bỏ.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Cách sửa:</strong> thêm <code>return stock &lt; 5;</code> hoặc bỏ ngoặc nhọn như ví dụ 3.1.</p><h3>4.3. Lọc nhưng không dùng kết quả</h3><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Tình huống:</strong> gọi <code>filter</code> rồi in mảng gốc, danh sách vẫn đủ mọi sản phẩm.</p><pre><code class=\"language-javascript\">const stocks = [12, 3, 0];\nstocks.filter((stock) =&gt; stock &lt; 5);\nconsole.log(stocks.length);</code></pre><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Chạy thử:</strong> chương trình in 3 thay vì 2.</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Vì sao:</strong> mảng gốc không bị sửa, kết quả lọc không được gán vào biến nào (mục 2.2).</p><p class=\"text-slate-600 mb-4 leading-relaxed\"><strong>Cách sửa:</strong> gán kết quả vào một biến mới rồi dùng biến đó.</p>",
+  "references": [
+   {
+    "title": "MDN: Array.prototype.filter()",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/filter"
+   },
+   {
+    "title": "MDN: Arrow function expressions",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions"
+   }
+  ],
+  "self_test_questions": [
+   {
+    "question": "Mảng [7, 2, 5, 1] được lọc với điều kiện stock < 5. Mảng kết quả là gì?",
+    "options": [
+     "A. [7, 5]",
+     "B. [2, 1]",
+     "C. [1, 2]",
+     "D. [2, 5, 1]"
+    ],
+    "correct_idx": "B",
+    "explanation": "Chỉ 2 và 1 nhỏ hơn 5, thứ tự trong mảng gốc được giữ nguyên."
+   },
+   {
+    "question": "Không sản phẩm nào thỏa điều kiện thì filter trả về gì?",
+    "options": [
+     "A. null",
+     "B. undefined",
+     "C. Mảng rỗng",
+     "D. Mảng gốc"
+    ],
+    "correct_idx": "C",
+    "explanation": "Kết quả luôn là một mảng mới, không có phần tử nào thì mảng đó rỗng."
+   }
+  ],
+  "learn_with_ai": {
+   "prompt": "Tôi đang học filter trong JavaScript. Hãy đưa 3 hàm kiểm tra, mỗi hàm có thể đúng hoặc sai, và hỏi tôi kết quả lọc. Không đưa đáp án trước.",
+   "verify": "Dán từng hàm vào khung chạy của ví dụ 3.1 rồi so kết quả."
+  },
+  "example_summaries": [
+   "Áp dụng mục 2.1: tìm các kệ còn dưới 5 sản phẩm.",
+   "Áp dụng mục 2.2: xử lý cả khi không có kệ nào sắp hết.",
+   "Áp dụng mục 2.3: kết hợp số tồn kho và trạng thái đang bán."
+  ]
+ },
+ "orientation_parts": [
+  {
+   "title": "Môn học này học gì",
+   "summary": "Ba chặng, từ mảng dữ liệu tới trang web có tương tác.",
+   "html": "<div class=\"overflow-x-auto my-4\"><table class=\"w-full text-sm\"><thead><tr><th>Chặng</th><th>Nội dung chính</th></tr></thead><tbody><tr><td>1. Dữ liệu</td><td>Mảng, đối tượng</td></tr><tr><td>2. Giao diện</td><td>Phần tử trang và sự kiện</td></tr><tr><td>3. Sản phẩm</td><td>Trang quản lý kho hàng</td></tr></tbody></table></div>"
+  },
+  {
+   "title": "Học xong bạn làm được gì",
+   "summary": "Tự viết và sửa mã xử lý dữ liệu của một trang web.",
+   "html": "<ul><li>Đọc được một đoạn mã JavaScript ngắn.</li><li>Viết hàm lọc dữ liệu theo yêu cầu.</li><li>Tìm lỗi bằng cách in giá trị trung gian.</li></ul>"
+  },
+  {
+   "title": "Lợi ích cho bạn",
+   "summary": "Nền cho các môn web phía sau.",
+   "html": "<ul><li><strong>Môn sau:</strong> thư viện giao diện dùng lại cách xử lý mảng.</li><li><strong>Đi làm:</strong> làm được phần hiển thị dữ liệu.</li></ul>"
+  }
+ ],
+ "lesson_quiz": [
+  {
+   "question_type": "SYNTAX",
+   "question": "Lời gọi nào lọc đúng các số nhỏ hơn 5 trong mảng `stocks`?",
+   "options": [
+    "`stocks.filter((s) => s < 5)`",
+    "`stocks.filter(s < 5)`",
+    "`filter(stocks, s < 5)`",
+    "`stocks.filter = (s < 5)`"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Phương thức `filter` nhận một hàm kiểm tra, hàm này được gọi cho từng phần tử của mảng.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn tham số của `filter`; hiểu lầm hay gặp là truyền thẳng một biểu thức so sánh.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "EXECUTION_FLOW",
+   "question": "Mảng có 6 phần tử. Hàm kiểm tra truyền cho `filter` được gọi mấy lần?",
+   "options": [
+    "Được gọi 1 lần",
+    "Được gọi 6 lần",
+    "Được gọi 5 lần",
+    "Được gọi 7 lần"
+   ],
+   "correct_option_index": 1,
+   "explanation": "Hàm kiểm tra chạy đúng một lần cho mỗi phần tử, kể cả phần tử không được giữ lại.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn cách `filter` duyệt mảng; nhiều bạn nghĩ việc duyệt dừng ở phần tử đầu tiên phù hợp.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "CODE_TRACE",
+   "question": "Đoạn mã sau in ra giá trị nào?\n\n```javascript\nconst prices = [500, 900, 1500];\nconst expensive = prices.filter((price) => price > 800);\nconsole.log(expensive.length);\n```",
+   "options": [
+    "3",
+    "1",
+    "2",
+    "0"
+   ],
+   "correct_option_index": 2,
+   "explanation": "Chỉ 900 và 1500 lớn hơn 800 nên mảng kết quả có hai phần tử.",
+   "instant_feedback": "Chưa chính xác! Hãy xét từng phần tử với điều kiện; hiểu lầm hay gặp là đếm cả mảng gốc.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "COMPARISON",
+   "question": "Mảng gốc và mảng kết quả của `filter` khác nhau ở điểm nào?",
+   "options": [
+    "Mảng gốc bị xóa sau khi lọc xong",
+    "Mảng kết quả luôn dài hơn mảng gốc",
+    "Hai biến cùng trỏ vào một mảng cũ",
+    "Mảng kết quả là một mảng mới tạo"
+   ],
+   "correct_option_index": 3,
+   "explanation": "Phương thức này không sửa mảng gốc mà tạo một mảng khác chứa các phần tử được giữ lại.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn việc tạo mảng mới; nhiều bạn nghĩ mảng gốc bị thay đổi sau khi lọc.",
+   "time_limit_sec": 30
+  },
+  {
+   "question_type": "TRAP_PREDICTION",
+   "question": "Hàm kiểm tra viết là `(s) => { s < 5; }` và truyền cho `filter`. Kết quả ra sao?",
+   "options": [
+    "Mảng kết quả luôn rỗng",
+    "Mảng kết quả giữ đủ phần tử",
+    "Chương trình báo lỗi cú pháp",
+    "Mảng gốc bị xóa hết phần tử"
+   ],
+   "correct_option_index": 0,
+   "explanation": "Hàm có ngoặc nhọn mà thiếu `return` nên trả về `undefined`, và mọi phần tử đều bị bỏ.",
+   "instant_feedback": "Chưa chính xác! Hãy ôn giá trị trả về của hàm mũi tên; hiểu lầm hay gặp là tưởng ngoặc nhọn không ảnh hưởng.",
+   "time_limit_sec": 30
+  }
+ ],
+ "reading_questions": [
+  {
+   "question": "Trong bài có đoạn `stocks.filter((stock) => stock < 5)`. Hàm mũi tên trong đoạn này có nhiệm vụ gì?",
+   "explanation": "- Hàm trả lời câu hỏi giữ hay bỏ cho từng phần tử của mảng.\n- Phần tử nhỏ hơn 5 được đưa vào mảng kết quả, theo đúng thứ tự ban đầu."
+  },
+  {
+   "question": "Vẫn với `const stocks = [12, 3, 0, 25];`, nếu điều kiện `stock < 5` đổi thành `stock < 2` thì mảng kết quả là gì?",
+   "explanation": "- Số 3 không còn thỏa điều kiện mới nên bị bỏ qua.\n- Mảng kết quả chỉ còn một phần tử là 0."
+  },
+  {
+   "question": "Nếu viết `stock < 5;` trong ngoặc nhọn mà thiếu `return` thì mảng kết quả ra sao và sửa thế nào?",
+   "explanation": "- Hàm trả về `undefined` nên mọi phần tử đều bị bỏ, mảng kết quả rỗng.\n- Cách sửa là thêm lệnh trả về hoặc bỏ ngoặc nhọn."
+  }
+ ]
+}
