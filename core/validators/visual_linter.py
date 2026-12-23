@@ -13,7 +13,7 @@ import subprocess
 import json
 from typing import Tuple, List, Dict, Any
 from bs4 import BeautifulSoup, Tag
-from core.reading_budget import READING_TARGET_MINUTES
+from core.reading_budget import measure_html, READING_TARGET_MINUTES
 
 # Ngưỡng tối thiểu chỉ để loại trang rỗng/dở dang. Ngưỡng cũ 45 KB buộc mô hình độn bài
 # ra khỏi giới hạn 15 phút; độ dài thật được kiểm bằng số từ ở reading_validator.
@@ -204,8 +204,8 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
     tech_lower = tech_stack_meta.lower().strip()
     is_python_tech = (tech_lower == "python" or "python" in tech_lower) and not any(kw in tech_lower for kw in ["sql", "git", "bash", "docker", "agile", "architecture", "uml", "design"])
     if is_python_tech and not is_orientation_page:
-        sandbox_count = len(re.findall(r'runPythonCode|code-sb-', content))
-        if sandbox_count < 1:
+        # Đếm khung thật trong các mục: chuỗi runPythonCode còn nằm trong script dùng chung của mẫu.
+        if measure_html(content).sandboxes < 1:
             errors.append("Bài đọc môn Python thiếu Live Pyodide Sandboxes tương tác (tối thiểu 1 khung chạy mã có nút Chạy).")
 
     return len(errors) == 0, errors

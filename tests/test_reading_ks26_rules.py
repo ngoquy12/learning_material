@@ -269,3 +269,156 @@ def test_script_cua_skill_dung_cung_quy_tac(tmp_path, capsys, monkeypatch):
     assert code == 0, out
     code, out = run(_drop_first(page(), LEARN_WITH_AI), "--no-budget")
     assert code == 1 and "Học cùng AI" in out
+
+
+# ── Mục 4: nhận diện lỗi theo nội dung ───────────────────────────────────────
+
+
+def _before_mistakes(extra: str) -> str:
+    return _drop_first(page(), '<h3 id="sec-4-1">', extra + '<h3 id="sec-4-1">')
+
+
+@pytest.mark.parametrize("title", [
+    "Khi nào dùng for, khi nào dùng while", "So sánh hai cách duyệt", "Ma trận quyết định",
+    "Lựa chọn cách làm phù hợp", "Quy tắc cần nhớ", "Tổng hợp kiến thức",
+])
+def test_muc_4_tieu_de_thuong_khong_bi_coi_la_loi(title):
+    assert errors_of(_before_mistakes(f"<h3>4.3. {title}</h3><p>Nội dung tóm lại.</p>")) == []
+
+
+@pytest.mark.parametrize("extra", [
+    "<h3>4.3. Lỗi quên tăng biến đếm</h3><p>Mô tả.</p>",
+    "<h3>Sai lầm khi chia cho không</h3><p>Mô tả.</p>",
+    "<h3>4.3. Các lỗi thường gặp</h3><h4>Quên tăng biến đếm</h4><p>Mô tả.</p>",
+    "<h3>4.3. Những sai lầm thường gặp</h3><h4>Quên tăng biến đếm</h4><p>Mô tả.</p>",
+    '<h3>4.3. Bảng băm bị trùng khóa</h3><pre><code class="language-python">x = 1</code></pre>',
+])
+def test_muc_4_nhan_ra_loi_theo_noi_dung(extra):
+    errors = errors_of(_before_mistakes(extra))
+    assert len(errors) == 1 and "thiếu Tình huống" in errors[0], errors
+
+
+def test_muc_4_khong_co_loi_thi_noi_cach_nhan_ra():
+    html = page()
+    start, end = html.index('<h3 id="sec-4-1">'), html.index('<section id="section-5">')
+    errors = errors_of(html[:start] + "<h3>4.1. Tổng hợp</h3><p>Ý.</p></section>" + html[end:])
+    assert len(errors) == 1 and "không có lỗi thường gặp" in errors[0], errors
+    assert 'bắt đầu bằng "Lỗi" hoặc "Sai lầm"' in errors[0] and "khối mã" in errors[0]
+
+
+# ── Mục 4: các dạng nhãn ─────────────────────────────────────────────────────
+
+
+def _replace_label(label: str, new: str) -> str:
+    html = page()
+    start = html.index(f"<p><strong>{label}:</strong>")
+    end = html.index("</p>", start) + len("</p>")
+    return html[:start] + new + html[end:]
+
+
+@pytest.mark.parametrize("label,form", [
+    ("Vì sao", "<p><strong>Vì sao sai:</strong> vòng lặp dừng sớm.</p>"),
+    ("Vì sao", "<p>Vì sao lỗi xảy ra: vòng lặp dừng sớm.</p>"),
+    ("Cách sửa", "<p>Cách sửa lỗi: dùng mã ở mục 2.1.</p>"),
+    ("Chạy thử", "<p>Chạy thử với n = 3: biến đếm dừng ở hai.</p>"),
+    ("Tình huống", "<p>1. Tình huống: tra một mã đơn.</p>"),
+    ("Tình huống", "<p>Tình huống – tra một mã đơn.</p>"),
+    ("Vì sao", "<div>Vì sao: vòng lặp dừng sớm.</div>"),
+    ("Vì sao", "<div><span>Vì sao:</span> vòng lặp dừng sớm.</div>"),
+    ("Vì sao", '<div class="overflow-x-auto"><table><tr><th>Vì sao</th><td>Dừng sớm.</td></tr></table></div>'),
+    ("Vì sao", "<dl><dt>Vì sao</dt><dd>Dừng sớm.</dd></dl>"),
+    ("Vì sao", "<h4>Vì sao cụ thể</h4><p>Vòng lặp dừng sớm.</p>"),
+    ("Cách sửa", "<p><em>Ghi chú.</em><br><strong>Cách sửa</strong> dùng mã ở mục 2.1.</p>"),
+])
+def test_muc_4_nhan_dang_viet_khac(label, form):
+    assert errors_of(_replace_label(label, form)) == []
+
+
+def test_muc_4_nhan_la_tieu_de_con_thuoc_loi_bao_no():
+    html = page()
+    for label in ("Tình huống", "Chạy thử", "Vì sao", "Cách sửa"):
+        html = html.replace(f"<p><strong>{label}:</strong>", f"<h4>{label} cụ thể</h4><p>")
+    assert errors_of(html) == []
+
+
+def test_muc_4_khung_div_boc_hai_loi_khong_bao_thieu_nham():
+    wrapped = page()
+    start, end = wrapped.index("<p><strong>Tình huống:</strong>"), wrapped.index('<h3 id="sec-4-2">')
+    second = wrapped[end:wrapped.index('<section id="section-5">') - len("</section>")]
+    body = second[second.index("<p>"):]
+    wrapped = wrapped[:start] + "<div>" + wrapped[start:end] + body + "</div></section>" + wrapped[wrapped.index('<section id="section-5">'):]
+    assert errors_of(wrapped) == []
+
+
+@pytest.mark.parametrize("label,sentence", [
+    ("Vì sao", "<p>Vì sao danh sách chậm thì xem hình bên dưới.</p>"),
+    ("Cách sửa", "<p>Cách sửa này rất đơn giản.</p>"),
+    ("Vì sao", "<p>Hãy đọc kỹ <strong>vì sao</strong> nó chậm.</p>"),
+    ("Chạy thử", "<p>Chạy thử nghiệm xong thì ghi lại kết quả vào sổ: đó là thói quen tốt.</p>"),
+])
+def test_muc_4_cau_van_thuong_khong_phai_nhan(label, sentence):
+    errors = errors_of(_replace_label(label, sentence))
+    assert len(errors) == 1 and f"thiếu {label}" in errors[0], errors
+    assert f'mở đầu đoạn bằng "{label}:"' in errors[0]
+
+
+# ── Reviewer và cổng cùng quyết định môn không mã ────────────────────────────
+
+DESIGN_COURSE_DIR = "PM_IT105_Phân_tích_và_thiết_kế_hệ_thống"
+
+
+def _review_state(html: str, course_dir: str, tech_stack: str) -> dict:
+    return {"session_id": "Session 02", "lesson_id": "Lesson 01", "tech_stack": tech_stack,
+            "session_kind": "THEORY", "course_dir_name": f"pms/{course_dir}", "html_content": html,
+            "core_ssot": {"session_title": "Tra đơn hàng"}}
+
+
+def _review_errors(monkeypatch, html: str, course_dir: str) -> str:
+    """Lỗi của bộ kiểm khi chạy qua html_ux_reviewer; dừng trước bước gọi mô hình."""
+    from agents import reviewer_agents
+
+    real, seen = reviewer_agents.validate_resource, []
+
+    def spy(*args):
+        seen.extend(real(*args)[1])
+        return False, ["dừng ở đây"]
+
+    monkeypatch.setattr(reviewer_agents, "validate_resource", spy)
+    reviewer_agents.html_ux_reviewer(_review_state(html, course_dir, "sql"))
+    monkeypatch.setattr(reviewer_agents, "validate_resource", real)
+    return " ".join(seen)
+
+
+def test_reviewer_va_cong_cung_bo_ma_sai_cho_mon_khong_ma(tmp_path, monkeypatch):
+    html = page("sql").replace('<pre><code class="language-sql">total = 0</code></pre>', "")
+    assert "Mã sai" not in " ".join(f.message for f in gate(tmp_path, html, DESIGN_COURSE_DIR).findings)
+    assert "Mã sai" not in _review_errors(monkeypatch, html, DESIGN_COURSE_DIR)
+    assert "Mã sai" in _review_errors(monkeypatch, html, "PM_IT201_Co_so_du_lieu")
+
+
+def test_reviewer_cam_ma_python_theo_ten_mon(monkeypatch):
+    from agents import reviewer_agents
+
+    monkeypatch.setattr(reviewer_agents, "validate_resource", lambda *a: (True, []))
+    for name in ("check_structural_completeness", "check_unaccented_vietnamese", "check_forbidden_emojis",
+                 "check_knowledge_scope_violations", "check_forbidden_keywords"):
+        monkeypatch.setattr(reviewer_agents, name, lambda *a, **k: "")
+    state = _review_state("<p>def total(items): pass</p>", DESIGN_COURSE_DIR, "python")
+    feedback = reviewer_agents.html_ux_reviewer(state).get("feedback", "")
+    assert "mã" in feedback.lower(), feedback
+
+
+# ── Số khung chạy của môn Python ─────────────────────────────────────────────
+
+SANDBOX = '<pre><code id="code-sb-sb-{n}" class="language-python">print(1)</code></pre>'
+SHARED_SCRIPT = "<script>function runPythonCode(id) {{ return 'code-sb-'; }}</script>"
+
+
+@pytest.mark.parametrize("sandboxes,script,flagged", [(0, "", True), (1, "", False), (0, SHARED_SCRIPT, True)])
+def test_mon_python_dem_khung_chay_that(sandboxes, script, flagged):
+    from core.validators.visual_linter import validate_html_visual_layout
+
+    body = "".join(SANDBOX.format(n=n) for n in range(sandboxes))
+    html = f'<section id="section-3">{body}</section>{script.format()}'
+    errors = validate_html_visual_layout(html, {"tech_stack": "python", "skip_size_check": True})[1]
+    assert any("khung chạy" in e for e in errors) is flagged, errors

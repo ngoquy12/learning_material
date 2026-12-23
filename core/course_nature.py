@@ -44,6 +44,12 @@ def is_design_subject(tech_stack: str = "", course_name: str = "", lesson_title:
     return has_any_term(text, _load_keywords()["design"])
 
 
+def course_name_from_dir(course_dir: str) -> str:
+    """Tên môn để phân loại, lấy từ thư mục môn (ví dụ "pms/PM_IT103_UI_UX"): dấu gạch dưới đổi thành khoảng
+    trắng để khớp theo từ. Cổng kiểm và reviewer cùng dùng để quyết định môn có mã hay không như nhau."""
+    return Path(course_dir).name.replace("_", " ") if course_dir else ""
+
+
 def is_non_code_subject(tech_stack: str = "", course_name: str = "", lesson_title: str = "", session_title: str = "") -> bool:
     """
     True nếu môn/bài thuần khái niệm, quy trình hoặc mô hình hóa, nơi mã lập trình bị cấm.

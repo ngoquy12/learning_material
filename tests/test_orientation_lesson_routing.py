@@ -8,6 +8,9 @@ môn học và vai trò của thuật toán") cho thấy ba nơi trả lời câ
   `detect_session_type` trả ngay THEORY khi thấy loại tường minh, bỏ qua tiêu đề;
 - validator chạy sau (harness) chỉ có tiêu đề nên lại coi là ĐỊNH HƯỚNG.
 
+KS26: khi đã biết loại buổi thì chỉ buổi khai báo Định hướng đi luồng định hướng; từ khoá trong
+tiêu đề/chi tiết chỉ dùng khi không có loại buổi (công cụ độc lập như cổng kiểm).
+
 Các test ở đây khoá lại: cùng một lesson thì mọi nơi trả cùng một câu trả lời, lesson
 thường không bị ảnh hưởng, và vòng rút gọn nói rõ cần cắt bao nhiêu.
 """
@@ -63,10 +66,16 @@ class TestOneSourceOfTruth(unittest.TestCase):
             SessionType.ORIENTATION,
         )
 
-    def test_is_orientation_lesson_khong_bi_loai_buoi_theory_che_mat(self):
-        # Đây chính là lỗi của lần chạy thật: buổi được khai báo THEORY.
-        self.assertTrue(is_orientation_lesson(ORIENT_TITLE, ORIENT_DETAILS, session_kind="THEORY"))
-        self.assertTrue(is_orientation_lesson(NEUTRAL_TITLE, ORIENT_DETAILS, session_kind="THEORY"))
+    def test_buoi_da_khai_bao_loai_khac_thi_tu_khoa_khong_doi_luong(self):
+        # KS26: chỉ buổi khai báo Định hướng được miễn quy tắc bài đọc.
+        for kind in ("THEORY", "PRACTICE", SessionType.THEORY):
+            self.assertFalse(is_orientation_lesson(ORIENT_TITLE, ORIENT_DETAILS, session_kind=kind))
+            self.assertFalse(is_orientation_lesson(NEUTRAL_TITLE, ORIENT_DETAILS, session_kind=kind))
+
+    def test_khong_biet_loai_buoi_thi_moi_xet_tu_khoa(self):
+        for kind in ("", None):
+            self.assertTrue(is_orientation_lesson(ORIENT_TITLE, "", session_kind=kind))
+            self.assertTrue(is_orientation_lesson(NEUTRAL_TITLE, ORIENT_DETAILS, session_kind=kind))
 
     def test_buoi_dinh_huong_thi_moi_lesson_deu_dinh_huong(self):
         self.assertTrue(is_orientation_lesson(NORMAL_TITLE, NORMAL_DETAILS, session_kind="ORIENTATION"))
@@ -118,7 +127,7 @@ class TestValidatorUsesSameSource(unittest.TestCase):
             "</body></html>"
         )
 
-    def test_validator_coi_la_dinh_huong_du_loai_buoi_la_theory(self):
+    def test_validator_coi_la_dinh_huong_khi_buoi_khai_bao_dinh_huong(self):
         from core.validators.reading_validator import validate_reading_material
 
         _, errors = validate_reading_material(
@@ -126,7 +135,7 @@ class TestValidatorUsesSameSource(unittest.TestCase):
             {
                 "lesson_title": ORIENT_TITLE,
                 "lesson_details": ORIENT_DETAILS,
-                "lesson_type": "THEORY",
+                "lesson_type": "ORIENTATION",
                 "tech_stack": "python",
                 "enforce_word_budget": True,
             },
@@ -169,9 +178,12 @@ class TestReviewerMetadata(unittest.TestCase):
         return seen
 
     def test_vong_thu_lai_truyen_is_orientation_dung(self):
-        meta = self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS)
+        meta = self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS, "ORIENTATION")
         self.assertTrue(meta.get("is_orientation"))
         self.assertEqual(meta.get("lesson_details"), ORIENT_DETAILS)
+
+    def test_vong_thu_lai_buoi_ly_thuyet_khong_theo_tu_khoa(self):
+        self.assertFalse(self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS).get("is_orientation"))
 
     def test_vong_thu_lai_lesson_dau_mon_ap_quy_tac_bai_thuong(self):
         meta = self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS, is_first_lesson=True)
@@ -246,7 +258,7 @@ class TestReadingCreatorRouting(unittest.TestCase):
         return html, captured
 
     def test_bai_dinh_huong_dung_prompt_dinh_huong_va_noi_dung_pm(self):
-        html, prompts = self._generate(ORIENT_TITLE, ORIENT_DETAILS)
+        html, prompts = self._generate(ORIENT_TITLE, ORIENT_DETAILS, "ORIENTATION")
         both = prompts["system"] + prompts["user"]
         self.assertIn("ORIENTATION LESSON", both)
         self.assertIn(ORIENT_DETAILS, prompts["user"])
@@ -260,7 +272,7 @@ class TestReadingCreatorRouting(unittest.TestCase):
     def test_bai_dinh_huong_khong_co_mo_phong_24_va_sandbox(self):
         import re
 
-        html, _ = self._generate(ORIENT_TITLE, ORIENT_DETAILS)
+        html, _ = self._generate(ORIENT_TITLE, ORIENT_DETAILS, "ORIENTATION")
         # Mẫu trang luôn kèm hàm JS dùng chung (runVizStep...) trong <script>; thứ cần
         # vắng mặt là PHẦN TỬ trên trang.
         body = re.sub(r"<script\b[^>]*>.*?</script>", " ", html, flags=re.DOTALL | re.IGNORECASE)
@@ -274,12 +286,24 @@ class TestReadingCreatorRouting(unittest.TestCase):
     def test_bai_dinh_huong_sinh_ra_qua_duoc_validator_dinh_huong(self):
         from core.validators.reading_validator import validate_reading_material
 
-        html, _ = self._generate(ORIENT_TITLE, ORIENT_DETAILS)
+        html, _ = self._generate(ORIENT_TITLE, ORIENT_DETAILS, "ORIENTATION")
         _, errors = validate_reading_material(
             html, {"lesson_title": ORIENT_TITLE, "lesson_details": ORIENT_DETAILS,
-                   "lesson_type": "THEORY", "tech_stack": "python", "enforce_word_budget": True}
+                   "lesson_type": "ORIENTATION", "tech_stack": "python", "enforce_word_budget": True}
         )
         self.assertFalse(any("CẤM tạo code demo" in e for e in errors), errors)
+
+    def test_buoi_ly_thuyet_tieu_de_dinh_huong_dung_prompt_bai_thuong(self):
+        _, prompts = self._generate(ORIENT_TITLE, ORIENT_DETAILS)
+        self.assertNotIn("ORIENTATION LESSON", prompts["system"] + prompts["user"])
+
+    def test_video_va_phan_loai_theo_loai_buoi(self):
+        from agents.creators.video_script_creator import classify_video_lesson_type
+        from core.renderers.reading.lesson_classifier import classify_reading_type
+
+        self.assertNotEqual(classify_video_lesson_type(ORIENT_TITLE, ORIENT_DETAILS, "THEORY"), "Giới thiệu")
+        self.assertNotEqual(
+            classify_reading_type(ORIENT_TITLE, ORIENT_DETAILS, "THEORY")["type"], "ORIENTATION_LESSON")
 
     def test_lesson_dau_mon_dung_prompt_bai_thuong(self):
         _, prompts = self._generate(ORIENT_TITLE, ORIENT_DETAILS, is_first_lesson=True)

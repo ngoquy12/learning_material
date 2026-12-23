@@ -330,6 +330,9 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     _lesson_details = _ssot.get("lesson_details", "") or state.get("lesson_details", "")
     _session_kind = state.get("session_kind") or state.get("lesson_type", "")
     _is_first = bool(state.get("is_first_lesson"))
+    from core.course_nature import course_name_from_dir
+
+    _course_name = course_name_from_dir(state.get("course_dir_name", ""))
     is_valid_master, master_errs = validate_resource(
         "READING",
         html_content,
@@ -340,7 +343,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             "lesson_title": _lesson_title,
             "lesson_details": _lesson_details,
             "lesson_type": _session_kind,
-            "course_name": state.get("course_name", ""),
+            "course_name": _course_name,
             "is_first_lesson": _is_first,
             # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây
             # chỉ truyền lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm
@@ -393,7 +396,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
 
     # 4. Programmatic Non-Code Subject Zero-Code Check
     from core.course_nature import is_non_code_subject
-    course_name = state.get("course_name", "")
+    course_name = _course_name
     pm_lesson_details = state.get("core_ssot", {})
     lesson_title = str(state.get("lesson_title", "") or pm_lesson_details.get("session_title", ""))
     is_non_code = is_non_code_subject(tech_stack=tech_stack, course_name=course_name, lesson_title=lesson_title)

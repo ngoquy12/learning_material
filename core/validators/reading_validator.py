@@ -82,12 +82,25 @@ _LEARN_WITH_AI_ITEMS = 2
 _APPLIES_RE = re.compile(r"áp dụng mục 2\.\d", re.IGNORECASE)
 _EXAMPLE_TITLE_RE = re.compile(r"3\.\d")
 _MISTAKE_LABELS = ("Tình huống", "Chạy thử", "Vì sao", "Cách sửa")
-_LABEL_RES = {label: re.compile(rf"{label}(?=\s*(?:[:.(]|$))", re.IGNORECASE) for label in _MISTAKE_LABELS}
-# Tiêu đề Mục 4 nêu kiến thức tóm lại, không phải một lỗi thường gặp.
-_SUMMARY_TITLE_RE = re.compile(
-    r"[\d.\s]*(?:tổng kết|tóm tắt|kiến thức trọng tâm|bảng|ghi nhớ|điểm cần|điểm chính|kết luận|những điều)",
-    re.IGNORECASE,
-)
+# Nhãn: số thứ tự một cấp (tùy chọn), tên nhãn, đuôi ngắn (tối đa 5 từ) rồi dấu ngăn ":" "(" hoặc gạch ngang.
+_LABEL_NUMBER = r"(?:\d{1,2}[.)]\s+|[-•]\s+)?"
+_LABEL_TAIL = r"(?:\s+(?:[^\s:.(–—]|\.(?=\d))+){0,5}?"
+_LABEL_SEPARATOR = r"\s*(?:[:(–—]|\s-\s)"
+# Trong đoạn văn, đuôi chỉ được nhận khi có dấu ngăn: câu thường mở đầu bằng "Vì sao ..." không phải nhãn.
+_LABEL_RES = {
+    label: re.compile(rf"{_LABEL_NUMBER}{label}(?:{_LABEL_TAIL}{_LABEL_SEPARATOR}|\s*(?:\.|$))", re.IGNORECASE)
+    for label in _MISTAKE_LABELS
+}
+# Ô tiêu đề (tiêu đề con, ô bảng, chữ đậm đứng đầu đoạn) được có đuôi ngắn mà không cần dấu ngăn.
+_TITLE_LABEL_RES = {
+    label: re.compile(rf"{_LABEL_NUMBER}{label}{_LABEL_TAIL}(?:{_LABEL_SEPARATOR}|\s*\.?$)", re.IGNORECASE)
+    for label in _MISTAKE_LABELS
+}
+_TITLE_TAGS = ("h3", "h4", "h5", "h6", "dt", "summary", "th", "strong", "b")
+_INLINE_TAGS = ("span", "strong", "b", "em", "i")
+_LABEL_TAGS = _TITLE_TAGS + ("p", "li", "div", "span", "td", "dd")
+_MISTAKE_TITLE_RE = re.compile(r"[\d.)\s]*(?:lỗi|sai lầm)\b", re.IGNORECASE)
+_MISTAKE_GROUP_RE = re.compile(r"(?:lỗi|sai lầm) thường gặp", re.IGNORECASE)
 _OUTPUT_CLASSES = {"language-text", "language-txt", "language-output", "language-plaintext"}
 
 
@@ -172,46 +185,82 @@ def _is_wrong_code(pre) -> bool:
     return code is None or code.get("data-code") == "1" or not _OUTPUT_CLASSES & set(code.get("class", []))
 
 
+def _starts_block(tag) -> bool:
+    """Phần tử trong dòng chỉ là nhãn khi đứng đầu đoạn (hoặc ngay sau <br>)."""
+    node = tag
+    while node is not None and node.name in _INLINE_TAGS:
+        for sibling in node.previous_siblings:
+            if getattr(sibling, "name", None) == "br":
+                return True
+            if type(sibling) is NavigableString and sibling.strip():
+                return False
+            if getattr(sibling, "name", None) and _text(sibling):
+                return False
+        node = node.parent
+    return True
+
+
+def _is_label(tag, label: str) -> bool:
+    if tag.name not in _LABEL_TAGS or (tag.name in _INLINE_TAGS and not _starts_block(tag)):
+        return False
+    patterns = _TITLE_LABEL_RES if tag.name in _TITLE_TAGS else _LABEL_RES
+    return bool(patterns[label].match(_text(tag)))
+
+
 def _label_count(tags, label: str) -> int:
-    matched = [t for t in tags
-               if t.name in ("p", "li", "h4", "h5", "h6", "dt", "summary", "strong", "b") and _LABEL_RES[label].match(_text(t))]
-    ids = {id(t) for t in matched}
-    return sum(1 for t in matched if not any(id(parent) in ids for parent in t.parents))
+    """Số nhãn trong đoạn; phần tử bọc ngoài một nhãn khác (div, p quanh strong) không tính thêm."""
+    matched = [t for t in tags if _is_label(t, label)]
+    outer = {id(parent) for t in matched for parent in t.parents}
+    return sum(1 for t in matched if id(t) not in outer)
 
 
 def _mistake_errors(soup, is_non_code: bool) -> List[str]:
-    """Mỗi lỗi thường gặp của Mục 4 (một tiêu đề h3/h4) đủ Tình huống, Chạy thử, Vì sao, Cách sửa và mã sai."""
+    """
+    Mỗi lỗi thường gặp của Mục 4 đủ Tình huống, Chạy thử, Vì sao, Cách sửa và mã sai. Một đoạn dưới tiêu đề
+    h3/h4 là lỗi khi tiêu đề bắt đầu bằng "Lỗi"/"Sai lầm", nằm dưới tiêu đề "lỗi thường gặp", có ít nhất
+    một nhãn hoặc có khối mã; còn lại là đoạn tóm tắt hay bảng quyết định.
+    """
     sec = soup.find(id="section-4")
     if sec is None:
         return []
     segments = [(None, [])]
     for tag in sec.find_all(True):
-        if tag.name in ("h3", "h4") and not any(r.match(_text(tag)) for r in _LABEL_RES.values()):
+        # Tiêu đề chính là một nhãn thì thuộc về lỗi đang xét, không mở đoạn mới.
+        if tag.name in ("h3", "h4") and not any(_is_label(tag, label) for label in _MISTAKE_LABELS):
             segments.append((tag, []))
         else:
             segments[-1][1].append(tag)
 
     required = ", ".join(_MISTAKE_LABELS) + ("" if is_non_code else " và Mã sai")
-    errors, found = [], 0
+    errors, found, parents = [], 0, []
     for i, (heading, tags) in enumerate(segments):
+        title = _text(heading) if heading is not None else ""
+        in_group = False
+        if heading is not None:
+            parents = [(level, text) for level, text in parents if level < heading.name]
+            in_group = any(_MISTAKE_GROUP_RE.search(text) for _, text in parents)
+            parents.append((heading.name, title))
         counts = {label: _label_count(tags, label) for label in _MISTAKE_LABELS}
         codes = sum(1 for t in tags if t.name == "pre" and _is_wrong_code(t))
-        title = _text(heading) if heading is not None else ""
-        if not any(counts.values()):
+        if not any(counts.values()) and not codes:
             following = segments[i + 1][0] if i + 1 < len(segments) else None
-            is_group = heading is not None and following is not None and following.name > heading.name
-            if heading is None or _SUMMARY_TITLE_RE.match(title) or (is_group and not codes):
+            is_container = heading is not None and following is not None and following.name > heading.name
+            if is_container or not (in_group or _MISTAKE_TITLE_RE.match(title)):
                 continue
         items = max(1, *counts.values())
         found += items
         missing = [label for label in _MISTAKE_LABELS if counts[label] < items]
+        forms = [f'mở đầu đoạn bằng "{label}:"' for label in missing]
         if not is_non_code and codes < items:
             missing.append("Mã sai")
+            forms.append("đặt mã sai trong một khối <pre>")
         if missing:
             errors.append(f"Mục 4: lỗi thường gặp \"{title or 'đầu mục'}\" thiếu {', '.join(missing)} "
-                          f"(mỗi lỗi cần đủ {required}).")
+                          f"(mỗi lỗi cần đủ {required}; {', '.join(forms)}).")
     if not found:
-        errors.append(f"Mục 4: không có lỗi thường gặp nào, cần ít nhất 1 lỗi đủ {required}.")
+        errors.append(f"Mục 4: không có lỗi thường gặp nào, cần ít nhất 1 lỗi đủ {required}. Một lỗi được nhận ra khi "
+                      'tiêu đề h3/h4 bắt đầu bằng "Lỗi" hoặc "Sai lầm", nằm dưới tiêu đề "Lỗi thường gặp", '
+                      "có đoạn mở đầu bằng một trong các nhãn trên, hoặc có khối mã.")
     return errors
 
 

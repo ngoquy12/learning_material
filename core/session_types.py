@@ -171,18 +171,14 @@ def is_orientation_lesson(
     tường minh ("THEORY") và bỏ qua tiêu đề; còn validator chạy sau lại chỉ có tiêu đề.
     Kết quả: cùng một bài, nơi sinh coi là bài lập trình, nơi kiểm coi là định hướng.
 
-    Lesson là định hướng khi buổi chứa nó được khai báo ORIENTATION, HOẶC tiêu đề/chi
-    tiết lesson chứa từ khoá định hướng (cùng danh sách `get_orientation_keywords()`).
-    Loại buổi khác (THEORY...) KHÔNG che mất tiêu đề/chi tiết: một buổi lý thuyết hoàn
-    toàn có thể mở đầu bằng một lesson định hướng.
-
-    Ngoại lệ (KS26): lesson đầu môn (`is_first_lesson`, xem first_theory_lesson) là bài đọc thường có
-    khối định hướng riêng, nên từ khoá trong tiêu đề/chi tiết không chuyển nó sang luồng định hướng;
-    chỉ buổi khai báo ORIENTATION mới làm vậy.
+    KS26: khi đã biết loại buổi (`session_kind`), chỉ buổi khai báo ORIENTATION được đi luồng định
+    hướng; tiêu đề/chi tiết lesson không đổi được điều đó. Chỉ khi không có loại buổi (công cụ độc
+    lập như cổng kiểm) mới xét từ khoá định hướng (`get_orientation_keywords()`) trong tiêu đề/chi
+    tiết, trừ lesson đầu môn (`is_first_lesson`), vốn là bài đọc thường có khối định hướng riêng.
     """
     kind = str(getattr(session_kind, "value", session_kind) or "").upper().strip()
-    if kind == SessionType.ORIENTATION.value:
-        return True
+    if kind in SessionType.__members__:
+        return kind == SessionType.ORIENTATION.value
     if is_first_lesson:
         return False
     return (
