@@ -755,9 +755,9 @@ def detect_tech_stack_from_curriculum(sessions: list, excel_path: str) -> str:
     outline_summary = f"Môn học: {course_name}\nCác session tiêu biểu: " + ", ".join(session_titles)
 
     try:
-        from core.llm_router import call_llm
-        prompt = f"""Bạn là Chuyên gia Kiến trúc Sư phạm (Curriculum Domain Architect).
-Hãy phân tích thông tin môn học và xuất ra ĐÚNG 1 TỪ KHÓA ĐỊNH DẠNG DOMAIN/TECH-STACK ngắn gọn đại diện cho công nghệ/miền tri thức chính của môn học này.
+        from core.llm import call_llm
+        system_prompt = "Bạn là Chuyên gia Kiến trúc Sư phạm (Curriculum Domain Architect)."
+        prompt = f"""Hãy phân tích thông tin môn học và xuất ra ĐÚNG 1 TỪ KHÓA ĐỊNH DẠNG DOMAIN/TECH-STACK ngắn gọn đại diện cho công nghệ/miền tri thức chính của môn học này.
 
 Ví dụ định dạng trả về (chỉ trả về 1 chuỗi dạng category/domain, không giải thích):
 - Môn Quản lý phiên bản Git -> vcs/git
@@ -774,7 +774,7 @@ Thông tin môn học:
 
 Chỉ trả về 1 chuỗi domain/tech-stack dạng category/technology ngắn gọn:"""
         
-        domain = call_llm(prompt, temperature=0.0).strip().lower()
+        domain = call_llm(system_prompt, prompt, agent_name="Tech_Stack_Detector").strip().lower()
         domain = domain.replace("`", "").replace('"', '').replace("'", "").strip()
         if domain and len(domain) < 50:
             return domain

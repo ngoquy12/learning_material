@@ -7,6 +7,7 @@ import json
 import pytest
 
 from cli.commands import workflow_cmd
+from cli.curriculum_parser import detect_tech_stack_from_curriculum
 from core import graph, paths
 from tests.test_existing_content import _setup
 
@@ -78,3 +79,15 @@ def test_prerequisite_check_runs_once_per_course(tmp_path, monkeypatch):
         with pytest.raises(ValueError, match="2 vi phạm BLOCKER"):
             graph.node_prerequisite_check(_guard_state(number))
     assert calls == [len(TITLES)]
+
+
+def test_tech_stack_is_detected_by_the_llm(monkeypatch):
+    seen = []
+
+    def fake(system_prompt, user_prompt, json_mode=False, agent_name="", session_id="", lesson_id="", response_schema=None):
+        seen.append((agent_name, user_prompt))
+        return "`Database/SQL`\n"
+
+    monkeypatch.setattr("core.llm.call_llm", fake)
+    assert detect_tech_stack_from_curriculum(_pm(), "Co_so_du_lieu.xlsx") == "database/sql"
+    assert len(seen) == 1 and "Co so du lieu" in seen[0][1]
