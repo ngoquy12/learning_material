@@ -16,6 +16,8 @@ from core.renderers.reading.code_guard import escape_inline
 from core.renderers.reading.html_sanitizer import strip_wrapping_fence
 from core.renderers.reading.ks26_blocks import render_example_cards, render_learn_with_ai, render_orientation
 from core.renderers.reading.ks26_design import apply_ks26_design, eyebrow_text
+from core.tech_language import normalize_stack, primary_language
+from core.utils.text_match import has_any_term
 
 # Directory containing templates
 TEMPLATES_HTML_DIR = Path(__file__).resolve().parent.parent.parent / "templates" / "html"
@@ -41,6 +43,28 @@ class ReadingTemplateRenderer:
         template = self.env.get_template("reading_master.html.j2")
         return template.render(**context)
 
+# Bộ chạy trong trình duyệt theo ngôn ngữ; ngôn ngữ khác chỉ hiển thị tĩnh.
+_BROWSER_ENGINES = {"python": "pyodide", "javascript": "js_worker", "typescript": "js_worker"}
+
+# Nhóm công nghệ không nêu ngôn ngữ nào, xét lần lượt, khớp theo từ nguyên vẹn.
+_STACK_GROUPS = (
+    (("database", "cơ sở dữ liệu"),
+     {"engine_type": "sql_sim", "hljs_languages": ["sql"], "visualizer_type": "sql", "name": "SQL"}),
+    (("git", "vcs", "github", "gitlab", "terminal", "bash", "shell", "cli", "cmd", "powershell", "docker", "kubernetes", "devops",
+      "linux", "unix"),
+     {"engine_type": "static", "hljs_languages": ["bash"], "visualizer_type": "cli"}),
+    (("web interface", "frontend", "front-end", "web"),
+     {"engine_type": "static", "hljs_languages": ["html", "css"], "visualizer_type": "concept"}),
+    (("agile", "scrum", "diagram", "uml", "design", "figma", "figjam", "ui", "ux", "wireframe", "prototype", "heuristics", "canva",
+      "copywriting", "word", "excel", "powerpoint", "office", "phân tích", "thiết kế", "kiến trúc", "system analysis",
+      "software architecture", "management", "theory", "concept", "process", "tin học", "marketing", "business", "testing", "qa",
+      "kiểm thử", "software engineering", "công nghệ phần mềm", "kỹ thuật phần mềm", "programming", "lập trình", "algorithm",
+      "algorithms", "data structures", "thuật toán", "ai", "prompting", "prompt", "machine learning", "data science", "nosql",
+      "mongodb", "cloud", "aws", "azure", "network", "networking", "mạng máy tính", "security", "embedded", "mobile", "backend"),
+     {"engine_type": "static", "hljs_languages": ["plaintext", "markdown"], "visualizer_type": "concept"}),
+)
+
+
 def resolve_domain_engine(tech_stack: str) -> Dict[str, str]:
     """
     Determines engine type, hljs languages, and visualizer type based on tech_stack.
@@ -49,82 +73,26 @@ def resolve_domain_engine(tech_stack: str) -> Dict[str, str]:
     if not tech_stack or not str(tech_stack).strip():
         raise ValueError("❌ [LỖI THIẾU TECHNOLOGY STACK] resolve_domain_engine: 'tech_stack' bị trống. Hệ thống TUYỆT ĐỐI KHÔNG fallback/hardcode ngầm bất kỳ công nghệ nào. Vui lòng truyền --tech-stack chính xác từ PM.")
     
-    tech_lower = str(tech_stack).lower().strip()
+    lang = primary_language(tech_stack)
+    if lang and lang.key == "sql":
+        return {"engine_type": "sql_sim", "hljs_languages": ["sql"], "visualizer_type": "sql", "name": "SQL"}
+    if lang and lang.key == "html":
+        return {"engine_type": "static", "hljs_languages": ["html", "css"], "visualizer_type": "concept", "name": tech_stack}
+    if lang:
+        # Ngôn ngữ chưa có bộ chạy trong trình duyệt: hiển thị tĩnh đúng ngôn ngữ, không có khung chạy.
+        return {"engine_type": _BROWSER_ENGINES.get(lang.key, "static"), "hljs_languages": [lang.key],
+                "visualizer_type": "programming", "name": lang.name}
 
-    # 1. Database / SQL
-    if any(kw in tech_lower for kw in ["sql", "mysql", "postgres", "sqlite", "oracle", "database"]):
-        return {
-            "engine_type": "sql_sim",
-            "hljs_languages": ["sql"],
-            "visualizer_type": "sql",
-            "name": "SQL"
-        }
+    text = normalize_stack(tech_stack)
+    for terms, info in _STACK_GROUPS:
+        if has_any_term(text, terms):
+            return {**info, "hljs_languages": list(info["hljs_languages"]), "name": info.get("name") or tech_stack}
 
-    # 2. CLI / DevOps / Tooling
-    cli_keywords = ["git", "vcs", "github", "gitlab", "terminal", "bash", "shell", "cli", "cmd", "powershell", "docker", "kubernetes", "devops", "linux", "unix"]
-    if any(kw in tech_lower for kw in cli_keywords):
-        return {
-            "engine_type": "static",
-            "hljs_languages": ["bash"],
-            "visualizer_type": "cli",
-            "name": tech_stack or "Git/CLI"
-        }
-
-    # 3. Web Frontend (HTML / CSS / Tailwind / Responsive)
-    web_keywords = ["html", "css", "tailwind", "sass", "scss", "bootstrap", "web interface", "frontend"]
-    if any(kw in tech_lower for kw in web_keywords):
-        return {
-            "engine_type": "static",
-            "hljs_languages": ["html", "css"],
-            "visualizer_type": "concept",
-            "name": tech_stack or "HTML/CSS"
-        }
-
-    # 4. Pure Concept / Architecture / Agile / Process / UI-UX Design
-    concept_keywords = [
-        "agile", "scrum", "diagram", "uml", "design", "figma", "figjam", "ui", "ux",
-        "wireframe", "prototype", "heuristics", "canva", "copywriting", "word", "excel",
-        "powerpoint", "office", "phân tích", "thiết kế", "kiến trúc", "system analysis",
-        "software architecture", "management", "theory", "concept", "process"
-    ]
-    if any(kw in tech_lower for kw in concept_keywords):
-        return {
-            "engine_type": "static",
-            "hljs_languages": ["plaintext", "markdown"],
-            "visualizer_type": "concept",
-            "name": tech_stack or "UI/UX Design"
-        }
-
-    # 5. Programming Languages
-    if "typescript" in tech_lower or re.search(r'\bts\b', tech_lower):
-        return {"engine_type": "js_worker", "hljs_languages": ["typescript"], "visualizer_type": "programming", "name": "TypeScript"}
-    if "javascript" in tech_lower or re.search(r'\bjs\b', tech_lower) or "react" in tech_lower or "node" in tech_lower or "vue" in tech_lower:
-        return {"engine_type": "js_worker", "hljs_languages": ["javascript"], "visualizer_type": "programming", "name": "JavaScript"}
-    if "python" in tech_lower or re.search(r'\bpy\b', tech_lower) or "django" in tech_lower or "flask" in tech_lower or "fastapi" in tech_lower:
-        return {"engine_type": "pyodide", "hljs_languages": ["python"], "visualizer_type": "programming", "name": "Python"}
-    if "javascript" not in tech_lower and "java" in tech_lower:
-        return {"engine_type": "static", "hljs_languages": ["java"], "visualizer_type": "programming", "name": "Java"}
-    if re.search(r'c\+\+|\bcpp\b', tech_lower):
-        return {"engine_type": "static", "hljs_languages": ["cpp"], "visualizer_type": "programming", "name": "C++"}
-    if re.search(r'c#|\bcsharp\b|\.net\b|\bdotnet\b', tech_lower):
-        return {"engine_type": "static", "hljs_languages": ["csharp"], "visualizer_type": "programming", "name": "C#"}
-    if re.search(r'(?<![a-z])c(?![a-z])', tech_lower):
-        return {"engine_type": "static", "hljs_languages": ["c"], "visualizer_type": "programming", "name": "C"}
-    if "php" in tech_lower:
-        return {"engine_type": "static", "hljs_languages": ["php"], "visualizer_type": "programming", "name": "PHP"}
-    if re.search(r'\bgo\b|\bgolang\b', tech_lower):
-        return {"engine_type": "static", "hljs_languages": ["go"], "visualizer_type": "programming", "name": "Go"}
-    if "rust" in tech_lower:
-        return {"engine_type": "static", "hljs_languages": ["rust"], "visualizer_type": "programming", "name": "Rust"}
-
-    # Không khớp bất kỳ nhóm nào đã đăng ký -> báo lỗi rõ ràng thay vì âm thầm fallback về
-    # Python. Đây từng là bug thật: mọi tech_stack lạ (Go, Rust, PHP, Kotlin, Swift...) bị
-    # âm thầm render bằng engine Python/Pyodide, vi phạm chính cam kết "STRICTLY FORBIDS
-    # hardcoded fallback defaults" đã ghi ở docstring hàm này.
+    # Không âm thầm mặc định về một ngôn ngữ: mọi tech_stack lạ từng bị dựng bằng bộ chạy Python.
     raise ValueError(
-        f"❌ [LỖI TECH_STACK CHƯA ĐƯỢC ĐĂNG KÝ] resolve_domain_engine: không tìm thấy engine "
-        f"phù hợp cho tech_stack='{tech_stack}'. Vui lòng bổ sung nhóm nhận diện cho công nghệ "
-        f"này trong resolve_domain_engine() thay vì để hệ thống âm thầm mặc định về ngôn ngữ khác."
+        f"❌ [LỖI TECH_STACK CHƯA ĐƯỢC ĐĂNG KÝ] Không nhận ra công nghệ '{tech_stack}'. Hãy truyền --tech-stack nêu rõ ngôn ngữ "
+        "hoặc lĩnh vực của môn (ví dụ python/core, java/oop, database/sql, vcs/git, software_testing/qa), hoặc thêm công nghệ mới "
+        "vào core/tech_language.py."
     )
 
 

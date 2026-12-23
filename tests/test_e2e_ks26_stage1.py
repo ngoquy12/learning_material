@@ -510,6 +510,15 @@ def test_hand_edited_quiz_survives_and_is_published_when_it_passes(tmp_path):
     assert {p.name: p.read_bytes() for p in path.parent.iterdir()} == files  # tệp đánh dấu đã gỡ, bản sửa còn nguyên
 
 
+# ---------------------------------------------------------------- công nghệ của môn
+
+
+def test_unknown_technology_stops_before_any_llm_call(tmp_path):
+    run = Factory.create(tmp_path / "f", replace(PYTHON, tech_stack="xyz")).run(*PARTS, exit_code=1)
+    assert not run.agents()
+    assert "Không nhận ra công nghệ 'xyz'" in run.output and "Traceback" not in run.output
+
+
 # ---------------------------------------------------------------- tệp bị xóa sau khi xuất bản
 
 

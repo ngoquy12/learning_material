@@ -58,6 +58,7 @@ from core.draft_guard import LESSON_DRAFTS, edited_files, replacing_draft, snaps
 from core.exceptions import PrerequisiteBlockedError
 from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row
 from core.course_nature import non_code_of_state
+from core.renderers.reading_renderer import resolve_domain_engine
 from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import declared_session_type, detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
@@ -341,6 +342,13 @@ def execute_course_workflow(args) -> int:
         print(f"🤖 [Auto-Detected Tech Stack] Tự động trích xuất công nghệ từ giáo trình Excel: {tech_stack}")
     else:
         print(f"Detected course technology stack: {tech_stack}")
+    if "html" in requested_parts:
+        # Bộ dựng bài đọc cần biết công nghệ: phát hiện ở đây, không để tới lúc dựng trang, khi đã tốn lời gọi LLM.
+        try:
+            resolve_domain_engine(tech_stack)
+        except ValueError as exc:
+            print(f"Lỗi: {exc}")
+            return 1
 
     if not args.approve_pm:
         print("\n=========================================")

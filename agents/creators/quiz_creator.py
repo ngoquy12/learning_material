@@ -29,6 +29,11 @@ def extract_lang_tag(tech_stack: str, is_non_code: bool | None = None) -> str:
 
     if not tech_stack:
         return "markdown"
+    from core.tech_language import primary_language
+
+    lang = primary_language(tech_stack)
+    if lang:
+        return "css" if lang.key == "html" and "html" not in tech_stack.lower() else lang.key
     main_stack = tech_stack.split('/')[0].strip().lower()
     mapping = {
         "python": "python",

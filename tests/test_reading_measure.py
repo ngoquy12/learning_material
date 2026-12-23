@@ -240,7 +240,7 @@ def test_pipeline_code_lines(tmp_path, monkeypatch, tech_stack, lines, section):
 
 
 def test_renderer_code_lines_kotlin():
-    """resolve_domain_engine chưa đăng ký Kotlin nên không dựng được cả trang: đo từ bộ dựng khối mã và bước dọn."""
+    """Kotlin chưa có bộ chạy: thẻ mã tĩnh vẫn được đếm dòng."""
     from core.reading_html_sanitizer import sanitize_reading_html
     from core.renderers.reading.code_sandbox_renderer import convert_code_to_live_sandbox, resolve_language_info
 

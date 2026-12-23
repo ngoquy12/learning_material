@@ -606,7 +606,10 @@ def test_ma_that_mang_nhan_plaintext_van_la_ma_trong_markdown(build, tmp_path):
     source = 'package main\n\nfunc main() {}'
     block = f'<pre><code class="language-go">{source}</code></pre>'
     path = tmp_path / "reading.html"
+    # Go mang đúng tên ngôn ngữ (Ruling 33); nhãn plaintext chỉ còn ở công nghệ không nêu ngôn ngữ nào.
     path.write_text(build("Go", change={"knowledge_html": f"<h3>2.1. Ý</h3>{block}"}), encoding="utf-8")
+    assert f"```go\n{source}" in convert_html_to_markdown(str(path), default_lang="text")
+    path.write_text(build("software_testing/qa", change={"knowledge_html": f"<h3>2.1. Ý</h3>{block}"}), encoding="utf-8")
     assert f"```go\n{source}" in convert_html_to_markdown(str(path), default_lang="go")
     assert f"```code\n{source}" in convert_html_to_markdown(str(path), default_lang="text")
 

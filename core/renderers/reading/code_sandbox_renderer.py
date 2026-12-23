@@ -8,6 +8,9 @@ import re
 import html
 from typing import Dict, Any, List
 
+from core.tech_language import is_framework_only, normalize_stack, primary_language
+from core.utils.text_match import has_any_term
+
 LANGUAGE_MAPPING_REGISTRY = {
     "python": {"hljs": "language-python", "engine": "pyodide", "name": "Python"},
     "py": {"hljs": "language-python", "engine": "pyodide", "name": "Python"},
@@ -51,60 +54,46 @@ def _flag_output_blocks(html_text: str) -> str:
     return _PRE_BLOCK.sub(flag, html_text)
 
 
+_CLI_TERMS = ("git", "vcs", "github", "gitlab", "terminal", "bash", "shell", "cli", "cmd", "powershell", "docker", "kubernetes",
+              "devops", "linux", "unix")
+_NO_CODE_TERMS = ("agile", "scrum", "diagram", "uml", "design", "word", "excel", "powerpoint", "office", "tin học văn phòng",
+                  "phân tích", "thiết kế", "system analysis", "software architecture", "kiến trúc", "management", "pm", "theory",
+                  "concept", "process", "quy trình")
+
+
 def resolve_language_info(tech_stack: str) -> Dict[str, str]:
     """Resolve language metadata from tech_stack string without hardcoded fallbacks."""
     if not tech_stack or not str(tech_stack).strip():
         raise ValueError("❌ [LỖI THIẾU TECHNOLOGY STACK] resolve_language_info: 'tech_stack' bị trống. Vui lòng truyền --tech-stack chính xác từ PM.")
     
-    tech_lower = str(tech_stack).lower().strip()
-    non_coding_keywords = [
-        "git", "vcs", "github", "gitlab", "terminal", "bash", "shell", "cli", "cmd",
-        "powershell", "docker", "kubernetes", "devops", "linux", "unix",
-        "agile", "scrum", "diagram", "uml", "design", "word", "excel", "powerpoint",
-        "office", "tin học văn phòng", "phân tích", "thiết kế", "phân tích và thiết kế",
-        "phân tích thiết kế", "system analysis", "software architecture", "kiến trúc",
-        "management", "devops", "pm", "theory", "concept", "process", "quy trình"
-    ]
-    if any(kw in tech_lower for kw in non_coding_keywords):
-        is_cli = any(kw in tech_lower for kw in ["git", "vcs", "github", "gitlab", "terminal", "bash", "shell", "cli", "cmd", "powershell", "docker", "devops", "linux", "unix"])
-        return {
-            "hljs": "language-bash" if is_cli else "language-plaintext",
-            "engine": "static",
-            "name": tech_stack
-        }
-        
-    for key, info in LANGUAGE_MAPPING_REGISTRY.items():
-        if key in tech_lower:
+    lang = primary_language(tech_stack)
+    if lang:
+        key = "css" if lang.key == "html" and not re.search(r"(?<!\w)html", tech_stack.lower()) else lang.key
+        info = LANGUAGE_MAPPING_REGISTRY.get(key)
+        if info and not is_framework_only(tech_stack):
             return info
-    # Ngôn ngữ lập trình chưa có bộ tô màu: nhãn plaintext, nhưng khối mã thật được đánh dấu để vẫn đếm dòng.
+        # Không có bộ chạy phù hợp: thẻ mã tĩnh mang đúng ngôn ngữ, đánh dấu là mã thật để vẫn đếm dòng.
+        return {"hljs": info["hljs"] if info else f"language-{key}", "engine": "static", "name": lang.name, "mark_code": "1"}
+
+    text = normalize_stack(tech_stack)
+    if has_any_term(text, _CLI_TERMS):
+        return {"hljs": "language-bash", "engine": "static", "name": tech_stack}
+    if has_any_term(text, _NO_CODE_TERMS):
+        return {"hljs": "language-plaintext", "engine": "static", "name": tech_stack}
+    # Công nghệ không nêu ngôn ngữ: nhãn plaintext, nhưng khối mã thật được đánh dấu để vẫn đếm dòng.
     return {"hljs": "language-plaintext", "engine": "static", "name": tech_stack, "mark_code": "1"}
 
 def get_clean_language_name(tech_stack: str) -> str:
     """Normalize tech stack string to a clean, canonical language / tool name."""
     if not tech_stack:
         return "Mã nguồn"
-    t = tech_stack.lower()
-    if any(k in t for k in ["typescript", "ts"]):
-        return "TypeScript"
-    elif any(k in t for k in ["javascript", "js", "node", "react", "vue", "next"]):
-        return "JavaScript (ES6+)"
-    elif any(k in t for k in ["python", "py", "django", "flask", "fastapi"]):
-        return "Python 3"
-    elif any(k in t for k in ["java", "spring"]):
-        return "Java"
-    elif "c++" in t or "cpp" in t:
-        return "C++"
-    elif "c#" in t or "csharp" in t or "dotnet" in t or ".net" in t:
-        return "C#"
-    elif "sql" in t or "mysql" in t or "postgres" in t:
-        return "SQL"
-    elif any(k in t for k in ["bash", "sh", "linux", "git"]):
+    lang = primary_language(tech_stack)
+    if lang:
+        return {"python": "Python 3", "javascript": "JavaScript (ES6+)"}.get(lang.key, lang.name)
+    if has_any_term(normalize_stack(tech_stack), ("bash", "sh", "shell", "powershell", "linux", "git", "github")):
         return "Bash/CLI"
-    elif "html" in t or "css" in t:
-        return "HTML/CSS"
-    else:
-        words = tech_stack.split()
-        return words[0].capitalize() if words else "Mã nguồn"
+    words = tech_stack.split()
+    return words[0].capitalize() if words else "Mã nguồn"
 
 def highlight_code_syntax(line: str, tech_stack: str = "") -> str:
     """

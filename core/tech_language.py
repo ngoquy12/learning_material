@@ -46,6 +46,10 @@ _LANGUAGES: tuple[tuple[Language, str], ...] = (
 )
 
 
+# Framework cần môi trường riêng: mã của chúng không chạy được trong khung chạy của trình duyệt khi tech_stack chỉ nêu framework.
+_FRAMEWORKS = frozenset("django flask fastapi pandas pytorch tensorflow node react vue angular nestjs express".split())
+
+
 def _pattern(alias: str) -> str:
     # Số phiên bản dính liền ("python3", "html5", "java 17") vẫn là cùng công nghệ; "c" không khớp trong "c++", "c#".
     return re.escape(alias) + r"(?:\d[\d.]*)?(?![\w+#&])"
@@ -70,6 +74,15 @@ def primary_language(tech_stack: str) -> Language | None:
     first = min(found.values(), key=lambda item: item[0])[1]
     # "react, typescript" và "javascript/typescript" là mã TypeScript.
     return found["typescript"][1] if first.key == "javascript" and "typescript" in found else first
+
+
+def is_framework_only(tech_stack: str) -> bool:
+    """`tech_stack` nêu framework ("django", "react") mà không nêu tên ngôn ngữ."""
+    lang = primary_language(tech_stack)
+    if lang is None:
+        return False
+    rule = next(rule for item, rule in _RULES if item.key == lang.key)
+    return all(m.group(0).rstrip(".0123456789") in _FRAMEWORKS for m in rule.finditer(normalize_stack(tech_stack)))
 
 
 def is_programming_stack(tech_stack: str) -> bool:

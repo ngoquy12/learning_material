@@ -73,9 +73,6 @@ def fence_language(tech_stack: str) -> str:
         lang = _HLJS_TO_FENCE.get(resolve_language_info(tech_stack)["hljs"], "")
     except ValueError:
         return ""
-    # resolve_language_info khớp khóa "c" trước "cpp" nên C++ bị nhận là C.
-    if lang == "c" and ("++" in tech_stack or "cpp" in tech_stack.lower()):
-        return "cpp"
     return lang
 
 
