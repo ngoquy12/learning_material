@@ -6,6 +6,7 @@ import openpyxl
 
 from core.harness.gates.quiz import LESSON_HEADERS, LESSON_SHEET, check_quiz_lesson, parse_quiz_md
 from core.harness.options import VerifyOptions
+from core.lms_html import to_lms_html
 from core.quiz_excel import export_lesson_quiz_to_excel, write_lesson_quiz_markdown
 
 FIXTURE = Path(__file__).parent / "fixtures" / "quiz_lesson_sample.json"
@@ -32,11 +33,14 @@ def test_xlsx_dung_sheet_16_cot_va_kieu_o(tmp_path):
     ws, rows = _rows(out)
     assert tuple(rows[0]) == LESSON_HEADERS
     assert len(rows) == 1 + len(qs)
+    # LMS hiển thị ô Excel dạng HTML: mã trong dấu ` phải thành <code>, không còn dấu ` thô.
+    assert any("<code>RikkeiClass21/library-app</code>" in row[0] for row in rows[1:])
+    assert not any("`" in str(cell) for row in rows[1:] for cell in row)
     for q, row in zip(qs, rows[1:]):
-        assert row[0] == q["question"]
+        assert row[0] == to_lms_html(q["question"])
         assert row[1] == "SINGLE_CHOICE"
         assert row[2] == 1 and isinstance(row[2], int)
-        assert row[3:7] == q["options"]
+        assert row[3:7] == [to_lms_html(o) for o in q["options"]]
         assert row[7:15] == [None] * 8
         assert row[15] == str(q["correct_option_index"] + 1)
         assert isinstance(row[15], str)
