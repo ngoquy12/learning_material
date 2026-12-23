@@ -50,10 +50,10 @@ def test_md_session_co_dung_cau_truc_va_qua_cong_quiz_session(tmp_path):
     xlsx = tmp_path / "exit_quiz.xlsx"
     md = tmp_path / "exit_quiz.md"
     export_quiz_to_excel(qs, str(xlsx))
-    write_session_quiz_markdown(qs, str(md), "Quizz cuối giờ: Session 01 - Tổng quan")
+    write_session_quiz_markdown(qs, str(md), "Quiz cuối giờ: Session 01 - Tổng quan")
 
     text = md.read_text(encoding="utf-8")
-    assert text.startswith("# Quizz cuối giờ: Session 01 - Tổng quan")
+    assert text.startswith("# Quiz cuối giờ: Session 01 - Tổng quan")
     assert text.count("### Câu ") == 45
     assert "**Đáp án đúng:** B" in text  # câu 1: isCorrect = 2
     assert "- A: Đúng vì sum cộng mọi phần tử." in text  # lời giải từng phương án theo đúng thứ tự xlsx
@@ -67,7 +67,7 @@ def test_md_khop_dap_an_voi_xlsx_sau_khi_xuat(tmp_path):
     qs = make_questions()
     xlsx = tmp_path / "exit_quiz.xlsx"
     export_quiz_to_excel(qs, str(xlsx))
-    write_session_quiz_markdown(qs, str(tmp_path / "exit_quiz.md"), "Quizz cuối giờ: X")
+    write_session_quiz_markdown(qs, str(tmp_path / "exit_quiz.md"), "Quiz cuối giờ: X")
     messages = [f.message for f in check_quiz_session(tmp_path, VerifyOptions()).findings]
     assert not any("khác đáp án md" in m for m in messages)
 
@@ -83,7 +83,8 @@ def test_nhom_theo_category(tmp_path):
 
 
 def test_buoi_dau_khong_sinh_bo_dau_gio():
-    from cli.commands.workflow_cmd import needs_entrance_quiz
+    from core.session_types import session_quiz_sets
 
-    assert needs_entrance_quiz([]) is False
-    assert needs_entrance_quiz(["Bài trước"]) is True
+    sessions = [{"session_id": f"Session {n:02d}", "title": t, "lessons": []} for n, t in ((1, "Biến"), (2, "Vòng lặp"))]
+    assert session_quiz_sets(sessions, "Session 01") == ("exit_quiz",)
+    assert session_quiz_sets(sessions, "Session 02") == ("entrance_quiz", "exit_quiz")

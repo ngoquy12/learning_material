@@ -26,7 +26,7 @@ from core.harness.quiz_rules import NEEDS_REVIEW_SUFFIX
 
 JOURNAL_NAME = ".ks26_migration.json"
 
-_LEGACY_DIR = "legacy"
+LEGACY_DIR = "legacy"
 _SESSION_RE = re.compile(r"^session\s*\d+")
 _LESSON_RE = re.compile(r"^lesson\s*\d+")
 _LESSON_EXCEL_RE = re.compile(r"^quizz_session0*(\d+)_lesson0*(\d+)$")
@@ -109,8 +109,8 @@ def _target_of(folder: Path, inner: Path, in_lesson: bool) -> tuple[Path, str]:
         kinds = [k for mark, k in _SESSION_QUIZ_MARKS.items() if mark in name.casefold()]
         # Tệp khóa của Excel (~$) và tệp trong thư mục con không phải bộ quiz.
         if len(kinds) != 1 or len(inner.parts) > 1 or name.startswith("~$"):
-            target = owner / _LEGACY_DIR / folder.name / inner
-            return target, f"Không rõ đầu giờ hay cuối giờ, chuyển vào {_LEGACY_DIR}/: {folder.name}/{inner.as_posix()}"
+            target = owner / LEGACY_DIR / folder.name / inner
+            return target, f"Không rõ đầu giờ hay cuối giờ, chuyển vào {LEGACY_DIR}/: {folder.name}/{inner.as_posix()}"
         return owner / folder_name(kinds[0]) / _renamed(kinds[0], name), ""
     kind = "lesson_quiz" if in_lesson and _is_old_lesson_quiz(folder.name) else kind_of_folder(folder.name)
     return owner / folder_name(kind) / inner.parent / _renamed(kind, name), ""

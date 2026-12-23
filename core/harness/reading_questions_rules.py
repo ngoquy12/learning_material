@@ -19,7 +19,7 @@ from core.code_style import find_code_style_issues, find_non_english_identifiers
 from core.harness.text_rules import find_all_caps, find_banned_words, find_bracket_tags, find_emoji
 
 QUESTION_COUNT = 3
-HINT_MIN_BULLETS, HINT_MAX_BULLETS = 2, 4
+HINT_MIN_BULLETS, HINT_MAX_BULLETS = 2, 3
 TITLE_PREFIX = "# Bộ câu hỏi kiểm tra bài đọc"
 HINT_MARKER = "Gợi ý trả lời"
 NEEDS_REVIEW_SUFFIX = ".needs_review.json"

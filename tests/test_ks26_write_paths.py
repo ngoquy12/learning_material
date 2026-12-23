@@ -99,7 +99,7 @@ def test_pipeline_runs_twice_on_one_course(tmp_path, monkeypatch):
     pm = tmp_path / "Mon.xlsx"
     pm.write_bytes(b"")
     course = tmp_path / "output" / "pms" / "Mon"
-    # Bộ đầu giờ chỉ có khung (không phải nội dung) còn sót ở buổi lý thuyết đầu tiên phải bị xóa cả tệp đánh dấu.
+    # Tệp còn sót trong thư mục đầu giờ của buổi lý thuyết đầu tiên: pipeline không xóa gì, cũng không sinh bộ đó.
     stale = course / "Session 01" / "entrance_quiz"
     stale.mkdir(parents=True)
     for name in ("entrance_quiz.md", "entrance_quiz.needs_review.json"):
@@ -131,7 +131,8 @@ def test_pipeline_runs_twice_on_one_course(tmp_path, monkeypatch):
         for kind in kinds:
             assert {p.name for p in (course / session / kind).iterdir()} == {
                 f"{kind}.md", f"{kind}.xlsx", f"{kind}.needs_review.json"}
-    assert not stale.exists()
+    assert {p.name for p in stale.iterdir()} == {"entrance_quiz.md", "entrance_quiz.needs_review.json"}
+    assert (stale / "entrance_quiz.md").read_text(encoding="utf-8") == "# Quizz đầu giờ"
     assert "Session 02/Lesson 01/lesson_quiz/lesson_quiz_s02_l01.xlsx" in first
     assert "Session 02/Lesson 01/reading/reading.html" in first
     assert "Session 02/Lesson 01/reading_questions/reading_questions.md" in first

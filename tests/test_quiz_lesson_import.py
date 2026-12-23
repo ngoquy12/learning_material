@@ -67,7 +67,7 @@ def test_md_dung_dinh_dang(tmp_path):
     md = tmp_path / "quiz.md"
     write_lesson_quiz_markdown(qs, str(md), "Bài học mẫu")
     text = md.read_text(encoding="utf-8")
-    assert text.startswith("# Quizz lesson: Bài học mẫu\n")
+    assert text.startswith("# Quiz lesson: Bài học mẫu\n")
     assert "### Câu 1 (SYNTAX)" in text
     assert "**Đáp án đúng:** C" in text  # correct_option_index 2 của câu 1
     assert text.count("**Giải thích:**") == 5
@@ -105,7 +105,7 @@ def test_artifact_writer_ghi_quiz_md_canh_quiz_json(tmp_path):
     write_state_artifacts_to_disk(state, lesson_dir)
     folder = lesson_dir / "lesson_quiz"
     md = (folder / "quiz.md").read_text(encoding="utf-8")
-    assert md.startswith("# Quizz lesson: Bài học mẫu")
+    assert md.startswith("# Quiz lesson: Bài học mẫu")
     assert (folder / "quiz.json").exists()
     result = check_quiz_lesson(folder, VerifyOptions())
     assert [f.message for f in result.findings if f.severity == "error"] == []

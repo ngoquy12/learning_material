@@ -278,7 +278,7 @@ def test_buoc_cap_buoi_chay_sau_bai_giang_va_truoc_quiz_buoi():
     src = Path(wc_path()).read_text(encoding="utf-8")
     lecture = src.index('"Bài giảng trên lớp", classroom_lecture_generator_agent.generate_lecture')
     lab = src.index("_run_session_lab_guide(\n                    summary")
-    quiz = src.index("# Quizzes Dau Gio / Cuoi Gio")
+    quiz = src.index("quiz_sets = session_quiz_sets(")
     assert lecture < lab < quiz
 
 

@@ -53,7 +53,7 @@ from cli.publisher import (
 )
 from core.artifact_status import ArtifactStatus
 from core.semantic_cache import set_cache_namespace_prefix
-from core.session_types import detect_session_type, first_theory_lesson
+from core.session_types import detect_session_type, first_theory_lesson, is_theory_session, session_quiz_sets
 
 
 def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
@@ -134,11 +134,6 @@ def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech
         forbidden_scope=forbidden_scope,
         session_id=session_id,
     )
-
-
-def needs_entrance_quiz(previous_theory_topics: List[str]) -> bool:
-    """Bộ đầu giờ kiểm tra bài cũ: buổi lý thuyết đầu tiên của môn (chưa có bài trước) không có bộ này."""
-    return bool(previous_theory_topics)
 
 
 def _keep_existing(state: AgentState, unit_dir: Path, cached_state, force: bool) -> bool:
@@ -1059,8 +1054,13 @@ def execute_course_workflow(args):
             except Exception as e:
                 print(f"❌ Error processing {session_id}: {e}")
 
-        # Quizzes Dau Gio / Cuoi Gio
+        # Quiz đầu giờ và cuối giờ: chỉ buổi lý thuyết, tính trên toàn bộ PM (không phải danh sách đã lọc).
+        quiz_sets = session_quiz_sets(all_sessions, session_id)
         if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons):
+            # Bộ thật đang có ở buổi không sinh bộ đó (vd. bộ đầu giờ của buổi lý thuyết đầu tiên): chỉ báo, không xóa.
+            for extra in sorted(session_quizzes_on_disk(session_dir_for(course_dir, session)) - set(quiz_sets)):
+                print(f"  [Session Quiz] {session_id} đang có bộ {extra} nhưng buổi này không sinh bộ đó: giữ nguyên, không xóa.")
+        if quiz_sets and "quiz" in requested_parts and run_session_level_assets(_wanted_lessons):
             print(f"  ---> Generating Session-Level Quizzes (Entrance & Exit) for {session_id}...")
             session_title_str = next((s["title"] for s in sessions if s["session_id"] == session_id), "")
             session_dir = session_dir_for(course_dir, session)
@@ -1083,19 +1083,12 @@ def execute_course_workflow(args):
             # Thực hành/Kiểm tra — những buổi không có nội dung lý thuyết để kiểm tra đầu giờ).
             # Đồng thời gom thêm bối cảnh các session lý thuyết trước đó (không chỉ 1 session)
             # để LLM có đủ ngữ cảnh ra đề "bài cũ" đa dạng, tránh bó hẹp vào đúng 1 lesson.
-            def _is_theory_session(sess: dict) -> bool:
-                return not (
-                    is_project_or_hackathon_session(sess)
-                    or is_practice_session(sess)
-                    or is_exam_session(sess)
-                )
-
             previous_topic = "Tổng quan"
             previous_topics_context_list: list = []
             previous_lesson_titles: list = []
             for back_idx in range(s_idx - 1, -1, -1):
                 cand = all_sessions[back_idx]
-                if not _is_theory_session(cand):
+                if not is_theory_session(cand):
                     continue
                 cand_lessons = cand.get("lessons", [])
                 cand_topic = cand_lessons[-1]["title"] if cand_lessons else cand.get("title", "")
@@ -1125,7 +1118,7 @@ def execute_course_workflow(args):
             allowed_scope_str = ", ".join(sorted(allowed_set))
 
             if is_session_asset_locked("session_quiz", course_key_from_pm(excel_path), session_id, args.force):
-                print(f"  [Approval Lock] {session_id} - Quizz đầu/cuối giờ đã được giảng viên duyệt, giữ nguyên.")
+                print(f"  [Approval Lock] {session_id} - Quiz đầu/cuối giờ đã được giảng viên duyệt, giữ nguyên.")
                 quiz_locked = True
             else:
                 quiz_locked = False
@@ -1138,9 +1131,9 @@ def execute_course_workflow(args):
                     entrance_qs = exit_qs = None
                 else:
                     entrance_qs = exit_qs = None
-                    if "entrance_quiz" in quiz_kept:
-                        pass
-                    elif needs_entrance_quiz(previous_topics_context_list):
+                    if "entrance_quiz" not in quiz_sets:
+                        print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
+                    elif "entrance_quiz" not in quiz_kept:
                         entrance_qs = generate_entrance_quiz(
                             session_id=session_id,
                             current_topic=current_topic,
@@ -1154,13 +1147,6 @@ def execute_course_workflow(args):
                             previous_lessons=previous_lesson_titles,
                             current_lessons=[l.get("title", "") for l in all_sessions[s_idx].get("lessons", []) if l.get("title")],
                         )
-                    else:
-                        print(f"  [Session Quiz] {session_id} là buổi lý thuyết đầu tiên, chưa có bài cũ: chỉ sinh bộ cuối giờ.")
-                        for stale in entrance_dir.glob(f"{folder_name('entrance_quiz')}.*"):
-                            if stale.is_file():
-                                stale.unlink()
-                        if entrance_dir.is_dir() and not any(entrance_dir.iterdir()):
-                            entrance_dir.rmdir()
                     if "exit_quiz" not in quiz_kept:
                         exit_qs = generate_exit_quiz(
                             session_id=session_id,
@@ -1175,18 +1161,18 @@ def execute_course_workflow(args):
                     if entrance_qs is not None:
                         entrance_dir.mkdir(parents=True, exist_ok=True)
                         export_quiz_to_excel(entrance_qs, str(entrance_path))
-                        write_session_quiz_markdown(entrance_qs, str(entrance_dir / file_name("entrance_quiz", "md")), f"Quizz đầu giờ: {session_title_str}")
+                        write_session_quiz_markdown(entrance_qs, str(entrance_dir / file_name("entrance_quiz", "md")), f"Quiz đầu giờ: {session_title_str}")
                     if exit_qs is not None:
                         exit_dir.mkdir(parents=True, exist_ok=True)
                         export_quiz_to_excel(exit_qs, str(exit_path))
-                        write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quizz cuối giờ: {session_title_str}")
+                        write_session_quiz_markdown(exit_qs, str(exit_dir / file_name("exit_quiz", "md")), f"Quiz cuối giờ: {session_title_str}")
             except Exception as quiz_err:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
                 print(f"  [Session Quiz Error] {session_id}: {quiz_err}")
                 summary.append({
                     "session_id": session_id,
                     "lesson_id": "",
-                    "title": f"{session_title_str} (Quizz đầu/cuối giờ)",
+                    "title": f"{session_title_str} (Quiz đầu/cuối giờ)",
                     "html_file": "Skipped",
                     "slides_file": "Skipped",
                     "quiz_file": "ERROR",

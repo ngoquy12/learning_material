@@ -351,6 +351,8 @@ def is_practice_session(session: dict) -> bool:
 
 
 def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: list, requested_session: str):
+    from core.session_types import session_quiz_sets
+
     print("\n=====================================================================")
     print(">>> GIAI ĐOẠN 1.1: KHỞI TẠO KHUNG CẤU TRÚC THƯ MỤC & FILE RỖNG <<<")
     print("=====================================================================")
@@ -443,15 +445,20 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                     with open(sub / "slides.html", "w", encoding="utf-8") as f:
                         f.write(f"<!-- Empty slide outline for {session_id} -->\n")
             if "quiz" in requested_parts:
+                quiz_sets = session_quiz_sets(sessions, session_id)
                 for kind, label in (("entrance_quiz", "đầu giờ"), ("exit_quiz", "cuối giờ")):
+                    if kind not in quiz_sets:
+                        continue
                     sub = session_dir / folder_name(kind)
                     sub.mkdir(parents=True, exist_ok=True)
                     q_md = sub / file_name(kind, "md")
                     if not q_md.exists():
                         with open(q_md, "w", encoding="utf-8") as f:
-                            f.write(f"# Quizz {label}: {session_id}\n")
+                            f.write(f"# Quiz {label}: {session_id}\n")
 
 def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts: list, requested_session: str):
+    from core.session_types import session_quiz_sets
+
     print("\n=====================================================================")
     print(">>> GIAI ĐOẠN 1.2: AGENT QUÉT & THẨM ĐỊNH CẤU TRÚC KHUNG HỌC LIỆU <<<")
     print("=====================================================================")
@@ -533,7 +540,7 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
                 has_session_quiz = any(
                     (session_dir / folder_name(kind) / file_name(kind, "md")).exists() for kind in ("entrance_quiz", "exit_quiz")
                 ) or (session_dir / folder_name("practice_quiz") / "quiz.json").exists()
-                if not has_session_quiz:
+                if session_quiz_sets(sessions, session_id) and not has_session_quiz:
                     missing_elements.append(f"Thiếu file quiz tại {session_id}")
 
     report_path = course_dir / "structure_review_report.md"

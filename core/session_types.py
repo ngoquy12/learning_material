@@ -187,26 +187,45 @@ def is_orientation_lesson(
     )
 
 
+def is_theory_session(session: Dict[str, Any]) -> bool:
+    """Buổi lý thuyết: không phải thi, dự án/hackathon, thực hành hay định hướng."""
+    # Import tại chỗ: cli.curriculum_parser cũng import module này.
+    from cli.curriculum_parser import is_exam_session, is_practice_session, is_project_or_hackathon_session
+
+    return not (
+        is_exam_session(session)
+        or is_project_or_hackathon_session(session)
+        or is_practice_session(session)
+        or detect_session_type(session) is not SessionType.THEORY
+    )
+
+
 def first_theory_lesson(all_sessions: List[Dict[str, Any]]) -> Optional[Tuple[str, str]]:
     """
     (session_id, lesson_id) của lesson đầu môn: lesson đầu tiên của buổi lý thuyết đầu tiên.
     `all_sessions` phải là TOÀN BỘ PM, không phải danh sách đã lọc theo --session.
     """
-    # Import tại chỗ: cli.curriculum_parser cũng import module này.
-    from cli.curriculum_parser import is_exam_session, is_practice_session, is_project_or_hackathon_session
-
     for session in all_sessions:
-        if (
-            is_exam_session(session)
-            or is_project_or_hackathon_session(session)
-            or is_practice_session(session)
-            or detect_session_type(session) is not SessionType.THEORY
-        ):
-            continue
         lessons = session.get("lessons") or []
-        if lessons:
+        if lessons and is_theory_session(session):
             return session["session_id"], lessons[0]["lesson_id"]
     return None
+
+
+def session_quiz_sets(all_sessions: List[Dict[str, Any]], session_id: str) -> Tuple[str, ...]:
+    """
+    Các bộ quiz của buổi `session_id`: chỉ buổi lý thuyết có quiz; buổi lý thuyết đầu tiên chưa có bài cũ nên chỉ
+    có bộ cuối giờ. `all_sessions` phải là TOÀN BỘ PM, không phải danh sách đã lọc theo --session.
+    """
+    has_previous = False
+    for session in all_sessions:
+        theory = is_theory_session(session)
+        if session["session_id"] == session_id:
+            if not theory:
+                return ()
+            return ("entrance_quiz", "exit_quiz") if has_previous else ("exit_quiz",)
+        has_previous = has_previous or theory
+    return ()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -237,7 +237,7 @@ def write_lesson_quiz_markdown(questions: List[Dict[str, Any]], file_path: str, 
     `### Câu N (QUESTION_TYPE)`, phương án `A. ..`, `**Đáp án đúng:**`, `**Giải thích:**`,
     `**Phản hồi khi chọn sai:**`, mỗi câu kết thúc bằng `---`.
     """
-    lines = [f"# Quizz lesson: {lesson_title}".rstrip(), ""]
+    lines = [f"# Quiz lesson: {lesson_title}".rstrip(), ""]
     for n, q in enumerate(questions, 1):
         q_type = str(q.get("question_type") or "").strip()
         lines.append(f"### Câu {n} ({q_type})" if q_type else f"### Câu {n}")

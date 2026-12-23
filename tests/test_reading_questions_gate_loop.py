@@ -116,3 +116,35 @@ def test_cau_hoi_can_duyet_tay_khong_duoc_ghi_nhan_la_da_duyet(monkeypatch):
     monkeypatch.setattr("agents.creator_agents.reading_questions_creator_agent", clean_creator)
     state = graph.pipeline_reading_questions_production({"requested_parts": ["all"]})
     assert state["artifacts_status"]["reading_questions"] == ArtifactStatus.APPROVED
+
+
+# ---------------------------------------------------------------- reading_questions.json của luồng cũ
+
+def _write_questions(lesson):
+    from core.artifact_writer import write_state_artifacts_to_disk
+
+    written = write_state_artifacts_to_disk(
+        {"reading_questions_markdown": "# Mới\n\nCâu mới?\n", "requested_parts": ["all"]}, lesson_dir=lesson)
+    assert written["reading_questions"].endswith("reading_questions.md")
+
+
+def test_json_cu_co_noi_dung_duoc_chuyen_vao_legacy_khong_xoa_khong_de(tmp_path):
+    old = tmp_path / "reading_questions" / "reading_questions.json"
+    legacy = tmp_path / "legacy" / "reading_questions"
+    old.parent.mkdir()
+    for n in (1, 2):
+        old.write_text(f'[{{"question": "Cũ {n}?"}}]', encoding="utf-8")
+        _write_questions(tmp_path)
+        assert not old.exists()
+    kept = sorted(p.read_text(encoding="utf-8") for p in legacy.iterdir())
+    assert kept == ['[{"question": "Cũ 1?"}]', '[{"question": "Cũ 2?"}]']
+    assert (legacy / "reading_questions.json").read_text(encoding="utf-8") == '[{"question": "Cũ 1?"}]'
+
+
+@pytest.mark.parametrize("skeleton", ["", "[]\n", '{"questions": []}'])
+def test_json_khung_rong_duoc_xoa(tmp_path, skeleton):
+    old = tmp_path / "reading_questions" / "reading_questions.json"
+    old.parent.mkdir()
+    old.write_text(skeleton, encoding="utf-8")
+    _write_questions(tmp_path)
+    assert not old.exists() and not (tmp_path / "legacy").exists()

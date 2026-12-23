@@ -11,6 +11,8 @@ from agents.creators.common_utils import get_lesson_content, get_lesson_dir, log
 
 from core.prompts import render_prompt
 from core.harness.reading_questions_rules import (
+    HINT_MAX_BULLETS,
+    HINT_MIN_BULLETS,
     QUESTION_COUNT,
     READING_MD_CLASS,
     extract_quotes,
@@ -239,17 +241,17 @@ def reading_questions_creator_agent(state: AgentState) -> AgentState:
     {
       "id": 1,
       "question": "Trích nguyên văn một bước quy trình, dòng của bảng đặc tả hoặc thành phần của sơ đồ trong bài đọc rồi hỏi thẳng vai trò hoặc ý nghĩa của nó.",
-      "explanation": "- Giải thích vai trò của thành phần đó, bám sát đúng nội dung vừa trích."
+      "explanation": "- Giải thích vai trò của thành phần đó, bám sát đúng nội dung vừa trích.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     },
     {
       "id": 2,
       "question": "Giữ nguyên phần vừa trích, đổi ĐÚNG MỘT điều kiện hoặc yêu cầu cụ thể trong đó rồi hỏi kết quả hoặc tác động mới.",
-      "explanation": "- Phân tích tác động của thay đổi dựa trên đúng nội dung bài đọc."
+      "explanation": "- Phân tích tác động của thay đổi dựa trên đúng nội dung bài đọc.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     },
     {
       "id": 3,
       "question": "Nêu một trường hợp thiếu sót, ngoại lệ hoặc giá trị biên của chính phần vừa trích rồi hỏi hậu quả và cách khắc phục.",
-      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn của môn học."
+      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn của môn học.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     }
   ]"""
     else:
@@ -257,17 +259,17 @@ def reading_questions_creator_agent(state: AgentState) -> AgentState:
     {
       "id": 1,
       "question": "Trích nguyên văn một dòng hoặc đoạn mã (hoặc câu lệnh) THẬT từ bài đọc rồi hỏi thẳng chức năng hoặc cơ chế của nó.",
-      "explanation": "- Giải thích cơ chế của đoạn vừa trích, bám sát đúng mã thật."
+      "explanation": "- Giải thích cơ chế của đoạn vừa trích, bám sát đúng mã thật.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     },
     {
       "id": 2,
       "question": "Giữ nguyên đoạn đã trích ở câu 1, đổi ĐÚNG MỘT giá trị hoặc tham số cụ thể trong đó rồi hỏi kết quả mới.",
-      "explanation": "- Phân tích sự thay đổi và kết quả mới, dựa trên đúng mã thật đã trích."
+      "explanation": "- Phân tích sự thay đổi và kết quả mới, dựa trên đúng mã thật đã trích.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     },
     {
       "id": 3,
       "question": "Dùng giá trị biên hoặc lỗi thường gặp trên CHÍNH đoạn đã trích rồi hỏi hiện tượng xảy ra và cách sửa.",
-      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn."
+      "explanation": "- Phân tích nguyên nhân và cách khắc phục đúng chuẩn.\\n- Nêu kết quả hoặc kết luận rút ra từ đoạn vừa trích."
     }
   ]"""
 
@@ -290,6 +292,7 @@ markdown code span/block — KHÔNG có field "code_snippet" hay "title" riêng,
   "questions": {schema_questions_block}
 }}
 Mỗi phần tử trong schema trên chỉ mô tả vai trò của câu hỏi; hãy thay bằng nội dung thật lấy từ bài đọc.
+`explanation` có {HINT_MIN_BULLETS}-{HINT_MAX_BULLETS} dòng, mỗi dòng mở bằng "- " và kết thúc bằng dấu chấm.
 """
 
     # Sinh -> kiểm bằng chính cổng reading_questions của harness -> trả TOÀN BỘ lỗi cụ thể cho mô hình -> thử lại

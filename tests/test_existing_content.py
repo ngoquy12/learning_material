@@ -237,7 +237,8 @@ def test_session_quiz_kept_unless_force(tmp_path, monkeypatch, force):
     old_exit = course / "Session 02" / "exit_quiz" / "exit_quiz.md"
     if force:
         assert generated == expected | {("exit_quiz", "Session 02")}
-        assert not old_entrance.exists()  # buổi lý thuyết đầu tiên không có bộ đầu giờ
+        # Buổi lý thuyết đầu tiên không sinh bộ đầu giờ, nhưng bộ thật đang có thì không bị xóa.
+        assert old_entrance.read_bytes() == OLD_MD.encode("utf-8")
         assert old_exit.read_bytes() != OLD_MD.encode("utf-8")
     else:
         assert generated == expected

@@ -13,8 +13,9 @@ từ core.graph để không phá các import sẵn có.
 from pathlib import Path
 from typing import Dict, Optional
 
-from core.course_layout import file_name, folder_name
-from core.existing_content import KEPT_NOTE
+from core.course_layout import file_name, folder_name, to_long_path
+from core.course_migration import LEGACY_DIR
+from core.existing_content import KEPT_NOTE, is_placeholder
 from core.state import DEFAULT_LESSON_PARTS, AgentState
 
 
@@ -38,6 +39,29 @@ def _quiz_title(state: AgentState, lesson_dir: Path) -> str:
                 return str(l["title"])
     # Thư mục dạng "Lesson 01 - Tên bài": bỏ tiền tố mã.
     return re.sub(r"^(Lesson|Session)\s*\d+\s*-\s*", "", lesson_dir.name).strip() or lesson_dir.name
+
+
+def _retire_questions_json(lesson_dir: Path) -> None:
+    """
+    `reading_questions.json` của luồng sinh cũ không được cập nhật nữa; để cạnh tệp md thì người đọc nhầm sẽ lấy câu hỏi
+    lệch bài đọc. Khung rỗng thì xóa; tệp có nội dung chuyển vào `legacy/` (cùng cách đặt tên với core/course_migration.py),
+    không đè bản đã chuyển trước đó.
+    """
+    folder = folder_name("reading_questions")
+    old = lesson_dir / folder / "reading_questions.json"
+    if not to_long_path(old).is_file():
+        return
+    if is_placeholder(old):
+        to_long_path(old).unlink()
+        return
+    legacy = to_long_path(lesson_dir / LEGACY_DIR / folder)
+    legacy.mkdir(parents=True, exist_ok=True)
+    target, n = legacy / old.name, 1
+    while target.exists():
+        n += 1
+        target = legacy / f"{old.stem}_{n}{old.suffix}"
+    to_long_path(old).rename(target)
+    print(f"  [Câu hỏi bài đọc] Chuyển {old.name} của luồng cũ vào {LEGACY_DIR}/{folder}/{target.name}")
 
 
 def write_state_artifacts_to_disk(
@@ -176,8 +200,7 @@ def write_state_artifacts_to_disk(
                 rq_path = rq_sub / file_name("reading_questions", "md")
                 rq_path.write_text(rq_md, encoding="utf-8")
                 written["reading_questions"] = str(rq_path)
-                # json của luồng sinh cũ không được cập nhật nữa; để lại thì người đọc nhầm sẽ lấy câu hỏi lệch bài đọc.
-                (rq_sub / "reading_questions.json").unlink(missing_ok=True)
+                _retire_questions_json(lesson_dir)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi câu hỏi bài đọc: {e}")
 

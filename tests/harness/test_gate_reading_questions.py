@@ -119,9 +119,9 @@ def test_old_title_and_missing_hint_marker_fail():
     assert any("Câu 1" in e and "gợi ý" in e.lower() for e in errors_of(no_hint))
 
 
-def test_hint_must_be_two_to_four_bullets_with_period():
+def test_hint_must_be_two_to_three_bullets_with_period():
     one = GOOD_MD.replace("> - Với `booked_hours = 3`, nhánh đầu chạy và `parking_fee` nhận 20000.\n", "")
-    assert any("Câu 1" in e and "2-4" in e for e in errors_of(one))
+    assert any("Câu 1" in e and "2-3" in e for e in errors_of(one))
     nodot = GOOD_MD.replace("nhận 20000.", "nhận 20000")
     assert any("Câu 1" in e and "dấu chấm" in e for e in errors_of(nodot))
     prose = GOOD_MD.replace("> - Kết quả in ra là 10000.", "> Kết quả in ra là 10000.")
