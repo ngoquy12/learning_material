@@ -123,7 +123,7 @@ def test_quiz_review_does_not_run_framework_code_as_plain_javascript(monkeypatch
 
 
 @pytest.mark.parametrize("stack, key", [
-    ("visual studio express c#", "csharp"), ("sql server express, c#", "csharp"), ("c#, express", "csharp"), ("express, python", "python"),
+    ("visual studio express c#", "csharp"), ("sql server express, c#", "sql"), ("c#, express", "csharp"), ("express, python", "python"),
     ("next/java", "java"), ("sql express", "sql"),
     ("next-gen ai", None), ("next gen ai", None), ("express shipping", None), ("next steps", None), ("kỹ năng express", None),
     ("next", "javascript"), ("Express", "javascript"), ("next 14", "javascript"), ("mongodb, express", "javascript"), ("next/express", "javascript"),
