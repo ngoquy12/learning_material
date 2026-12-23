@@ -29,13 +29,12 @@ ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
 
 WORKDIR /app
 
-# Copy dependency manifests
-COPY requirements.txt package.json package-lock.json* ./
+# Copy dependency manifest
+COPY requirements.txt ./
 
-# Install Python & Node.js dependencies
+# Install Python dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    npm install --omit=dev
+    pip install --no-cache-dir -r requirements.txt
 
 # Copy application source code
 COPY . .
