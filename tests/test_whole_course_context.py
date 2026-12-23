@@ -108,3 +108,12 @@ def test_orientation_block_does_not_reject_the_quiz_of_the_first_lesson(monkeypa
     assert review(first=True) == "APPROVED"
     assert review(first=True, body="từ điển") == "REJECTED"
     assert review(first=False) == "REJECTED"
+
+
+def test_lesson_title_stays_as_in_the_pm(monkeypatch):
+    """Tên lesson đi qua ba lượt LLM (chuẩn đầu ra, lịch, SSOT); model viết lại thì tên trong bài đọc từng lệch với PM."""
+    monkeypatch.setattr(graph, "knowledge_base_agent", lambda *a: {"session_title": "Tên do model đặt", "concepts": {"a": "b"}})
+    monkeypatch.setattr(graph, "save_state_checkpoint", lambda state: None)
+    state = {"technology_stack": "python", "program_structure": {}, "core_ssot": {"session_title": "Vòng lặp for", "lesson_details": "x"}}
+    ssot = graph.node_lock_ssot(state)["core_ssot"]
+    assert (ssot["session_title"], ssot["concepts"], ssot["lesson_details"]) == ("Vòng lặp for", {"a": "b"}, "x")

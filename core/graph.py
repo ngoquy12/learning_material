@@ -218,7 +218,11 @@ def node_lock_ssot(state: AgentState) -> AgentState:
     kb = knowledge_base_agent(state["program_structure"], require_tech_stack(state, "node_lock_ssot"))
     
     # Merge existing core_ssot with kb
-    state.setdefault("core_ssot", {}).update(kb)
+    ssot = state.setdefault("core_ssot", {})
+    pm_title = ssot.get("session_title")
+    ssot.update(kb)
+    if pm_title:  # tên lesson theo PM, không lấy tên model viết lại qua các lượt gọi trước
+        ssot["session_title"] = pm_title
     save_state_checkpoint(state)
     
     print(f"\n[SUCCESS] Đã thiết lập xong Lịch trình và Bản đồ Tri thức Gốc (SSOT)")
