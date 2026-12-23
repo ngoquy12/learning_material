@@ -272,9 +272,29 @@ def test_prompt_soat_lesson_dau_mon(review_prompt):
 
 def test_prompt_soat_buoi_dinh_huong_khai_bao(review_prompt):
     text = review_prompt(**REVIEW_CASES["orientation"])
-    assert "three parts" in text and "NO code" in text
-    for rule in ("Định hướng môn học", "static code card in each", "Tình huống, Chạy thử", "self-test questions"):
+    assert "NO code" in text
+    # Trang thật của buổi này vẫn là năm mục: ba phần nội dung trải trên năm mục, không phải trang ba mục.
+    for rule in ("three parts of content spread across the five sections", "2.1, 2.2, 2.3", "3.1, 3.2, 3.3", "key takeaways",
+                 "study mistakes", "reference links", f"{rb.SELF_TEST_COUNT} self-test questions", "Học cùng AI",
+                 "all of these are expected"):
+        assert rule in text, rule
+    for rule in ("Định hướng môn học", "static code card in each", "Tình huống, Chạy thử",
+                 "nor for the parts of an ordinary lesson"):
         assert rule not in text, rule
+
+
+def test_buoi_dinh_huong_cung_mot_cau_truc_o_skill_va_bo_soat(review_prompt, generate):
+    """Skill, prompt sinh bài và prompt soát cùng nói: ba phần nội dung trên năm mục của trang."""
+    phrase = "three parts of content spread across the five sections"
+    seen = generate('{"problem_html": "<p>A</p>", "knowledge_html": "<p>B</p>"}', **REVIEW_CASES["orientation"])
+    assert phrase in seen["system"] and "Map the content onto the 5 rendered sections" in seen["user"]
+    assert phrase in review_prompt(**REVIEW_CASES["orientation"])
+
+
+@pytest.mark.parametrize("case", REVIEW_CASES)
+def test_prompt_soat_van_chan_script_bo_do(review_prompt, case):
+    text = review_prompt(**REVIEW_CASES[case])
+    assert "`// todo`" in text and "cut off" in text and "Do not judge JavaScript logic" in text
 
 
 # ---------- Mục 2 thẻ mã tĩnh: cùng một lời ở mọi prompt ----------

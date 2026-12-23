@@ -313,8 +313,10 @@ def _ux_review_criteria(tech_stack: str, *, is_non_code: bool, is_orientation: b
     """Tiêu chí mô hình soát bài đọc, khớp khối PIPELINE-RULES của skill reading_generator và bộ kiểm KS26.
     Một tiêu chí trái với prompt sinh bài sẽ từ chối bài đúng, và sinh lại không sửa được."""
     if is_orientation:
-        structure = """        1. Structure of a session declared as Orientation:
-           - One lesson with three parts: course overview and roadmap, learning method and prerequisites, demo of the final product. It has NO code, NO sandbox and NO simulator; never ask for them, nor for the parts of an ordinary lesson.
+        structure = f"""        1. Structure of a session declared as Orientation:
+           - One lesson with three parts of content spread across the five sections of the page: course overview and roadmap, learning method and prerequisites, demo of the final product. Do not expect a page of three sections.
+           - Section 1 has why the course matters and the roadmap; Section 2 has 2.1, 2.2, 2.3 (concepts, learning method, AI-usage policy); Section 3 has 3.1, 3.2, 3.3 (final product and milestones, with tables, timelines or flowcharts); Section 4 has key takeaways and common study mistakes; Section 5 has reference links, possibly a short block "Học cùng AI", and {SELF_TEST_COUNT} self-test questions: all of these are expected.
+           - It has NO code, NO sandbox and NO simulator; never ask for them.
            - The roadmap names topics of later sessions: that is its purpose, not a digression and not a scope breach."""
     else:
         if is_non_code:
@@ -327,7 +329,7 @@ def _ux_review_criteria(tech_stack: str, *, is_non_code: bool, is_orientation: b
             )
             code_rules = f"""           - Section 2 has a static code card in each of 2.1, 2.2 and 2.3, each adding one increment on the same scenario; never ask for a sandbox in Section 2 (one already there is not a fault).
            - Runnable code belongs only to Section 3: at most {MAX_SANDBOXES} runnable sandboxes on the page, one code block per example. Code of a technology that does not run in the browser stays static.
-           - The page has at most {MAX_SIMULATORS} step-by-step simulator (2.4, or the end of Section 3) with the code lines, the variable state, a log and controls to step and reset. {simulator} Never ask for sliders, input fields or other controls, and do not judge its JavaScript: a linter checks it."""
+           - The page has at most {MAX_SIMULATORS} step-by-step simulator (2.4, or the end of Section 3) with the code lines, the variable state, a log and controls to step and reset. {simulator} Never ask for sliders, input fields or other controls."""
         wrong_code = (
             " The deliberately wrong code of a mistake is shown on purpose: do not reject it as an error."
             if not is_non_code else ""
@@ -358,6 +360,7 @@ def _ux_review_criteria(tech_stack: str, *, is_non_code: bool, is_orientation: b
            - One closing sentence that only names a later session is allowed.
         4. Presentation:
            - Light page, balanced and pedagogical layout. Reject dark section or card backgrounds; dark code cards and a dark console are allowed.
+           - Reject unfinished work that is visible in the page: a placeholder in the text or in a page script (such as `// todo`), or the script of a simulator that is missing or cut off. Do not judge JavaScript logic.
         5. Scenario and language:{scenario}
            - Clear, practical, plain developer Vietnamese. Reject dry academic jargon, unverified formulas or hyperbolic fluff ("khám phá", "vô cùng", "bậc nhất", "tuyệt vời").
 
