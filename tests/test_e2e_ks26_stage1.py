@@ -668,6 +668,79 @@ def test_part_requested_after_publication_is_generated(tmp_path):
     assert run.agents()["Quiz_Agent"] == 1 and "Reading_Creator_SSOT" not in run.agents()
 
 
+MODES = pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+
+
+def _content_calls(run: Run) -> list:
+    """Lời gọi LLM ngoài việc dịch tiêu đề các buổi chưa có thư mục (chỉ xảy ra khi khóa mới chạy một buổi)."""
+    return [name for name in run.agents() if name != "Course Title Translator"]
+
+
+def _fewer_parts_then_all(course: Factory, session: str, unit: str, fewer: str, unfinished: str, mode: tuple) -> Run:
+    """Chạy ít phần hơn: phần dở được nêu tên, không bị đụng tới, thoát 1. Rồi chạy đủ phần: được kiểm, PUBLISHED; lượt sau không gọi LLM."""
+    folder = {"quiz": "lesson_quiz", "html": "reading"}[unfinished]
+    files = [p for p in to_long_path(course.course).glob(f"{session}*/*/{folder}/*") if p.is_file()]
+    before = {p: p.read_bytes() for p in files}
+    run = course.run("--parts", fewer, "--session", session, *mode, exit_code=1)
+    assert not set(run.agents()) & {"quiz": {"Quiz_Agent", "Sandbox_Agent"}, "html": {"Reading_Creator_SSOT", "UX_Reviewer"}}[unfinished]
+    assert before and {p: p.read_bytes() for p in files} == before
+    assert "PUBLISHED" not in summary_rows(run)[unit][0]
+    warning = run.output.split("CẢNH BÁO: 1 đơn vị CHƯA ĐẠT", 1)[1]
+    assert unit in warning and f"{unfinished}: " in warning
+    assert [r for r in dashboard_rows(course, unit.replace(" - ", " ")) if unfinished in r and "Chưa hoàn tất" in "".join(r)]
+    full = course.run(*PARTS, "--session", session, *mode)
+    assert full.agents()["Sandbox_Agent" if unfinished == "quiz" else "UX_Reviewer"] == 1
+    assert "- Status: PUBLISHED" in summary_rows(full)[unit][0]
+    assert _content_calls(course.run(*PARTS, "--session", session, *mode)) == []
+    return full
+
+
+@MODES
+@pytest.mark.parametrize("folders, agent, generated", [
+    (("reading",), "UX_Reviewer", 0), (("reading",), "Sandbox_Agent", 0),
+    (("lesson_quiz",), "Sandbox_Agent", 1), (("reading", "lesson_quiz"), "Sandbox_Agent", 1),
+], ids=["bai-doc-chua-duyet", "quiz-cu-chua-kiem-lai", "quiz-moi-chua-duyet", "ca-hai-mat"])
+def test_fewer_parts_do_not_publish_over_an_unfinished_part(python_course, tmp_path, folders, agent, generated, mode):
+    """Lượt `--parts html` sau một lượt sửa bị ngắt từng ghi quiz là Skipped và PUBLISHED: quiz không bao giờ được kiểm nữa."""
+    course = python_course.clone(tmp_path / "f")
+    lesson = to_long_path(course.course / S1 / "Lesson 02 - Next Steps")
+    for folder in folders:
+        shutil.rmtree(lesson / folder)
+    course.run(*PARTS, "--session", "Session 01", *mode, kill_at=f"Session 01/Lesson 02/{agent}", exit_code=9)
+    full = _fewer_parts_then_all(course, "Session 01", "Session 01 - Lesson 02", "html", "quiz", mode)
+    assert full.agents()["Quiz_Agent"] == generated  # quiz cũ chỉ được kiểm lại; bản nháp chưa duyệt theo quy tắc bản nháp
+    assert errors_of(course.verify()) == []
+
+
+@MODES
+@pytest.mark.parametrize("agent, fewer, unfinished", [("Sandbox_Agent", "html", "quiz"), ("UX_Reviewer", "quiz", "html")])
+def test_fewer_parts_after_an_interrupted_first_run(tmp_path, agent, fewer, unfinished, mode):
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.run(*PARTS, "--session", "Session 03", *mode, kill_at=f"Session 03/Lesson 01/{agent}", exit_code=9)
+    _fewer_parts_then_all(course, "Session 03", "Session 03 - Lesson 01", fewer, unfinished, mode)
+
+
+@MODES
+def test_part_never_written_is_simply_not_requested(tmp_path, mode):
+    """Bị ngắt trước khi có tệp quiz nào, hoặc chưa từng yêu cầu quiz: `--parts html` vẫn PUBLISHED và thoát 0."""
+    course = Factory.create(tmp_path / "f", PYTHON)
+    html = ("--parts", "html", *mode)
+    course.run(*PARTS, "--session", "Session 03", *mode, kill_at="Session 03/Lesson 01/Quiz_Agent", exit_code=9)
+    for session, units in (("Session 03", 1), ("Session 01", 2)):
+        run = course.run(*html, "--session", session)
+        assert [rows[0].strip() for rows in summary_rows(run).values()] == ["- Status: PUBLISHED"] * units
+        assert not {"Quiz_Agent", "Sandbox_Agent"} & set(run.agents())
+        assert _content_calls(course.run(*html, "--session", session)) == []
+    assert course.run(*PARTS, "--session", "Session 03", *mode).agents()["Quiz_Agent"] == 1
+
+
+def test_fewer_parts_on_a_migrated_course_stay_neutral(python_course, tmp_path):
+    course = _migrated_course(python_course, tmp_path / "f")
+    run = course.run("--parts", "html", "--session", "Session 01")
+    assert not {"Quiz_Agent", "Sandbox_Agent", "Reading_Creator_SSOT"} & set(run.agents())
+    assert "Không có tài nguyên nào cần xử lý" in run.output
+
+
 # ---------------------------------------------------------------- buổi vi phạm tiên quyết
 
 

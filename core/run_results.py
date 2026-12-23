@@ -66,7 +66,7 @@ def stopped_row(session_id: str, lesson_id: str, title: str, err: BaseException 
 def lesson_part_statuses(state: Mapping[str, Any]) -> Dict[str, Any]:
     """
     Trạng thái các phần của một lesson đáng báo cáo: phần được yêu cầu, phần bị loại buổi bỏ qua, và phần không yêu cầu
-    nhưng còn hỏng hay chờ duyệt từ lượt trước. Phần không yêu cầu mà chưa từng chạy thì không phải việc cần làm.
+    nhưng còn dở, hỏng hay chờ duyệt từ lượt trước. Phần không yêu cầu mà chưa từng chạy thì không phải việc cần làm.
     """
     statuses = state.get("artifacts_status") or {}
     wanted = requested_lesson_parts(state.get("requested_parts") or [], state.get("session_kind", ""))
@@ -74,7 +74,7 @@ def lesson_part_statuses(state: Mapping[str, Any]) -> Dict[str, Any]:
     for part in LESSON_PARTS:
         status = statuses.get(part, ArtifactStatus.PENDING)
         unfinished = str(status) != ArtifactStatus.PENDING and (needs_action(status) or is_skipped(status) and "(" in str(status))
-        if part in wanted or unfinished:
+        if part in wanted or unfinished or part in (state.get("unfinished_parts") or []):
             shown[part] = status
     return shown
 

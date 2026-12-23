@@ -71,3 +71,56 @@ def test_draft_rejected_in_the_previous_run_is_still_regenerated(tmp_path):
     cached["edited_parts"] = {"quiz": "được soạn theo bài đọc cũ"}
     state, *_ = _prepare_unit(_fresh("Lesson 01"), tmp_path, cached, False)
     assert "quiz" in state["replaced_drafts"] and "quiz" not in state["edited_parts"]
+
+
+def _run_parts(state):
+    """Chạy các nhánh không gọi LLM của một lượt mà mọi phần được yêu cầu đã đạt, rồi tới bước xuất bản."""
+    from agents.creators.session_compiler_creator import session_compiler_agent
+    from core.graph import skip_unrequested
+
+    for part in ("html", "quiz", "reading_questions", "video_script"):
+        if part not in state["requested_parts"]:
+            skip_unrequested(state, part)
+    return session_compiler_agent(state)["artifacts_status"]
+
+
+@pytest.mark.parametrize("status, on_disk, session", [
+    ("Pending", True, "Pending"), ("Skipped", True, "Pending"), ("FAILED", True, "FAILED"), ("Pending Human Review", True, "Pending Human Review"),
+    ("Approved", True, "PUBLISHED"), ("Pending", False, "PUBLISHED"), ("Skipped", False, "PUBLISHED")])
+def test_unrequested_part_on_disk_must_be_approved_before_publishing(tmp_path, status, on_disk, session):
+    _write(tmp_path, "lesson_quiz")
+    cached = _published(tmp_path, "Lesson 01")
+    cached["artifacts_status"].update(session="Pending", quiz=status, video_script="Pending")
+    if not on_disk:
+        (tmp_path / "lesson_quiz" / "quiz.json").unlink()
+    state, must_run, _ = _prepare_unit({**_fresh("Lesson 01"), "requested_parts": ["html"]}, tmp_path, cached, False)
+    assert must_run
+    statuses = _run_parts(state)
+    assert statuses["session"] == session
+    expected = "Skipped" if not on_disk else "Pending" if status == "Skipped" else status
+    assert str(statuses["quiz"]) == expected  # phần đã đạt vẫn là đã đạt, không thành Skipped
+
+
+def test_unrequested_video_script_does_not_hold_the_lesson(tmp_path):
+    """Kịch bản video thuộc giai đoạn 3: không tham gia quy tắc này."""
+    _write(tmp_path, "lesson_quiz")
+    (tmp_path / folder_name("video")).mkdir()
+    (tmp_path / folder_name("video") / "SCRIPT.md").write_text("Lời giảng của video.\n" * 5, encoding="utf-8")
+    cached = _published(tmp_path, "Lesson 01")
+    cached["artifacts_status"].update(session="Pending", video_script="Pending")
+    state, *_ = _prepare_unit(_fresh("Lesson 01"), tmp_path, cached, False)
+    statuses = _run_parts(state)
+    assert (statuses["session"], statuses["video_script"]) == ("PUBLISHED", "Skipped")
+
+
+def test_all_requested_parts_kept_still_reports_the_unfinished_one(tmp_path):
+    """Bài đọc được giữ nên không phải chạy gì, nhưng quiz đang sửa dở vẫn phải hiện trong báo cáo và mã thoát."""
+    from core.run_results import exit_code, lesson_row
+
+    _write(tmp_path, "lesson_quiz")
+    cached = _published(tmp_path, "Lesson 01")
+    cached["artifacts_status"].update(session="Pending", quiz="Pending")
+    cached["kept_parts"] = ["html", "reading_questions"]
+    state, must_run, _ = _prepare_unit({**_fresh("Lesson 01"), "requested_parts": ["html"]}, tmp_path, cached, False)
+    row = lesson_row(state, "Session 02", "Lesson 01", "t", tmp_path, {"html": "a", "quiz": "b", "video_script": "c"}, "")
+    assert not must_run and row["parts"]["quiz"] == "Pending" and exit_code([row]) == 1

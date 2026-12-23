@@ -372,10 +372,16 @@ def _edited_questions_problems(state: AgentState) -> list:
 
 
 def skip_unrequested(state: AgentState, part: str) -> None:
-    """Phần không được yêu cầu: bỏ qua, nhưng phần còn hỏng hay chờ duyệt từ lượt trước không được biến mất khỏi báo cáo."""
+    """
+    Phần không được yêu cầu: bỏ qua, nhưng phần dở của lượt trước (`unfinished_parts`, hoặc còn hỏng hay chờ duyệt) không được
+    biến mất khỏi báo cáo, và phần giai đoạn 1 đã đạt vẫn là đã đạt để lượt sau không phải kiểm lại.
+    """
     status = state.setdefault("artifacts_status", {}).get(part)
-    if not (is_failed(status) or needs_human_review(status)):
-        state["artifacts_status"][part] = ArtifactStatus.SKIPPED
+    if part in (state.get("unfinished_parts") or []) or is_failed(status) or needs_human_review(status):
+        return
+    if part != "video_script" and is_approved(status):
+        return
+    state["artifacts_status"][part] = ArtifactStatus.SKIPPED
 
 
 @component

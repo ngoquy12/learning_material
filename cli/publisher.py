@@ -269,6 +269,7 @@ def print_generation_summary(summary: list):
         print()
 
     # Liệt kê lại ở CUỐI báo cáo những đơn vị còn cần người xử lý để không bị lẫn vào danh sách như đã xuất bản.
+    from core.review_dashboard import needs_action
     from core.run_results import unfinished_units
 
     flagged = unfinished_units(summary)
@@ -277,5 +278,6 @@ def print_generation_summary(summary: list):
         print(f"CẢNH BÁO: {len(flagged)} đơn vị CHƯA ĐẠT kiểm duyệt, CẦN DUYỆT TAY trước khi dùng:")
         for s in flagged:
             lbl = f"{s['session_id']} - {s['lesson_id']}" if s.get('lesson_id') else s['session_id']
-            print(f"  - {lbl} - {s.get('title', '')}: {s.get('status')}")
+            parts = ", ".join(f"{part}: {status}" for part, status in (s.get("parts") or {}).items() if needs_action(status))
+            print(f"  - {lbl} - {s.get('title', '')}: {s.get('status')}" + (f" (phần chưa xong: {parts})" if parts else ""))
         print("=====================================================================")

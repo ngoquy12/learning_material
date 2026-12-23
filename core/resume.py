@@ -29,6 +29,7 @@ RUN_CONFIG_FIELDS = (
     "pm_approved",
     "force_rebuild",
     "kept_parts",
+    "unfinished_parts",
     "edited_parts",
     "replaced_drafts",
 )

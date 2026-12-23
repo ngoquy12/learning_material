@@ -1,6 +1,19 @@
 from core.state import AgentState
 from core.artifact_status import ArtifactStatus, is_failed, needs_human_review
 
+
+def publication_status(state: AgentState) -> tuple[ArtifactStatus, list[str]]:
+    """(trạng thái của lesson, các phần khiến nó chưa xuất bản được) theo trạng thái từng phần và `unfinished_parts`."""
+    statuses = {k: v for k, v in (state.get("artifacts_status") or {}).items() if k != "session"}
+    for status, parts in (
+            (ArtifactStatus.FAILED, [k for k, v in statuses.items() if is_failed(v)]),
+            (ArtifactStatus.PENDING_HUMAN_REVIEW, [k for k, v in statuses.items() if needs_human_review(v)]),
+            (ArtifactStatus.PENDING, state.get("unfinished_parts") or [])):
+        if parts:
+            return status, sorted(parts)
+    return ArtifactStatus.PUBLISHED, []
+
+
 def session_compiler_agent(state: AgentState) -> AgentState:
     """
     Session Compiler Agent:
@@ -20,15 +33,12 @@ def session_compiler_agent(state: AgentState) -> AgentState:
     
     # Chỉ PUBLISHED khi mọi tài nguyên của lesson đạt. Trước đây luôn đặt PUBLISHED,
     # nên lesson có tài nguyên hỏng vẫn bị các lần chạy sau bỏ qua như đã xong.
-    statuses = {k: v for k, v in state.get("artifacts_status", {}).items() if k != "session"}
-    failed = sorted(k for k, v in statuses.items() if is_failed(v))
-    review = sorted(k for k, v in statuses.items() if needs_human_review(v))
-    if failed:
-        print(f"  [Session_Compiler_Agent] KHÔNG xuất bản: tài nguyên hỏng: {', '.join(failed)}.")
-        state["artifacts_status"]["session"] = ArtifactStatus.FAILED
-    elif review:
-        print(f"  [Session_Compiler_Agent] Cần người rà lại trước khi xuất bản: {', '.join(review)}.")
-        state["artifacts_status"]["session"] = ArtifactStatus.PENDING_HUMAN_REVIEW
-    else:
-        state["artifacts_status"]["session"] = ArtifactStatus.PUBLISHED
+    status, parts = publication_status(state)
+    if status is ArtifactStatus.FAILED:
+        print(f"  [Session_Compiler_Agent] KHÔNG xuất bản: tài nguyên hỏng: {', '.join(parts)}.")
+    elif status is ArtifactStatus.PENDING_HUMAN_REVIEW:
+        print(f"  [Session_Compiler_Agent] Cần người rà lại trước khi xuất bản: {', '.join(parts)}.")
+    elif status is ArtifactStatus.PENDING:
+        print(f"  [Session_Compiler_Agent] KHÔNG xuất bản: phần còn dở từ lượt trước, lượt này không yêu cầu: {', '.join(parts)}.")
+    state["artifacts_status"]["session"] = status
     return state

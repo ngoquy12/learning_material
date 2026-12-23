@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import List, Dict, Any
 
 from core.state import AgentState
-from core.approvals import course_key_from_pm, is_session_asset_locked
+from core.approvals import course_key_from_pm, is_session_asset_locked, is_state_artifact_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
 from core.artifact_writer import WRITE_FAILED
@@ -22,6 +22,7 @@ from core.existing_content import (
     lesson_parts_on_disk,
     missing_parts,
     reading_path,
+    requested_lesson_parts,
     session_quizzes_on_disk,
 )
 from core.persistence import lesson_checkpoint_key
@@ -55,7 +56,7 @@ from cli.publisher import (
     write_review_dashboard,
     stamp_course_version,
 )
-from core.artifact_status import ArtifactStatus, is_approved, skipped
+from core.artifact_status import ArtifactStatus, is_approved, is_failed, needs_human_review, skipped
 from core.draft_guard import LESSON_DRAFTS, edited_files, replacing_draft, snapshot
 from core.exceptions import PrerequisiteBlockedError
 from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row, write_results
@@ -91,6 +92,7 @@ def course_roadmap_text(sessions: list) -> str:
     """Danh sách mọi session của PM (số, loại, tiêu đề): bài định hướng chỉ được nêu lộ trình có trong danh sách này."""
     return "\n".join(f"- {s.get('session_id', '')} ({s.get('session_type', '')}): {s.get('title', '')}" for s in sessions)
 from agents.creators.exercise_package_creator import package_supported as _package_supported
+from agents.creators.session_compiler_creator import publication_status
 
 
 def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_key="", force=False, part=None, requested_parts=None, **kwargs):
@@ -169,11 +171,43 @@ def _keep_existing(state: AgentState, unit_dir: Path, cached_state, force: bool)
     print(f"  [Giữ bản cũ] {label}: {', '.join(sorted(kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
     if missing_parts(state["requested_parts"], state["session_kind"], kept):
         return False
+    # Không chạy gì cho lesson này, nhưng phần đang sửa dở từ lượt trước (vd. quiz) vẫn phải hiện trong báo cáo và mã thoát.
+    recorded = (cached_state or {}).get("artifacts_status") or {}
+    for part in _unrequested_parts(state, unit_dir) - kept:
+        state["artifacts_status"][part] = recorded.get(part, ArtifactStatus.PENDING)
+    _mark_unfinished_parts(state, unit_dir)
     state["artifacts_status"].update({part: ArtifactStatus.KEPT for part in kept})
     if "html" in kept:
         state["html_content"] = to_long_path(reading_path(unit_dir)).read_text(encoding="utf-8-sig", errors="replace")
-    state["artifacts_status"]["session"] = ArtifactStatus.KEPT
+    status, unfinished = publication_status(state)
+    if unfinished:
+        print(f"  [Chưa xong] {label}: phần còn dở từ lượt trước, lượt này không yêu cầu: {', '.join(unfinished)}.")
+    state["artifacts_status"]["session"] = status if unfinished else ArtifactStatus.KEPT
     return True
+
+
+def _unrequested_parts(state: AgentState, unit_dir: Path) -> set:
+    """Phần giai đoạn 1 có tệp trên đĩa và hợp với loại buổi mà lượt này không yêu cầu (kịch bản video thuộc giai đoạn 3)."""
+    stage_1 = requested_lesson_parts(["html", "quiz"], state["session_kind"])
+    return (lesson_parts_on_disk(unit_dir) & stage_1) - requested_lesson_parts(state["requested_parts"], state["session_kind"])
+
+
+def _mark_unfinished_parts(state: AgentState, unit_dir: Path) -> None:
+    """
+    `unfinished_parts`: phần không được yêu cầu, có tệp trên đĩa mà chưa đạt. Lượt này không sinh và không kiểm chúng, nhưng chúng
+    không thành Skipped và lesson không PUBLISHED. Phần giữ từ bản cũ (`kept_parts`) và phần giảng viên đã duyệt không tính.
+    """
+    statuses, unfinished = state["artifacts_status"], []
+    for part in sorted(_unrequested_parts(state, unit_dir) - set(state["kept_parts"])):
+        status = statuses.get(part)
+        if is_state_artifact_locked({**state, "force_rebuild": False}, part):
+            statuses[part] = ArtifactStatus.APPROVED
+        elif is_failed(status) or needs_human_review(status):
+            unfinished.append(part)
+        elif not is_approved(status):
+            statuses[part] = ArtifactStatus.PENDING
+            unfinished.append(part)
+    state["unfinished_parts"] = unfinished
 
 
 def course_dir_for_pm(excel_path: str) -> Path:
@@ -191,7 +225,7 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
     Không bao giờ sinh đè bản đã có người sửa (core/draft_guard.py); `--force` sinh lại mọi phần được yêu cầu.
     """
     label = f"{state['session_id']} {state['lesson_id']}".strip()
-    state.update(edited_parts={}, replaced_drafts={}, is_non_code=non_code_of_state(state),
+    state.update(edited_parts={}, replaced_drafts={}, unfinished_parts=[], is_non_code=non_code_of_state(state),
                  lesson_dir=str(to_long_path(unit_dir)))
     published = bool(cached_state) and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED
     missing = set()
@@ -211,6 +245,7 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
             _forget_missing_parts(state, missing)
         else:
             _protect_edited_parts(state, unit_dir, cached_state.get("edited_parts") or {})
+        _mark_unfinished_parts(state, unit_dir)
     return state, True, None
 
 

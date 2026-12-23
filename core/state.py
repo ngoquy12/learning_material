@@ -40,6 +40,7 @@ class AgentState(TypedDict, total=False):
     technology_stack: NotRequired[str]
     force_rebuild: NotRequired[bool]
     kept_parts: NotRequired[List[str]]  # phần đã có trên đĩa, không sinh lại và không ghi đè
+    unfinished_parts: NotRequired[List[str]]  # phần không được yêu cầu, có tệp trên đĩa mà chưa đạt: giữ lesson chưa xuất bản
     # Phần trên đĩa có thể đã sửa tay (core/draft_guard.py): {phần: lý do}; chỉ kiểm lại, không sinh đè.
     edited_parts: NotRequired[Dict[str, str]]
     written_hashes: NotRequired[Dict[str, Dict[str, str]]]  # băm các tệp mà pipeline ghi lần cuối, theo phần
