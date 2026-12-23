@@ -45,6 +45,13 @@ class TestOntologyKnowledgeGraph(unittest.TestCase):
         agile_ont = get_ontology_for_stack("Agile Scrum")
         self.assertIsNotNone(agile_ont)
 
+    def test_javascript_is_not_audited_against_java(self):
+        """'javascript' chứa chuỗi 'java': môn JavaScript từng bị đối chiếu với chuẩn Java."""
+        for stack in ("javascript", "javascript/es6", "typescript/react"):
+            assert get_ontology_for_stack(stack) is None, stack
+        for stack in ("java/springboot", "java", "mysql", "postgresql", "python/core"):
+            assert get_ontology_for_stack(stack) is not None, stack
+
     def test_transitive_prerequisites(self):
         """Tests recursive prerequisite collection in ontology graph."""
         py_ont = build_python_ontology()

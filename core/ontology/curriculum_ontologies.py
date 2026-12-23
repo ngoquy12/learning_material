@@ -422,6 +422,7 @@ def get_ontology_for_stack(tech_stack: str) -> Optional[CurriculumOntologyGraph]
         return None
     stack_lower = tech_stack.lower().strip()
     for key, ontology in _ONTOLOGY_REGISTRY.items():
-        if key in stack_lower:
+        # "javascript" chứa "java" nhưng là ngôn ngữ khác, không đối chiếu với chuẩn Java.
+        if key in stack_lower.replace("javascript", ""):
             return ontology
     return None
