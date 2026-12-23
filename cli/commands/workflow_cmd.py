@@ -61,6 +61,10 @@ from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import declared_session_type, detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
 
+# Nhãn bước dựng slide trong bảng kết quả và trang rà soát.
+SLIDE_STEP = "Slide bài giảng"
+
+
 def forbidden_with_future_sessions(forbidden_scope: str, sessions: list, session_id: str, max_chars: int = 9000) -> str:
     """Phạm vi cấm của PM cộng nội dung (tiêu đề, tiêu đề và chi tiết lesson) của MỌI buổi sau: kỹ thuật của buổi sau chưa được dùng.
 
@@ -919,7 +923,7 @@ def execute_course_workflow(args) -> int:
                         slide_deck_dir = session_dir / folder_name("slide_pptx")
                         print(f"  ---> [Slide bài giảng] Đang sinh file PowerPoint (.pptx) & Outline cho {session_id}...")
                         _run_session_asset(
-                            summary, session_id, "Slide bài giảng", generate_session_slide_deck,
+                            summary, session_id, SLIDE_STEP, generate_session_slide_deck,
                             lock="slide", course_key=course_key_from_pm(excel_path), force=args.force,
                             session_title=session_title,
                             course_name=course_clean,
@@ -932,7 +936,7 @@ def execute_course_workflow(args) -> int:
                         )
                     except Exception as e_slide:
                         print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
-                        summary.append(unit_row(session_id, "", "Slide bài giảng", f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact="Slide bài giảng", reason=str(e_slide)))
+                        summary.append(unit_row(session_id, "", SLIDE_STEP, f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact=SLIDE_STEP, reason=str(e_slide)))
 
                     # 2. Sinh Bài giảng trên lớp (slides.html) từ outline của bước 1; thiếu outline thì chỉ còn bản dashboard Visualizer
                     from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
@@ -1031,7 +1035,7 @@ def execute_course_workflow(args) -> int:
                         try:
                             from agents.creators.slide_deck_creator import generate_session_slide_deck
                             _run_session_asset(
-                                summary, session_id, "Slide bài giảng", generate_session_slide_deck,
+                                summary, session_id, SLIDE_STEP, generate_session_slide_deck,
                                 lock="slide", course_key=course_key_from_pm(excel_path), force=args.force,
                                 session_title=session_title,
                                 course_name=course_clean,
@@ -1044,7 +1048,7 @@ def execute_course_workflow(args) -> int:
                             )
                         except Exception as e_slide:
                             print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
-                            summary.append(unit_row(session_id, "", "Slide bài giảng", f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact="Slide bài giảng", reason=str(e_slide)))
+                            summary.append(unit_row(session_id, "", SLIDE_STEP, f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact=SLIDE_STEP, reason=str(e_slide)))
                         from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
                         _run_session_asset(summary, session_id, "Bài giảng trên lớp", classroom_lecture_generator_agent.generate_lecture,
                             lock="lecture", course_key=course_key_from_pm(excel_path), force=args.force,

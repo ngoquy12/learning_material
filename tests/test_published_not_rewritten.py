@@ -6,9 +6,11 @@ SRC = (Path(__file__).resolve().parent.parent / "cli" / "commands" / "workflow_c
 
 
 def test_moi_lan_nap_ban_da_xuat_ban_deu_bo_qua_ghi_dia():
-    loads = SRC.count("is already PUBLISHED.")
-    assert loads == 3
-    assert SRC.count("loaded_published = True") + SRC.count("loaded_published = any(") == loads
+    # Cả ba nhánh (tuần tự, song song, buổi không có lesson) quyết định dùng lại bản đã xuất bản qua một hàm.
+    assert SRC.count("is already PUBLISHED.") == 1
+    assert len(re.findall(r"must_run, \S+ = _prepare_unit\(", SRC)) == 3
+    assert SRC.count("if not must_run:") + SRC.count("loaded_published = any(") == 3
+    assert len(re.findall(r"\n\s*written = write_state_artifacts_to_disk\(final_state", SRC)) == 3
     # mọi lời gọi ghi đĩa ngay sau khi nạp checkpoint đều nằm trong nhánh else của `if loaded_published`
     for m in re.finditer(r"\n(\s*)written = write_state_artifacts_to_disk\(final_state", SRC):
         before = SRC[: m.start()].rstrip().splitlines()[-1].strip()

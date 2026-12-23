@@ -36,7 +36,7 @@ ALLOWED_LABELS: dict[tuple[str, str], tuple[int, str]] = {
     ("agents/exam_agents.py", "Câu hỏi vấn đáp"): (1, _DOC),
     ("agents/pm_generator_agent.py", "Mini project"): (8, _SESSION_TYPE),
     ("agents/pm_schemas.py", "Mini project"): (1, _SESSION_TYPE),
-    ("cli/commands/workflow_cmd.py", "Slide bài giảng"): (2, _STEP),
+    ("cli/commands/workflow_cmd.py", "Slide bài giảng"): (1, _STEP),
     ("cli/commands/workflow_cmd.py", "Bài giảng trên lớp"): (2, _STEP),
     ("cli/commands/workflow_cmd.py", "Bài thực hành"): (1, _STEP),
     ("cli/commands/workflow_cmd.py", "mini project"): (1, _SESSION_TYPE),
