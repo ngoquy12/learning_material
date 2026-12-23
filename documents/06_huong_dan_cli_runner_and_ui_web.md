@@ -39,7 +39,7 @@ python main.py --pm "documents/PM_Python.xlsx" --session all --approve-pm
 ```
 
 ### 2.3. Sinh Chọn Lọc Từng Loại Học Liệu (Selective Generation)
-Sử dụng cờ `--parts` với danh sách phân tách bằng dấu phẩy. Giá trị hợp lệ: `html`, `quiz`, `practical_lab` (bước `lab_guide.md` cấp buổi), `slide`, `video_script`, `video`, `homework`; bỏ cờ hoặc dùng `all` để sinh đủ:
+Sử dụng cờ `--parts` với danh sách phân tách bằng dấu phẩy. Giá trị hợp lệ: `html`, `reading_questions`, `quiz`, `practical_lab` (bước `lab_guide.md` cấp buổi), `slide`, `video_script`, `video`, `homework`; bỏ cờ hoặc dùng `all` để sinh đủ. Buổi thực hành, mini project, hackathon, project và buổi thi chỉ được sinh khi có `homework`, `practical_lab` hoặc `all`.
 ```bash
 # Chỉ sinh Bài đọc HTML và Slide bài giảng:
 python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts html,slide --approve-pm

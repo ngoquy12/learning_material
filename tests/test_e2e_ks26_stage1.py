@@ -75,6 +75,13 @@ class Factory:
         self.box, self.stack = box, stack
         self.course = box / "output" / "pms" / "KS26"
 
+    def add_sessions(self, *rows) -> None:
+        """Thêm buổi không có lesson vào cuối PM: (mã buổi, hình thức, tiêu đề)."""
+        wb = openpyxl.load_workbook(self.box / "KS26.xlsx")
+        for sid, kind, title in rows:
+            wb.active.append((sid, kind, "", title, "", "", "", "", "", self.stack.tech_stack))
+        wb.save(self.box / "KS26.xlsx")
+
     @classmethod
     def create(cls, box: Path, stack: Stack) -> "Factory":
         box.mkdir(parents=True)
@@ -160,7 +167,7 @@ def _lesson_files(session: str, number: int, lesson: str) -> set[str]:
         f"lesson_quiz/lesson_quiz_s{s:02d}_l{number:02d}.xlsx")}
 
 
-S1, S2, S3 = "Session 01 - Core Ideas", "Session 02 - Guided Practice", "Session 03 - Going Further"
+S1, S3 = "Session 01 - Core Ideas", "Session 03 - Going Further"
 TREE_S1 = (_lesson_files(S1, 1, "Lesson 01 - First Steps") | _lesson_files(S1, 2, "Lesson 02 - Next Steps")
            | {f"{S1}/exit_quiz/exit_quiz.{ext}" for ext in ("md", "xlsx")})
 TREE_S3 = (_lesson_files(S3, 1, "Lesson 01 - Combined Rules")
@@ -192,7 +199,7 @@ def test_course_tree(stack):
     course = stack.course
     assert stage_1_tree(course) == EXPECTED_TREE  # buổi 1: exit_quiz; buổi 2: không quiz; buổi 3: cả hai bộ
     assert find_retired_folders(course) == []
-    assert {p.name for p in course.glob("Session*")} == {S1, S2, S3}
+    assert {p.name for p in course.glob("Session*")} == {S1, S3}  # không tạo thư mục cho buổi bị bỏ qua
 
 
 def test_every_lesson_is_published_without_retry(stack):
@@ -278,6 +285,35 @@ def test_force_regenerates_without_leftovers(python_course, tmp_path):
     assert stage_1_tree(course.course) == EXPECTED_TREE
     assert set(course.files()) == set(first)
     assert errors_of(course.verify()) == []
+
+
+OLD_FILES = {
+    "Session 04": ("Đề thi thực hành/de_thi_thuc_hanh.md", "Đề thi trắc nghiệm/de_thi_trac_nghiem.json",
+                   "Đề thi trắc nghiệm/De_Thi_Trac_Nghiem_Session04.xlsx", "Câu hỏi vấn đáp/cau_hoi_van_dap.md"),
+    "Session 05": ("Bài kiểm tra đầu giờ/bai_kiem_tra_01_cu.md", "Tài liệu đặc tả SRS/tai_lieu_dac_ta_yeu_cau_srs.md",
+                   "Mini project/de_bai_mini_project.md", "Mini project/tieu_chi_cham_diem_ai.md"),
+}
+OLD_FILES["Session 06"] = OLD_FILES["Session 05"]
+
+
+def test_stage_1_run_leaves_exam_hackathon_and_project_files_alone(python_course, tmp_path):
+    """Bộ sinh thật của các buổi này ghi đè, xóa tệp cũ và gọi LLM; LLM giả không biết trả lời chúng nên cũng sẽ báo lỗi."""
+    course = python_course.clone(tmp_path / "f")
+    course.add_sessions(("Session 04", "Kiểm tra", "Thi giữa môn"), ("Session 05", "Hackathon", "Hackathon quản lý đơn hàng"),
+                        ("Session 06", "Mini project", "Mini project quản lý đơn hàng"))
+    for session, names in OLD_FILES.items():
+        for name in names:
+            path = to_long_path(course.course / f"{session} - Old Work" / name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes("# Bản cũ\n\n```\ndef f():\n\treturn 1\n```\n".encode())
+    before = {rel: digest for rel, digest in course.files().items() if rel.startswith("Session")}
+    folders = {p.relative_to(course.course) for p in course.course.glob("Session*/*")}
+    run = course.run(*PARTS)
+    assert {rel: digest for rel, digest in course.files().items() if rel.startswith("Session")} == before
+    assert {p.relative_to(course.course) for p in course.course.glob("Session*/*")} == folders
+    assert not [c["agent"] for c in run.calls if c["session"] in OLD_FILES]
+    assert set(run.agents()) <= {"Course Title Translator", "PrerequisiteGuard_ConceptExtractor"}
+    assert run.output.count("- Status: SKIPPED") == 4  # ba buổi này và buổi thực hành
 
 
 # ---------------------------------------------------------------- môn chuyển từ tên cũ

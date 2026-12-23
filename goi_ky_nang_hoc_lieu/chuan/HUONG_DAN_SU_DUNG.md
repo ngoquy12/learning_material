@@ -106,7 +106,7 @@ Sau đó chạy `tests.html` của đáp án mẫu (phải đạt 100%) và củ
 
 1. Đầu tư vào PM: phạm vi cấm, loại buổi và chuẩn đầu ra rõ ràng giảm mạnh số lần sinh lại.
 2. Luôn chạy thử một lesson trước khi chạy cả khóa; sai ở PM sẽ nhân lên theo số bài.
-3. Dùng `--parts` để chỉ sinh thứ cần. Quiz, câu hỏi bài đọc và kịch bản video bám bài đọc đã sinh, nên sinh bài đọc trước.
+3. Dùng `--parts` để chỉ sinh thứ cần. Buổi thực hành, mini project, hackathon, project và buổi thi chỉ được sinh khi có `homework`, `practical_lab` hoặc `all`. Quiz, câu hỏi bài đọc và kịch bản video bám bài đọc đã sinh, nên sinh bài đọc trước.
 4. Giữ semantic cache (mặc định bật). Xem thống kê bằng `python main.py --cache-stats`. Chi phí mỗi lượt chạy được in ở cuối.
 5. Bật kiểm tra ngữ nghĩa phạm vi (`SCOPE_AUDIT_SEMANTIC=true`) cho các buổi cuối khóa, nơi danh sách kiến thức đã học dài và từ khóa khó bắt vi phạm. Đổi lại tốn thêm lượt gọi LLM.
 6. Đã sửa tay một tài nguyên thì duyệt nó ngay bằng `--approve`: tệp được khóa khỏi bị sinh lại hoặc ghi đè. Vẫn nên có bản sao lưu vì `--force` bỏ qua khóa.

@@ -370,6 +370,25 @@ def is_practice_session(session: dict) -> bool:
     return False
 
 
+# Phần của --parts làm chạy bộ sinh của buổi thi, dự án, hackathon và buổi thực hành ("all" gồm cả hai).
+EXERCISE_PARTS = frozenset({"homework", "practical_lab"})
+
+
+def session_work_not_requested(session: dict, requested_parts: list) -> str:
+    """
+    Tên phần việc bị bỏ qua của buổi thi, dự án, hackathon, thực hành khi --parts không gồm phần bài tập; rỗng nếu buổi được xử lý.
+
+    Các bộ sinh này ghi đè, xóa hoặc cất tệp đang có, nên lượt chỉ làm bài đọc và quiz không được chạm tới buổi đó.
+    """
+    if EXERCISE_PARTS & set(requested_parts):
+        return ""
+    if is_exam_session(session):
+        return "bộ đề thi"
+    if is_project_or_hackathon_session(session):
+        return "bộ mini project, hackathon"
+    return "bộ bài thực hành" if is_practice_session(session) else ""
+
+
 def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: list, requested_session: str):
     from core.session_types import session_quiz_sets
 
@@ -381,6 +400,8 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
         session_title = session.get("title", "")
         req_sess_list = [r.strip().lower() for r in requested_session.split(",")] if requested_session != "all" else ["all"]
         if "all" not in req_sess_list and not any(rs in session_id.lower() for rs in req_sess_list):
+            continue
+        if session_work_not_requested(session, requested_parts):
             continue
 
         session_dir = session_dir_for(course_dir, session)
@@ -487,6 +508,8 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
         session_id = session["session_id"]
         req_sess_list = [r.strip() for r in requested_session.split(",")] if requested_session != "all" else ["all"]
         if "all" not in req_sess_list and not any(rs in session_id.lower() for rs in req_sess_list):
+            continue
+        if session_work_not_requested(session, requested_parts):
             continue
 
         session_dir = session_dir_for(course_dir, session)

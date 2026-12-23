@@ -57,7 +57,7 @@ goi_ky_nang_hoc_lieu/
 4. Bài tập lập trình: viết xong bài đọc trước, mã nền dùng lại sao chép nguyên văn từ đáp án bài trước, rồi chạy cổng kiểm chứng của `exercise_generator` (mục 8).
 5. Đọc `lessons_learned` trước mỗi lần sinh và sau mỗi lần rà soát.
 
-Trong pipeline của dự án, các phần chọn bằng `--parts` gồm `html`, `quiz`, `practical_lab` (bước `lab_guide.md` cấp buổi), `slide`, `video_script`, `video` và `homework` (bỏ cờ hoặc dùng `all` để sinh đủ); kiểm chứng kết quả bằng `python -m core.harness verify|init|plan|status|next`; chi tiết lệnh ở `chuan/HUONG_DAN_SU_DUNG.md`.
+Trong pipeline của dự án, các phần chọn bằng `--parts` gồm `html`, `reading_questions`, `quiz`, `practical_lab` (bước `lab_guide.md` cấp buổi), `slide`, `video_script`, `video` và `homework` (bỏ cờ hoặc dùng `all` để sinh đủ; buổi thực hành, mini project, hackathon, project và buổi thi chỉ được sinh khi có `homework`, `practical_lab` hoặc `all`); kiểm chứng kết quả bằng `python -m core.harness verify|init|plan|status|next`; chi tiết lệnh ở `chuan/HUONG_DAN_SU_DUNG.md`.
 
 ## 4. Quy tắc chung đã chốt (áp dụng cho mọi skill)
 

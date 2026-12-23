@@ -240,7 +240,8 @@ python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --approve-
 python main.py --pm "documents/PM_Python.xlsx" --session all --approve-pm
 
 # Chỉ sinh một số thành phần cụ thể (ví dụ Bài đọc và Slide). Giá trị của --parts:
-# html, quiz, practical_lab (bước lab_guide.md cấp buổi), slide, video_script, video, homework hoặc all:
+# html, reading_questions, quiz, practical_lab (bước lab_guide.md cấp buổi), slide, video_script, video, homework hoặc all.
+# Buổi thực hành, mini project, hackathon, project và buổi thi chỉ được sinh khi có homework, practical_lab hoặc all:
 python main.py --pm "documents/PM_Python.xlsx" --session "Session 01" --parts html,slide --approve-pm
 
 # Chạy xử lý bất đồng bộ song song nhiều luồng (Parallel Batch Mode):

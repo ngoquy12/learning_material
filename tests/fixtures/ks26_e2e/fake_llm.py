@@ -15,6 +15,7 @@ _TITLES = {
     ("Session 01", ""): "Core Ideas", ("Session 01", "Lesson 01"): "First Steps", ("Session 01", "Lesson 02"): "Next Steps",
     ("Session 02", ""): "Guided Practice", ("Session 02", "Lesson 01"): "Practice Tasks",
     ("Session 03", ""): "Going Further", ("Session 03", "Lesson 01"): "Combined Rules",
+    ("Session 04", ""): "Midterm Exam", ("Session 05", ""): "Order Hackathon", ("Session 06", ""): "Order Project",
 }
 _WORDS = ("sách", "vở", "bút", "lớp", "bạn", "nhóm", "giờ", "ngày", "tuần", "bước", "trang", "cây", "hoa", "quả", "bóng", "cờ",
           "đàn", "ảnh", "vé", "xe", "đường", "phòng", "bàn", "ghế", "tủ", "áo", "giày", "mũ", "nước", "đèn")

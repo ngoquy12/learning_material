@@ -34,6 +34,7 @@ from cli.curriculum_parser import (
     get_context_curriculum,
     initialize_skeleton_structure,
     project_structure_reviewer_agent,
+    session_work_not_requested,
     session_dir_for,
     lesson_dir_for,
     is_exam_session,
@@ -299,7 +300,9 @@ def execute_course_workflow(args):
             return
 
     # Một lượt dịch cho TOÀN môn (không phải danh sách đã lọc): `sessions` dùng chung dict nên cũng nhận title_en.
-    apply_english_titles(all_sessions, translate_course_titles(all_sessions, course_dir))
+    # Buổi bị bỏ qua theo --parts không được tạo thư mục nên không cần tên; nếu tính cả chúng thì lượt nào cũng gọi LLM dịch lại.
+    named_sessions = [s for s in all_sessions if not session_work_not_requested(s, requested_parts)]
+    apply_english_titles(all_sessions, translate_course_titles(named_sessions, course_dir))
 
     # Lộ trình, buổi liền kề và kiểm tra tiên quyết luôn tính trên cả môn: `sessions` chỉ còn các buổi của --session.
     from core.graph import reset_prerequisite_cache
@@ -341,6 +344,18 @@ def execute_course_workflow(args):
             print(f"  [Session Kind] {session_id} ghi hình thức ghép '{session.get('session_type')}': xử lý như {choice}.")
         if "quiz" in requested_parts and run_session_level_assets(_wanted_lessons) and not is_theory_session(session):
             print(f"  [Session Quiz] {session_id} không có quiz đầu/cuối giờ: {quiz_skip_reason(session)}.")
+
+        # Một phép kiểm chung cho mọi nhánh dưới đây, trước khi tạo thư mục hay gọi LLM.
+        skipped_work = session_work_not_requested(session, requested_parts)
+        if skipped_work:
+            print(f"  [Bỏ qua buổi] {session_id}: bỏ qua {skipped_work} vì --parts không gồm homework hoặc practical_lab.")
+            note = "Skipped (Not In --parts)"
+            summary.append({
+                "session_id": session_id, "lesson_id": "", "title": session_title,
+                "html_file": note, "slides_file": note, "quiz_file": note, "video_script_file": note,
+                "status": "SKIPPED", "review_count": 0
+            })
+            continue
 
         if is_exam:
             session_dir = session_dir_for(course_dir, session)
@@ -442,17 +457,6 @@ def execute_course_workflow(args):
                 "video_script_file": "Skipped (Exam Session)",
                 "status": exam_status,
                 "review_count": 0
-            })
-            continue
-
-        # Bộ sinh cất bộ bài đang có vào storage/archive rồi sinh lại, nên chỉ chạy khi --parts gồm phần bài tập.
-        if is_practice and not is_project_or_hackathon and not {"homework", "practical_lab"} & set(requested_parts):
-            print(f"  [Practice] {session_id}: bỏ qua bộ bài thực hành vì --parts không gồm homework hoặc practical_lab.")
-            summary.append({
-                "session_id": session_id, "lesson_id": "", "title": session_title,
-                "html_file": "Skipped (Practice Session)", "slides_file": "Skipped (Practice Session)",
-                "quiz_file": "Skipped (Practice Session)", "video_script_file": "Skipped (Practice Session)",
-                "status": "SKIPPED", "review_count": 0
             })
             continue
 

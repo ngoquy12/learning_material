@@ -40,7 +40,10 @@ def parse_cli_arguments():
         "--parts",
         type=str,
         default="all",
-        help="Comma-separated parts to generate (html,quiz,practical_lab,video_script,homework,slide or all)"
+        help=(
+            "Comma-separated parts to generate (html,reading_questions,quiz,practical_lab,slide,video_script,video,homework or all). "
+            "Exam, project, hackathon and practice sessions are generated only with homework, practical_lab or all"
+        )
     )
     parser.add_argument(
         "--force",

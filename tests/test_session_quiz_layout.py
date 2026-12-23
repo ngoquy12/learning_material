@@ -6,6 +6,7 @@ import pytest
 
 from cli.commands import workflow_cmd
 from core import quiz_engine
+from core.course_layout import folder_name
 from core.harness.quiz_rules import SESSION_IMPORT_HEADERS, SESSION_IMPORT_SHEET
 from core.harness.reading_questions_rules import validate_reading_questions_md
 from tests.test_existing_content import OLD_MD, _setup, _write
@@ -457,10 +458,34 @@ def test_practice_set_is_generated_only_when_exercises_are_requested(tmp_path, m
     assert ("bỏ qua bộ bài thực hành" in capsys.readouterr().out) == (not expected)
 
 
+@pytest.mark.parametrize("kind, title, agent, folders", [
+    ("Kiểm tra", "Thi cuối môn", "exam", ("exam_practical", "exam_mcq", "exam_oral")),
+    ("Hackathon", "Hackathon giữa môn", "mini", ("entrance_test", "srs", "mini_project")),
+    ("Mini project", "Mini project quản lý điểm", "mini", ("entrance_test", "srs", "mini_project")),
+    ("Thực hành", "Luyện tập vòng lặp", "practice", ("practice_exercises",)),
+])
+def test_session_outside_stage_1_is_left_alone_unless_exercises_are_requested(tmp_path, monkeypatch, capsys, kind, title, agent, folders):
+    """Bộ sinh đề thi, dự án ghi đè hoặc xóa tệp cũ: lượt chỉ làm bài đọc và quiz không được tạo thư mục hay gọi tới chúng."""
+    def run(parts):
+        box = tmp_path / parts.replace(",", "_")
+        box.mkdir()
+        return _workflow_one(box, monkeypatch, kind, title, parts=parts)
+
+    session, agents, _ = run("html,reading_questions,quiz")
+    out = capsys.readouterr().out
+    assert agents == [] and not session.exists()
+    assert len([line for line in out.splitlines() if "Session 01: bỏ qua" in line and "--parts" in line]) == 1
+    assert "- Status: SKIPPED" in out
+    for parts in ("homework", "html,practical_lab", "all"):
+        session, agents, _ = run(parts)
+        assert agents == [agent], parts
+        assert all((session / folder_name(folder)).is_dir() for folder in folders)
+        assert "--parts không gồm" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("kind, title", [("Kiểm tra", "Thi cuối môn"), ("Kiểm tra cuối môn", "Thi thực hành cuối kỳ")])
 def test_test_session_with_exam_title_gets_its_exam(tmp_path, monkeypatch, kind, title):
     from agents import exam_agents
-    from core.course_layout import folder_name
 
     real_exam = exam_agents.generate_exam_session
     calls = []
@@ -475,7 +500,7 @@ def test_test_session_with_exam_title_gets_its_exam(tmp_path, monkeypatch, kind,
         monkeypatch.setattr(exam_agents, "exam_reviewer_agent", lambda *a: {"status": "APPROVED", "feedback": ""})
         monkeypatch.setattr(exam_agents, "generate_and_link_srs_diagram", lambda content, *a: content)
 
-    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare)
+    course, generated, _ = _run(tmp_path, monkeypatch, prepare=prepare, parts="quiz,homework")
 
     session = course / "Session 01"
     assert calls == ["Session 01"] and generated == []
@@ -493,7 +518,6 @@ def test_combined_session_gets_the_practice_set_and_says_so(tmp_path, monkeypatc
 
 @pytest.mark.parametrize("kind", ["Lý thuyết + Thực hành", "thực hành và lý thuyết"])
 def test_scaffold_treats_a_combined_type_as_practice(tmp_path, capsys, kind):
-    from core.course_layout import folder_name
     from scripts.scaffold_course_resources import scaffold_course_resources
 
     pm = _excel(tmp_path / "pm.xlsx", ("Session", "Loại session", "Mã session", "Tên tiêu đề session", "Tên lesson"),
