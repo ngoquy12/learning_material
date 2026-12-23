@@ -31,6 +31,15 @@ def infer_tech_stack(html: str) -> str:
     return counts.most_common(1)[0][0] if counts else ""
 
 
+def page_tech_stack(html: str) -> str:
+    """Công nghệ mà pipeline ghi trong thẻ meta của trang; bài chưa có thẻ này thì đoán theo khối mã.
+
+    Cổng không có PM: không đọc thẻ này thì môn không có mã bị chấm như môn lập trình, trái với kết quả duyệt của pipeline.
+    """
+    meta = BeautifulSoup(html, "html.parser").find("meta", attrs={"name": "tech-stack"})
+    return (meta.get("content") or "").strip() if meta else infer_tech_stack(html)
+
+
 def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
     from core.validators.reading_validator import validate_reading_material
 
@@ -51,7 +60,7 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
     # Cổng chạy độc lập, không có PM: trang mang khối định hướng là bài đọc của lesson đầu môn.
     first_lesson = BeautifulSoup(html, "html.parser").find(id="course-orientation") is not None
     metadata = {
-        "tech_stack": infer_tech_stack(html),
+        "tech_stack": page_tech_stack(html),
         "course_name": course_name_from_path(path),
         "lesson_title": path.parent.parent.name,
         "is_orientation": False,

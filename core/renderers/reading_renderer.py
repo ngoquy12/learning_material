@@ -218,6 +218,7 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
         sec3_html = render_example_cards(sec3_html, json_payload.get("example_summaries"), taken_ids)
 
     context = {
+        "tech_stack": tech_stack,
         "lesson_title": lesson_title,
         "lesson_clean_title": lesson_clean_title,
         "engine_type": domain_info["engine_type"],

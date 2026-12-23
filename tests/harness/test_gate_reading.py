@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from bs4 import BeautifulSoup
 
 from core.harness.gates import GATES
 from core.harness.gates.reading import check_reading
@@ -110,6 +111,26 @@ def test_mon_thiet_ke_khong_bi_doi_khoi_ma():
     from core.course_nature import is_non_code_subject
     assert is_non_code_subject(course_name="PM IT103 UI UX Design Standard", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")
     assert not is_non_code_subject(course_name="PM IT301 Thuat toan Python", lesson_title="Lesson 03 - Ung dung AI trong viet noi dung")
+
+
+def test_cong_dung_cong_nghe_ghi_trong_trang(tmp_path):
+    """Thư mục môn tên "KS26" không cho biết môn không có mã: cổng từng đòi khối "Mã sai" ở bài UML mà pipeline đã duyệt."""
+    from core.renderers.reading_renderer import assemble_reading_html
+    from core.harness.gates.reading import page_tech_stack
+
+    page = assemble_reading_html({"problem_html": "<p>x</p>"}, {"tech_stack": "uml", "lesson_title": "Ký hiệu"})
+    assert page_tech_stack(page) == "uml"
+    assert page_tech_stack('<code class="language-python">x</code>') == "python"  # bài cũ không có thẻ meta
+
+    soup = BeautifulSoup(FIXTURE.read_text(encoding="utf-8"), "html.parser")
+    for pre in soup.find(id="section-4").find_all("pre"):
+        pre.decompose()
+    html = str(soup)
+    path = _put(tmp_path, html)
+    needs_code = lambda: [f.message for f in check_reading(path, OPTS).findings if f.severity == "error" and "Mã sai" in f.message]
+    assert needs_code()
+    path.write_text(html.replace("<head>", '<head><meta name="tech-stack" content="uml" />', 1), encoding="utf-8")
+    assert not needs_code()
 
 
 def test_logo_cua_khung_trang_khong_bi_doi_chu_thich():
