@@ -658,6 +658,10 @@ Return only raw JSON.
 
 
 def get_lesson_dir(state: AgentState) -> Path:
+    """Thư mục của lesson (hoặc buổi không có lesson con). Workflow đã ghi sẵn trong state thì dùng đúng thư mục đó."""
+    if state.get("lesson_dir"):
+        return Path(state["lesson_dir"])
+    # Công cụ gọi agent lẻ, không qua workflow: suy từ tên môn trong output/pms của repo.
     course_dir_name = state.get("course_dir_name")
     session_id = state.get("session_id", "Session 01")
     lesson_id = state.get("lesson_id", "")

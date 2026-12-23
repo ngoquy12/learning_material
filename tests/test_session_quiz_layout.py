@@ -368,7 +368,7 @@ def test_open_lesson_quiz_file_keeps_the_three_files_together(tmp_path, monkeypa
     written = write_state_artifacts_to_disk(state("Mới"), lesson_dir=tmp_path)
 
     assert _files_bytes(tmp_path) == before
-    assert written["quiz"] == "Skipped" and locked in capsys.readouterr().out
+    assert written["quiz"].startswith("FAILED") and locked in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------- "Kiểm tra": tên buổi chọn luồng; loại ghép giữ cách cũ

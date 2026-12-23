@@ -13,7 +13,8 @@ from core.state import AgentState
 from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
-from core.graph import PART_CONTENT, compile_learning_content_workflow, write_state_artifacts_to_disk
+from core.artifact_writer import WRITE_FAILED
+from core.graph import PART_CONTENT, compile_learning_content_workflow, save_state_checkpoint, write_state_artifacts_to_disk
 from core.course_layout import file_name, folder_name, to_long_path
 from core.existing_content import (
     KEPT_NOTE,
@@ -190,7 +191,8 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
     Không bao giờ sinh đè bản đã có người sửa (core/draft_guard.py); `--force` sinh lại mọi phần được yêu cầu.
     """
     label = f"{state['session_id']} {state['lesson_id']}".strip()
-    state.update(edited_parts={}, replaced_drafts={}, is_non_code=non_code_of_state(state))
+    state.update(edited_parts={}, replaced_drafts={}, is_non_code=non_code_of_state(state),
+                 lesson_dir=str(to_long_path(unit_dir)))
     published = bool(cached_state) and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED
     missing = set()
     if published and not force:
@@ -210,6 +212,18 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
         else:
             _protect_edited_parts(state, unit_dir)
     return state, True, None
+
+
+def _record_failed_writes(final_state: AgentState, written: dict) -> None:
+    """Phần không ghi được ra đĩa là phần hỏng: báo trong kết quả, và điểm lưu không còn là PUBLISHED nên lượt sau làm lại."""
+    failed = {part: note for part, note in written.items() if str(note).startswith(WRITE_FAILED)}
+    if not failed:
+        return
+    statuses = final_state.setdefault("artifacts_status", {})
+    for part, note in failed.items():
+        statuses[part] = statuses["session"] = ArtifactStatus.FAILED
+        final_state.setdefault("review_logs", []).append({"source": "Disk_Writer", "feedback": f"'{part}': {note}"})
+    save_state_checkpoint(final_state)
 
 
 def _forget_missing_parts(state: AgentState, missing: set) -> None:
@@ -756,6 +770,7 @@ def execute_course_workflow(args) -> int:
                                        "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                         else:
                             written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
+                            _record_failed_writes(final_state, written)
                         summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, lesson_id, lesson_title,
                                                   lesson_dir, written, "Moved to Session Level", outcomes.get(lesson_id)))
 
@@ -877,6 +892,7 @@ def execute_course_workflow(args) -> int:
                                        "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                         else:
                             written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
+                            _record_failed_writes(final_state, written)
                         summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, lesson_id, lesson_title,
                                                   lesson_dir, written, "Skipped (Moved to Session Level)",
                                                   outcome))
@@ -1010,6 +1026,7 @@ def execute_course_workflow(args) -> int:
                                "quiz": str(session_dir / folder_name("practice_quiz")), "video_script": "Skipped"}
                 else:
                     written = write_state_artifacts_to_disk(final_state, lesson_dir=session_dir)
+                    _record_failed_writes(final_state, written)
                 summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, "", session_title, session_dir,
                                           written, "Skipped (Temporarily Commented Out)",
                                           outcome))

@@ -74,6 +74,9 @@ def _retire_questions_json(lesson_dir: Path) -> None:
     print(f"  [Câu hỏi bài đọc] Chuyển {old.name} của luồng cũ vào {LEGACY_DIR}/{folder}/{target.name}")
 
 
+# Đầu của giá trị trả về cho phần không ghi được; nơi gọi phải coi phần đó là hỏng.
+WRITE_FAILED = "FAILED"
+
 # Các nhánh quiz và câu hỏi bài đọc của cùng lesson chạy song song: băm hay chép tệp khi nhánh kia đang ghi dở sẽ sai.
 _WRITE_LOCK = threading.Lock()
 
@@ -122,7 +125,9 @@ def _write_state_artifacts(
         lesson_dir.mkdir(parents=True, exist_ok=True)
     except Exception as e:
         print(f"  [Write Disk Warning] Không xác định được thư mục lesson: {e}")
-        return written
+        contents = {"html": "html_content", "quiz": "quiz_json", "reading_questions": "reading_questions_markdown",
+                    "video_script": "video_script_markdown"}
+        return {part: f"{WRITE_FAILED} ({e})" if state.get(contents[part]) else "Skipped" for part in written}
 
     requested_parts = state.get("requested_parts") or DEFAULT_LESSON_PARTS
 
@@ -162,6 +167,7 @@ def _write_state_artifacts(
             written["markdown"] = str(md_path)
         except Exception as me:
             print(f"  [Write Disk Warning] Lỗi sinh reading.md: {me}")
+            written["html"] = f"{WRITE_FAILED} (reading.md: {me})"
 
     # Mỗi artifact ghi trong try riêng: một artifact lỗi không được làm chết những
     # artifact còn lại. Trước đây cả khối nằm chung 1 try — chỉ cần lab thiếu
@@ -181,6 +187,7 @@ def _write_state_artifacts(
             record("html")
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi reading.html: {e}")
+            written["html"] = f"{WRITE_FAILED} ({e})"
 
     if "html" in edited and is_approved((state.get("artifacts_status") or {}).get("html")):
         # Bài đọc sửa tay đã đạt: reading.md theo kịp bản sửa, trừ khi chính reading.md cũng được sửa.
@@ -238,6 +245,7 @@ def _write_state_artifacts(
                 written["quiz"] = str(quiz_sub / excel_name)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi quiz: {e}")
+            written["quiz"] = f"{WRITE_FAILED} ({e})"
 
     # 4. Câu hỏi bài đọc
     if (state.get("reading_questions_markdown") or state.get("reading_questions_json")) and "reading_questions" not in locked:
@@ -257,6 +265,7 @@ def _write_state_artifacts(
                 _retire_questions_json(lesson_dir)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi câu hỏi bài đọc: {e}")
+            written["reading_questions"] = f"{WRITE_FAILED} ({e})"
 
     # 5. Kịch bản video
     wants_video = "video" in requested_parts or "video_script" in requested_parts
@@ -269,7 +278,9 @@ def _write_state_artifacts(
             written["video_script"] = str(video_path)
         except Exception as e:
             print(f"  [Write Disk Warning] Lỗi ghi kịch bản video: {e}")
+            written["video_script"] = f"{WRITE_FAILED} ({e})"
 
     for a in locked:
-        written[a] = "Kept" if a in kept | edited else "Locked"
+        if not str(written.get(a, "")).startswith(WRITE_FAILED):
+            written[a] = "Kept" if a in kept | edited else "Locked"
     return written

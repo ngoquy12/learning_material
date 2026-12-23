@@ -21,6 +21,7 @@ RUN_CONFIG_FIELDS = (
     "session_kind",
     "is_first_lesson",
     "is_non_code",
+    "lesson_dir",
     "chosen_domain",
     "session_domain",
     "technology_stack",

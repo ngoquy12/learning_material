@@ -74,6 +74,7 @@ class Factory:
     def __init__(self, box: Path, stack: Stack):
         self.box, self.stack = box, stack
         self.course = box / "output" / "pms" / "KS26"
+        self.cwd, self.pm = box, "KS26.xlsx"
 
     def add_sessions(self, *rows) -> None:
         """Thêm buổi không có lesson vào cuối PM: (mã buổi, hình thức, tiêu đề)."""
@@ -112,7 +113,7 @@ class Factory:
 
     def python(self, *argv) -> subprocess.CompletedProcess:
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "STORAGE_DIR": str(self.box / "storage"), "PYTHONPATH": str(self.box)}
-        return subprocess.run([sys.executable, *map(str, argv)], cwd=self.box, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+        return subprocess.run([sys.executable, *map(str, argv)], cwd=self.cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=300)
 
     def run(self, *argv, exit_code: int = 0, **fake_options) -> Run:
@@ -120,7 +121,7 @@ class Factory:
         log, config = self.box / "llm.jsonl", self.box / "run.json"
         log.write_text("", encoding="utf-8")
         config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log), **fake_options}), encoding="utf-8")
-        done = self.python(FIXTURES / "run_cli.py", config, "--pm", "KS26.xlsx", "--approve-pm", "--domain", "none", *argv)
+        done = self.python(FIXTURES / "run_cli.py", config, "--pm", self.pm, "--approve-pm", "--domain", "none", *argv)
         calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
         result = Run(done.returncode, done.stdout + done.stderr, calls)
         strange = [c for c in calls if c["agent"] in ("UNKNOWN", "NETWORK")]
@@ -540,6 +541,48 @@ def test_two_folders_of_one_session_are_reported_without_a_traceback(python_cour
     (course.course / "Session 01 - Bản sao").mkdir()
     run = course.run(*PARTS, exit_code=1)
     assert "Nhiều thư mục cùng là Session 01" in run.output and "Traceback" not in run.output
+
+
+# ---------------------------------------------------------------- nơi ghi học liệu
+
+
+@pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+def test_everything_lands_in_the_course_directory_of_the_cli(tmp_path, mode):
+    """Chạy từ thư mục khác gốc repo, PM ở cây khác, đường dẫn lesson dài hơn 260 ký tự."""
+    course = Factory.create(tmp_path / "f", PYTHON)
+    elsewhere = tmp_path / "other"
+    course.course = elsewhere / ("m" * max(1, 170 - len(str(elsewhere)))) / "pms" / ("KS26_" + "c" * 40)
+    course.cwd, course.pm = tmp_path / "cwd", course.course / "KS26.xlsx"
+    course.cwd.mkdir()
+    to_long_path(course.course).mkdir(parents=True)
+    shutil.copy2(course.box / "KS26.xlsx", to_long_path(course.pm))
+    try:
+        run = course.run(*PARTS, "--session", "Session 03", *mode)
+        lesson = course.course / "Session 03 - Going Further" / "Lesson 01 - Combined Rules"
+        assert len(str(lesson / "reading" / "reading.html")) > 260
+        written = {name for name in course.files(lesson) if "/images/" not in name}
+        assert {"reading/reading.html", "reading/reading.md", "reading_questions/reading_questions.md", "lesson_quiz/quiz.json"} <= written
+        assert "[Write Disk Warning]" not in run.output
+        for other in (course.box / "output", course.cwd):
+            # dist/ là bản chép tạm của lượt chạy, không phải nơi giao học liệu.
+            strays = [p.name for p in to_long_path(other).rglob("*") if p.is_file() and p.parent.name != "dist"]
+            assert not [name for name in strays if name.endswith((".html", ".md", ".xlsx", ".png")) or name == "quiz.json"], strays
+    finally:
+        shutil.rmtree(to_long_path(elsewhere), ignore_errors=True)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="chỉ Windows không cho thay tệp đang mở")
+def test_failed_write_is_a_failed_part(tmp_path):
+    """Tệp Excel của bản nháp đang mở nên bộ quiz mới không ghi được: không được báo là đã xuất bản."""
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.run(*PARTS, "--session", "Session 03", reject_quiz=True, exit_code=1)
+    quiz = course.course / "Session 03 - Going Further" / "Lesson 01 - Combined Rules" / "lesson_quiz"
+    with open(to_long_path(quiz / "lesson_quiz_s03_l01.xlsx"), "rb"):
+        run = course.run(*PARTS, "--session", "Session 03", exit_code=1)
+    row = next(cells for name, cells in summary_rows(run).items() if name == "Session 03 - Lesson 01")
+    assert any("FAILED" in cell for cell in row), row
+    again = course.run(*PARTS, "--session", "Session 03")  # đóng tệp rồi chạy lại: hoàn tất, không bị coi là đã xuất bản
+    assert "Reading_Creator_SSOT" not in again.agents()
 
 
 # ---------------------------------------------------------------- công nghệ của môn

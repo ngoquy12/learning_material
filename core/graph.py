@@ -92,7 +92,11 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
     from core.state import require_tech_stack
     tech_stack = require_tech_stack(state, "node_prerequisite_check")
     course_dir_name = state.get("course_dir_name", "Unknown_Course")
-    report_path = os.path.join("output", course_dir_name, "prerequisite_report.md")
+    course_dir = os.path.join("output", course_dir_name)
+    if state.get("lesson_dir"):
+        unit_dir = Path(state["lesson_dir"])
+        course_dir = str(unit_dir.parents[1] if state.get("lesson_id") else unit_dir.parent)
+    report_path = os.path.join(course_dir, "prerequisite_report.md")
 
     from agents.prerequisite_guard_agent import run_prerequisite_check_for_pm
     cache_key = (course_dir_name, tech_stack, curriculum_str)

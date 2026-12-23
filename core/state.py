@@ -60,6 +60,7 @@ class AgentState(TypedDict, total=False):
     # Được CLI xác định MỘT LẦN từ tên và hình thức buổi trong PM, rồi truyền xuống —
     # thay cho việc mỗi pipeline tự đoán lại từ mã buổi.
     session_kind: NotRequired[str]
+    lesson_dir: NotRequired[str]  # thư mục ghi học liệu của lesson (dạng đường dẫn dài), do CLI xác định
     is_non_code: NotRequired[bool]  # bài không có mã lập trình (core.course_nature.lesson_is_non_code), workflow quyết định một lần
     is_first_lesson: NotRequired[bool]  # lesson đầu môn (first_theory_lesson trên toàn bộ PM)
 
