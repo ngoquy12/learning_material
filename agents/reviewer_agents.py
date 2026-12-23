@@ -721,8 +721,21 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
     # mã (hoặc khối kết quả) từng làm quiz bị từ chối cả ba lần.
     from core.sandbox.polyglot_runner import _RUNNERS, normalize_language
 
-    code_blocks = re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL)
+    code_blocks = list(re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL))
     code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS), None)
+    if not code_match:
+        # Khối kết quả và nội dung chữ không phải mã; mã của công nghệ chưa có bộ tô màu mang nhãn plaintext kèm data-code.
+        unchecked = []
+        for block in code_blocks:
+            language = block.group(1).lower()
+            if language in ("plaintext", "text", "txt", "output"):
+                if 'data-code="1"' not in block.group(0).split(">", 1)[0]:
+                    continue
+                language = str(state.get("technology_stack", "")) or language
+            if language not in unchecked:
+                unchecked.append(language)
+        if unchecked:
+            print(f"  [Sandbox] Kiểm chạy mã bị bỏ qua, chưa được tính là đạt: không có bộ chạy cho {', '.join(unchecked)}.")
     if code_match:
         detected_lang = code_match.group(1).lower().strip()
         raw_code = code_match.group(2)

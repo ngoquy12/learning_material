@@ -1,3 +1,5 @@
+import contextlib
+import io
 import subprocess
 import sys
 import unittest
@@ -60,10 +62,13 @@ class TestSandboxLanguage(unittest.TestCase):
         from agents import reviewer_agents
 
         state = {"session_id": "S1", "lesson_id": "L1", "technology_stack": "uml", "html_content": html, "quiz_json": [], "core_ssot": {}}
+        out = io.StringIO()
         with mock.patch("core.sandbox.execute_code_safely", return_value={"status": "SUCCESS", "engine": "x"}) as run, \
+             contextlib.redirect_stdout(out), \
              mock.patch.object(reviewer_agents, "call_llm", return_value='{"status": "APPROVED", "feedback": ""}'), \
              mock.patch.dict("os.environ", {"GEMINI_API_KEY": "x"}):
             self.assertEqual(reviewer_agents.sandbox_testing_agent(state)["status"], "APPROVED")
+        self.skipped = [line for line in out.getvalue().splitlines() if "bị bỏ qua" in line]
         return [call.kwargs["language"] for call in run.call_args_list]
 
     def test_khoi_khong_co_bo_chay_khong_bi_chay_nhu_python(self):
@@ -73,6 +78,25 @@ class TestSandboxLanguage(unittest.TestCase):
         self.assertEqual(self._languages_run(text), [])
         self.assertEqual(self._languages_run(text.replace("plaintext", "cpp")), [])
         self.assertEqual(self._languages_run(text + code), ["python"])  # khối chạy được đứng sau vẫn được chạy
+
+    def test_ma_khong_co_bo_chay_duoc_bao_la_bi_bo_qua(self):
+        """Thiếu công cụ kiểm thì phải nói rõ là chưa kiểm: trang C++ sai cú pháp từng được duyệt mà nhật ký không có dòng nào."""
+        def block(lang, code="int main( { return 0 }"):
+            return f'<pre><code class="language-{lang}">{code}</code></pre>'
+
+        self.assertEqual(self._languages_run(block("cpp") + block("kotlin") + block("cpp") + block("plaintext")), [])
+        self.assertEqual(len(self.skipped), 1, self.skipped)
+        self.assertIn("cpp, kotlin", self.skipped[0])
+        self.assertIn("không có bộ chạy", self.skipped[0])
+        self.assertNotIn("plaintext", self.skipped[0])
+        self._languages_run(block("plaintext"))
+        self.assertEqual(self.skipped, [])
+        # Bộ dựng ghi mã của công nghệ chưa có bộ tô màu dưới nhãn plaintext kèm data-code: vẫn là mã, nêu tên công nghệ.
+        self._languages_run(block("plaintext").replace("<code ", '<code data-code="1" '))
+        self.assertEqual(len(self.skipped), 1)
+        self.assertIn("uml", self.skipped[0])
+        self._languages_run(block("cpp") + block("python", "total = 1 + 2"))
+        self.assertEqual(self.skipped, [])
 
 
 if __name__ == "__main__":
