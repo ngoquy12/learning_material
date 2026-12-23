@@ -20,6 +20,7 @@ RUN_CONFIG_FIELDS = (
     "scope_source",
     "session_kind",
     "is_first_lesson",
+    "is_non_code",
     "chosen_domain",
     "session_domain",
     "technology_stack",

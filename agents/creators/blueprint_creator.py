@@ -59,8 +59,8 @@ def blueprint_creator_agent(state: AgentState) -> AgentState:
     except Exception:
         memories_context = ""
 
-    from core.course_nature import is_non_code_subject
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, lesson_title=lesson_title)
+    from core.course_nature import non_code_of_state
+    is_non_code = non_code_of_state({"technology_stack": tech_stack, **state}, lesson_title)
 
     if is_non_code:
         code_instruction = """CRITICAL NON-CODE / PROCESS & MODELING DIRECTIVE:

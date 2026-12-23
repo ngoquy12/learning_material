@@ -217,8 +217,12 @@ def assemble_reading_html(json_payload: Dict[str, Any], metadata: Dict[str, Any]
         taken_ids = re.findall(r'\sid="([^"{]+)"', other_parts + (TEMPLATES_HTML_DIR / "reading_master.html.j2").read_text(encoding="utf-8"))
         sec3_html = render_example_cards(sec3_html, json_payload.get("example_summaries"), taken_ids)
 
+    # Cổng kiểm không có PM: loại trang do nơi sinh ghi lại, không để cổng đoán theo tên thư mục.
+    page_kind = "orientation" if metadata.get("is_orientation") else "first-lesson" if metadata.get("is_first_lesson") else "normal"
+
     context = {
         "tech_stack": tech_stack,
+        "page_kind": page_kind + (" non-code" if metadata.get("is_non_code") else ""),
         "lesson_title": lesson_title,
         "lesson_clean_title": lesson_clean_title,
         "engine_type": domain_info["engine_type"],

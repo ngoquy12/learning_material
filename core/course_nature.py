@@ -13,8 +13,10 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List, Mapping
 
+from core.course_profiles import is_programming_course
+from core.tech_language import is_programming_stack
 from core.utils.text_match import has_any_term
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "course_nature.json"
@@ -48,6 +50,33 @@ def course_name_from_dir(course_dir: str) -> str:
     """Tên môn để phân loại, lấy từ thư mục môn (ví dụ "pms/PM_IT103_UI_UX"): dấu gạch dưới đổi thành khoảng
     trắng để khớp theo từ. Cổng kiểm và reviewer cùng dùng để quyết định môn có mã hay không như nhau."""
     return Path(course_dir).name.replace("_", " ") if course_dir else ""
+
+
+def lesson_is_non_code(tech_stack: str = "", course_name: str = "", lesson_title: str = "") -> bool:
+    """
+    Quyết định cho học liệu cấp lesson (bài đọc, quiz, câu hỏi bài đọc). Môn dùng ngôn ngữ lập trình thì tên một lesson
+    không đổi được bản chất môn: bài "Sơ đồ lớp UML" của môn Java vẫn là bài có mã. Môn thuật toán hoặc lập trình là môn có
+    mã dù tên môn chứa cụm "phân tích thiết kế".
+    """
+    tech_stack = (tech_stack or "").replace("_", " ")  # "agile_scrum" là hai từ
+    if not is_programming_stack(tech_stack):
+        return is_non_code_subject(tech_stack, course_name, lesson_title)
+    return not is_programming_course(course_name) and is_non_code_subject(tech_stack, course_name)
+
+
+def course_name_of_state(state: Mapping[str, Any]) -> str:
+    """Tên thư mục môn cộng khóa môn (tên tệp PM): mã môn có thể chỉ nằm ở một trong hai chỗ."""
+    names = (course_name_from_dir(state.get("course_dir_name") or ""), str(state.get("course_key") or "").replace("_", " "))
+    return " ".join(n for n in names if n)
+
+
+def non_code_of_state(state: Mapping[str, Any], lesson_title: str = "") -> bool:
+    """Quyết định workflow đã ghi trong state; chỉ tính lại khi state không có (công cụ chạy lẻ, test)."""
+    decided = state.get("is_non_code")
+    if decided is not None:
+        return bool(decided)
+    title = state.get("lesson_title") or (state.get("core_ssot") or {}).get("session_title") or lesson_title
+    return lesson_is_non_code(str(state.get("technology_stack") or ""), course_name_of_state(state), str(title or ""))
 
 
 def is_non_code_subject(tech_stack: str = "", course_name: str = "", lesson_title: str = "", session_title: str = "") -> bool:

@@ -288,10 +288,10 @@ def generate_reading_html(
     chosen_domain = state.get("chosen_domain") or session_domain_data.get("name_vi", "Hệ thống Doanh nghiệp")
     domain_prompt_block = format_domain_rules_for_prompt(session_domain_data)
 
-    from core.course_nature import course_name_from_dir, is_non_code_subject
-    # Cùng tên môn với reviewer và cổng, để prompt không xin mã cho trang mà bộ kiểm coi là môn không có mã.
+    from core.course_nature import course_name_from_dir, course_name_of_state, non_code_of_state
+    # Quyết định của workflow trong state: prompt, reviewer và cổng không được hiểu khác nhau về một bài.
     course_name = course_name_from_dir(state.get("course_dir_name", ""))
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, course_name=course_name, lesson_title=lesson_title)
+    is_non_code = non_code_of_state({"technology_stack": tech_stack, **state}, lesson_title)
 
     # Cùng nguồn quyết định với reviewer và validator (core.session_types). Trước đây
     # hàm này không hỏi gì cả nên bài định hướng luôn được sinh như bài lập trình.
@@ -310,8 +310,8 @@ def generate_reading_html(
     reading_minutes = READING_MINUTES_FIRST if has_orientation_block else READING_TARGET_MINUTES
 
     from core.course_profiles import resolve_profile
-    # Mã môn có thể nằm ở tên thư mục hoặc ở khóa môn (tên tệp PM).
-    profile = None if is_orientation else resolve_profile(tech_stack, f"{course_name} {state.get('course_key') or ''}")
+    # Hồ sơ nhóm môn nói về mã nguồn, nên môn không có mã không nhận hồ sơ nào.
+    profile = None if is_orientation or is_non_code else resolve_profile(tech_stack, course_name_of_state(state))
 
     system_prompt = render_prompt("prompts/reading_master_prompt.j2", {
         "section1_title": DEFAULT_SECTION1_TITLE,
@@ -555,6 +555,8 @@ Section 4 mistakes MUST be procedural mistakes written in the four-label form (T
         "lesson_id": lesson_id,
         "course_name": course_name,
         "is_orientation": is_orientation,
+        "is_first_lesson": has_orientation_block,
+        "is_non_code": is_non_code,
     }
     full_html = assemble_reading_html(json_payload, metadata)
 

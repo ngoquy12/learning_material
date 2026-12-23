@@ -40,6 +40,20 @@ def page_tech_stack(html: str) -> str:
     return (meta.get("content") or "").strip() if meta else infer_tech_stack(html)
 
 
+def page_kind(html: str) -> tuple[str, bool | None]:
+    """(loại trang, có phải trang không có mã) mà bộ dựng ghi trong thẻ meta `page-kind`.
+
+    Trang không có thẻ này là bài đọc thường, trừ khi mang khối định hướng của lesson đầu môn; tính chất không mã khi đó là
+    None (chưa biết). Không suy từ tên thư mục: "Device Orientation API" không phải buổi định hướng.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    meta = soup.find("meta", attrs={"name": "page-kind"})
+    words = (meta.get("content") or "").split() if meta else []
+    if words and words[0] in ("normal", "first-lesson", "orientation"):
+        return words[0], "non-code" in words
+    return ("first-lesson" if soup.find(id="course-orientation") else "normal"), None
+
+
 def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
     from core.validators.reading_validator import validate_reading_material
 
@@ -57,13 +71,14 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
         result.duration_s = time.perf_counter() - start
         return result
 
-    # Cổng chạy độc lập, không có PM: trang mang khối định hướng là bài đọc của lesson đầu môn.
-    first_lesson = BeautifulSoup(html, "html.parser").find(id="course-orientation") is not None
+    kind, non_code = page_kind(html)
+    first_lesson = kind == "first-lesson"
     metadata = {
         "tech_stack": page_tech_stack(html),
         "course_name": course_name_from_path(path),
         "lesson_title": path.parent.parent.name,
-        "is_orientation": False,
+        "is_orientation": kind == "orientation",
+        "is_non_code": non_code,
         "is_first_lesson": first_lesson,
         "enforce_word_budget": True,
         "enforce_code_style": True,

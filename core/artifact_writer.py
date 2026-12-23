@@ -151,10 +151,11 @@ def _write_state_artifacts(
         """reading.md song hành cùng reading.html theo chuẩn LMS."""
         try:
             from agents.creators.quiz_creator import extract_lang_tag
+            from core.course_nature import non_code_of_state
             from core.renderers.reading_markdown import convert_html_to_markdown
 
             md_content = convert_html_to_markdown(
-                str(html_path), default_lang=extract_lang_tag(str(state.get("technology_stack") or ""))
+                str(html_path), default_lang=extract_lang_tag(str(state.get("technology_stack") or ""), non_code_of_state(state))
             )
             md_path = html_sub / file_name("reading", "md")
             md_path.write_text(md_content, encoding="utf-8")

@@ -174,15 +174,14 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
     # 8. Section 2.4 Step-by-Step Execution Visualizer Verification
     is_orientation_page = bool(metadata and metadata.get("is_orientation"))
     # Cùng quy tắc với cổng harness: môn không code và trang có khối mô phỏng ở cuối Mục 3 không bị đòi Mục 2.4.
-    from core.course_nature import is_non_code_subject
+    from core.course_nature import lesson_is_non_code
     from core.validators.reading_checks import has_section3_simulator
 
     meta = metadata or {}
-    skip_24 = is_orientation_page or is_non_code_subject(
-        tech_stack=str(meta.get("tech_stack") or ""),
-        course_name=str(meta.get("course_name") or ""),
-        lesson_title=str(meta.get("lesson_title") or ""),
-    ) or has_section3_simulator(content)
+    non_code = meta.get("is_non_code")
+    if non_code is None:
+        non_code = lesson_is_non_code(*(str(meta.get(k) or "") for k in ("tech_stack", "course_name", "lesson_title")))
+    skip_24 = is_orientation_page or non_code or has_section3_simulator(content)
     if "section-2" in content and not skip_24:
         has_viz_24 = bool(re.search(r'sec-2-4|mô phỏng cơ chế vận hành|step-by-step execution visualizer|viz-line-|mech-line-', content, re.IGNORECASE))
         if not has_viz_24:

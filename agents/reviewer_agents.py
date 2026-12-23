@@ -221,7 +221,7 @@ def check_knowledge_scope_violations(text: str, session_id: str = "", state: Dic
                     return f"Cảnh báo vi phạm phạm vi kiến thức động: Bài học xuất hiện lệnh/thuật ngữ '{kw}' thuộc bài học tương lai '{fut.get('title')}' chưa được học."
     return ""
 
-def check_structural_completeness(html_text: str, tech_stack: str = "") -> str:
+def check_structural_completeness(html_text: str, tech_stack: str = "", is_non_code: bool | None = None) -> str:
     """
     Programmatically verifies that promised content structures (Comparison Tables, Code Containers)
     are present in the HTML output to prevent truncated or incomplete lessons.
@@ -237,7 +237,7 @@ def check_structural_completeness(html_text: str, tech_stack: str = "") -> str:
         
     # Check code container completeness if code introduction exists (only for programming/coding courses)
     tech_lower = (tech_stack or "").lower()
-    is_non_code_course = any(k in tech_lower for k in [
+    is_non_code_course = is_non_code if is_non_code is not None else any(k in tech_lower for k in [
         "figma", "figjam", "ux", "ui/ux", "wireframe", "agile", "scrum", "product management", "heuristics", "design thinking"
     ])
     
@@ -398,9 +398,10 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     _lesson_details = _ssot.get("lesson_details", "") or state.get("lesson_details", "")
     _session_kind = state.get("session_kind") or state.get("lesson_type", "")
     _is_first = bool(state.get("is_first_lesson"))
-    from core.course_nature import course_name_from_dir
+    from core.course_nature import course_name_of_state, non_code_of_state
 
-    _course_name = course_name_from_dir(state.get("course_dir_name", ""))
+    _course_name = course_name_of_state(state)
+    is_non_code = non_code_of_state({"technology_stack": tech_stack, **state}, _lesson_title)
     # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây chỉ truyền
     # lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm như bài lập trình
     # (5 section, khối mã, giới hạn số từ) trong vòng thử lại.
@@ -418,6 +419,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             "course_name": _course_name,
             "is_first_lesson": _is_first,
             "is_orientation": _is_orientation,
+            "is_non_code": is_non_code,
         },
     )
     if not is_valid_master:
@@ -427,7 +429,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
         return {"status": "REJECTED", "feedback": master_fb}
 
     # 1.1 Structural completeness check (Table & Code Containers)
-    struct_feedback = check_structural_completeness(html_content, tech_stack=tech_stack)
+    struct_feedback = check_structural_completeness(html_content, tech_stack=tech_stack, is_non_code=is_non_code)
     if struct_feedback:
         print(f"  - Result: REJECTED (Structural Completeness check failed). Feedback: '{struct_feedback}'")
         return {"status": "REJECTED", "feedback": struct_feedback}
@@ -470,11 +472,8 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
         return {"status": "REJECTED", "feedback": forbidden_feedback}
 
     # 4. Programmatic Non-Code Subject Zero-Code Check
-    from core.course_nature import is_non_code_subject
-    course_name = _course_name
     pm_lesson_details = state.get("core_ssot", {})
     lesson_title = str(state.get("lesson_title", "") or pm_lesson_details.get("session_title", ""))
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, course_name=course_name, lesson_title=lesson_title)
 
     if is_non_code:
         has_python_code = bool(

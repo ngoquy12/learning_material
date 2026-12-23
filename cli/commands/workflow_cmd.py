@@ -57,6 +57,7 @@ from core.artifact_status import ArtifactStatus, skipped
 from core.draft_guard import LESSON_DRAFTS, edited_files, replacing_draft, snapshot
 from core.exceptions import PrerequisiteBlockedError
 from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row
+from core.course_nature import non_code_of_state
 from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import declared_session_type, detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
@@ -179,7 +180,7 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
     Không bao giờ sinh đè bản đã có người sửa (core/draft_guard.py); `--force` sinh lại mọi phần được yêu cầu.
     """
     label = f"{state['session_id']} {state['lesson_id']}".strip()
-    state.update(edited_parts={}, replaced_drafts={})
+    state.update(edited_parts={}, replaced_drafts={}, is_non_code=non_code_of_state(state))
     published = bool(cached_state) and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED
     missing = set()
     if published and not force:

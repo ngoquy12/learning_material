@@ -355,7 +355,9 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     from core.session_types import is_orientation_lesson
 
     is_first_lesson = bool(metadata.get("is_first_lesson"))
-    is_orientation = bool(metadata.get("is_orientation")) or is_orientation_lesson(
+    # Nơi gọi đã quyết định (pipeline, thẻ meta của trang) thì theo; chỉ đoán theo tiêu đề khi không ai nói.
+    decided = metadata.get("is_orientation")
+    is_orientation = bool(decided) if decided is not None else is_orientation_lesson(
         str(metadata.get("lesson_title", "") or ""),
         str(metadata.get("lesson_details", "") or ""),
         metadata.get("lesson_type", ""),
@@ -374,8 +376,10 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
 
     tech_stack_str = str(metadata.get("tech_stack") or "").lower().strip()
     course_name_str = str(metadata.get("course_name") or "")
-    from core.course_nature import is_non_code_subject
-    is_non_code = is_non_code_subject(tech_stack=tech_stack_str, course_name=course_name_str, lesson_title=lesson_title)
+    from core.course_nature import lesson_is_non_code
+    is_non_code = metadata.get("is_non_code")
+    if is_non_code is None:
+        is_non_code = lesson_is_non_code(tech_stack_str, course_name_str, lesson_title)
 
     if is_orientation:
         # Orientation Lesson Validation (Session 01)
@@ -505,7 +509,7 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     # 7. Automated Visual Regression & Layout Inspection (Rule 3 & 11)
     from core.validators.visual_linter import validate_html_visual_layout
     # Bài định hướng không có sandbox, Section 2.4 hay mục lục 2 cấp: báo cho bộ kiểm hình thức biết.
-    is_valid_vis, visual_errors = validate_html_visual_layout(content, {**metadata, "is_orientation": is_orientation})
+    is_valid_vis, visual_errors = validate_html_visual_layout(content, {**metadata, "is_orientation": is_orientation, "is_non_code": is_non_code})
     if not is_valid_vis:
         errors.extend(visual_errors)
 

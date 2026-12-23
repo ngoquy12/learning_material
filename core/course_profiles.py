@@ -22,6 +22,7 @@ _PROFILE_OF_CODE = {
 _COURSE_CODE_RE = re.compile(r"(?<![a-z0-9])it[\s-]*(\d{3})(?!\d)")
 # So với tên đã bỏ dấu (normalize_name).
 _ALGORITHM_NAME_RE = re.compile(r"\b(?:thuat toan|cau truc du lieu)\b")
+_PROGRAMMING_NAME_RE = re.compile(r"\b(?:thuat toan|giai thuat|cau truc du lieu|lap trinh|algorithms?|data structures?|programming)\b")
 # Mục 5, 7, 8 của hồ sơ dành cho video, thực hành và người vận hành.
 _PROMPT_SECTION_RE = re.compile(r"^## [12346]\. .*?(?=^## |\Z)", re.M | re.S)
 _VERIFIED_RE = re.compile(r"^Trạng thái:\s*\*\*Đã kiểm chứng\*\*", re.M)
@@ -43,6 +44,13 @@ def _profile_name(tech_stack: str, course_name: str) -> str | None:
     if name == _ALGORITHMS and "python" not in (tech_stack or "").lower():
         return None
     return name
+
+
+def is_programming_course(course_name: str) -> bool:
+    """Mã môn thuộc một nhóm môn kỹ thuật, hoặc tên môn nói rõ là môn thuật toán hay lập trình."""
+    text = normalize_name(course_name or "").replace("_", " ")
+    code = _COURSE_CODE_RE.search(text)
+    return bool(code and code.group(1) in _PROFILE_OF_CODE) or bool(_PROGRAMMING_NAME_RE.search(text))
 
 
 def resolve_profile(tech_stack: str, course_name: str) -> CourseProfile | None:

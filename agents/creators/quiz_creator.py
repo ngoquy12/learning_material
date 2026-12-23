@@ -10,7 +10,7 @@ from core.state import AgentState
 from core.llm import call_llm
 from agents.creators.common_utils import get_lesson_content, log_agent_tokens
 
-def extract_lang_tag(tech_stack: str) -> str:
+def extract_lang_tag(tech_stack: str, is_non_code: bool | None = None) -> str:
     """
     Trích xuất ngôn ngữ / công nghệ dạng slug (Markdown code fence tag) từ tech_stack linh hoạt,
     đảm bảo KHÔNG hardcode bất kỳ công nghệ cụ thể nào.
@@ -18,8 +18,8 @@ def extract_lang_tag(tech_stack: str) -> str:
     Khớp theo TỪ nguyên vẹn: so khớp chuỗi con làm "go" khớp "mongodb" hay "algorithm",
     "ts" khớp "tests", "js" khớp "json".
     """
-    from core.course_nature import is_non_code_subject
-    if is_non_code_subject(tech_stack):
+    from core.course_nature import lesson_is_non_code
+    if lesson_is_non_code(tech_stack) if is_non_code is None else is_non_code:
         ts = tech_stack.lower()
         if "gherkin" in ts or "given-when-then" in ts:
             return "gherkin"
@@ -131,7 +131,10 @@ def quiz_agent(state: AgentState) -> AgentState:
     lesson_id = state.get("lesson_id", "")
     from core.state import require_tech_stack
     tech_stack = require_tech_stack(state, "quiz_agent")
-    lang_tag = extract_lang_tag(tech_stack)
+    from core.course_nature import non_code_of_state
+
+    is_non_code = non_code_of_state({"technology_stack": tech_stack, **state})
+    lang_tag = extract_lang_tag(tech_stack, is_non_code)
 
     core_ssot = state.get("core_ssot", {})
     lesson_title = core_ssot.get("session_title") or core_ssot.get("lesson_title") or "Lập trình Doanh Nghiệp"
@@ -182,9 +185,6 @@ Lỗi thường gặp: {json.dumps(blueprint.get('gotchas_and_errors', []), ensu
     session_domain_data = state.get("session_domain") or get_domain_for_session(session_id)
     chosen_domain = state.get("chosen_domain") or session_domain_data.get("name_vi", "Hệ thống Doanh nghiệp")
     domain_prompt_block = format_domain_rules_for_prompt(session_domain_data)
-
-    from core.course_nature import is_non_code_subject
-    is_non_code = is_non_code_subject(tech_stack=tech_stack, lesson_title=lesson_title)
 
     system_prompt = render_prompt(
         "quiz_creator.j2",
