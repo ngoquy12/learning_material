@@ -78,6 +78,8 @@ STATE_REDUCERS: Dict[str, Callable[[Any, Any], Any]] = {
     # --- Identity & Configuration ---
     "session_id":           override,
     "lesson_id":            override,
+    "session_title_en":     override,
+    "lesson_title_en":      override,
     "pm_input":             override,
     "time_reference":       merge_dict,
     "technology_stack":     override,

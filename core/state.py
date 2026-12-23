@@ -11,6 +11,8 @@ class AgentState(TypedDict, total=False):
     # Core Session & Lesson Identity
     session_id: str                     # Mã Session hiện tại (ví dụ: Session 01)
     lesson_id: str                      # Mã Lesson hiện tại (ví dụ: Lesson 01)
+    session_title_en: NotRequired[str]  # Tên tiếng Anh, chỉ để đặt tên thư mục mới (core/course_titles.py)
+    lesson_title_en: NotRequired[str]
     pm_input: str                       # Văn bản PM thô đầu vào hoặc mô tả môn học
     time_reference: Dict[str, Any]      # Thời gian tham khảo (ví dụ: số tuần, số giờ)
     learning_outcomes: Dict[str, Any]   # Chuẩn đầu ra (Bloom's Taxonomy)

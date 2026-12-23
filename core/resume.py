@@ -11,6 +11,8 @@ RUN_CONFIG_FIELDS = (
     "requested_parts",
     "pm_input",
     "full_curriculum",
+    "session_title_en",
+    "lesson_title_en",
     "allowed_scope",
     "forbidden_scope",
     "scope_source",

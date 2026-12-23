@@ -7,6 +7,8 @@ from pathlib import Path
 from datetime import datetime
 import openpyxl
 
+from core.course_layout import lesson_path, session_path
+
 def sanitize_folder_name(name: str) -> str:
     """Loại bỏ các ký tự không hợp lệ cho tên thư mục trên mọi hệ điều hành và an toàn cho URL."""
     name = name.replace("\n", " ").replace("\r", " ").replace("&", "va").replace("%", "").replace("^", "").replace("#", "")
@@ -20,16 +22,6 @@ def sanitize_folder_name(name: str) -> str:
         sanitized = sanitized[:120].rstrip(" .-_")
     return sanitized
 
-def format_full_folder_name(item_id: str, item_title: str) -> str:
-    """Ghép ID và Title thư mục một cách thông minh, tránh lặp lại hoặc để lại gạch nối thừa ở cuối."""
-    item_id = (item_id or "").strip()
-    item_title = (item_title or "").strip()
-    if not item_title or item_title == item_id or item_id.startswith(item_title):
-        return item_id or item_title
-    if item_title.startswith(item_id):
-        return item_title
-    return f"{item_id} - {item_title}"
-
 import os
 
 def _to_long_path(path: Path) -> Path:
@@ -38,30 +30,13 @@ def _to_long_path(path: Path) -> Path:
         abs_path = '\\\\?\\' + abs_path
     return Path(abs_path)
 
-def get_or_rename_sanitized_folder(parent_dir: Path, prefix: str, full_name: str) -> Path:
-    """
-    Looks for an existing folder starting with prefix (e.g. 'Session 01').
-    If found and it has a different name than the new sanitized full_name, renames it.
-    This prevents duplicate session/lesson folders when titles change.
-    """
-    target_name = sanitize_folder_name(full_name)
-    target_path = _to_long_path(parent_dir / target_name)
-    parent_dir_long = _to_long_path(parent_dir)
-    
-    if parent_dir_long.exists():
-        for item in parent_dir_long.iterdir():
-            if item.is_dir():
-                if item.name == target_name:
-                    return target_path
-                # Prevent matching "Session 010" when prefix is "Session 01"
-                if item.name == prefix or item.name.startswith(prefix + " ") or item.name.startswith(prefix + "-"):
-                    print(f"  [Auto-Rename] Đồng bộ thư mục cũ: '{item.name}' -> '{target_name}'")
-                    try:
-                        item.rename(target_path)
-                    except Exception as e:
-                        print(f"  [Warning] Không thể đổi tên thư mục cũ {item.name}: {e}")
-                    return target_path
-    return target_path
+def session_dir_for(course_dir: Path, session: dict) -> Path:
+    """Thư mục của buổi: giữ thư mục đang có, chưa có thì đặt theo `title_en` (không tạo)."""
+    return _to_long_path(session_path(course_dir, session["session_id"], session.get("title_en", "")))
+
+def lesson_dir_for(session_dir: Path, lesson: dict) -> Path:
+    """Thư mục của lesson, cùng quy tắc với session_dir_for."""
+    return _to_long_path(lesson_path(session_dir, lesson["lesson_id"], lesson.get("title_en", "")))
 
 def parse_all_sessions(excel_path: str):
     """
@@ -394,10 +369,9 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
         if "all" not in req_sess_list and not any(rs in session_id.lower() for rs in req_sess_list):
             continue
 
-        session_folder_name = format_full_folder_name(session_id, session_title)
-        session_dir = get_or_rename_sanitized_folder(course_dir, session_id, session_folder_name)
+        session_dir = session_dir_for(course_dir, session)
         session_dir.mkdir(parents=True, exist_ok=True)
-        print(f"  [Folder] Khởi tạo session: {session_folder_name}")
+        print(f"  [Folder] Khởi tạo session: {session_dir.name}")
 
         is_exam = is_exam_session(session)
         is_project_or_hackathon = is_project_or_hackathon_session(session)
@@ -422,8 +396,7 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
                 lesson_id = lesson["lesson_id"]
                 lesson_title = lesson["title"]
                 
-                lesson_folder_name = format_full_folder_name(lesson_id, lesson_title)
-                lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, lesson_folder_name)
+                lesson_dir = lesson_dir_for(session_dir, lesson)
                 lesson_dir.mkdir(parents=True, exist_ok=True)
 
                 # Loại buổi do BUỔI quyết định (không suy từ tiêu đề lesson: "Cấu trúc dự án..." không phải buổi dự án).
@@ -495,12 +468,11 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
     missing_elements = []
     for session in sessions:
         session_id = session["session_id"]
-        session_title = session.get("title", "")
         req_sess_list = [r.strip() for r in requested_session.split(",")] if requested_session != "all" else ["all"]
         if "all" not in req_sess_list and not any(rs in session_id.lower() for rs in req_sess_list):
             continue
 
-        session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
+        session_dir = session_dir_for(course_dir, session)
         if not session_dir.exists():
             missing_elements.append(f"Thiếu thư mục session: {session_id}")
             continue
@@ -533,8 +505,7 @@ def project_structure_reviewer_agent(sessions, course_dir: Path, requested_parts
         if session["lessons"]:
             for lesson in session["lessons"]:
                 lesson_id = lesson["lesson_id"]
-                lesson_title = lesson["title"]
-                lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
+                lesson_dir = lesson_dir_for(session_dir, lesson)
                 if not lesson_dir.exists():
                     missing_elements.append(f"Thiếu thư mục lesson: {session_id} -> {lesson_id}")
                     continue
@@ -601,19 +572,13 @@ def verify_previous_lessons_completed(sessions, current_session_id: str, current
     # Flatten all lessons across sessions in sequence
     ordered_lessons = []
     for session in sessions:
-        s_id = session["session_id"]
-        s_title = session["title"]
-        if session["lessons"]:
-            for lesson in session["lessons"]:
-                l_id = lesson["lesson_id"]
-                l_title = lesson["title"]
-                ordered_lessons.append((s_id, s_title, l_id, l_title))
-        else:
-            ordered_lessons.append((s_id, s_title, "", ""))
+        for lesson in session["lessons"] or [None]:
+            ordered_lessons.append((session, lesson))
             
     # Find index of current
     current_idx = -1
-    for idx, (s_id, _, l_id, _) in enumerate(ordered_lessons):
+    for idx, (session, lesson) in enumerate(ordered_lessons):
+        s_id, l_id = session["session_id"], lesson["lesson_id"] if lesson else ""
         if s_id == current_session_id and (l_id == current_lesson_id or (not l_id and not current_lesson_id)):
             current_idx = idx
             break
@@ -621,22 +586,21 @@ def verify_previous_lessons_completed(sessions, current_session_id: str, current
     if current_idx <= 0:
         return
         
-    sessions_by_id = {s["session_id"]: s for s in sessions}
     # Check all lessons before current_idx
     for idx in range(current_idx):
-        prev_session_id, prev_session_title, prev_lesson_id, prev_lesson_title = ordered_lessons[idx]
+        prev_session, prev_lesson = ordered_lessons[idx]
+        prev_session_id = prev_session["session_id"]
         
-        prev_session = sessions_by_id.get(prev_session_id, {})
         is_project_or_hackathon = is_project_or_hackathon_session(prev_session)
         is_practice = is_practice_session(prev_session)
         if is_project_or_hackathon or is_practice:
             continue
             
-        prev_session_dir = get_or_rename_sanitized_folder(course_dir, prev_session_id, format_full_folder_name(prev_session_id, prev_session_title))
+        prev_session_dir = session_dir_for(course_dir, prev_session)
         
-        if prev_lesson_id:
-            prev_dir = get_or_rename_sanitized_folder(prev_session_dir, prev_lesson_id, format_full_folder_name(prev_lesson_id, prev_lesson_title))
-            name_str = f"{prev_session_id} -> {prev_lesson_id}"
+        if prev_lesson:
+            prev_dir = lesson_dir_for(prev_session_dir, prev_lesson)
+            name_str = f"{prev_session_id} -> {prev_lesson['lesson_id']}"
         else:
             prev_dir = prev_session_dir
             name_str = prev_session_id

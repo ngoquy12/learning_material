@@ -8,6 +8,7 @@ import requests
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 from core.state import AgentState
+from core.course_layout import lesson_path, session_path
 from core.llm import call_llm
 from core.reading_budget import READING_TARGET_MINUTES, READING_WORD_MIN, READING_WORD_MAX
 from core.schemas.llm_schemas import CreatorStage1Schema, CreatorStage2Schema
@@ -683,48 +684,20 @@ def get_lesson_dir(state: AgentState) -> Path:
     except Exception:
         sessions = []
         
-    session_title = ""
-    lesson_title = ""
+    session_title_en = state.get("session_title_en", "")
+    lesson_title_en = state.get("lesson_title_en", "")
     for s in sessions:
         if s.get("session_id") == session_id:
-            session_title = s.get("title", "")
+            session_title_en = session_title_en or s.get("title_en", "")
             for l in s.get("lessons", []):
                 if l.get("lesson_id") == lesson_id:
-                    lesson_title = l.get("title", "")
+                    lesson_title_en = lesson_title_en or l.get("title_en", "")
                     break
             break
-            
-    def sanitize_folder_name(name: str) -> str:
-        name = name.replace("&", "va").replace("%", "").replace("^", "").replace("#", "")
-        return re.sub(r'[\\/*?:"<>|]', "", name).strip()
 
-    session_prefix = session_id
-    session_full = f"{session_id} - {session_title}"
-    session_dir = course_dir / sanitize_folder_name(session_full)
-    if course_dir.exists():
-        for item in course_dir.iterdir():
-            if item.is_dir():
-                if item.name == sanitize_folder_name(session_full):
-                    session_dir = item
-                    break
-                if item.name == session_prefix or item.name.startswith(session_prefix + " ") or item.name.startswith(session_prefix + "-"):
-                    session_dir = item
-                    break
-                    
-    lesson_prefix = lesson_id
-    lesson_full = f"{lesson_id} - {lesson_title}"
-    lesson_dir = session_dir / sanitize_folder_name(lesson_full)
-    if session_dir.exists():
-        for item in session_dir.iterdir():
-            if item.is_dir():
-                if item.name == sanitize_folder_name(lesson_full):
-                    lesson_dir = item
-                    break
-                if item.name == lesson_prefix or item.name.startswith(lesson_prefix + " ") or item.name.startswith(lesson_prefix + "-"):
-                    lesson_dir = item
-                    break
-                    
-    return lesson_dir
+    session_dir = session_path(course_dir, session_id, session_title_en)
+    # Buổi không có lesson con: artifact ghi thẳng vào thư mục buổi.
+    return lesson_path(session_dir, lesson_id, lesson_title_en) if lesson_id else session_dir
 
 def generate_image_api(prompt_text: str, image_path) -> bool:
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")

@@ -14,6 +14,7 @@ from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
 from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
+from core.course_titles import apply_english_titles, translate_course_titles
 from cli.curriculum_parser import (
     parse_all_sessions,
     parse_lesson_filter,
@@ -23,8 +24,8 @@ from cli.curriculum_parser import (
     get_context_curriculum,
     initialize_skeleton_structure,
     project_structure_reviewer_agent,
-    get_or_rename_sanitized_folder,
-    format_full_folder_name,
+    session_dir_for,
+    lesson_dir_for,
     is_exam_session,
     is_project_or_hackathon_session,
     is_practice_session
@@ -265,6 +266,9 @@ def execute_course_workflow(args):
             print("Vui lòng xem báo cáo, tự điều chỉnh file PM và chạy lại với cờ --approve-pm!")
             return
 
+    # Một lượt dịch cho TOÀN môn (không phải danh sách đã lọc): `sessions` dùng chung dict nên cũng nhận title_en.
+    apply_english_titles(all_sessions, translate_course_titles(all_sessions, course_dir))
+
     initialize_skeleton_structure(all_sessions, course_dir, requested_parts, args.session.strip().lower())
     project_structure_reviewer_agent(all_sessions, course_dir, requested_parts, args.session.strip().lower())
 
@@ -294,7 +298,7 @@ def execute_course_workflow(args):
         print(f"  [Session Kind] {session_id} được phân loại là: {session_kind}")
 
         if is_exam:
-            session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
+            session_dir = session_dir_for(course_dir, session)
             session_dir.mkdir(parents=True, exist_ok=True)
 
             if not args.approve_pm:
@@ -400,7 +404,7 @@ def execute_course_workflow(args):
             print(f"\n  ---> Processing Session-Level: {session_id} - {session_title}")
             
             if args.approve_pm:
-                session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
+                session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
                 
                 prior_sessions = []
@@ -506,6 +510,7 @@ def execute_course_workflow(args):
 
         if session["lessons"]:
             previous_lessons = []
+            lessons_by_id = {l["lesson_id"]: l for l in session["lessons"]}
             
             from core.domain_knowledge import get_domain_for_session
             session_domain_data = get_domain_for_session(session_id, session_title)
@@ -542,6 +547,8 @@ def execute_course_workflow(args):
                         "session_id": session_id,
                         "lesson_id": lesson_id,
                         "lesson_title": lesson_title,
+                        "session_title_en": session.get("title_en", ""),
+                        "lesson_title_en": lesson.get("title_en", ""),
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
                         "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
                         "course_roadmap": course_roadmap_text(sessions),
@@ -604,8 +611,8 @@ def execute_course_workflow(args):
                     lesson_id = final_state.get("lesson_id", "")
                     lesson_title = final_state.get("lesson_title", "")
                     
-                    session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
-                    lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
+                    session_dir = session_dir_for(course_dir, session)
+                    lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
                     lesson_dir.mkdir(parents=True, exist_ok=True)
 
                     loaded_published = any(final_state is done for done in already_completed_states)
@@ -660,6 +667,8 @@ def execute_course_workflow(args):
                         "session_id": session_id,
                         "lesson_id": lesson_id,
                         "lesson_title": lesson_title,
+                        "session_title_en": session.get("title_en", ""),
+                        "lesson_title_en": lesson.get("title_en", ""),
                         "pm_input": json.dumps(lesson, ensure_ascii=False),
                         "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
                         "course_roadmap": course_roadmap_text(sessions),
@@ -703,8 +712,8 @@ def execute_course_workflow(args):
 
                     
                     if args.approve_pm and (is_project_or_hackathon or is_practice):
-                        session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
-                        lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
+                        session_dir = session_dir_for(course_dir, session)
+                        lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
                         lesson_dir.mkdir(parents=True, exist_ok=True)
                         
                         if is_project_or_hackathon:
@@ -747,8 +756,8 @@ def execute_course_workflow(args):
                             final_state = workflow.run(state)
                             final_states.append(final_state)
                         
-                        session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
-                        lesson_dir = get_or_rename_sanitized_folder(session_dir, lesson_id, format_full_folder_name(lesson_id, lesson_title))
+                        session_dir = session_dir_for(course_dir, session)
+                        lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
                         lesson_dir.mkdir(parents=True, exist_ok=True)
 
                         if loaded_published:
@@ -801,7 +810,7 @@ def execute_course_workflow(args):
 
             # Automatically generate Session-Level Assets (Session Slides & Session Homework Exercises)
             if args.approve_pm and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):
-                session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
+                session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
                 
                 session_lessons_text = f"Chi tiết kiến thức thực tế đã được duyệt sản xuất trong bài học ({session_title}):\n"
@@ -871,6 +880,7 @@ def execute_course_workflow(args):
             state: AgentState = {
                 "session_id": session_id,
                 "lesson_id": "",
+                "session_title_en": session.get("title_en", ""),
                 "pm_input": json.dumps(session, ensure_ascii=False),
                 "full_curriculum": json.dumps(get_context_curriculum(sessions, session_id), ensure_ascii=False),
                 "course_roadmap": course_roadmap_text(sessions),
@@ -910,7 +920,7 @@ def execute_course_workflow(args):
                         state = merge_resume_state(cached_state, state)
                     final_state = workflow.run(state)
                     final_states.append(final_state)
-                session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title))
+                session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
 
                 # Session không có lesson con: artifact ghi thẳng vào thư mục session (bản đã xuất bản thì giữ nguyên tệp trên đĩa).
@@ -1013,7 +1023,7 @@ def execute_course_workflow(args):
             sanitized_slide_title = get_sanitized_title(slide_title)
             
             session_title_str = next((s["title"] for s in sessions if s["session_id"] == session_id), "")
-            session_dir = get_or_rename_sanitized_folder(course_dir, session_id, format_full_folder_name(session_id, session_title_str))
+            session_dir = session_dir_for(course_dir, session)
             session_dir.mkdir(parents=True, exist_ok=True)
             
             quizz_session_dir = session_dir / "Quizz session"

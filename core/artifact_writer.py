@@ -53,9 +53,8 @@ def write_state_artifacts_to_disk(
     Args:
         state: AgentState chứa các artifact đã sinh.
         lesson_dir: Thư mục lesson đích. Nếu None thì suy ra từ state qua get_lesson_dir().
-            Caller nào đã tự tính thư mục (kèm tác dụng phụ đổi tên thư mục cho khớp
-            tiêu đề mới) phải truyền vào đây, để không phụ thuộc vào việc 2 cách suy ra
-            thư mục có trùng nhau hay không.
+            Caller nào đã tự tính thư mục phải truyền vào đây, để không phụ thuộc vào
+            việc 2 cách suy ra thư mục có trùng nhau hay không.
 
     Returns:
         Dict ánh xạ tên artifact -> đường dẫn đã ghi, hoặc "Skipped" nếu bỏ qua.

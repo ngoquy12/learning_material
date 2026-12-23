@@ -12,7 +12,6 @@ load_dotenv()
 
 from cli.curriculum_parser import (
     sanitize_folder_name,
-    get_or_rename_sanitized_folder,
     parse_all_sessions,
     get_context_curriculum,
     initialize_skeleton_structure,
