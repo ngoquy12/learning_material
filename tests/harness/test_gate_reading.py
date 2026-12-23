@@ -139,3 +139,18 @@ def test_logo_cua_khung_trang_khong_bi_doi_chu_thich():
 
     assert extra_checks('<header><img src="Logo.png" alt="Rikkei Academy Logo"><span>x</span></header>') == ([], [])
     assert len(extra_checks('<div><img src="logo_scene.png" alt="Ảnh"></div>')[1]) == 1
+
+
+def test_only_the_frame_logo_is_exempt_from_the_caption_rule():
+    from core.validators.reading_checks import extra_checks
+
+    _, warnings = extra_checks('<section><header><img src="so_do.png" alt="Sơ đồ kho"><span>x</span></header></section>')
+    assert len(warnings) == 1 and "so_do.png" in warnings[0]
+
+
+def test_empty_tech_stack_meta_falls_back_to_the_code_blocks():
+    from core.harness.gates.reading import page_tech_stack
+
+    code = '<pre><code class="language-python">x = 1</code></pre>'
+    assert page_tech_stack(f'<meta name="tech-stack" content=" ">{code}') == "python"
+    assert page_tech_stack(f'<meta name="tech-stack" content="uml">{code}') == "uml"

@@ -11,7 +11,7 @@ from core.course_migration import LegacyLayoutError, ensure_ks26_layout, find_re
 from core.harness.findings import Finding, GateResult, Report
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
-from core.harness.registry import detect_kind, discover, normalize_name
+from core.harness.registry import detect_kind, discover, empty_question_dirs, normalize_name
 from core.harness.report_io import write_report
 
 __all__ = ["VerifyOptions", "verify_path", "write_report", "main"]
@@ -19,6 +19,7 @@ __all__ = ["VerifyOptions", "verify_path", "write_report", "main"]
 _NOT_RESOURCE = "Tệp không thuộc loại tài nguyên nào, bỏ qua"
 _FILE_NOT_RESOURCE = ("Tệp không thuộc loại tài nguyên nào được nhận diện (theo tên tệp và thư mục cha); "
                       "dùng --kind để chỉ định loại")
+_EMPTY_QUESTIONS = f"Thư mục {folder_name('reading_questions')}/ rỗng: lesson chưa có câu hỏi bài đọc"
 _NOTHING_FOUND = ("Không tìm thấy tài nguyên nào được nhận diện trong thư mục; "
                   f"kiểm tra tên thư mục ({folder_name('reading')}, {folder_name('lesson_quiz')}, "
                   f"{folder_name('homework')}/<số>_...) hoặc dùng --kind")
@@ -78,6 +79,10 @@ def _verify_tree(target: Path, opts: VerifyOptions) -> list[GateResult]:
         results.append(_unknown(target, "error", _NOTHING_FOUND))
     for k, p in found:
         results.append(_run_gate(k, p, opts))
+    if found and opts.kind in (None, "", "reading_questions"):
+        # Môn mới dựng khung (chưa có tài nguyên nào) thì thư mục rỗng là bình thường.
+        for p in empty_question_dirs(target):
+            results.append(_unknown(p, "warning", _EMPTY_QUESTIONS))
     for p in unknown:
         results.append(_unknown(p, "info", _NOT_RESOURCE))
     for p, reason in skipped:

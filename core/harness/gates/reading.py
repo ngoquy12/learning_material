@@ -37,7 +37,7 @@ def page_tech_stack(html: str) -> str:
     Cổng không có PM: không đọc thẻ này thì môn không có mã bị chấm như môn lập trình, trái với kết quả duyệt của pipeline.
     """
     meta = BeautifulSoup(html, "html.parser").find("meta", attrs={"name": "tech-stack"})
-    return (meta.get("content") or "").strip() if meta else infer_tech_stack(html)
+    return ((meta.get("content") or "").strip() if meta else "") or infer_tech_stack(html)
 
 
 def page_kind(html: str) -> tuple[str, bool | None]:

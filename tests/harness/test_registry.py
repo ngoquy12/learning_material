@@ -98,3 +98,19 @@ def test_retired_names_are_not_recognised(tmp_path, path):
     lesson = write_tree(tmp_path / "Lesson 01 - A", {path: "x"})
     assert detect_kind(lesson / path) is None
     assert detect_kind((lesson / path).parent) is None
+
+
+def test_empty_reading_questions_folder_is_reported_in_a_generated_course(tmp_path):
+    from core.harness.verify import VerifyOptions, verify_path
+
+    def notes(**opts):
+        results = verify_path(tmp_path, VerifyOptions(**opts)).results
+        return [(f.severity, r.path) for r in results for f in r.findings if "reading_questions/ rỗng" in f.message]
+
+    first, second = (tmp_path / "Session 01 - A" / f"Lesson 0{i} - B" / "reading_questions" for i in (1, 2))
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+    assert notes() == []  # mới dựng khung, chưa sinh gì
+    (first / "reading_questions.md").write_text("x", encoding="utf-8")
+    assert notes() == [("warning", str(second))]
+    assert notes(kind="reading") == []

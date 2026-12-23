@@ -126,6 +126,16 @@ def _is_unused_entrance_skeleton(directory: Path) -> bool:
     )
 
 
+def empty_question_dirs(root: Path) -> list[Path]:
+    """Các thư mục câu hỏi bài đọc không có tệp nào."""
+    empty = []
+    for dirpath, dirnames, filenames in os.walk(Path(root)):
+        dirnames[:] = sorted(d for d in dirnames if normalize_name(d) not in SKIP_DIRS)
+        if normalize_name(Path(dirpath).name) in _QUESTION_DIRS and not dirnames and not filenames:
+            empty.append(Path(dirpath))
+    return empty
+
+
 def discover(root: Path, skipped: list[tuple[Path, str]] | None = None) -> tuple[list[tuple[str, Path]], list[Path]]:
     """
     Duyệt cây môn học: (các đích có kind, các tệp không nhận diện được).
