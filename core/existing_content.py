@@ -27,6 +27,10 @@ def is_placeholder_html(html: str) -> bool:
     return text.startswith("<!--") and text.endswith("-->") and "\n" not in text and "<" not in text[4:]
 
 
+# Dấu hiệu của nội dung quiz viết tay: phương án A-D, "Câu 1", "Đáp án", dấu hỏi.
+_QUIZ_CONTENT_LINE = re.compile(r"^\W*[A-Da-d][.):\]]\s|Câu\s*\d|Đáp án|\?")
+
+
 def _read(path: Path) -> str | None:
     """Nội dung tệp (chịu được đường dẫn quá 260 ký tự), None nếu không có tệp."""
     long_path = to_long_path(path)
@@ -36,7 +40,10 @@ def _read(path: Path) -> str | None:
 
 
 def is_placeholder(path: Path) -> bool:
-    """Tệp không có, rỗng hoặc chỉ là khung: HTML chỉ có chú thích, JSON rỗng, Markdown chỉ có tiêu đề."""
+    """
+    Tệp không có, rỗng hoặc chỉ là khung: HTML chỉ có chú thích, JSON rỗng, Markdown chỉ có tiêu đề.
+    JSON hỏng hoặc có dạng lạ vẫn là nội dung: giữ nguyên cho tới khi --force.
+    """
     path = Path(path)
     if path.suffix == ".xlsx":  # khung không bao giờ tạo xlsx
         return not to_long_path(path).is_file()
@@ -47,17 +54,32 @@ def is_placeholder(path: Path) -> bool:
         try:
             data = json.loads(text)
         except ValueError:
-            return True
-        if isinstance(data, dict):
-            data = data.get("lesson_quiz") or data.get("quiz")
-        return not (isinstance(data, list) and data)
+            return False
+        # Rỗng là [], {} hoặc đối tượng chỉ bọc các danh sách rỗng.
+        return data == [] or (isinstance(data, dict) and all(value == [] for value in data.values()))
     if path.suffix == ".md":
         return all(not line.strip() or line.lstrip().startswith(("#", "<!--")) for line in text.splitlines())
     return is_placeholder_html(text)
 
 
+def _is_wrapped_skeleton_quiz(folder: Path, kind: str) -> bool:
+    """
+    Khung quiz cũ của lesson có tiêu đề ngắt dòng: `quiz.json` là `[]`, `quiz.md` chỉ gồm tiêu đề khung và phần
+    tiêu đề tràn xuống dòng dưới. Có dấu hiệu nào của nội dung thật thì không tính là khung.
+    """
+    json_text = _read(folder / file_name(kind, "json"))
+    markdown = (_read(folder / file_name(kind, "md")) or "").strip()
+    lines = markdown.splitlines()
+    return (
+        json_text is not None and json_text.strip() == "[]"
+        and markdown.startswith("# Quizz lesson:") and len(lines) <= 4
+        and all(line.strip() and not _QUIZ_CONTENT_LINE.search(line) for line in lines[1:])
+    )
+
+
 def _has_quiz(folder: Path, kind: str) -> bool:
-    if any(not is_placeholder(folder / file_name(kind, ext)) for ext in ("json", "md")):
+    has_markdown = not is_placeholder(folder / file_name(kind, "md")) and not _is_wrapped_skeleton_quiz(folder, kind)
+    if has_markdown or not is_placeholder(folder / file_name(kind, "json")):
         return True
     long_folder = to_long_path(folder)
     return long_folder.is_dir() and any(not p.name.startswith("~$") for p in long_folder.glob("*.xlsx"))

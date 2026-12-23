@@ -386,7 +386,8 @@ def initialize_skeleton_structure(sessions, course_dir: Path, requested_parts: l
         if session["lessons"]:
             for lesson in session["lessons"]:
                 lesson_id = lesson["lesson_id"]
-                lesson_title = lesson["title"]
+                # Ô tiêu đề trong PM có thể ngắt dòng (Alt+Enter); tệp khung chỉ được mang tiêu đề một dòng.
+                lesson_title = " ".join(str(lesson["title"]).split())
                 
                 lesson_dir = lesson_dir_for(session_dir, lesson)
                 lesson_dir.mkdir(parents=True, exist_ok=True)

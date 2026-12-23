@@ -313,3 +313,105 @@ def test_scaffold_script_output_is_not_content(tmp_path):
     assert (lesson / "reading" / "reading.html").is_file()
     assert lesson_parts_on_disk(lesson) == set()
     assert session_quizzes_on_disk(session) == set()
+
+
+# ---------------------------------------------------------------- tiêu đề nhiều dòng, quiz.json hỏng
+
+# Ô tiêu đề trong PM Excel ngắt dòng bằng Alt+Enter.
+MULTILINE_TITLE = "Khai báo biến\ntrong Python"
+
+
+def _multiline_course():
+    return [{"session_id": "Session 01", "title": "Biến", "details": "", "lessons": [
+        {"lesson_id": "Lesson 01", "title": MULTILINE_TITLE, "details": ""}]}]
+
+
+def test_skeleton_with_multiline_title_is_not_content(tmp_path):
+    initialize_skeleton_structure(_multiline_course(), tmp_path, ["html", "quiz"], "all")
+    lesson = tmp_path / "Session 01" / "Lesson 01"
+    assert (lesson / "lesson_quiz" / "quiz.md").read_text(encoding="utf-8") == "# Quizz lesson: Khai báo biến trong Python\n"
+    assert "\n" not in (lesson / "reading" / "reading.html").read_text(encoding="utf-8").strip()
+    assert lesson_parts_on_disk(lesson) == set()
+
+
+def test_scaffold_script_keeps_titles_on_one_line(tmp_path):
+    pm = _pm(tmp_path / "PM.xlsx", [("Session 01", "Lý thuyết", "Biến\nvà kiểu", MULTILINE_TITLE)])
+    root = tmp_path / "mon"
+    scaffold_course_resources(str(pm), str(root))
+    session = root / "Session 01 - Biến và kiểu"
+    assert lesson_parts_on_disk(session / "Lesson 01 - Khai báo biến trong Python") == set()
+    assert session_quizzes_on_disk(session) == set()
+
+
+@pytest.mark.parametrize("markdown", [
+    "# Quizz lesson: Khai báo biến\ntrong Python\n",
+    "# Quizz lesson: Khai báo biến\n- Câu lệnh gán\n- Kiểu dữ liệu\n",
+], ids=["hai_dong", "gach_dau_dong"])
+def test_old_skeleton_with_broken_heading_is_not_content(tmp_path, markdown):
+    _write(tmp_path / "lesson_quiz" / "quiz.md", markdown)
+    _write(tmp_path / "lesson_quiz" / "quiz.json", "[]\n")
+    assert lesson_parts_on_disk(tmp_path) == set()
+
+
+@pytest.mark.parametrize("markdown", [
+    "# Quizz lesson: Biến\nBiến là gì?\n",
+    "# Quizz lesson: Biến\nCâu 1: Chọn kiểu đúng\n",
+    "# Quizz lesson: Biến\nChọn kiểu đúng\nA. int\nB. str\n",
+    "# Quizz lesson: Biến\n\nÔn lại cách khai báo.\n",
+    "# Ghi chú của giảng viên\nÔn lại cách khai báo\n",
+], ids=["cau_hoi", "cau_so", "phuong_an", "doan_rieng", "tieu_de_khac"])
+def test_hand_written_quiz_beside_empty_json_is_content(tmp_path, markdown):
+    _write(tmp_path / "lesson_quiz" / "quiz.md", markdown)
+    _write(tmp_path / "lesson_quiz" / "quiz.json", "[]\n")
+    assert lesson_parts_on_disk(tmp_path) == {"quiz"}
+
+
+BROKEN_QUIZ = '[{"question":"a"},]'
+OTHER_SHAPE_QUIZ = '{"cau_hoi":[{"question":"a"}]}'
+
+
+@pytest.mark.parametrize("text", [BROKEN_QUIZ, '{"questions":[{"question":"a"}]}', OTHER_SHAPE_QUIZ, "null"],
+                         ids=["dau_phay_thua", "questions", "khoa_la", "null"])
+def test_non_empty_quiz_json_is_content(tmp_path, text):
+    _write(tmp_path / "lesson_quiz" / "quiz.json", text)
+    assert lesson_parts_on_disk(tmp_path) == {"quiz"}
+
+
+@pytest.mark.parametrize("text", ["", " \n", "[]\n", "{}", '{"lesson_quiz": []}', '{"questions": [], "quiz": []}'])
+def test_empty_quiz_json_is_not_content(tmp_path, text):
+    _write(tmp_path / "lesson_quiz" / "quiz.json", text)
+    assert lesson_parts_on_disk(tmp_path) == set()
+
+
+@pytest.mark.parametrize("text", [BROKEN_QUIZ, OTHER_SHAPE_QUIZ])
+def test_broken_quiz_kept_while_missing_parts_generated(tmp_path, monkeypatch, capsys, text):
+    course, calls, args = _setup(tmp_path, monkeypatch, "html,quiz")
+    args.session = "session 02"
+    quiz = course / "Session 02" / "Lesson 01" / "lesson_quiz" / "quiz.json"
+    _write(quiz, text)
+    _fill_session_quizzes(course)
+
+    workflow_cmd.execute_course_workflow(args)
+
+    assert {c[0] for c in calls} == {"html", "reading_questions"}
+    assert quiz.read_bytes() == text.encode("utf-8")
+    assert "Error processing" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", [BROKEN_QUIZ, OTHER_SHAPE_QUIZ])
+def test_scorm_leaves_out_unreadable_quiz_with_warning(tmp_path, capsys, text):
+    course = tmp_path / "mon"
+    with_reading = course / "Session 01" / "Lesson 01"
+    _write(with_reading / "reading" / "reading.html", OLD_HTML)
+    _write(with_reading / "lesson_quiz" / "quiz.json", text)
+    _write(course / "Session 01" / "Lesson 02" / "lesson_quiz" / "quiz.json", text)
+    package = tmp_path / "mon.zip"
+
+    export_scorm_package(str(course), "Mon", str(package))
+
+    with zipfile.ZipFile(package) as zf:
+        names = zf.namelist()
+        assert "course/Session 01/Lesson 01/reading.html" in names
+        assert not any(n.endswith("quiz.json") or "Lesson 02" in n for n in names)
+    out = capsys.readouterr().out
+    assert out.count("[CẢNH BÁO] Bỏ quiz.json") == 2
