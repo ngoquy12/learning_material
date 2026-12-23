@@ -32,7 +32,8 @@ _LESSON_RE = re.compile(r"^lesson\s*\d+")
 _LESSON_EXCEL_RE = re.compile(r"^quizz_session0*(\d+)_lesson0*(\d+)$")
 # Tên cũ của bộ quiz buổi (một thư mục chứa cả bộ đầu giờ lẫn cuối giờ).
 _SESSION_QUIZ_DIR = normalize_name(FOLDERS["entrance_quiz"].old[0])
-_SESSION_QUIZ_MARKS = {"dau_gio": "entrance_quiz", "cuoi_gio": "exit_quiz"}
+# So sau khi bỏ dấu ngăn cách: dau_gio, Dau-Gio và DauGio là một.
+_SESSION_QUIZ_MARKS = {"daugio": "entrance_quiz", "cuoigio": "exit_quiz"}
 
 
 class LegacyLayoutError(RuntimeError):
@@ -106,7 +107,7 @@ def _target_of(folder: Path, inner: Path, in_lesson: bool) -> tuple[Path, str]:
     """Đích của tệp `folder / inner` và lời ghi chú (rỗng nếu không cần)."""
     owner, name = folder.parent, inner.name
     if normalize_name(folder.name) == _SESSION_QUIZ_DIR:
-        kinds = [k for mark, k in _SESSION_QUIZ_MARKS.items() if mark in name.casefold()]
+        kinds = [k for mark, k in _SESSION_QUIZ_MARKS.items() if mark in re.sub(r"[\s_.-]+", "", name.casefold())]
         # Tệp khóa của Excel (~$) và tệp trong thư mục con không phải bộ quiz.
         if len(kinds) != 1 or len(inner.parts) > 1 or name.startswith("~$"):
             target = owner / LEGACY_DIR / folder.name / inner

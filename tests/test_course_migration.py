@@ -330,3 +330,13 @@ def test_pipeline_stops_before_llm(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Bài đọc" in out and "migrate_course_to_ks26.py" in out
     assert _tree(tmp_path) == before
+
+
+@pytest.mark.parametrize("name, kind", [("QuizCuoiGio.xlsx", "exit_quiz"), ("Quiz-Dau-Gio.xlsx", "entrance_quiz"),
+                                        ("quiz dau gio.md", "entrance_quiz"), ("quizDauGioCuoiGio.md", None)])
+def test_session_quiz_marks_without_underscore(tmp_path, name, kind):
+    """Tên viết liền (CuoiGio, DauGio) vẫn nói rõ là bộ nào; không được đẩy vào legacy/. Có cả hai thì vẫn là không rõ."""
+    _write(tmp_path, {f"Session 02 - A/Quizz session/{name}": b"x"})
+    plan = cm.plan_migration(tmp_path)
+    target = plan.moves[0].target
+    assert target.parent.name == kind if kind else "legacy" in target.parts
