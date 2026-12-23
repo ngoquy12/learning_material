@@ -91,14 +91,18 @@ _LABEL_RES = {
     label: re.compile(rf"{_LABEL_NUMBER}{label}(?:{_LABEL_TAIL}{_LABEL_SEPARATOR}|\s*(?:\.|$))", re.IGNORECASE)
     for label in _MISTAKE_LABELS
 }
-# Ô tiêu đề (tiêu đề con, ô bảng, chữ đậm đứng đầu đoạn) được có đuôi ngắn mà không cần dấu ngăn.
+# Tiêu đề (tiêu đề con, dt, summary, chữ đậm đứng đầu đoạn) được có đuôi ngắn mà không cần dấu ngăn.
 _TITLE_LABEL_RES = {
     label: re.compile(rf"{_LABEL_NUMBER}{label}{_LABEL_TAIL}(?:{_LABEL_SEPARATOR}|\s*\.?$)", re.IGNORECASE)
     for label in _MISTAKE_LABELS
 }
-_TITLE_TAGS = ("h3", "h4", "h5", "h6", "dt", "summary", "th", "strong", "b")
+_TITLE_TAGS = ("h3", "h4", "h5", "h6", "dt", "summary", "strong", "b")
 _INLINE_TAGS = ("span", "strong", "b", "em", "i")
-_LABEL_TAGS = _TITLE_TAGS + ("p", "li", "div", "span", "td", "dd")
+_LABEL_TAGS = _TITLE_TAGS + ("p", "li", "div", "span", "dd")
+# Phần tử chứa một trong các khối này chỉ là khung bọc, không phải nhãn.
+_BLOCK_TAGS = ["address", "article", "aside", "blockquote", "details", "dialog", "div", "dl", "fieldset", "figure",
+               "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "p",
+               "pre", "section", "table", "ul"]
 _MISTAKE_TITLE_RE = re.compile(r"[\d.)\s]*(?:lỗi|sai lầm)\b", re.IGNORECASE)
 _MISTAKE_GROUP_RE = re.compile(r"(?:lỗi|sai lầm) thường gặp", re.IGNORECASE)
 # Tiêu đề chỉ giới thiệu các lỗi đứng sau nó (không nêu một lỗi cụ thể).
@@ -205,32 +209,11 @@ def _starts_block(tag) -> bool:
     return True
 
 
-def _in_header_row(tag) -> bool:
-    """
-    Phần tử nằm trong hàng tiêu đề cột của bảng (bảng quyết định, bảng theo dõi), nên không phải nhãn.
-    Hàng có cả th và td là hàng mang nhãn ở đầu hàng. Hàng đầu toàn td chỉ là tiêu đề cột khi không
-    hàng nào khác của bảng mở đầu bằng một nhãn (bảng nhãn xếp dọc).
-    """
-    cell = tag if tag.name in ("td", "th") else tag.find_parent(["td", "th"])
-    row = cell.find_parent("tr") if cell is not None else None
-    if row is None:
-        return False
-    if row.find_parent("thead") is not None:
-        return True
-    kinds = {c.name for c in row.find_all(["td", "th"], recursive=False)}
-    if "th" in kinds:
-        return "td" not in kinds
-    rows = row.find_parent("table").find_all("tr") if row.find_parent("table") is not None else [row]
-    if row is not rows[0]:
-        return False
-    first_cells = (other.find(["td", "th"], recursive=False) for other in rows[1:])
-    return not any(c is not None and any(r.match(_text(c)) for r in _TITLE_LABEL_RES.values()) for c in first_cells)
-
-
 def _is_label(tag, label: str) -> bool:
     if tag.name not in _LABEL_TAGS or (tag.name in _INLINE_TAGS and not _starts_block(tag)):
         return False
-    if _in_header_row(tag):
+    # Trong bảng không có nhãn: tiêu đề cột và ô dữ liệu không phải một phần của lỗi.
+    if tag.find_parent("table") is not None or tag.find(_BLOCK_TAGS) is not None:
         return False
     patterns = _TITLE_LABEL_RES if tag.name in _TITLE_TAGS else _LABEL_RES
     return bool(patterns[label].match(_text(tag)))
@@ -294,6 +277,8 @@ def _mistake_errors(soup, is_non_code: bool) -> List[str]:
         if not is_non_code and codes < items:
             missing.append("Mã sai")
             forms.append("đặt mã sai trong một khối <pre>")
+        if any(label in missing for label in _MISTAKE_LABELS):
+            forms.append("nhãn đặt ngoài bảng")
         if missing:
             errors.append(f"Mục 4: lỗi thường gặp \"{title or 'đầu mục'}\" thiếu {', '.join(missing)} "
                           f"(mỗi lỗi cần đủ {required}; {', '.join(forms)}).")

@@ -325,7 +325,6 @@ def _replace_label(label: str, new: str) -> str:
     ("Tình huống", "<p>Tình huống – tra một mã đơn.</p>"),
     ("Vì sao", "<div>Vì sao: vòng lặp dừng sớm.</div>"),
     ("Vì sao", "<div><span>Vì sao:</span> vòng lặp dừng sớm.</div>"),
-    ("Vì sao", '<div class="overflow-x-auto"><table><tr><th>Vì sao</th><td>Dừng sớm.</td></tr></table></div>'),
     ("Vì sao", "<dl><dt>Vì sao</dt><dd>Dừng sớm.</dd></dl>"),
     ("Vì sao", "<h4>Vì sao cụ thể</h4><p>Vòng lặp dừng sớm.</p>"),
     ("Cách sửa", "<p><em>Ghi chú.</em><br><strong>Cách sửa</strong> dùng mã ở mục 2.1.</p>"),
@@ -467,20 +466,51 @@ def test_muc_4_tieu_de_cot_khong_phai_nhan(name):
 
 
 def test_muc_4_bang_theo_doi_trong_chay_thu():
-    trace = _table("<tr><th>Bước</th><th>Tình huống</th></tr><tr><td>1</td><td>chưa thấy mã</td></tr>")
+    trace = _table("<tr><th>Bước</th><th>Tình huống</th></tr><tr><td>1</td><td>chưa thấy mã: range(3)</td></tr>")
     html = _drop_first(page(), "rồi dừng sai.</p>", "rồi dừng sai.</p>" + trace)
     assert errors_of(html) == []
 
 
 @pytest.mark.parametrize("cell", ["th", "td"])
-def test_muc_4_bang_nhan_theo_hang_van_duoc_nhan(cell):
+def test_muc_4_bon_phan_chi_nam_trong_bang_bi_bao_thieu(cell):
     html = page()
     start, end = html.index("<p><strong>Tình huống:</strong>"), html.index('<h3 id="sec-4-2">')
     mistake = html[start:end]
-    rows = "".join(f"<tr><{cell}>{label}</{cell}><td>Mô tả.</td></tr>"
+    rows = "".join(f"<tr><{cell}><strong>{label}:</strong></{cell}><td>Mô tả.</td></tr>"
                    for label in ("Tình huống", "Chạy thử", "Vì sao", "Cách sửa"))
     code = mistake[mistake.index("<pre>"):mistake.index("</pre>") + len("</pre>")]
-    assert errors_of(html[:start] + _table(rows) + code + html[end:]) == []
+    errors = errors_of(html[:start] + _table(rows) + code + html[end:])
+    assert len(errors) == 1 and "thiếu Tình huống, Chạy thử, Vì sao, Cách sửa" in errors[0], errors
+    assert 'mở đầu đoạn bằng "Vì sao:"' in errors[0] and "nhãn đặt ngoài bảng" in errors[0]
+
+
+@pytest.mark.parametrize("first_cell", [
+    "Tra mã: nhanh", "Tra theo mã (dict)", "Tra mã - nhanh", "Duyệt range(10)", "Đếm len() của danh sách",
+])
+@pytest.mark.parametrize("header", ["<th>Tình huống</th><th>Nên dùng</th>", "<th>Tình huống</th><th>Cách chọn</th>",
+                                    "<td>Tình huống</td><td>Cách chọn</td>"])
+def test_muc_4_khung_cuon_boc_bang_khong_phai_nhan(header, first_cell):
+    table = _table(f"<thead><tr>{header}</tr></thead><tbody><tr><td>{first_cell}</td><td>Từ điển</td></tr></tbody>")
+    assert errors_of(_before_mistakes("<h3>4.3. Ma trận quyết định</h3>" + table)) == []
+    html = _drop_first(page(), '</section><section id="section-5">', table + '</section><section id="section-5">')
+    assert errors_of(html) == []
+
+
+@pytest.mark.parametrize("wrapper", [
+    "<div><p>Vì sao: xem bảng.</p></div>", "<div><ul><li>Ý một: hai.</li></ul></div>",
+])
+def test_muc_4_khoi_boc_phan_tu_khoi_khong_phai_nhan(wrapper):
+    wrapper = wrapper.replace("<div>", "<div>Tình huống sử dụng: ", 1)
+    errors = errors_of(_replace_label("Tình huống", wrapper.replace("Vì sao: ", "")))
+    assert len(errors) == 1 and "thiếu Tình huống" in errors[0], errors
+
+
+def test_muc_4_khung_boc_ca_mot_loi_xet_theo_nhan_ben_trong():
+    html = _drop_first(page(), '<h3 id="sec-4-1">', '<div><h3 id="sec-4-1">')
+    html = _drop_first(html, '<h3 id="sec-4-2">', '</div><h3 id="sec-4-2">')
+    assert errors_of(html) == []
+    errors = errors_of(_drop_first(html, "<strong>Vì sao:</strong>", ""))
+    assert len(errors) == 1 and "thiếu Vì sao (" in errors[0], errors
 
 
 @pytest.mark.parametrize("heading", [
