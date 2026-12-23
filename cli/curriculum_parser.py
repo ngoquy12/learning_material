@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime
 import openpyxl
 
-from core.course_layout import lesson_path, session_path
+from core.course_layout import lesson_path, session_path, to_long_path
 
 def sanitize_folder_name(name: str) -> str:
     """Loại bỏ các ký tự không hợp lệ cho tên thư mục trên mọi hệ điều hành và an toàn cho URL."""
@@ -22,21 +22,13 @@ def sanitize_folder_name(name: str) -> str:
         sanitized = sanitized[:120].rstrip(" .-_")
     return sanitized
 
-import os
-
-def _to_long_path(path: Path) -> Path:
-    abs_path = os.path.abspath(str(path))
-    if os.name == 'nt' and not abs_path.startswith('\\\\?\\'):
-        abs_path = '\\\\?\\' + abs_path
-    return Path(abs_path)
-
 def session_dir_for(course_dir: Path, session: dict) -> Path:
     """Thư mục của buổi: giữ thư mục đang có, chưa có thì đặt theo `title_en` (không tạo)."""
-    return _to_long_path(session_path(course_dir, session["session_id"], session.get("title_en", "")))
+    return to_long_path(session_path(course_dir, session["session_id"], session.get("title_en", "")))
 
 def lesson_dir_for(session_dir: Path, lesson: dict) -> Path:
     """Thư mục của lesson, cùng quy tắc với session_dir_for."""
-    return _to_long_path(lesson_path(session_dir, lesson["lesson_id"], lesson.get("title_en", "")))
+    return to_long_path(lesson_path(session_dir, lesson["lesson_id"], lesson.get("title_en", "")))
 
 def parse_all_sessions(excel_path: str):
     """

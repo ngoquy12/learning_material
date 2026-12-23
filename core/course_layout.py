@@ -5,6 +5,7 @@ lại giữ tên cũ. Không nhập từ core.harness để tránh vòng phụ t
 """
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -110,10 +111,26 @@ def file_name(kind: str, ext: str, session_id: str = "", lesson_id: str = "") ->
     return f"{_FILE_STEMS.get(kind, kind)}.{ext}"
 
 
+def to_long_path(path: Path) -> Path:
+    """Đường dẫn tuyệt đối, trên Windows thêm tiền tố `\\\\?\\` để vượt giới hạn 260 ký tự."""
+    abs_path = os.path.abspath(str(path))
+    if os.name == "nt" and not abs_path.startswith("\\\\?\\"):
+        if abs_path.startswith("\\\\"):  # đường dẫn mạng \\máy\thư_mục
+            abs_path = "\\\\?\\UNC\\" + abs_path[2:]
+        else:
+            abs_path = "\\\\?\\" + abs_path
+    return Path(abs_path)
+
+
 def find_numbered_dir(parent: Path, item_id: str) -> Path | None:
-    """Thư mục con đang có của buổi hoặc lesson `item_id`, so theo số chứ không theo tiêu đề."""
+    """Thư mục con đang có của buổi hoặc lesson `item_id`, so theo số chứ không theo tiêu đề.
+
+    Tìm trên dạng đường dẫn dài (thiếu nó, `is_dir` trả False khi đường dẫn vượt 260 ký tự);
+    kết quả giữ đúng dạng của `parent` mà nơi gọi đưa vào.
+    """
     parent = Path(parent)
-    if not parent.is_dir():
+    long_parent = to_long_path(parent)
+    if not long_parent.is_dir():
         return None
     key = normalize_name(item_id)
     numbered = _NUMBERED_RE.match(key)
@@ -125,11 +142,11 @@ def find_numbered_dir(parent: Path, item_id: str) -> Path | None:
         other = _NUMBERED_RE.match(name)
         return bool(other) and (other.group(1), int(other.group(2))) == (numbered.group(1), int(numbered.group(2)))
 
-    found = sorted((c for c in parent.iterdir() if c.is_dir() and matches(c.name)), key=lambda c: c.name)
+    found = sorted(c.name for c in long_parent.iterdir() if c.is_dir() and matches(c.name))
     if len(found) > 1:
-        names = ", ".join(f"'{c.name}'" for c in found)
+        names = ", ".join(f"'{name}'" for name in found)
         raise LayoutError(f"Nhiều thư mục cùng là {item_id} trong {parent}: {names}. Hãy gộp lại còn một.")
-    return found[0] if found else None
+    return parent / found[0] if found else None
 
 
 def _item_path(parent: Path, item_id: str, title_en: str) -> Path:
