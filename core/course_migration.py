@@ -220,7 +220,8 @@ def apply_migration(course_dir: Path, plan: MigrationPlan) -> Path:
 def undo_migration(course_dir: Path) -> int:
     """Trả mọi tệp trong nhật ký về chỗ cũ; trả số tệp đã chuyển về.
 
-    Kiểm hết trước khi làm: có tệp nào sẽ bị đè hoặc đã mất thì không đổi gì cả.
+    Kiểm hết trước khi làm: có tệp nào sẽ bị đè thì không đổi gì cả. Tệp không còn trên đĩa thì báo và bỏ qua, các tệp
+    khác vẫn được trả về; nhật ký giữ lại phần của tệp thiếu để chạy lại được sau khi khôi phục tệp.
     """
     root = to_long_path(course_dir)
     journal_path = root / JOURNAL_NAME
@@ -234,7 +235,7 @@ def undo_migration(course_dir: Path) -> int:
     def present(rel: str) -> bool:
         return state.get(rel, os.path.lexists(root / rel))
 
-    todo, problems = [], []
+    todo, problems, missing = [], [], []
     for source, target in reversed(journal["moves"]):
         has_source, has_target = present(source), present(target)
         if has_target and not has_source:
@@ -243,7 +244,7 @@ def undo_migration(course_dir: Path) -> int:
         elif has_source and has_target:
             problems.append(f"Cả {source} và {target} đều đang có, không ghi đè.")
         elif not has_source:
-            problems.append(f"Không còn tệp {target} (cũng không có {source}).")
+            missing.append([source, target])
         # Còn lại: đã ghi nhật ký nhưng chưa kịp đổi tên, không phải làm gì.
     folders = {Path(rel) for rel in journal["removed_dirs"]}
     folders |= {parent for source, _ in todo for parent in Path(source).parents}
@@ -260,7 +261,15 @@ def undo_migration(course_dir: Path) -> int:
         directory = root / rel
         if directory.is_dir() and not any(directory.iterdir()):
             directory.rmdir()
-    journal_path.unlink()
+    if missing:
+        for _, target in missing:
+            print(f"Cảnh báo: không còn tệp {target}, bỏ qua.")
+        print(f"{len(missing)} tệp không còn trên đĩa nên không trả về được. Nhật ký {JOURNAL_NAME} được giữ cho các tệp này: "
+              "khôi phục tệp về đúng chỗ rồi chạy lại --undo, hoặc xóa nhật ký nếu không cần nữa.")
+        created = [rel for rel in journal["created_dirs"] if any(Path(rel) in Path(t).parents for _, t in missing)]
+        _write_journal(journal_path, {"moves": missing[::-1], "created_dirs": created, "removed_dirs": []})
+    else:
+        journal_path.unlink()
     return len(todo)
 
 

@@ -232,6 +232,42 @@ def test_undo_refuses_to_overwrite(course):
     assert (course / cm.JOURNAL_NAME).exists()
 
 
+def test_undo_skips_a_missing_file_and_restores_the_rest(course, capsys):
+    before = _tree(course)
+    _apply(course)
+    lost_new = course / S1 / "Lesson 01 - A/reading/reading.html"
+    lost_old, content = f"{S1}/Lesson 01 - A/Bài đọc/reading.html", lost_new.read_bytes()
+    lost_new.unlink()
+
+    assert script.main([str(course), "--undo"]) == 0
+    out = capsys.readouterr().out
+    assert "Lesson 01 - A/reading/reading.html" in out and "1 tệp không còn" in out
+    assert _tree(course) == {rel: data for rel, data in before.items() if rel != lost_old}
+
+    # Chạy lại khi tệp vẫn mất: không lỗi, không đổi gì, vẫn nói rõ tệp nào thiếu.
+    again = _tree(course)
+    assert script.main([str(course), "--undo"]) == 0
+    assert "Đã trả 0 tệp" in capsys.readouterr().out
+    assert _tree(course) == again
+
+    # Tệp được khôi phục (thùng rác, bản sao lưu): chạy lại trả nốt về chỗ cũ và xóa nhật ký.
+    lost_new.parent.mkdir(parents=True, exist_ok=True)
+    lost_new.write_bytes(content)
+    assert cm.undo_migration(course) == 1
+    assert _tree(course) == before
+    assert not lost_new.parent.exists()
+
+
+def test_apply_again_after_a_partial_undo_can_be_undone(course):
+    _apply(course)
+    (course / S1 / "Lesson 01 - A/reading/reading.html").unlink()
+    cm.undo_migration(course)
+    before = _tree(course)
+    _apply(course)
+    cm.undo_migration(course)
+    assert _tree(course) == before
+
+
 def test_undo_without_journal(course):
     with pytest.raises(LayoutError):
         cm.undo_migration(course)
