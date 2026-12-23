@@ -788,7 +788,7 @@ def node_parallel_derived_production(state: AgentState) -> AgentState:
                     print(f"  ✓ [Parallel Engine] Nhánh dẫn xuất {name} hoàn tất.")
         except Exception as err:
             print(f"  ⚠️ [Parallel Engine Fallback] Async execution fallback to ThreadPool: {err}")
-            stage_stage_failures.clear()
+            stage_failures.clear()
             branch_results = _run_pipelines_threaded(branches)
 
         state = merge_branch_states(state, branch_results)
