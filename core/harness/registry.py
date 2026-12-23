@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import os
 import re
-import unicodedata
 from pathlib import Path
+
+from core.course_layout import normalize_name
 
 KINDS = (
     "reading", "reading_questions", "slide_pptx", "slide_html",
@@ -23,13 +24,6 @@ _QUIZ_DIR_KIND = {"quizz lesson": "quiz_lesson", "quizz session": "quiz_session"
 _QUIZ_SUFFIXES = (".md", ".xlsx")
 # Mảnh HTML mà bộ dựng bài đọc (md_to_reading_html.py) chèn vào reading.html, không phải bài đọc riêng.
 _READING_FRAGMENTS = frozenset({"sim.html"})
-
-
-def normalize_name(name: str) -> str:
-    """Bỏ dấu (NFD, bỏ dấu kết hợp, đ -> d) và casefold."""
-    decomposed = unicodedata.normalize("NFD", name.replace("đ", "d").replace("Đ", "D"))
-    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return stripped.casefold()
 
 
 def _quiz_dir_kind(directory: Path) -> str | None:
