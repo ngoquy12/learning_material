@@ -24,9 +24,11 @@ LESSON_TYPE_PRACTICE = "Thực hành"
 _PRACTICE_SIGNALS = ("thực hành", "bài toán thực tế", "practice", "hands-on", "lab")
 
 
-def classify_video_lesson_type(lesson_title: str, lesson_details: str = "", session_kind="") -> str:
+def classify_video_lesson_type(
+    lesson_title: str, lesson_details: str = "", session_kind="", is_first_lesson: bool = False
+) -> str:
     """Giới thiệu nếu là bài định hướng (cùng nguồn với bài đọc), Thực hành nếu tiêu đề nêu thực hành, còn lại Lý thuyết."""
-    if is_orientation_lesson(lesson_title, lesson_details, session_kind):
+    if is_orientation_lesson(lesson_title, lesson_details, session_kind, is_first_lesson):
         return LESSON_TYPE_INTRO
     title = (lesson_title or "").lower()
     if any(sig in title for sig in _PRACTICE_SIGNALS):
@@ -102,7 +104,9 @@ def video_script_creator_agent(state: AgentState) -> AgentState:
     forbidden_scope = state.get("forbidden_scope", "")
     allowed_scope = state.get("allowed_scope", "")
 
-    lesson_type = classify_video_lesson_type(lesson_title, lesson_details, state.get("session_kind", ""))
+    lesson_type = classify_video_lesson_type(
+        lesson_title, lesson_details, state.get("session_kind", ""), state.get("is_first_lesson", False)
+    )
     print(f"  [Video_Script_Agent] Dạng bài: {lesson_type}")
 
     system_prompt = _load_system_prompt(

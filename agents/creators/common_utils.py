@@ -252,7 +252,7 @@ def get_lesson_content(session_id: str, lesson_id: str, lesson_title: str, lesso
     
     from agents.creators.reading_creator import classify_reading_type
     reading_type_info = classify_reading_type(
-        lesson_title, lesson_details, (state or {}).get("session_kind", "")
+        lesson_title, lesson_details, (state or {}).get("session_kind", ""), (state or {}).get("is_first_lesson", False)
     )
     print(f"  [Smart Reading Router] Classified '{lesson_title}' -> Type: {reading_type_info['type']} ({reading_type_info['name']})")
     

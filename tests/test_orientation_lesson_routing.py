@@ -18,7 +18,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from core.reading_budget import READING_WORD_MAX
+from core.reading_budget import READING_WORD_CAP, measure_html
 from core import session_types
 from core.session_types import SessionType, detect_session_type
 
@@ -70,6 +70,17 @@ class TestOneSourceOfTruth(unittest.TestCase):
 
     def test_buoi_dinh_huong_thi_moi_lesson_deu_dinh_huong(self):
         self.assertTrue(is_orientation_lesson(NORMAL_TITLE, NORMAL_DETAILS, session_kind="ORIENTATION"))
+
+    def test_lesson_dau_mon_khong_bi_tu_khoa_chuyen_sang_luong_dinh_huong(self):
+        from agents.creators.video_script_creator import classify_video_lesson_type
+        from core.renderers.reading.lesson_classifier import classify_reading_type
+
+        self.assertFalse(is_orientation_lesson(ORIENT_TITLE, ORIENT_DETAILS, "THEORY", True))
+        self.assertNotEqual(
+            classify_reading_type(ORIENT_TITLE, ORIENT_DETAILS, "THEORY", True)["type"], "ORIENTATION_LESSON")
+        self.assertNotEqual(classify_video_lesson_type(ORIENT_TITLE, ORIENT_DETAILS, "THEORY", True), "Giới thiệu")
+        # Buổi khai báo Định hướng vẫn đi luồng định hướng.
+        self.assertTrue(is_orientation_lesson(ORIENT_TITLE, ORIENT_DETAILS, "ORIENTATION", True))
 
     def test_lesson_thuong_khong_phai_dinh_huong_o_moi_noi(self):
         from core.renderers.reading.lesson_classifier import classify_reading_type
@@ -135,7 +146,7 @@ class TestValidatorUsesSameSource(unittest.TestCase):
 
 
 class TestReviewerMetadata(unittest.TestCase):
-    def _captured_metadata(self, title, details, session_kind="THEORY"):
+    def _captured_metadata(self, title, details, session_kind="THEORY", **extra):
         from agents import reviewer_agents
 
         seen = {}
@@ -149,6 +160,7 @@ class TestReviewerMetadata(unittest.TestCase):
             "lesson_id": "Lesson 01",
             "tech_stack": "python",
             "session_kind": session_kind,
+            **extra,
             "html_content": "<html></html>",
             "core_ssot": {"session_title": title, "lesson_details": details},
         }
@@ -160,6 +172,11 @@ class TestReviewerMetadata(unittest.TestCase):
         meta = self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS)
         self.assertTrue(meta.get("is_orientation"))
         self.assertEqual(meta.get("lesson_details"), ORIENT_DETAILS)
+
+    def test_vong_thu_lai_lesson_dau_mon_ap_quy_tac_bai_thuong(self):
+        meta = self._captured_metadata(ORIENT_TITLE, ORIENT_DETAILS, is_first_lesson=True)
+        self.assertTrue(meta.get("is_first_lesson"))
+        self.assertFalse(meta.get("is_orientation"))
 
     def test_vong_thu_lai_lesson_thuong(self):
         self.assertFalse(self._captured_metadata(NORMAL_TITLE, NORMAL_DETAILS).get("is_orientation"))
@@ -185,7 +202,7 @@ class TestReadingCreatorRouting(unittest.TestCase):
         "self_test_questions": [],
     }
 
-    def _generate(self, title, details, session_kind="THEORY"):
+    def _generate(self, title, details, session_kind="THEORY", **extra):
         import tempfile
         from pathlib import Path
 
@@ -204,6 +221,7 @@ class TestReadingCreatorRouting(unittest.TestCase):
             "lesson_id": "Lesson 01",
             "tech_stack": "python",
             "session_kind": session_kind,
+            **extra,
             "core_ssot": {"session_title": title, "lesson_details": details},
             "lesson_blueprint": {
                 "real_world_scenario": {"name": "Danh bạ", "description": "Tìm tên"},
@@ -263,6 +281,11 @@ class TestReadingCreatorRouting(unittest.TestCase):
         )
         self.assertFalse(any("CẤM tạo code demo" in e for e in errors), errors)
 
+    def test_lesson_dau_mon_dung_prompt_bai_thuong(self):
+        _, prompts = self._generate(ORIENT_TITLE, ORIENT_DETAILS, is_first_lesson=True)
+        self.assertNotIn("ORIENTATION LESSON", prompts["system"] + prompts["user"])
+        self.assertIn("3.1 Minimal syntax", prompts["user"])
+
     def test_bai_thuong_giu_nguyen_hanh_vi(self):
         _, prompts = self._generate(NORMAL_TITLE, NORMAL_DETAILS)
         self.assertNotIn("ORIENTATION LESSON", prompts["system"] + prompts["user"])
@@ -282,16 +305,14 @@ class TestShrinkFeedback(unittest.TestCase):
             for i in range(1, 6)
         )
         html = f"<!doctype html><html><body><h1>Bài</h1>{sections}</body></html>"
-        from core.validators.reading_validator import count_visible_words
-
-        actual = count_visible_words(html)
+        actual = measure_html(html).words
         _, errors = validate_reading_material(
             html, {"lesson_title": NORMAL_TITLE, "tech_stack": "javascript", "enforce_word_budget": True}
         )
         msg = next(e for e in errors if e.startswith("Bài đọc quá dài"))
         self.assertIn(f"đang {actual} từ", msg)
-        self.assertIn(f"<= {READING_WORD_MAX}", msg)
-        self.assertIn(f"cắt khoảng {actual - READING_WORD_MAX} từ", msg)
+        self.assertIn(f"<= {READING_WORD_CAP}", msg)
+        self.assertIn(f"cắt khoảng {actual - READING_WORD_CAP} từ", msg)
         self.assertIn("bỏ ví dụ phụ", msg)
 
     def test_reviewer_luon_dua_loi_do_dai_vao_phan_hoi(self):

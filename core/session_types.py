@@ -159,7 +159,9 @@ def detect_session_type(session_data: Dict[str, Any]) -> SessionType:
     return SessionType.THEORY
 
 
-def is_orientation_lesson(lesson_title: str, lesson_details: str = "", session_kind: Any = "") -> bool:
+def is_orientation_lesson(
+    lesson_title: str, lesson_details: str = "", session_kind: Any = "", is_first_lesson: Any = False
+) -> bool:
     """
     NGUỒN DUY NHẤT trả lời "lesson này có phải bài định hướng không".
 
@@ -173,10 +175,16 @@ def is_orientation_lesson(lesson_title: str, lesson_details: str = "", session_k
     tiết lesson chứa từ khoá định hướng (cùng danh sách `get_orientation_keywords()`).
     Loại buổi khác (THEORY...) KHÔNG che mất tiêu đề/chi tiết: một buổi lý thuyết hoàn
     toàn có thể mở đầu bằng một lesson định hướng.
+
+    Ngoại lệ (KS26): lesson đầu môn (`is_first_lesson`, xem first_theory_lesson) là bài đọc thường có
+    khối định hướng riêng, nên từ khoá trong tiêu đề/chi tiết không chuyển nó sang luồng định hướng;
+    chỉ buổi khai báo ORIENTATION mới làm vậy.
     """
     kind = str(getattr(session_kind, "value", session_kind) or "").upper().strip()
     if kind == SessionType.ORIENTATION.value:
         return True
+    if is_first_lesson:
+        return False
     return (
         detect_session_type({"session_title": lesson_title or "", "lesson_details": lesson_details or ""})
         is SessionType.ORIENTATION

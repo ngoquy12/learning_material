@@ -329,6 +329,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     _lesson_title = state.get("lesson_title") or _ssot.get("session_title", "")
     _lesson_details = _ssot.get("lesson_details", "") or state.get("lesson_details", "")
     _session_kind = state.get("session_kind") or state.get("lesson_type", "")
+    _is_first = bool(state.get("is_first_lesson"))
     is_valid_master, master_errs = validate_resource(
         "READING",
         html_content,
@@ -339,10 +340,12 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             "lesson_title": _lesson_title,
             "lesson_details": _lesson_details,
             "lesson_type": _session_kind,
+            "course_name": state.get("course_name", ""),
+            "is_first_lesson": _is_first,
             # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây
             # chỉ truyền lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm
             # như bài lập trình (5 section, khối mã, giới hạn số từ) trong vòng thử lại.
-            "is_orientation": is_orientation_lesson(_lesson_title, _lesson_details, _session_kind),
+            "is_orientation": is_orientation_lesson(_lesson_title, _lesson_details, _session_kind, _is_first),
         },
     )
     if not is_valid_master:

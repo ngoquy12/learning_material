@@ -116,7 +116,7 @@ class TestReadingBudgetValidator(unittest.TestCase):
         self.assertTrue(any("quá dài" in e for e in self._errors(3000)))
 
     def test_bai_trong_gioi_han_khong_bi_tu_choi_vi_do_dai(self):
-        self.assertFalse(any("quá dài" in e or "quá ngắn" in e for e in self._errors(1400)))
+        self.assertFalse(any("quá dài" in e or "quá ngắn" in e for e in self._errors(1300)))
 
     def test_khong_bat_khi_khong_bat_co(self):
         self.assertFalse(any("quá dài" in e for e in self._errors(3000, enforce_word_budget=False)))

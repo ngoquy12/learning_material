@@ -26,7 +26,7 @@ def test_registered():
 def test_good_reading_passes(tmp_path):
     r = check_reading(_put(tmp_path, FIXTURE.read_text(encoding="utf-8")), OPTS)
     assert r.status == "pass", [f.message for f in r.findings if f.severity == "error"]
-    assert r.kind == "reading" and 1500 <= r.detail["word_count"] <= 2400
+    assert r.kind == "reading" and 1000 <= r.detail["word_count"] <= 1400
 
 
 def test_bad_href_and_emoji_fail(tmp_path):

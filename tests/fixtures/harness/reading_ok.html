@@ -405,6 +405,7 @@ module.exports = formatVnd;</code></pre>
 <h2 class="font-montserrat font-bold text-2xl text-slate-900 mb-4">3. Các ví dụ áp dụng thực tế</h2>
 <div class="space-y-4">
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-3-1">3.1. Máy chủ http thuần trả JSON</h3>
+<p class="text-slate-600">Áp dụng mục 2.1: cùng danh sách sản phẩm.</p>
 <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">
 <p class="font-semibold text-sky-900 mb-2"><span class="ph-bold ph-target mr-1.5"></span>Hộp yêu cầu bài toán</p>
 <p class="text-slate-700 text-sm leading-relaxed">Dựng máy chủ trả 5 sản phẩm ở <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products</code>; mọi đường dẫn khác trả 404.</p>
@@ -437,6 +438,7 @@ server.listen(3000, () =&gt; console.log("Máy chủ chạy ở http://localhost
 </div>
 <p class="text-slate-600 mb-4 leading-relaxed"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products</code> trả 200 với mảng 5 sản phẩm; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /orders</code> trả 404 và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">{"error":{"code":"NOT_FOUND","message":"Không tìm thấy đường dẫn"}}</code>.</p>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-3-2">3.2. Thêm chi tiết, tìm kiếm và tạo mới</h3>
+<p class="text-slate-600">Áp dụng mục 2.2: cùng danh sách sản phẩm.</p>
 <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">
 <p class="font-semibold text-sky-900 mb-2"><span class="ph-bold ph-target mr-1.5"></span>Hộp yêu cầu bài toán</p>
 <p class="text-slate-700 text-sm leading-relaxed">Thêm <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/2</code>, <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products?q=sách</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">POST /products</code> vào máy chủ trên.</p>
@@ -466,6 +468,7 @@ if (req.method === "POST" &amp;&amp; url.pathname === "/products") {
 <p class="text-slate-600 mb-4 leading-relaxed"><code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/2</code> trả 200 kèm sản phẩm số 2; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">GET /products/99</code> trả 404; <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">POST /products</code> trả 201 và sản phẩm mới có <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">id</code> là 6.</p>
 <p class="text-slate-600 mb-4 leading-relaxed">Cách làm bằng <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">http</code> thuần phải tự tách URL và tự ghép body. Express (Lesson 2) giải quyết những việc này.</p>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-3-3">3.3. Cấu trúc chuẩn: app.js và server.js tách đôi</h3>
+<p class="text-slate-600">Áp dụng mục 2.3: cùng danh sách sản phẩm.</p>
 <div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4">
 <p class="font-semibold text-sky-900 mb-2"><span class="ph-bold ph-target mr-1.5"></span>Hộp yêu cầu bài toán</p>
 <p class="text-slate-700 text-sm leading-relaxed">Dựng khung dự án với <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">server</code> tách riêng, cổng đọc từ <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code>, và một test gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app</code> không cần mở cổng.</p>
@@ -561,6 +564,10 @@ app.listen(config.port, () =&gt; {
 </ul>
 <h3 class="font-montserrat font-bold text-xl text-slate-900 mb-3" id="sec-4-2">4.2. Các sai lầm thường gặp và cách khắc phục chuẩn mực</h3>
 <p class="font-semibold text-slate-900 mt-6 mb-2">Lỗi 1: Chạy việc nặng đồng bộ trong route</p>
+<p class="text-slate-600"><strong>Tình huống:</strong> route báo cáo tính toán lâu ngay trong hàm xử lý.</p>
+<p class="text-slate-600"><strong>Chạy thử:</strong> gửi GET /report rồi GET /products sau 200 ms và đo thời gian chờ.</p>
+<p class="text-slate-600"><strong>Vì sao:</strong> vòng lặp đồng bộ giữ luồng duy nhất nêu ở mục 2.1.</p>
+<p class="text-slate-600"><strong>Cách sửa:</strong> chờ bằng await như mã bên phải rồi đo lại.</p>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
 <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/40 text-slate-800">
 <p class="font-bold text-rose-900 mb-2 flex items-center"><span class="ph-bold ph-x-circle text-rose-600 mr-2 text-lg"></span>Cách làm sai (Bad Practice)</p>
@@ -632,6 +639,13 @@ app.get("/report", async (req, res) =&gt; {
 </ul>
 <p class="text-sm text-slate-500 mt-4">Tự học thêm (ngoài phạm vi bài này): <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">cluster</code> và <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">worker_threads</code>, stream và buffer, ES module, TypeScript, Docker, triển khai lên cloud.</p>
 </div>
+<div class="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4" id="learn-with-ai">
+<p class="font-bold text-sky-900 mb-2">Học cùng AI (mức AI-1)</p>
+<ul class="list-disc pl-6 space-y-2 text-slate-700 text-sm">
+<li>Câu lệnh mẫu: "Hãy hỏi tôi ba câu về event loop trong Node.js, không viết sẵn lời giải."</li>
+<li>Kiểm chứng: nếu AI nói vòng lặp đồng bộ không chặn máy chủ, chạy lại ví dụ ở mục 4.2 và đo thời gian trả lời.</li>
+</ul>
+</div>
 <div class="mt-8 pt-6 border-t border-slate-200" id="selftest-section">
 <h3 class="font-montserrat font-bold text-lg text-slate-900 mb-4 flex items-center gap-2">
 <i class="ph-bold ph-checks text-rikkei-red"></i> Câu hỏi tự kiểm tra
@@ -687,31 +701,6 @@ app.get("/report", async (req, res) =&gt; {
 </label>
 </div>
 <div class="hidden text-xs p-3 rounded-lg mt-2 leading-relaxed text-left" id="q2-explanation"></div>
-</div>
-<div class="selftest-item p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-<p class="selftest-question text-sm font-semibold text-slate-800 flex items-start gap-2 text-left">
-<span class="px-2 py-0.5 rounded bg-slate-200 text-slate-800 text-xs font-bold">3</span>
-<span>Ở mục 3.3, test gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">request(app).get("/products")</code>. Điều kiện nào cần có để test chạy được?</span>
-</p>
-<div class="space-y-2">
-<label class="selftest-answer flex items-center gap-2 text-left p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-sm text-slate-700 w-full">
-<input class="w-4 h-4 text-rikkei-red focus:ring-rikkei-red shrink-0" name="q3" type="radio" value="A"/>
-<span class="text-left">A. <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">npm run dev</code> phải đang chạy ở cổng 3000.</span>
-</label>
-<label class="selftest-answer flex items-center gap-2 text-left p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-sm text-slate-700 w-full">
-<input class="w-4 h-4 text-rikkei-red focus:ring-rikkei-red shrink-0" name="q3" type="radio" value="B"/>
-<span class="text-left">B. Không cần máy chủ nào đang chạy, vì <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app.js</code> không gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">listen</code>.</span>
-</label>
-<label class="selftest-answer flex items-center gap-2 text-left p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-sm text-slate-700 w-full">
-<input class="w-4 h-4 text-rikkei-red focus:ring-rikkei-red shrink-0" name="q3" type="radio" value="C"/>
-<span class="text-left">C. Phải có tệp <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">.env</code> với <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">PORT=3000</code>.</span>
-</label>
-<label class="selftest-answer flex items-center gap-2 text-left p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer text-sm text-slate-700 w-full">
-<input class="w-4 h-4 text-rikkei-red focus:ring-rikkei-red shrink-0" name="q3" type="radio" value="D"/>
-<span class="text-left">D. Phải gọi <code class="px-1.5 py-0.5 rounded bg-slate-100 text-rikkei-red font-mono text-sm">app.listen(3000)</code> ở đầu tệp test.</span>
-</label>
-</div>
-<div class="hidden text-xs p-3 rounded-lg mt-2 leading-relaxed text-left" id="q3-explanation"></div>
 </div>
 <div class="flex items-center justify-end gap-3 pt-2">
 <button class="px-3.5 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium text-xs transition-all flex items-center gap-1.5 cursor-pointer" onclick="resetSelfTest()" type="button">

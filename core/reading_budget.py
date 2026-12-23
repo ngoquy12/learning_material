@@ -23,6 +23,7 @@ READING_WORD_MAX: int = READING_WORD_BUDGET[1]
 
 MAX_SANDBOXES: int = 3
 SELF_TEST_COUNT: int = 2
+MAX_SIMULATORS: int = 1
 LEARN_WITH_AI_MAX_WORDS: int = 80
 
 WORDS_PER_MINUTE: int = 150
@@ -69,7 +70,7 @@ def section_budget_instruction(word_max: int = READING_WORD_MAX) -> str:
 
 
 def measure_section_words(html: str) -> dict:
-    """Số từ hiển thị của từng `<section id="section-N">` trong HTML đã biên dịch; {} nếu không tách được."""
+    """Số từ (cùng quy ước với measure_html) của từng `<section id="section-N">`; {} nếu không tách được."""
     from bs4 import BeautifulSoup
 
     try:
@@ -81,9 +82,9 @@ def measure_section_words(html: str) -> dict:
         m = re.fullmatch(r"section-(\d+)", sec.get("id", ""))
         if not m:
             continue
-        for tag in sec(["script", "style"]):
+        for tag in sec.select(f"{_HTML_SIMULATOR}, {_HTML_NOT_PROSE}"):
             tag.extract()
-        counts[int(m.group(1))] = len(sec.get_text(separator=" ").split())
+        counts[int(m.group(1))] = count_words(sec.get_text(separator="\n"))
     return counts
 
 
@@ -106,7 +107,9 @@ _URL = re.compile(r"https?://\S+")
 # Khối kết quả không phải mã sinh viên phải đọc theo từng dòng.
 _OUTPUT_LANGS = ("text", "txt", "output", "plaintext")
 _HTML_SCOPE = "section#course-orientation, " + ", ".join(f"section#section-{i}" for i in range(1, 6))
-_HTML_SIMULATOR = ".sim, [data-simulator], [id^=viz-]"
+# Dấu hiệu mô phỏng: khối bọc (lớp sim, data-simulator) và phần tử id viz- (mô phỏng dựng tay không có khối bọc).
+_HTML_SIMULATOR_BOX = ".sim, [data-simulator]"
+_HTML_SIMULATOR = _HTML_SIMULATOR_BOX + ", [id^=viz-]"
 _HTML_NOT_PROSE = (
     "script, style, svg, pre, [data-output-block], [id^=container-sb-], [id^=feedback-], "
     "[id$=-explanation], dialog .ks-modal-head, dialog .ks-modal-foot, button:not(.ks-card)"
@@ -126,8 +129,27 @@ def _non_blank_lines(blocks) -> int:
     return sum(1 for body in blocks for line in body.split("\n") if line.strip())
 
 
+def count_words(text: str) -> int:
+    """Số từ theo quy ước chung: bỏ URL."""
+    return len(_WORD.findall(_URL.sub(" ", text)))
+
+
+def count_simulators(html: str) -> int:
+    """Số mô phỏng trong khối định hướng và 5 mục. Dấu hiệu lồng nhau tính một; phần tử id viz- không có khối
+    bọc trong cùng một mục tính chung là một mô phỏng."""
+    from bs4 import BeautifulSoup
+
+    total = 0
+    for part in BeautifulSoup(html or "", "html.parser").select(_HTML_SCOPE):
+        boxes = part.select(_HTML_SIMULATOR_BOX)
+        ids = {id(box) for box in boxes}
+        outer = sum(1 for box in boxes if not any(id(parent) in ids for parent in box.parents))
+        total += outer or int(part.select_one(_HTML_SIMULATOR) is not None)
+    return total
+
+
 def _measure(prose: str, code_lines: int, sandboxes: int, has_simulator: bool) -> ReadingMeasure:
-    words = len(_WORD.findall(_URL.sub(" ", prose)))
+    words = count_words(prose)
     minutes = (words / WORDS_PER_MINUTE + code_lines / CODE_LINES_PER_MINUTE
                + MINUTES_PER_SANDBOX * sandboxes + (SIMULATOR_MINUTES if has_simulator else 0))
     return ReadingMeasure(words, code_lines, sandboxes, has_simulator, minutes)

@@ -1,0 +1,271 @@
+"""Quy tắc KS26 của bài đọc: bộ kiểm, cổng harness và script của skill."""
+from __future__ import annotations
+
+import pytest
+
+from core.harness.gates.reading import check_reading
+from core.harness.options import VerifyOptions
+from core.reading_budget import count_simulators, measure_html
+from core.validators.reading_validator import ks26_structure_errors, validate_reading_material
+
+KINDS = ["python", "javascript", "agile"]
+ORIENTATION = (
+    '<section id="course-orientation"><h2>Định hướng môn học</h2>'
+    "<h3>Môn học này học gì</h3><p>Các chặng của môn.</p>"
+    "<h3>Học xong bạn làm được gì</h3><p>Sản phẩm cuối môn.</p>"
+    "<h3>Lợi ích cho bạn</h3><p>Nền cho các môn sau.</p></section>"
+)
+LEARN_WITH_AI = (
+    '<div id="learn-with-ai"><p>Học cùng AI (mức AI-1).</p><ul>'
+    "<li>Hãy hỏi tôi ba câu về bài này, không giải hộ.</li>"
+    "<li>Kiểm chứng: chạy lại đoạn mã rồi so với câu trả lời.</li></ul></div>"
+)
+QUESTION = '<div class="selftest-question"><p>Câu {n}. Kết quả là gì?</p></div>'
+MISTAKE = (
+    '<h3 id="sec-4-{n}">4.{n}. Lỗi thường gặp số {n}</h3>'
+    "<p><strong>Tình huống:</strong> nhân viên tra một mã đơn.</p>{bad}"
+    "<p><strong>Chạy thử:</strong> nhập mã cuối, biến đếm tăng tới ba rồi dừng sai.</p>"
+    "<p><strong>Vì sao:</strong> vòng lặp dừng sớm so với ý ở mục 2.1.</p>"
+    "<p><strong>Cách sửa:</strong> dùng mã ở mục 2.1 rồi chạy lại.</p>"
+)
+
+
+def page(kind: str = "python", words: int = 1100, first: bool = False) -> str:
+    """Trang đạt cho một lesson của môn Python, JavaScript hoặc môn không có mã."""
+    code = kind != "agile"
+    lang = f"language-{kind}"
+    block = f'<pre><code class="{lang}">total = 1</code></pre>' if code else "<table><tr><td>Bước</td></tr></table>"
+    wrap = block if code else f'<div class="overflow-x-auto">{block}</div>'
+    sandbox = ""
+    if kind == "python":
+        sandbox = ('<pre><code id="code-sb-1" class="language-python">print(1)</code></pre>'
+                   '<button type="button" onclick="runPythonCode()">Chạy</button>')
+    examples = "".join(
+        f'<h3 id="sec-3-{n}">3.{n}. Ví dụ số {n}</h3><p>Áp dụng mục 2.{n}: tra đơn hàng.</p>'
+        f"<p>Yêu cầu bài toán: tìm đúng mã.</p>{wrap}"
+        for n in (1, 2, 3)
+    )
+    bad = '<pre><code class="%s">total = 0</code></pre>' % lang if code else ""
+    body = (
+        (ORIENTATION if first else "")
+        + '<section id="section-1"><h2>1. Vấn đề</h2><p>Cửa hàng cần tra đơn.</p>@@FILLER@@</section>'
+        + '<section id="section-2"><h2>2. Cơ chế</h2><h3 id="sec-2-1">2.1. Duyệt</h3><p>Ý một.</p>'
+        + ('<h3 id="sec-2-4">2.4. Mô phỏng cơ chế vận hành từng bước</h3><div data-simulator="1">'
+           '<p id="viz-line-1">Dòng một.</p><button type="button">Tiếp</button></div>' if code else "")
+        + "</section>"
+        + f'<section id="section-3"><h2>3. Ví dụ</h2>{examples}{sandbox}</section>'
+        + '<section id="section-4"><h2>4. Lỗi thường gặp</h2>'
+        + MISTAKE.format(n=1, bad=bad) + MISTAKE.format(n=2, bad=bad) + "</section>"
+        + '<section id="section-5"><h2>5. Tự kiểm tra</h2><a href="https://example.org/doc">Tài liệu</a>'
+        + LEARN_WITH_AI
+        + '<div id="selftest-section">' + QUESTION.format(n=1) + QUESTION.format(n=2) + "</div></section>"
+    )
+    # Trang thật kèm CSS và JS của mẫu nên lớn hơn ngưỡng dung lượng tối thiểu; chèn style cho tương đương.
+    style = "<style>" + "a{}" * 7000 + "</style>"
+    html = f"<!doctype html><html><head>{style}</head><body><h1>Tra đơn hàng</h1>{body}</body></html>"
+    missing = words - measure_html(html.replace("@@FILLER@@", "")).words
+    return html.replace("@@FILLER@@", "<p>" + "chữ " * missing + "</p>")
+
+
+def meta(kind: str, **extra) -> dict:
+    return {"tech_stack": kind, "lesson_title": "Tra đơn hàng", "lesson_type": "THEORY",
+            "enforce_word_budget": True, "enforce_code_style": True, **extra}
+
+
+def errors_of(html: str, kind: str = "python", **extra) -> list:
+    return validate_reading_material(html, meta(kind, **extra))[1]
+
+
+def gate(tmp_path, html: str, course: str = "IT201"):
+    # Cổng suy ra môn không có mã từ tên thư mục môn.
+    target = tmp_path / course / "Session 02" / "Lesson 02 - Lookup" / "reading" / "reading.html"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html, encoding="utf-8")
+    return check_reading(target, VerifyOptions())
+
+
+@pytest.mark.parametrize("first", [False, True])
+@pytest.mark.parametrize("kind", KINDS)
+def test_trang_mau_dat(kind, first, tmp_path):
+    html = page(kind, first=first)
+    assert errors_of(html, kind, is_first_lesson=first) == []
+    result = gate(tmp_path, html, "Agile Scrum" if kind == "agile" else "IT201")
+    assert [f.message for f in result.findings if f.severity == "error"] == []
+
+
+def _drop_first(html: str, old: str, new: str = "") -> str:
+    assert old in html
+    return html.replace(old, new, 1)
+
+
+BREAKS = {
+    "mot_cau_hoi": (QUESTION.format(n=2), "", "Tự kiểm tra"),
+    "ba_cau_hoi": (QUESTION.format(n=2), QUESTION.format(n=2) + QUESTION.format(n=3), "Tự kiểm tra"),
+    "khong_hoc_cung_ai": (LEARN_WITH_AI, "", "Học cùng AI"),
+    "hai_khoi_ai": (LEARN_WITH_AI, LEARN_WITH_AI * 2, "Học cùng AI"),
+    "khoi_ai_ngoai_muc_5": (LEARN_WITH_AI, "", "Học cùng AI"),
+    "khoi_ai_ba_y": ("</ul></div>", "<li>Ý ba.</li></ul></div>", "Học cùng AI"),
+    "khoi_ai_qua_dai": ("không giải hộ.", "không giải hộ" + " chữ" * 80 + ".", "Học cùng AI"),
+    "khoi_dinh_huong_o_bai_khac": ('<section id="section-1">', ORIENTATION + '<section id="section-1">', "Định hướng"),
+    "vi_du_thieu_ap_dung": ("Áp dụng mục 2.2: ", "", "Mục 3"),
+    "thieu_tinh_huong": ("<strong>Tình huống:</strong>", "", "Tình huống"),
+    "thieu_chay_thu": ("<strong>Chạy thử:</strong>", "", "Chạy thử"),
+    "thieu_vi_sao": ("<strong>Vì sao:</strong>", "", "Vì sao"),
+    "thieu_cach_sua": ("<strong>Cách sửa:</strong>", "", "Cách sửa"),
+    "thieu_ma_sai": ('<pre><code class="language-python">total = 0</code></pre>', "", "Mã sai"),
+    "hai_mo_phong": ('<section id="section-4">', '<section id="section-4"><div class="sim">Mô phỏng.</div>', "Mô phỏng"),
+}
+
+
+@pytest.mark.parametrize("name", BREAKS)
+def test_pha_mot_diem_thi_dung_mot_loi(name):
+    old, new, point = BREAKS[name]
+    html = _drop_first(page(), old, new)
+    if name == "khoi_ai_ngoai_muc_5":
+        html = _drop_first(html, '<section id="section-5">', LEARN_WITH_AI + '<section id="section-5">')
+    errors = errors_of(html)
+    assert len(errors) == 1 and point in errors[0], errors
+
+
+def test_khoi_ai_sau_phan_tu_kiem_tra_bi_loi():
+    html = _drop_first(page(), LEARN_WITH_AI).replace("</div></section></body>", "</div>" + LEARN_WITH_AI + "</section></body>")
+    errors = errors_of(html)
+    assert len(errors) == 1 and "#selftest-section" in errors[0], errors
+
+
+FIRST_BREAKS = {
+    "thieu_khoi": (ORIENTATION, ""),
+    "hai_phan": ("<h3>Lợi ích cho bạn</h3>", ""),
+    "co_ma": ("<p>Các chặng của môn.</p>", "<p>Gọi <code>print</code> trong môn.</p>"),
+    "sau_muc_1": (ORIENTATION, ""),
+}
+
+
+@pytest.mark.parametrize("name", FIRST_BREAKS)
+def test_khoi_dinh_huong_cua_lesson_dau(name):
+    old, new = FIRST_BREAKS[name]
+    html = _drop_first(page(first=True), old, new)
+    if name == "sau_muc_1":
+        html = _drop_first(html, '<section id="section-2">', ORIENTATION + '<section id="section-2">')
+    errors = errors_of(html, is_first_lesson=True)
+    assert len(errors) == 1 and "Định hướng" in errors[0], errors
+
+
+def test_mon_khong_ma_khong_bi_doi_ma_sai():
+    assert "Mã sai" not in " ".join(errors_of(page("agile"), "agile"))
+
+
+def test_muc_4_tong_ket_va_bang_khong_phai_loi_thuong_gap():
+    extra = ('<h3>4.3. Kiến thức trọng tâm</h3><ul><li>Ý chính.</li></ul>'
+             '<h3>4.4. Bảng quyết định</h3><p>Chọn cách duyệt.</p>')
+    html = _drop_first(page(), '<h3 id="sec-4-1">', extra + '<h3 id="sec-4-1">')
+    assert errors_of(html) == []
+
+
+def test_muc_4_tieu_de_nhom_va_muc_khong_co_loi_nao():
+    html = _drop_first(page(), '<h3 id="sec-4-1">', "<h3>4.0. Các lỗi</h3><h4>Lỗi một</h4>")
+    html = html.replace("<h3 id=\"sec-4-2\">", "<h4>").replace("số 2</h3>", "số 2</h4>")
+    html = html.replace("<h4>Lỗi một</h4>4.1. Lỗi thường gặp số 1</h3>", "<h4>Lỗi một</h4>")
+    assert errors_of(html) == []
+
+    empty = page()
+    start, end = empty.index('<h3 id="sec-4-1">'), empty.index('<section id="section-5">')
+    errors = errors_of(empty[:start] + "<p>Tóm lại.</p></section>" + empty[end:])
+    assert len(errors) == 1 and "không có lỗi thường gặp" in errors[0], errors
+
+
+def test_cau_ap_dung_tren_the_mo_hop_thoai_cung_tinh():
+    cards = "".join(
+        f"<button type=\"button\" class=\"ks-card\" onclick=\"openModal('m{n}')\">Áp dụng mục 2.{n}: tra đơn.</button>"
+        for n in (1, 2, 3))
+    dialogs = "".join(f'<dialog id="m{n}"><h3>3.{n}. Ví dụ</h3><p>Nội dung.</p></dialog>' for n in (1, 2, 3))
+    html = f'<section id="section-3">{cards}{dialogs}</section>'
+
+    def section3(source):
+        return [e for e in ks26_structure_errors(source, first_lesson=False, is_orientation=False, is_non_code=False)
+                if e.startswith("Mục 3")]
+
+    assert section3(html) == []
+    broken = section3(html.replace("Áp dụng mục 2.2", "Xem"))
+    assert len(broken) == 1 and "1/3" in broken[0] and "3.2" in broken[0]
+
+
+def test_dau_hieu_mo_phong_long_nhau_tinh_mot():
+    one = ('<section id="section-2"><div class="sim" data-simulator="1"><div id="viz-a"><p id="viz-b">x</p></div>'
+           "</div></section>")
+    assert count_simulators(one) == 1
+    # mô phỏng dựng tay không có khối bọc: các id viz- trong một mục là một mô phỏng
+    bare = '<section id="section-2"><p id="viz-a">x</p><p id="viz-b">y</p></section>'
+    assert count_simulators(bare) == 1
+    assert count_simulators(one + bare.replace("section-2", "section-3")) == 2
+
+
+def test_buoi_dinh_huong_khai_bao_chi_ap_ngan_sach():
+    html = "<html><body><section id='section-1'><p>" + "chữ " * 1500 + "</p></section></body></html>"
+    assert ks26_structure_errors(html, first_lesson=False, is_orientation=True, is_non_code=False) == []
+    errors = errors_of(html, lesson_type="ORIENTATION")
+    assert any(e.startswith("Bài đọc quá dài") for e in errors)
+    assert not any("Tự kiểm tra" in e or "Học cùng AI" in e for e in errors), errors
+
+
+def test_tu_khoa_dinh_huong_khong_che_quy_tac_lesson_dau():
+    title = "Giới thiệu môn học và vai trò của thuật toán"
+    assert errors_of(page(first=True), lesson_title=title, is_first_lesson=True) == []
+    errors = errors_of(page(), lesson_title=title, is_first_lesson=True)
+    assert len(errors) == 1 and "#course-orientation" in errors[0], errors
+
+
+@pytest.mark.parametrize("words,first", [(1401, False), (1701, True)])
+def test_qua_tran_bi_ca_bo_kiem_va_cong_tu_choi(words, first, tmp_path):
+    html = page(words=words, first=first)
+    assert measure_html(html).words == words
+    errors = errors_of(html, is_first_lesson=first)
+    assert len(errors) == 1 and errors[0].startswith("Bài đọc quá dài"), errors
+    assert f"đang {words} từ" in errors[0] and f"<= {words - 1} từ" in errors[0]
+    result = gate(tmp_path, html)
+    assert [f.message for f in result.findings if f.severity == "error"] == errors
+
+
+@pytest.mark.parametrize("words,first", [(1400, False), (1700, True)])
+def test_dung_tran_thi_qua(words, first):
+    assert errors_of(page(words=words, first=first), is_first_lesson=first) == []
+
+
+def test_900_tu_qua_kem_canh_bao(tmp_path):
+    html = page(words=900)
+    assert errors_of(html) == []
+    result = gate(tmp_path, html)
+    assert result.status != "fail"
+    assert any("900 từ, dưới mục tiêu" in f.message and f.severity == "warning" for f in result.findings)
+    assert result.detail["word_count"] == 900
+
+
+def test_duoi_600_tu_la_loi():
+    errors = errors_of(page(words=599))
+    assert len(errors) == 1 and errors[0].startswith("Bài đọc quá ngắn"), errors
+
+
+def test_python_mot_khung_chay_khong_bi_doi_them():
+    html = page("python")
+    assert measure_html(html).sandboxes == 1
+    assert not any("sandbox" in e.lower() or "khung chạy" in e for e in errors_of(html))
+
+
+def test_script_cua_skill_dung_cung_quy_tac(tmp_path, capsys, monkeypatch):
+    from core.harness.gates._skill_loader import load_skill_script
+
+    script = load_skill_script("reading_generator", "check_reading")
+    target = tmp_path / "reading.html"
+
+    def run(html, *flags):
+        target.write_text(html, encoding="utf-8")
+        monkeypatch.setattr("sys.argv", ["check_reading.py", str(target), "--tech-stack", "python", *flags])
+        return script.main(), capsys.readouterr().out
+
+    assert run(page(first=True))[0] == 0
+    code, out = run(page(), "--first-lesson")
+    assert code == 1 and "#course-orientation" in out
+    code, out = run(page(words=1500), "--no-budget")
+    assert code == 0, out
+    code, out = run(_drop_first(page(), LEARN_WITH_AI), "--no-budget")
+    assert code == 1 and "Học cùng AI" in out

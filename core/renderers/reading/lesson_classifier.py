@@ -21,7 +21,9 @@ def orientation_prompt_guideline(lesson_title: str) -> str:
     )
 
 
-def classify_reading_type(lesson_title: str, lesson_details: str, session_kind: str = "") -> Dict[str, str]:
+def classify_reading_type(
+    lesson_title: str, lesson_details: str, session_kind: str = "", is_first_lesson: bool = False
+) -> Dict[str, str]:
     """Classify a lesson's reading type and return metadata including prompt_guideline.
     Called by common_utils.py and generators to route LLM prompt generation.
     MUST always include: type, name, prompt_guideline.
@@ -37,7 +39,7 @@ def classify_reading_type(lesson_title: str, lesson_details: str, session_kind: 
     lesson_details = lesson_details or ""
     text_to_check = (lesson_title + " " + lesson_details).lower()
 
-    if is_orientation_lesson(lesson_title, lesson_details, session_kind):
+    if is_orientation_lesson(lesson_title, lesson_details, session_kind, is_first_lesson):
         return {
             "type": "ORIENTATION_LESSON",
             "name": lesson_title,

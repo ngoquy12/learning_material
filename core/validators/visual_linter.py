@@ -205,8 +205,8 @@ def validate_html_visual_layout(content: str, metadata: Dict[str, Any] = None) -
     is_python_tech = (tech_lower == "python" or "python" in tech_lower) and not any(kw in tech_lower for kw in ["sql", "git", "bash", "docker", "agile", "architecture", "uml", "design"])
     if is_python_tech and not is_orientation_page:
         sandbox_count = len(re.findall(r'runPythonCode|code-sb-', content))
-        if sandbox_count < 2:
-            errors.append("Bài đọc môn Python thiếu Live Pyodide Sandboxes tương tác (tối thiểu 2 khối sandbox có nút Chạy).")
+        if sandbox_count < 1:
+            errors.append("Bài đọc môn Python thiếu Live Pyodide Sandboxes tương tác (tối thiểu 1 khung chạy mã có nút Chạy).")
 
     return len(errors) == 0, errors
 

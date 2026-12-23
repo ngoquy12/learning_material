@@ -7,20 +7,25 @@ Checks HTML structure, JS syntax, Mermaid diagram syntax, and pedagogical standa
 import html
 import re
 from typing import Tuple, List, Dict, Any, Union
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from core.validators.syntax_linter import lint_html_syntax
 from core.validators.master_validator import register_validator
 from core.reading_budget import (
+    LEARN_WITH_AI_MAX_WORDS,
+    MAX_SIMULATORS,
     READING_TARGET_MINUTES,
+    READING_WORD_CAP,
+    READING_WORD_CAP_FIRST,
     READING_WORD_MAX,
     READING_WORD_MIN,
+    SELF_TEST_COUNT,
+    budget_findings,
+    count_simulators,
+    count_words,
+    measure_html,
     measure_section_words,
     section_word_budgets,
 )
-
-READING_WORD_TOLERANCE_HIGH = 1.2   # vượt trần tối đa 20% mới bị từ chối
-READING_WORD_TOLERANCE_LOW = 0.5    # dưới nửa mức tối thiểu mới bị từ chối
-
 
 def visible_text(html: str) -> str:
     """Văn bản người học nhìn thấy: bỏ script, style, chú thích HTML và thẻ."""
@@ -37,18 +42,7 @@ def visible_text(html: str) -> str:
     return soup.get_text(separator=" ")
 
 
-def count_visible_words(html: str) -> int:
-    """Số từ hiển thị (bỏ script, style, nav, footer) - cùng cách đếm với giới hạn 15 phút."""
-    try:
-        soup = BeautifulSoup(html, "html.parser")
-    except Exception:
-        return len(re.sub(r"<[^>]+>", " ", html).split())
-    for tag in soup(["script", "style", "nav", "footer"]):
-        tag.extract()
-    return len(soup.get_text(separator=" ").split())
-
-
-def shrink_feedback(word_count: int, html: str = "") -> str:
+def shrink_feedback(word_count: int, html: str = "", cap: int = READING_WORD_CAP) -> str:
     """
     Phản hồi rút gọn có SỐ cụ thể. Bản cũ chỉ nói "hãy rút gọn" nên LLM cắt quá ít
     (lần chạy thật: 3133 -> 2597 -> 2772 từ, hết lượt thử vẫn vượt).
@@ -56,10 +50,10 @@ def shrink_feedback(word_count: int, html: str = "") -> str:
     Nếu truyền `html` (bài đã biên dịch) và tách được các `<section id="section-N">`, thông
     điệp nêu thêm số từ đo được của từng mục so với giới hạn và chỉ mục vượt nhiều nhất.
     """
-    cut = max(word_count - READING_WORD_MAX, 0)
+    cut = max(word_count - cap, 0)
     msg = (
-        f"Bài đọc quá dài (đang {word_count} từ, cần <= {READING_WORD_MAX} từ, cắt khoảng {cut} từ) "
-        f"so với giới hạn {READING_TARGET_MINUTES} phút ({READING_WORD_MIN}-{READING_WORD_MAX} từ). "
+        f"Bài đọc quá dài (đang {word_count} từ không tính mã, cần <= {cap} từ, cắt khoảng {cut} từ) "
+        f"so với giới hạn {READING_TARGET_MINUTES} phút (mục tiêu {READING_WORD_MIN}-{READING_WORD_MAX} từ). "
         "Hãy bỏ ví dụ phụ và giải thích lặp lại, giữ 1 vấn đề chính."
     )
     budgets = section_word_budgets()
@@ -77,6 +71,172 @@ def shrink_feedback(word_count: int, html: str = "") -> str:
     else:
         msg += f" Số từ từng mục (đo được/giới hạn): {detail}."
     return msg
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Quy tắc cấu trúc KS26 của bài đọc thường
+# ─────────────────────────────────────────────────────────────────────────────
+
+_ORIENTATION_PARTS = 3
+_LEARN_WITH_AI_ITEMS = 2
+_APPLIES_RE = re.compile(r"áp dụng mục 2\.\d", re.IGNORECASE)
+_EXAMPLE_TITLE_RE = re.compile(r"3\.\d")
+_MISTAKE_LABELS = ("Tình huống", "Chạy thử", "Vì sao", "Cách sửa")
+_LABEL_RES = {label: re.compile(rf"{label}(?=\s*(?:[:.(]|$))", re.IGNORECASE) for label in _MISTAKE_LABELS}
+# Tiêu đề Mục 4 nêu kiến thức tóm lại, không phải một lỗi thường gặp.
+_SUMMARY_TITLE_RE = re.compile(
+    r"[\d.\s]*(?:tổng kết|tóm tắt|kiến thức trọng tâm|bảng|ghi nhớ|điểm cần|điểm chính|kết luận|những điều)",
+    re.IGNORECASE,
+)
+_OUTPUT_CLASSES = {"language-text", "language-txt", "language-output", "language-plaintext"}
+
+
+def _text(node) -> str:
+    return " ".join(node.get_text(" ").split())
+
+
+def _orientation_errors(soup, order, first_lesson: bool) -> List[str]:
+    blocks = soup.select("#course-orientation")
+    if not first_lesson:
+        if blocks:
+            return ["Định hướng: chỉ lesson đầu môn có khối #course-orientation, bài này không được có (đang có "
+                    f"{len(blocks)} khối)."]
+        return []
+    if len(blocks) != 1:
+        return [f"Định hướng: lesson đầu môn cần đúng 1 khối #course-orientation trước Mục 1 (đang có {len(blocks)})."]
+    block, errors = blocks[0], []
+    sec1 = soup.find(id="section-1")
+    if sec1 is not None and order[id(block)] > order[id(sec1)]:
+        errors.append("Định hướng: khối #course-orientation phải đứng trước Mục 1.")
+    parts = len(block.find_all("h3"))
+    if parts != _ORIENTATION_PARTS:
+        errors.append(f"Định hướng: khối #course-orientation có {parts} phần (h3), yêu cầu đúng {_ORIENTATION_PARTS} phần.")
+    codes = len(block.find_all("pre")) + sum(1 for c in block.find_all("code") if not c.find_parent("pre"))
+    if codes:
+        errors.append(f"Định hướng: khối #course-orientation có {codes} đoạn mã, yêu cầu 0 đoạn mã.")
+    return errors
+
+
+def _learn_with_ai_errors(soup, order) -> List[str]:
+    boxes = soup.select("#learn-with-ai")
+    if len(boxes) != 1:
+        return [f"Học cùng AI: có {len(boxes)} khối #learn-with-ai, yêu cầu đúng 1 khối trong Mục 5."]
+    box, errors = boxes[0], []
+    selftest = soup.find(id="selftest-section") or soup.select_one(".selftest-question")
+    if box.find_parent(id="section-5") is None or (selftest is not None and order[id(box)] > order[id(selftest)]):
+        errors.append("Học cùng AI: khối #learn-with-ai phải nằm trong #section-5, trước phần tự kiểm tra (#selftest-section).")
+    items = len(box.find_all("li"))
+    if items != _LEARN_WITH_AI_ITEMS:
+        errors.append(f"Học cùng AI: khối có {items} ý (li), yêu cầu đúng {_LEARN_WITH_AI_ITEMS} ý.")
+    words = count_words(box.get_text("\n"))
+    if words > LEARN_WITH_AI_MAX_WORDS:
+        errors.append(f"Học cùng AI: khối dài {words} từ, tối đa {LEARN_WITH_AI_MAX_WORDS} từ.")
+    return errors
+
+
+def _example_errors(soup) -> List[str]:
+    """Mỗi ví dụ Mục 3 có câu "Áp dụng mục 2.x" (trong ví dụ, hoặc trên thẻ mở hộp thoại của ví dụ)."""
+    sec = soup.find(id="section-3")
+    if sec is None:
+        return []
+    headings = [h for h in sec.find_all("h3") if "mô phỏng" not in _text(h).lower()]
+    examples = [h for h in headings if _EXAMPLE_TITLE_RE.match(_text(h))] or headings
+    index = {id(h): i for i, h in enumerate(examples)}
+    bodies = [[] for _ in examples]
+    current = None
+    for node in sec.descendants:
+        if id(node) in index:
+            current = index[id(node)]
+        elif current is not None and type(node) is NavigableString:
+            bodies[current].append(str(node))
+    missing = []
+    for heading, body in zip(examples, bodies):
+        text = " ".join(body)
+        dialog = heading.find_parent("dialog")
+        if dialog is not None and dialog.get("id"):
+            opener = re.compile(rf"openModal\(\s*['\"]{re.escape(dialog['id'])}['\"]")
+            text = " ".join([_text(dialog), *(_text(card) for card in sec.find_all(onclick=opener))])
+        if not _APPLIES_RE.search(" ".join(text.split())):
+            missing.append(_text(heading))
+    if not missing:
+        return []
+    return [f"Mục 3: {len(missing)}/{len(examples)} ví dụ thiếu câu \"Áp dụng mục 2.x\" (mỗi ví dụ cần nêu ý của Mục 2 "
+            f"mà nó áp dụng): {'; '.join(missing)}."]
+
+
+def _is_wrong_code(pre) -> bool:
+    """Khối mã do người viết đặt vào, không phải ô kết quả chạy."""
+    if str(pre.get("id", "")).startswith(("output-", "expected-")) or pre.has_attr("data-output-block"):
+        return False
+    code = pre.find("code")
+    return code is None or code.get("data-code") == "1" or not _OUTPUT_CLASSES & set(code.get("class", []))
+
+
+def _label_count(tags, label: str) -> int:
+    matched = [t for t in tags
+               if t.name in ("p", "li", "h4", "h5", "h6", "dt", "summary", "strong", "b") and _LABEL_RES[label].match(_text(t))]
+    ids = {id(t) for t in matched}
+    return sum(1 for t in matched if not any(id(parent) in ids for parent in t.parents))
+
+
+def _mistake_errors(soup, is_non_code: bool) -> List[str]:
+    """Mỗi lỗi thường gặp của Mục 4 (một tiêu đề h3/h4) đủ Tình huống, Chạy thử, Vì sao, Cách sửa và mã sai."""
+    sec = soup.find(id="section-4")
+    if sec is None:
+        return []
+    segments = [(None, [])]
+    for tag in sec.find_all(True):
+        if tag.name in ("h3", "h4") and not any(r.match(_text(tag)) for r in _LABEL_RES.values()):
+            segments.append((tag, []))
+        else:
+            segments[-1][1].append(tag)
+
+    required = ", ".join(_MISTAKE_LABELS) + ("" if is_non_code else " và Mã sai")
+    errors, found = [], 0
+    for i, (heading, tags) in enumerate(segments):
+        counts = {label: _label_count(tags, label) for label in _MISTAKE_LABELS}
+        codes = sum(1 for t in tags if t.name == "pre" and _is_wrong_code(t))
+        title = _text(heading) if heading is not None else ""
+        if not any(counts.values()):
+            following = segments[i + 1][0] if i + 1 < len(segments) else None
+            is_group = heading is not None and following is not None and following.name > heading.name
+            if heading is None or _SUMMARY_TITLE_RE.match(title) or (is_group and not codes):
+                continue
+        items = max(1, *counts.values())
+        found += items
+        missing = [label for label in _MISTAKE_LABELS if counts[label] < items]
+        if not is_non_code and codes < items:
+            missing.append("Mã sai")
+        if missing:
+            errors.append(f"Mục 4: lỗi thường gặp \"{title or 'đầu mục'}\" thiếu {', '.join(missing)} "
+                          f"(mỗi lỗi cần đủ {required}).")
+    if not found:
+        errors.append(f"Mục 4: không có lỗi thường gặp nào, cần ít nhất 1 lỗi đủ {required}.")
+    return errors
+
+
+def ks26_structure_errors(html: str, *, first_lesson: bool, is_orientation: bool, is_non_code: bool) -> List[str]:
+    """
+    Lỗi cấu trúc KS26 của một trang bài đọc. Độ dài, thời lượng và số khung chạy do budget_findings xét.
+    Buổi Định hướng khai báo trong PM (`is_orientation`) chỉ chịu giới hạn số mô phỏng và ngân sách.
+    """
+    soup = BeautifulSoup(html or "", "html.parser")
+    errors = []
+    simulators = count_simulators(html)
+    if simulators > MAX_SIMULATORS:
+        errors.append(f"Mô phỏng: trang có {simulators} mô phỏng, tối đa {MAX_SIMULATORS} mô phỏng.")
+    if is_orientation:
+        return errors
+
+    order = {id(tag): i for i, tag in enumerate(soup.find_all(True))}
+    questions = len(soup.select(".selftest-question"))
+    if questions != SELF_TEST_COUNT:
+        errors.append(f"Tự kiểm tra: có {questions} câu (.selftest-question), yêu cầu đúng {SELF_TEST_COUNT} câu.")
+    errors += _learn_with_ai_errors(soup, order)
+    errors += _orientation_errors(soup, order, first_lesson)
+    errors += _example_errors(soup)
+    errors += _mistake_errors(soup, is_non_code)
+    return errors
 
 
 def validate_reading_json_payload(payload: Dict[str, Any]) -> Tuple[bool, List[str]]:
@@ -120,10 +280,12 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
     # lại, rồi lại bị chấm như bài định hướng khi kiểm sau (chỉ có tiêu đề).
     from core.session_types import is_orientation_lesson
 
+    is_first_lesson = bool(metadata.get("is_first_lesson"))
     is_orientation = bool(metadata.get("is_orientation")) or is_orientation_lesson(
         str(metadata.get("lesson_title", "") or ""),
         str(metadata.get("lesson_details", "") or ""),
         metadata.get("lesson_type", ""),
+        is_first_lesson,
     )
     
     # 1. HTML & JS Syntax Validation
@@ -234,19 +396,22 @@ def validate_reading_material(content: Union[str, Dict[str, Any]], metadata: Dic
         if pyodide_errors:
             errors.extend(pyodide_errors)
 
-    # 5b. Giới hạn thời lượng đọc (nguồn: core/reading_budget.py)
-    # Chỉ áp dụng khi người gọi bật (reviewer của pipeline): các lời gọi kiểm tra cấu trúc
+    # 5b. Độ dài, thời lượng, số khung chạy (nguồn: core/reading_budget.py) và cấu trúc KS26.
+    # Chỉ áp dụng khi người gọi bật (reviewer của pipeline, cổng harness): các lời gọi kiểm tra cấu trúc
     # với đoạn HTML mẫu ngắn không bị coi là bài đọc hoàn chỉnh.
-    if metadata.get("enforce_word_budget"):  # bài định hướng cũng đọc trong 15 phút nên cùng một giới hạn
-        word_count = count_visible_words(content)
-        upper = int(READING_WORD_MAX * READING_WORD_TOLERANCE_HIGH)
-        lower = int(READING_WORD_MIN * READING_WORD_TOLERANCE_LOW)
-        if word_count > upper:
-            errors.append(shrink_feedback(word_count, content))
-        elif word_count < lower:
-            errors.append(
-                f"Bài đọc quá ngắn ({word_count} từ), thiếu chiều sâu so với mức {READING_WORD_MIN}-{READING_WORD_MAX} từ."
-            )
+    enforce_budget = bool(metadata.get("enforce_word_budget"))
+    if enforce_budget:
+        measure = measure_html(content)
+        budget_errors, _ = budget_findings(measure, is_first_lesson)
+        cap = READING_WORD_CAP_FIRST if is_first_lesson else READING_WORD_CAP
+        errors.extend(
+            shrink_feedback(measure.words, content, cap) if e.startswith("Bài đọc quá dài") else e
+            for e in budget_errors
+        )
+    if metadata.get("enforce_ks26", enforce_budget):
+        errors.extend(ks26_structure_errors(
+            content, first_lesson=is_first_lesson, is_orientation=is_orientation, is_non_code=is_non_code
+        ))
 
     # 5c. Định danh trong khối mã phải bằng tiếng Anh (core/code_style.py)
     if metadata.get("enforce_code_style") and not is_non_code and not is_orientation:

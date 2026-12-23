@@ -6,13 +6,14 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from bs4 import BeautifulSoup
+
 from core.harness.findings import Finding, GateResult
 from core.harness.options import VerifyOptions
-from core.reading_budget import section_budget_warnings
+from core.reading_budget import budget_findings, measure_html, section_budget_warnings
 from core.validators.reading_checks import extra_checks, has_section3_simulator  # noqa: F401 (re-export)
 
 GATE = "reading"
-WORD_MIN, WORD_MAX = 1500, 2000
 
 _LANG_RE = re.compile(r"\blanguage-([A-Za-z0-9_+#-]+)")
 
@@ -30,7 +31,7 @@ def infer_tech_stack(html: str) -> str:
 
 
 def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
-    from core.validators.reading_validator import count_visible_words, validate_reading_material
+    from core.validators.reading_validator import validate_reading_material
 
     start = time.perf_counter()
     path = Path(path)
@@ -46,11 +47,14 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
         result.duration_s = time.perf_counter() - start
         return result
 
+    # Cổng chạy độc lập, không có PM: trang mang khối định hướng là bài đọc của lesson đầu môn.
+    first_lesson = BeautifulSoup(html, "html.parser").find(id="course-orientation") is not None
     metadata = {
         "tech_stack": infer_tech_stack(html),
         "course_name": course_name_from_path(path),
         "lesson_title": path.parent.parent.name,
         "is_orientation": False,
+        "is_first_lesson": first_lesson,
         "enforce_word_budget": True,
         "enforce_code_style": True,
         # Kiểm bổ sung chạy ở dưới để gắn đúng mức độ; không để validator báo thêm một lần nữa.
@@ -66,11 +70,11 @@ def check_reading(path: Path, opts: VerifyOptions) -> GateResult:
     for msg in validator_errors:
         result.findings.append(Finding("error", GATE, msg))
 
-    words = count_visible_words(html)
-    result.detail["word_count"] = words
-    budget_reported = any(m.startswith(("Bài đọc quá dài", "Bài đọc quá ngắn")) for m in validator_errors)
-    if not budget_reported and not WORD_MIN <= words <= WORD_MAX:
-        result.findings.append(Finding("warning", GATE, f"số từ {words} ngoài khoảng 1.500-2.000"))
+    # Lỗi ngân sách đã nằm trong validator_errors; ở đây chỉ thêm cảnh báo.
+    measure = measure_html(html)
+    result.detail["word_count"] = measure.words
+    result.detail["minutes"] = round(measure.minutes, 1)
+    result.findings += [Finding("warning", GATE, m) for m in budget_findings(measure, first_lesson)[1]]
 
     errors, warnings = extra_checks(html)
     result.findings += [Finding("error", GATE, m) for m in errors]

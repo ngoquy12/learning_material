@@ -269,7 +269,9 @@ def generate_reading_html(
     # hàm này không hỏi gì cả nên bài định hướng luôn được sinh như bài lập trình.
     from core.session_types import is_orientation_lesson
     from core.renderers.reading.lesson_classifier import orientation_prompt_guideline
-    is_orientation = is_orientation_lesson(lesson_title, lesson_details, (state or {}).get("session_kind", ""))
+    is_orientation = is_orientation_lesson(
+        lesson_title, lesson_details, (state or {}).get("session_kind", ""), (state or {}).get("is_first_lesson", False)
+    )
     if is_orientation:
         print(f"  [Reading Creator SSOT] {lesson_id} là bài ĐỊNH HƯỚNG: dùng prompt định hướng, không code demo, không mô phỏng 2.4.")
     # Bài định hướng không có mã để chạy: mọi khối mã (nếu LLM vẫn viết) chỉ hiển thị tĩnh.
