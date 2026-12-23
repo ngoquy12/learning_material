@@ -69,7 +69,8 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
     Giai đoạn 0.5: Kiểm tra tính tuần tự tri thức (Prerequisite Guard)
     Phân tích toàn bộ curriculum, xây dựng dependency graph và phát hiện
     vi phạm tiên quyết trước khi tốn bất kỳ token nào sinh nội dung.
-    BLOCKER violations → dừng pipeline và yêu cầu sửa PM.
+    BLOCKER violations → dừng các lesson của buổi giữ vi phạm và yêu cầu sửa PM; buổi khác vẫn chạy.
+    Vi phạm không gắn được với buổi nào thì mọi lesson dừng.
     """
     import json
     import os
@@ -102,20 +103,28 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
                 tech_stack=tech_stack,
                 output_report_path=report_path,
             )
+            is_valid, prereq_result = _PREREQUISITE_RESULTS[cache_key]
+            if not is_valid and prereq_result.get("blocked_sessions") and not prereq_result.get("unassigned_blockers"):
+                print(f"  [Tiên quyết] Vi phạm BLOCKER ở {', '.join(prereq_result['blocked_sessions'])}: "
+                      f"lesson của các buổi này bị dừng. Báo cáo: {report_path}")
         is_valid, prereq_result = _PREREQUISITE_RESULTS[cache_key]
 
     # Lưu dependency graph vào state để Obsidian Linker dùng sau
     state["prerequisite_data"] = prereq_result
-    state["prerequisite_checked"] = True
 
-    if not is_valid:
+    session_id = state.get("session_id", "")
+    blocked = prereq_result.get("blocked_sessions") or []
+    stops_all = bool(prereq_result.get("unassigned_blockers")) or not blocked
+    if not is_valid and (stops_all or session_id in blocked):
         blocker_count = prereq_result.get("stats", {}).get("blocker_count", 0)
+        where = "" if stops_all else f"{session_id}: "
         raise ValueError(
-            f"\n[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] PrerequisiteGuardAgent phát hiện {blocker_count} vi phạm BLOCKER.\n"
+            f"\n[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] {where}PrerequisiteGuardAgent phát hiện {blocker_count} vi phạm BLOCKER trong cả môn.\n"
             f"Báo cáo chi tiết: {report_path}\n"
             f"Vui lòng sửa PM để đảm bảo tính tuần tự tri thức trước khi biên dịch học liệu!"
         )
 
+    state["prerequisite_checked"] = True
     return state
 
 def ensure_dynamic_scope_calculated(state: AgentState) -> AgentState:

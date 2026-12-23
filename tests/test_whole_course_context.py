@@ -82,6 +82,69 @@ def test_prerequisite_check_runs_once_per_course(tmp_path, monkeypatch):
     assert calls == [len(TITLES)]
 
 
+def _outline(*titles):
+    return [{"session_id": f"Session {n:02d}", "session_type": "Lý thuyết", "title": title, "details": "", "lessons": [
+        {"lesson_id": "Lesson 01", "title": title, "details": ""}]} for n, title in enumerate(titles, 1)]
+
+
+def _check(sessions, session_id, tech="python/core"):
+    return graph.node_prerequisite_check({
+        "session_id": session_id, "lesson_id": "Lesson 01", "technology_stack": tech, "course_dir_name": "pms/Mon",
+        "full_curriculum": json.dumps(sessions), "course_curriculum": json.dumps(sessions)})
+
+
+@pytest.mark.parametrize("tech, titles", [
+    ("python/core", ("Làm quen với hàm print", "Biến và kiểu dữ liệu", "Toán tử so sánh")),
+    ("sql", ("Giới thiệu khóa ngoại", "Câu lệnh SELECT", "Lọc dữ liệu với WHERE")),
+])
+def test_blocker_stops_only_the_session_that_holds_it(tmp_path, monkeypatch, capsys, tech, titles):
+    """Một từ khóa dùng sớm ở buổi 1 từng chặn mọi lesson của cả môn, kể cả khi chỉ chạy buổi 3."""
+    guard = importlib.import_module("agents.prerequisite_guard_agent")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(guard, "_extract_concept_registry", lambda sessions, stack: {})
+    graph.reset_prerequisite_cache()
+    sessions = _outline(*titles)
+    assert _check(sessions, "Session 03", tech)["prerequisite_checked"] is True
+    assert _check(sessions, "Session 02", tech)["prerequisite_checked"] is True
+    state = {"session_id": "Session 01", "technology_stack": tech, "course_dir_name": "pms/Mon", "course_curriculum": json.dumps(sessions)}
+    with pytest.raises(ValueError, match="Session 01.*BLOCKER"):
+        graph.node_prerequisite_check(state)
+    assert not state.get("prerequisite_checked")  # điểm lưu của lesson bị chặn không được ghi là đã kiểm
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if "[Tiên quyết]" in line]
+    assert len(lines) == 1 and "Session 01" in lines[0] and "prerequisite_report.md" in lines[0]
+    assert "Session 02" not in lines[0] and "Session 03" not in lines[0]
+    report = (tmp_path / "output" / "pms" / "Mon" / "prerequisite_report.md").read_text(encoding="utf-8")
+    assert "[BLOCKER] Session 01" in report
+
+
+def test_course_without_blocker_prints_no_line(tmp_path, monkeypatch, capsys):
+    guard = importlib.import_module("agents.prerequisite_guard_agent")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(guard, "_extract_concept_registry", lambda sessions, stack: {})
+    graph.reset_prerequisite_cache()
+    for session in _pm():
+        assert _check(_pm(), session["session_id"])["prerequisite_checked"] is True
+    assert "[Tiên quyết]" not in capsys.readouterr().out
+
+
+def test_blocked_sessions_come_from_the_guard(monkeypatch):
+    """Chu trình phụ thuộc thuộc về mọi buổi trong vòng; vi phạm không gắn được với buổi nào thì cả môn dừng."""
+    guard = importlib.import_module("agents.prerequisite_guard_agent")
+    monkeypatch.setattr(guard, "_extract_concept_registry", lambda sessions, stack: {})
+    monkeypatch.setattr(guard, "detect_cycles", lambda edges: [["Session 01", "Session 02", "Session 01"]])
+    result = guard.prerequisite_guard_agent(_pm(), "python/core")
+    assert result["blocked_sessions"] == ["Session 01", "Session 02"] and result["unassigned_blockers"] == 0
+    monkeypatch.setattr(guard, "detect_cycles", lambda edges: [["Buổi lạ"]])
+    result = guard.prerequisite_guard_agent(_pm(), "python/core")
+    assert result["blocked_sessions"] == [] and result["unassigned_blockers"] == 1
+
+    graph.reset_prerequisite_cache()
+    monkeypatch.setattr(guard, "run_prerequisite_check_for_pm", lambda **k: (False, result))
+    with pytest.raises(ValueError, match="1 vi phạm BLOCKER"):
+        _check(_pm(), "Session 03")
+
+
 def test_tech_stack_is_detected_by_the_llm(monkeypatch):
     seen = []
 

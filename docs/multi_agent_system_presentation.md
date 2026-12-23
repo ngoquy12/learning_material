@@ -44,7 +44,7 @@ Hệ thống hoạt động qua **6 Giai đoạn khép kín (End-to-End Phases)*
 2. **Prerequisite Guard Agent & DAG Graph Engine:**
    - Phân tích toàn bộ chuỗi bài học thành Đồ thị Hướng không Chu trình (**DAG Dependency Graph**).
    - Phát hiện sớm các rủi ro vi phạm tiên quyết (ví dụ: học `Dictionary` trước `List`, dùng `FastAPI` trước khi học `Python Core`).
-   - Nếu phát hiện lỗi nghiêm trọng (BLOCKER) $\rightarrow$ Dừng pipeline lập tức và xuất báo cáo `prerequisite_report.md` để tiết kiệm chi phí Token API.
+   - Nếu phát hiện lỗi nghiêm trọng (BLOCKER) $\rightarrow$ Dừng các lesson của buổi giữ vi phạm (buổi khác vẫn chạy) và xuất báo cáo `prerequisite_report.md` để tiết kiệm chi phí Token API.
 
 ---
 

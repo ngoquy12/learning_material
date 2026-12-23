@@ -162,7 +162,7 @@ Tệp giữ chỗ chưa sinh hiển thị `failed`/`missing`: bình thường ch
 |---|---|
 | `Fallback ... 'gemini-3.1-pro' không dùng được (HTTP 503)` | Bình thường, pipeline tự chuyển sang `gemini-3.8-flash-high`. |
 | `Request timed out` rồi `Retrying` | Lời gọi Gemini quá 300 giây, tự thử lại tối đa 4 lần. Chờ, không dừng. |
-| `[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] ... BLOCKER` | Dừng, mở `prerequisite_report.md` cạnh PM, gửi nội dung cho người duyệt. Không sửa mã để vượt qua. |
+| `[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] ... BLOCKER` | Chỉ lesson của buổi giữ vi phạm bị dừng (dòng `[Tiên quyết]` nêu tên các buổi), buổi khác vẫn chạy. Dừng ở buổi đó, mở `prerequisite_report.md` cạnh PM, gửi nội dung cho người duyệt. Không sửa mã để vượt qua. |
 | `Bài đọc quá dài (đang N từ ...)` lặp 3 lần | Pipeline hết lượt thử và xuất bản bản cuối kèm cảnh báo. Ghi số từ, báo người duyệt. |
 | `REJECTED (Quiz Referral Audit failed)` | Quiz tự sinh lại; chỉ báo nếu lần cuối vẫn lỗi. |
 | `WinError 123`/lỗi đường dẫn dài | Báo ngay, kèm tên thư mục. |

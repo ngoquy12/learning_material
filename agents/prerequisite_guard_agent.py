@@ -57,6 +57,7 @@ class PrerequisiteViolation:
     concept_introduced_in: str       # Session/Lesson mà concept này được dạy
     severity: str                    # "BLOCKER" | "WARNING"
     suggestion: str                  # Gợi ý sửa
+    affected_sessions: List[str] = field(default_factory=list)  # Rỗng: chỉ session_id; chu trình thì mọi buổi trong vòng
 
 
 @dataclass
@@ -90,6 +91,8 @@ def prerequisite_guard_agent(
     Returns:
         {
             "is_valid": bool,
+            "blocked_sessions": List[str] (buổi giữ vi phạm BLOCKER),
+            "unassigned_blockers": int (BLOCKER không gắn được với buổi nào),
             "violations": List[PrerequisiteViolation],
             "session_prerequisites": Dict[session_id -> SessionPrerequisites],
             "dependency_graph": Dict (để Obsidian dùng),
@@ -185,7 +188,8 @@ def prerequisite_guard_agent(
             concept_used=f"Chu trình phụ thuộc: {cycle_str}",
             concept_introduced_in="Vòng lặp tuần hoàn",
             severity="BLOCKER",
-            suggestion=f"Loại bỏ phụ thuộc vòng tròn giữa các session: {cycle_str}"
+            suggestion=f"Loại bỏ phụ thuộc vòng tròn giữa các session: {cycle_str}",
+            affected_sessions=list(dict.fromkeys(cycle)),
         )
         all_violations.append(v)
 
@@ -237,6 +241,7 @@ def prerequisite_guard_agent(
     blocker_count = sum(1 for v in all_violations if v.severity == "BLOCKER")
     warning_count = sum(1 for v in all_violations if v.severity == "WARNING")
     is_valid = blocker_count == 0 if strict_mode else True
+    blocked_sessions, unassigned_blockers = _blocked_sessions(sessions, all_violations)
 
     report = _generate_report(
         sessions, all_violations, blocker_count, warning_count, session_prereqs,
@@ -251,6 +256,8 @@ def prerequisite_guard_agent(
 
     return {
         "is_valid": is_valid,
+        "blocked_sessions": blocked_sessions,
+        "unassigned_blockers": unassigned_blockers,
         "violations": [asdict(v) for v in all_violations],
         "session_prerequisites": {
             k: asdict(v) for k, v in session_prereqs.items()
@@ -267,6 +274,20 @@ def prerequisite_guard_agent(
             "inverted_orders_count": len(inverted_orders),
         }
     }
+
+
+def _blocked_sessions(sessions: List[Dict[str, Any]], violations: List[PrerequisiteViolation]) -> Tuple[List[str], int]:
+    """(buổi giữ vi phạm BLOCKER theo thứ tự trong PM, số vi phạm BLOCKER không gắn được với buổi nào của PM)."""
+    order = [s.get("session_id", "") for s in sessions]
+    blocked: set = set()
+    unassigned = 0
+    for v in violations:
+        if v.severity != "BLOCKER":
+            continue
+        owners = {sid for sid in (v.affected_sessions or [v.session_id]) if sid and sid in order}
+        blocked |= owners
+        unassigned += not owners
+    return [sid for sid in dict.fromkeys(order) if sid in blocked], unassigned
 
 
 def _extract_concept_registry(
