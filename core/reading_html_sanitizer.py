@@ -191,7 +191,7 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
 
     # 3. Convert specification / Gherkin BDD code boxes (remove copy button & Mac dots)
     def replace_specification_box(m):
-        code_content = m.group(1)
+        code_attrs, code_content = m.group(1), m.group(2)
         unescaped = html.unescape(code_content).strip()
         escaped_display = html.escape(unescaped)
         
@@ -225,12 +225,12 @@ def sanitize_reading_html(content: str) -> Tuple[str, bool]:
     <span class="text-[11px] px-2 py-0.5 rounded {badge_cls} font-medium">{badge}</span>
   </div>
   <div class="p-4 bg-slate-50/60 text-slate-800 font-mono text-xs overflow-x-auto leading-relaxed">
-    <pre class="m-0 whitespace-pre text-slate-800 font-sans sm:font-mono">{escaped_display}</pre>
+    <pre class="m-0 whitespace-pre text-slate-800 font-sans sm:font-mono"><code{code_attrs}>{escaped_display}</code></pre>
   </div>
 </div>'''
 
     content = re.sub(
-        r'<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">\s*<div class="px-3.5 py-2 bg-slate-100/90 text-xs font-sans text-slate-700 border-b border-slate-200 flex justify-between items-center">.*?</div>\s*<pre class="m-0 overflow-x-auto"><code[^>]*>(.*?)</code></pre>\s*</div>',
+        r'<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">\s*<div class="px-3.5 py-2 bg-slate-100/90 text-xs font-sans text-slate-700 border-b border-slate-200 flex justify-between items-center">.*?</div>\s*<pre class="m-0 overflow-x-auto"><code([^>]*)>(.*?)</code></pre>\s*</div>',
         replace_specification_box,
         content,
         flags=re.DOTALL

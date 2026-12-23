@@ -170,7 +170,9 @@ def measure_html(html: str) -> ReadingMeasure:
         code.get_text()
         for part in parts
         for code in part.select("pre code")
-        if not any(f"language-{lang}" in code.get("class", []) for lang in _OUTPUT_LANGS)
+        # data-code: mã thật của ngôn ngữ chưa có bộ tô màu, mang nhãn plaintext (code_sandbox_renderer).
+        if code.get("data-code") == "1"
+        or not any(f"language-{lang}" in code.get("class", []) for lang in _OUTPUT_LANGS)
     )
     for part in parts:
         for tag in part.select(_HTML_NOT_PROSE):

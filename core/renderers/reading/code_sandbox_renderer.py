@@ -23,6 +23,33 @@ LANGUAGE_MAPPING_REGISTRY = {
     "css": {"hljs": "language-css", "engine": "code_tracker", "name": "CSS"},
 }
 
+# Nhận diện khối kết quả in ra trên HTML gốc, trước khi các bước dựng bỏ tiêu đề và lớp ngôn ngữ của nó.
+_PRE_BLOCK = re.compile(r'<pre\b([^>]*)>(.*?)</pre>', re.DOTALL)
+_OUTPUT_LANG = re.compile(r'\blanguage-(?:text|txt|output|plaintext|console|log)\b', re.IGNORECASE)
+_OUTPUT_LABEL = re.compile(r'(?:kết quả|output|đầu ra|console)(?![.\w(=\[])', re.IGNORECASE)
+_BLOCK_TAG = re.compile(r'</?(?:p|div|h[1-6]|li|ul|ol|table|section|br)\b[^>]*>', re.IGNORECASE)
+
+
+def _is_output_label(html_before: str) -> bool:
+    """Đoạn chữ ngay trước khối là nhãn kết quả ngắn ("Kết quả:", "Console Output")."""
+    chunks = _BLOCK_TAG.split(_PRE_BLOCK.sub("<br>", html_before))
+    texts = [t for t in (html.unescape(re.sub(r'<[^>]+>', '', c)).strip() for c in chunks) if t]
+    return bool(texts) and len(texts[-1]) <= 60 and bool(_OUTPUT_LABEL.match(texts[-1]))
+
+
+def _flag_output_blocks(html_text: str) -> str:
+    """Gắn data-output lên <pre> là kết quả in ra, để bộ dựng không coi nó là mã nguồn."""
+    def flag(m):
+        inner = m.group(2)
+        code_tag = re.match(r'\s*<code\b[^>]*>', inner)
+        opening = m.group(1) + (code_tag.group(0) if code_tag else "")
+        if _OUTPUT_LANG.search(opening) or _is_output_label(html_text[:m.start()]):
+            return f'<pre data-output="1"{m.group(1)}>{inner}</pre>'
+        return m.group(0)
+
+    return _PRE_BLOCK.sub(flag, html_text)
+
+
 def resolve_language_info(tech_stack: str) -> Dict[str, str]:
     """Resolve language metadata from tech_stack string without hardcoded fallbacks."""
     if not tech_stack or not str(tech_stack).strip():
@@ -48,7 +75,8 @@ def resolve_language_info(tech_stack: str) -> Dict[str, str]:
     for key, info in LANGUAGE_MAPPING_REGISTRY.items():
         if key in tech_lower:
             return info
-    return {"hljs": "language-plaintext", "engine": "static", "name": tech_stack}
+    # Ngôn ngữ lập trình chưa có bộ tô màu: nhãn plaintext, nhưng khối mã thật được đánh dấu để vẫn đếm dòng.
+    return {"hljs": "language-plaintext", "engine": "static", "name": tech_stack, "mark_code": "1"}
 
 def get_clean_language_name(tech_stack: str) -> str:
     """Normalize tech stack string to a clean, canonical language / tool name."""
@@ -149,7 +177,7 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
     is_executable = (is_python or is_js) and not force_static
     hljs_class = lang_meta.get("hljs", "language-python")
 
-    def create_sandbox(code_str: str) -> str:
+    def create_sandbox(code_str: str, is_output: bool = False) -> str:
         nonlocal counter
         counter += 1
         sb_id = f"{sb_prefix}-{counter}"
@@ -219,6 +247,9 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
 </div>'''
         else:
             block_label = f"Cú pháp mẫu {lang_name.capitalize()}" if force_static else f"Mã nguồn minh họa {lang_name.capitalize()}"
+            # Kết quả in ra không phải mã: nhãn plaintext và không đánh dấu, để không bị đếm dòng.
+            code_class = "language-plaintext" if is_output else hljs_class
+            code_mark = ' data-code="1"' if lang_meta.get("mark_code") and not is_output else ""
             return f'''<div class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm">
   <div class="px-3.5 py-2 bg-slate-100/90 text-xs font-sans text-slate-700 border-b border-slate-200 flex justify-between items-center">
     <span class="flex items-center gap-2">
@@ -229,7 +260,7 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
     </span>
     <button type="button" onclick="navigator.clipboard.writeText(this.closest('.my-5').querySelector('code').innerText)" class="hover:text-rikkei-red px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-600 text-xs transition-all flex items-center gap-1 shadow-sm" title="Sao chép mã nguồn"><i class="ph-bold ph-copy text-xs"></i> Sao chép</button>
   </div>
-  <pre class="m-0 overflow-x-auto"><code class="hljs {hljs_class}">{escaped_code}</code></pre>
+  <pre class="m-0 overflow-x-auto"><code class="hljs {code_class}"{code_mark}>{escaped_code}</code></pre>
 </div>'''
 
     def strip_pre_wrappers(text: str) -> str:
@@ -258,17 +289,19 @@ def convert_code_to_live_sandbox(html_text: str, lang_meta: Dict[str, str], forc
             re.DOTALL | re.IGNORECASE
         )
         def replacer(m):
+            header = re.sub(r'<[^>]+>', ' ', m.group(0)[:m.start(1) - m.start(0)])
+            flag = ' data-output="1"' if _OUTPUT_LABEL.match(header.strip()) else ""
             code_html = m.group(1)
             code_text = code_html.replace('<br>', '\n').replace('&nbsp;', ' ')
             code_text = html.unescape(code_text)
-            return f'<pre><code class="{hljs_class}">{html.escape(code_text)}</code></pre>'
+            return f'<pre{flag}><code class="{hljs_class}">{html.escape(code_text)}</code></pre>'
         return pattern.sub(replacer, text)
 
+    html_text = _flag_output_blocks(html_text)
     html_text = convert_fake_llm_cards_to_pre(html_text)
     html_text = strip_pre_wrappers(html_text)
 
-    pattern_pre = re.compile(r'<pre\b[^>]*>(.*?)</pre>', re.DOTALL)
-    result = pattern_pre.sub(lambda m: create_sandbox(m.group(1)), html_text)
+    result = _PRE_BLOCK.sub(lambda m: create_sandbox(m.group(2), "data-output" in m.group(1)), html_text)
 
     def strip_card_wrappers(text: str) -> str:
         STATIC_SIG = 'class="my-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-50 shadow-sm"'

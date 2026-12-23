@@ -208,6 +208,61 @@ def test_visualizer_block_is_marked_as_simulator():
     assert measure_html(f'<section id="section-2">{block}</section>').has_simulator
 
 
+# ---------------------------------------------------------------- đường dựng bài đọc thật của pipeline
+
+_CODE3 = "a = 1\nb = 2\nc = a + b"
+
+
+def _pipeline_page(tmp_path, monkeypatch, tech_stack: str, **fields) -> str:
+    """generate_reading_html + bước dọn HTML của html_writer_agent; chỉ LLM và ảnh là giả."""
+    from agents.creators import reading_creator
+    from core.reading_html_sanitizer import sanitize_reading_html
+
+    data = {"problem_html": "<p>Bài toán.</p>", "knowledge_html": "<p>Kiến thức.</p>",
+            "example_html": "<p>Ví dụ.</p>", "notes_html": "<p>Ghi nhớ.</p>"} | fields
+    monkeypatch.setattr(reading_creator, "call_llm", lambda *a, **k: json.dumps(data))
+    monkeypatch.setattr("agents.creator_agents.get_lesson_dir", lambda state: tmp_path)
+    monkeypatch.setattr("agents.creators.common_utils.generate_image_api", lambda *a, **k: False)
+    page = reading_creator.generate_reading_html(
+        session_id="Session 02", lesson_id="Lesson 01", lesson_title="Biến và phép gán", lesson_details="Biến",
+        expected_output="", tech_stack=tech_stack,
+        state={"session_id": "Session 02", "lesson_id": "Lesson 01", "session_kind": "THEORY"})
+    return sanitize_reading_html(page)[0]
+
+
+@pytest.mark.parametrize("section", ["knowledge_html", "example_html", "notes_html"])
+@pytest.mark.parametrize("tech_stack,lines", [
+    ("Go", 3), ("PHP", 3), ("Rust", 3), ("Python", 3), ("Java", 3), ("Agile Scrum", 0)])
+def test_pipeline_code_lines(tmp_path, monkeypatch, tech_stack, lines, section):
+    page = _pipeline_page(tmp_path, monkeypatch, tech_stack,
+                          **{section: f"<p>Đoạn mã.</p><pre><code>{_CODE3}</code></pre>"})
+    assert measure_html(page).code_lines == lines
+
+
+def test_renderer_code_lines_kotlin():
+    """resolve_domain_engine chưa đăng ký Kotlin nên không dựng được cả trang: đo từ bộ dựng khối mã và bước dọn."""
+    from core.reading_html_sanitizer import sanitize_reading_html
+    from core.renderers.reading.code_sandbox_renderer import convert_code_to_live_sandbox, resolve_language_info
+
+    card = convert_code_to_live_sandbox(f"<pre><code>{_CODE3}</code></pre>", resolve_language_info("Kotlin"))
+    page, _ = sanitize_reading_html(f'<html><head></head><body><section id="section-2">{card}</section></body></html>')
+    assert measure_html(page).code_lines == 3
+
+
+@pytest.mark.parametrize("output", [
+    '<p>Kết quả:</p><pre><code>1\n2</code></pre>',
+    '<p><strong>Output</strong>:</p><pre>1\n2</pre>',
+    '<pre><code class="language-text">1\n2</code></pre>',
+    '<div class="my-4 rounded-xl border bg-slate-50"><div class="px-4 py-2 bg-slate-100 text-xs">'
+    '<span class="w-3 bg-red-500"></span>Console Output</div><div class="p-3 font-mono">1<br>2</div></div>',
+], ids=["nhan", "nhan_dam", "lop_text", "the_the_gia"])
+@pytest.mark.parametrize("tech_stack", ["Go", "Java"])
+def test_pipeline_output_block_not_counted(tmp_path, monkeypatch, tech_stack, output):
+    code = f'<p>Đoạn mã.</p><pre><code class="language-{tech_stack.lower()}">{_CODE3}</code></pre>'
+    page = _pipeline_page(tmp_path, monkeypatch, tech_stack, example_html=code + output)
+    assert measure_html(page).code_lines == 3
+
+
 # ---------------------------------------------------------------- giới hạn
 
 
