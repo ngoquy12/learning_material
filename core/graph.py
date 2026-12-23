@@ -258,13 +258,13 @@ def skip_if_locked(state: AgentState, artifact: str) -> bool:
 
 
 # Nội dung trong state của từng phần; các nhánh chạy song song chỉ được ghi phần của chính mình.
-_PART_CONTENT = {"html": ("html_content",), "quiz": ("quiz_json",), "reading_questions": ("reading_questions_markdown", "reading_questions_json"),
+PART_CONTENT = {"html": ("html_content",), "quiz": ("quiz_json",), "reading_questions": ("reading_questions_markdown", "reading_questions_json"),
                  "video_script": ("video_script_markdown",)}
 
 
 def _write_part(state: AgentState, part: str) -> Dict[str, str]:
     """Ghi riêng `part`. Nhánh câu hỏi bài đọc còn mang bộ quiz của lượt trước: ghi cả state thì đè lên bộ mà nhánh quiz vừa sinh."""
-    others = {key for other, keys in _PART_CONTENT.items() if other != part for key in keys}
+    others = {key for other, keys in PART_CONTENT.items() if other != part for key in keys}
     view = {key: value for key, value in state.items() if key not in others}
     written = write_state_artifacts_to_disk(view) or {}
     if "written_hashes" in view:
@@ -315,10 +315,10 @@ def review_edited_part(state: AgentState, part: str) -> bool:
         statuses[part] = ArtifactStatus.PENDING_HUMAN_REVIEW
         if part != "html":
             state.setdefault("review_logs", []).append({"source": "Edited_Draft_Review", "feedback": "; ".join(problems)})
-        print(f"  [Bản sửa tay] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: chưa đạt kiểm duyệt, "
+        print(f"  [Giữ bản trên đĩa] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: chưa đạt kiểm duyệt, "
               f"giữ nguyên và chờ duyệt tay (dùng --force để sinh lại). Lý do: {problems[0][:300]}")
     else:
-        print(f"  [Bản sửa tay] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: kiểm lại đạt, giữ nguyên.")
+        print(f"  [Giữ bản trên đĩa] {state.get('session_id', '')} {state.get('lesson_id', '')} '{part}' {reason}: kiểm lại đạt, giữ nguyên.")
     if part == "html":
         _write_part(state, part)  # bản sửa không bị ghi lại; chỉ reading.md theo kịp khi bài đọc đạt
     save_state_checkpoint(state)

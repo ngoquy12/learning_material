@@ -13,7 +13,7 @@ from core.state import AgentState
 from core.approvals import course_key_from_pm, is_session_asset_locked
 from core.resume import merge_resume_state
 from core.lesson_summary import build_lesson_summary
-from core.graph import compile_learning_content_workflow, write_state_artifacts_to_disk
+from core.graph import PART_CONTENT, compile_learning_content_workflow, write_state_artifacts_to_disk
 from core.course_layout import file_name, folder_name, to_long_path
 from core.existing_content import (
     KEPT_NOTE,
@@ -177,16 +177,38 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
     label = f"{state['session_id']} {state['lesson_id']}".strip()
     state.update(edited_parts={}, replaced_drafts={})
     published = bool(cached_state) and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED
+    missing = set()
     if published and not force:
-        print(f"  [Checkpoint] {label} is already PUBLISHED. Using cached state.")
-        return cached_state, False, Outcome.PUBLISHED_EARLIER
+        # Điểm lưu không thắng đĩa: phần được yêu cầu mà không còn trên đĩa (hoặc chưa từng sinh) thì phải sinh.
+        missing = missing_parts(state["requested_parts"], state["session_kind"], lesson_parts_on_disk(unit_dir))
+        if not missing:
+            print(f"  [Checkpoint] {label} is already PUBLISHED. Using cached state.")
+            return cached_state, False, Outcome.PUBLISHED_EARLIER
+        print(f"  [Checkpoint] {label} đã PUBLISHED nhưng trên đĩa thiếu {', '.join(sorted(missing))}: sinh phần thiếu, giữ các phần còn lại.")
     if _keep_existing(state, unit_dir, cached_state, force):
         return state, False, None
     if cached_state and not force:
         print(f"  [Checkpoint] Found intermediate checkpoint for {label}. Resuming...")
         state = merge_resume_state(cached_state, state)
-        _protect_edited_parts(state, unit_dir)
+        if published:
+            _forget_missing_parts(state, missing)
+        else:
+            _protect_edited_parts(state, unit_dir)
     return state, True, None
+
+
+def _forget_missing_parts(state: AgentState, missing: set) -> None:
+    """Bỏ kết quả cũ của phần đã mất khỏi đĩa để nó được sinh lại thật, không phải ghi lại từ điểm lưu."""
+    for part in missing:
+        state["artifacts_status"][part] = ArtifactStatus.PENDING
+        for key in PART_CONTENT[part]:
+            state.pop(key, None)
+    if "html" in missing:
+        # Quiz và câu hỏi soạn theo bài đọc cũ: giữ tệp, nhưng phải kiểm lại với bài đọc mới thay vì coi là đã đạt.
+        for part in sorted({"quiz", "reading_questions"} & set(state["kept_parts"])):
+            state["kept_parts"].remove(part)
+            state["edited_parts"][part] = "được soạn theo bài đọc cũ, còn bài đọc vừa được sinh lại"
+            state["artifacts_status"][part] = ArtifactStatus.PENDING
 
 
 def _protect_edited_parts(state: AgentState, unit_dir: Path) -> None:

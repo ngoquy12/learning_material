@@ -455,7 +455,7 @@ def test_hand_edited_draft_survives_the_next_runs(tmp_path):
     # Vẫn chưa đạt: giữ nguyên, chỉ kiểm lại, một dòng nói rõ.
     run = course.run(*PARTS, "--session", "Session 03", exit_code=1)
     assert page.read_bytes() == edited and "Reading_Creator_SSOT" not in run.agents()
-    lines = [l for l in run.output.splitlines() if l.startswith("  [Bản sửa tay]") and "'html'" in l]
+    lines = [l for l in run.output.splitlines() if l.startswith("  [Giữ bản trên đĩa]") and "'html'" in l]
     assert len(lines) == 1 and "sửa tay" in lines[0] and "--force" in lines[0]
     # Người sửa bỏ phần thừa: kiểm lại đạt thì xuất bản đúng bản của người đó.
     text = page.read_text(encoding="utf-8")
@@ -508,6 +508,33 @@ def test_hand_edited_quiz_survives_and_is_published_when_it_passes(tmp_path):
     run = course.run(*PARTS, "--session", "Session 03")
     assert "- Status: PUBLISHED" in run.output
     assert {p.name: p.read_bytes() for p in path.parent.iterdir()} == files  # tệp đánh dấu đã gỡ, bản sửa còn nguyên
+
+
+# ---------------------------------------------------------------- tệp bị xóa sau khi xuất bản
+
+
+@pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+def test_deleted_parts_of_a_published_lesson_are_regenerated(python_course, tmp_path, mode):
+    course = python_course.clone(tmp_path / "f")
+    first, second = (to_long_path(course.course / S1 / name) for name in ("Lesson 01 - First Steps", "Lesson 02 - Next Steps"))
+    shutil.rmtree(first / "lesson_quiz")
+    (second / "reading" / "reading.html").unlink()
+    kept = {p: p.read_bytes() for p in (first / "reading" / "reading.html", second / "lesson_quiz" / "quiz.json",
+                                        second / "reading_questions" / "reading_questions.md")}
+    run = course.run(*PARTS, *mode)
+    assert (run.agents()["Quiz_Agent"], run.agents()["Reading_Creator_SSOT"]) == (1, 1)
+    assert run.agents()["Sandbox_Agent"] == 2  # quiz mới, và quiz cũ được kiểm lại với bài đọc mới
+    assert "'quiz' được soạn theo bài đọc cũ" in run.output
+    assert {p: p.read_bytes() for p in kept} == kept
+    assert stage_1_tree(course.course) == EXPECTED_TREE
+    assert errors_of(course.verify()) == []
+
+
+def test_part_requested_after_publication_is_generated(tmp_path):
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.run("--parts", "html", "--session", "Session 03")
+    run = course.run(*PARTS, "--session", "Session 03")
+    assert run.agents()["Quiz_Agent"] == 1 and "Reading_Creator_SSOT" not in run.agents()
 
 
 # ---------------------------------------------------------------- buổi vi phạm tiên quyết
