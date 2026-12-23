@@ -71,7 +71,7 @@ _HOW = """## Cách dùng skill (áp cho mọi IDE và model)
 
 1. Trước khi tạo hoặc sửa học liệu, tìm skill khớp việc trong bảng "Danh mục skill" bên dưới.
 2. Mở và làm đúng tệp `goi_ky_nang_hoc_lieu/skills/<tên>/SKILL.md` (đường dẫn tính từ gốc repo). Tài nguyên đi kèm (`reference/`, `scripts/`, `assets/`) nằm cạnh tệp đó; lệnh trong skill chạy từ gốc repo.
-3. Môn thuộc chương trình KS26 áp thêm `docs/ks26/` (hệ thiết kế, hồ sơ nhóm môn, đặc tả môn) đúng như skill chỉ dẫn.
+3. Chuẩn KS26 (`docs/ks26/`: chuẩn chung, hệ thiết kế, hồ sơ nhóm môn) áp cho mọi môn ở bài đọc, câu hỏi bài đọc, quiz lesson và quiz buổi. Skill của phần đợt 2, 3 còn ghi điều kiện riêng thì làm theo skill đó.
 4. Nguồn thật DUY NHẤT của skill là `goi_ky_nang_hoc_lieu/skills/` (không còn thư mục `skills/` ở gốc). Các tệp cửa vào (AGENTS.md, CLAUDE.md, GEMINI.md, `.github/copilot-instructions.md`, `.cursor/rules/`, `.claude/skills/`) sinh bằng `python scripts/sync_agent_entrypoints.py`.
 5. Kiểm chứng bằng các cổng của dự án (`python -m core.harness verify ...`) và script kiểm của từng skill; không báo xong khi chưa chạy kiểm."""
 

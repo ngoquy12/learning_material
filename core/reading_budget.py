@@ -36,7 +36,7 @@ SIMULATOR_MINUTES: float = 2.0
 # nên các phần ở nửa sau không bao giờ được hỏi hay nhắc tới.
 READING_CONTEXT_CHARS: int = 20000
 
-# Ngân sách số từ THEO TỪNG MỤC. Bản trước (trần 2.000 từ): chỉ nói tổng thì LLM vẫn viết 2.674-3.764 từ
+# Ngân sách số từ THEO TỪNG MỤC. Bản trước (trước KS26): chỉ nói tổng thì LLM vẫn viết 2.674-3.764 từ
 # (bài định hướng đo thật: mục 1 = 337, mục 2 = 875, mục 3 = 518, mục 4 = 428, mục 5 = 492 từ);
 # giới hạn từng mục cụ thể buộc nó cắt đúng chỗ. Tỷ lệ cho 5 mục của bài đọc, tổng = 1.0;
 # Mục 5 có thêm khối "Học cùng AI".

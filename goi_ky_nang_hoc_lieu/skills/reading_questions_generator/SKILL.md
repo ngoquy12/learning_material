@@ -1,6 +1,6 @@
 ---
 name: reading_questions_generator
-description: Generate exactly 3 practical scenario questions (3 difficulty levels — Thông hiểu/Vận dụng/Phân tích) anchored on reading.html code snippets to verify actual reading comprehension, exported as Markdown (reading_questions.md) inside the 'Câu hỏi bài đọc' folder. Target output language is 100% Accented Vietnamese.
+description: Generate exactly 3 practical scenario questions (3 difficulty levels — Thông hiểu/Vận dụng/Phân tích) anchored on reading.html code snippets to verify actual reading comprehension, exported as Markdown (reading_questions.md) inside the reading_questions/ folder. Target output language is 100% Accented Vietnamese.
 ---
 
 # Multi-Case Practical Reading Check Generator Skill — Rikkei Education Standards

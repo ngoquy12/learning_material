@@ -39,8 +39,9 @@ As listed by the repository at the time of writing. Verify in the named files be
 | Five section ids `section-1` to `section-5`; Section 3 has a code block and at least 3 `h3` | `core/validators/reading_validator.py` |
 | Emoji ban | `check_forbidden_emojis` in `agents/reviewer_agents.py`, called by the reading validator |
 | Banned words and fluff (one list: `core/harness/text_rules.py`) | `visual_linter.py` on visible text (called by `reading_validator.py`, so the reviewer and the gate both reject); `html_sanitizer.py` strips them from section titles |
-| Word budget 1,500-2,000 (reject above about 2,400 or below about 750) | `reading_validator.py` when `metadata["enforce_word_budget"]` is true; constants in `core/reading_budget.py` |
-| Per-section split 240/720/520/280/240 | Prompt (`section_budgets`); the gate warns when a section is more than 20 percent over (`section_budget_warnings`) |
+| Word budget: prose 1,000-1,300; error above 1,400 (first lesson 1,700) or below 600; warning below 1,000 or above 1,300. Time above 15 minutes (first lesson 16) and more than 3 sandboxes are errors | `budget_findings()` in `core/reading_budget.py`, run by `reading_validator.py` when `metadata["enforce_word_budget"]` is true |
+| At most 1 simulator, exactly 2 self-test questions, the "Học cùng AI" block, the first-lesson orientation block, the "Áp dụng mục 2.x" sentences, the mistake form | `ks26_structure_errors()` in `core/validators/reading_validator.py` (a session declared as Orientation only gets the simulator limit) |
+| Per-section split 140/440/310/180/220 | Prompt (`section_budgets`); the gate warns when a section is more than 20 percent over (`section_budget_warnings`) |
 | Extra checks (`href="#"`, button without `type`, caption, `dark:`, ALL CAPS heading or button, `[NOTE]`, unrendered placeholder) | `core/validators/reading_checks.py`: run by the reviewer path (`enforce_word_budget` implies `enforce_extra_checks`), by the gate and by `scripts/check_reading.py` |
 | Real https reference link in Section 5 | `reading_validator.py` (no fallback URL is generated any more) |
 | Section 2.4 marker | `visual_linter.py`; skipped for orientation, non-code subjects and pages whose Section 3 holds the simulator variant (same rule as the gate) |

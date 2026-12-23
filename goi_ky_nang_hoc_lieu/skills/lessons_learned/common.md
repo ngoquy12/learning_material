@@ -2,7 +2,7 @@
 
 ### Cấu trúc bài đọc và kiểm định tự động
 
-- Bài đọc có đúng 5 mục với ID `section-1` đến `section-5`; mỗi mục tối thiểu 500 ký tự. Tổng độ dài theo ngân sách 15 phút đọc (1.500-2.000 từ, `core/reading_budget.py`), không đo bằng KB.
+- Bài đọc có đúng 5 mục với ID `section-1` đến `section-5`; mỗi mục tối thiểu 500 ký tự. Tổng độ dài theo ngân sách 15 phút đọc (văn bản không tính mã 1.000–1.300 từ, trần 1.400, lesson đầu môn 1.700; `core/reading_budget.py`), không đo bằng KB.
 - Mỗi thẻ `<img>` có chú thích ngay bên dưới bằng `<figcaption>` hoặc `<i>...</i>`.
 - Mọi thẻ `<table>` bọc trong `<div class="overflow-x-auto">` để không vỡ giao diện trên di động.
 - Đóng đủ cặp thẻ HTML, `<pre><code class="language-xxx">...</code></pre>` và khối SVG; không để nội dung bị cắt xén giữa chừng. Khối mã Markdown đóng bằng đúng ba dấu backtick, không kèm tên ngôn ngữ ở thẻ đóng.

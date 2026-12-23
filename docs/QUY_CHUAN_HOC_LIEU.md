@@ -28,10 +28,10 @@ quyền nghiệm thu. Khi đổi chuẩn: sửa skill và cổng, rồi sửa t�
 
 | Tài nguyên | Đường dẫn | Skill | Cổng |
 | :--- | :--- | :--- | :--- |
-| Bài đọc (mỗi lesson) | `Lesson NN/Bài đọc/reading.html` + `reading.md` | `reading_generator` | `reading` |
-| Câu hỏi bài đọc | `Lesson NN/Câu hỏi bài đọc/reading_questions.md` | `reading_questions_generator` | `reading_questions` |
-| Quiz lesson (5 câu) | `Lesson NN/Quizz lesson/quiz.json`, `quiz.md`, `.xlsx` | `quiz_generator` | `quiz_lesson` |
-| Quiz đầu giờ và cuối giờ (45 câu mỗi bộ) | `Quizz session/quizz_dau_gio.md`, `quizz_cuoi_gio.md`, `.xlsx` | `quizz_session` | `quiz_session` |
+| Bài đọc (mỗi lesson) | `Lesson NN/reading/reading.html` + `reading.md` | `reading_generator` | `reading` |
+| Câu hỏi bài đọc (3 câu) | `Lesson NN/reading_questions/reading_questions.md` | `reading_questions_generator` | `reading_questions` |
+| Quiz lesson (5 câu) | `Lesson NN/lesson_quiz/quiz.json`, `quiz.md`, `lesson_quiz_sNN_lNN.xlsx` | `quiz_generator` | `quiz_lesson` |
+| Quiz đầu giờ và cuối giờ (45 câu mỗi bộ) | `entrance_quiz/entrance_quiz.md`, `.xlsx`; `exit_quiz/exit_quiz.md`, `.xlsx` | `quizz_session` | `quiz_session` |
 | Slide | `Slide bài giảng/slides_data.json` (nguồn), `.pptx`, `outline_bai_giang.md`; `Bài giảng trên lớp/slides.html` | `slide_deck`, `slide_html` | `slide_pptx`, `slide_html` |
 | Lab cả buổi | `Bài thực hành/lab_guide.md` | `lab_generator` | `lab` |
 | Bài tập 15 bài theo mức + bài 16 tổng hợp | `Bài tập/<N>_<mức>_<k>_<slug>/`, `tai_lieu_giang_vien/` | `exercise_generator`, `session_inclass_exercise_generator` | `exercise` |
@@ -83,7 +83,7 @@ Skill: `mini_project_generator`. Cổng: `mini_project` với `--runtime` (đáp
 | Câu hỏi bài đọc lệch bài đọc | Chỉ sinh lại phần câu hỏi của lesson đó (`--lesson K --parts reading_questions`); công cụ upload đọc `reading_questions.md` bằng `parse_reading_questions` |
 | Quiz lesson có câu vi phạm quy tắc | `python scripts/repair_course.py "<thư mục>"`: chỉ viết lại đúng câu sai, giữ đáp án đúng; `--dry-run` để xem lỗi |
 | Quiz lesson rỗng (chưa sinh được) | `main.py --session ... --lesson K --parts quiz --force`: sinh riêng quiz, bám bài đọc trên đĩa |
-| Quiz đầu/cuối giờ sai cả bộ | `main.py --session ... --parts quiz` (không `--force`): lesson đã xuất bản được giữ nguyên, chỉ quiz buổi sinh lại |
+| Quiz đầu/cuối giờ sai cả bộ | chuyển thư mục bộ sai (`entrance_quiz/`, `exit_quiz/`) ra ngoài môn, rồi `main.py --session ... --parts quiz`: bộ đang có trên đĩa được giữ nên phải chuyển đi trước |
 | Slide sai chữ, sai đáp án | sửa `Slide bài giảng/slides_data.json` rồi `python scripts/rebuild_slides.py "<thư mục session>"` (dựng lại `.pptx`, outline, `slides.html`, chạy cổng) |
 | Bài đọc, câu hỏi bài đọc, lab sai một chỗ | sửa tay tại chỗ (`reading.html` là nguồn, sửa cùng chỗ ở `reading.md`), rồi chạy cổng |
 | Bài tập sai một chỗ | sửa đề, test, starter, đáp án cho khớp nhau rồi chạy `verify "<thư mục bài>" --kind exercise --runtime` |

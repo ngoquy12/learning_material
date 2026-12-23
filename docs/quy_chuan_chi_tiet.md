@@ -2,9 +2,11 @@
 
 Tệp này giữ nguyên văn bản quy chuẩn đầy đủ trước khi `.agents/AGENTS.md` được rút gọn (2026-10-12). `.agents/AGENTS.md` chứa các luật bắt buộc dạng gọn; khi cần chi tiết (kích thước, lớp CSS, thành phần giao diện, danh sách cấm đầy đủ) thì đọc tệp này.
 
-Đã chỉnh so với bản gốc, chỉ 3 chỗ: tên mục 4 của nguyên tắc 1 đổi thành "Lỗi thường gặp và cách tránh"; "10-Minute Micro-Learning" đổi thành "15-Minute Micro-Learning"; mục tiêu thời lượng bài đọc là 15 phút (giới hạn cứng), 1.500-2.000 từ kể cả mã, nội dung trọng tâm. Các chỗ còn lại giữ nguyên, kể cả những chỗ thiên về Python/Pyodide: đó là ví dụ cho môn Python, các môn khác chọn công cụ theo bản chất môn (xem AGENTS.md).
+Đã chỉnh so với bản gốc, chỉ 3 chỗ: tên mục 4 của nguyên tắc 1 đổi thành "Lỗi thường gặp và cách tránh"; "10-Minute Micro-Learning" đổi thành "15-Minute Micro-Learning"; mục tiêu thời lượng bài đọc là tối đa 15 phút (lesson đầu môn 16), văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700). Các chỗ còn lại giữ nguyên, kể cả những chỗ thiên về Python/Pyodide: đó là ví dụ cho môn Python, các môn khác chọn công cụ theo bản chất môn (xem AGENTS.md).
 
-Lưu ý mâu thuẫn còn mở: nguyên tắc 10 (chỉ Light Mode) và mục 7.1/7.4/7.10 (khối mã, console, visualizer nền tối). Hiện quy ước làm việc: khung chứa, callout, sidebar luôn sáng; khung console của visualizer trong bài đọc dùng nền sáng (theo bài học kinh nghiệm trong skills/lessons_learned).
+Lưu ý mâu thuẫn còn mở: nguyên tắc 10 (chỉ Light Mode) và mục 7.1/7.4/7.10 (khối mã, console, visualizer nền tối). Hiện quy ước làm việc: nền trang, khung chứa, callout, sidebar luôn sáng; chỉ khung mã và console được dùng nền tối (hệ thiết kế KS26: `#171719`).
+
+Chuẩn KS26 (`docs/ks26/KS26_AI_FIRST.md`) áp cho mọi môn. Với bài đọc, câu hỏi bài đọc và quiz, khi văn bản tiếng Anh bên dưới khác khối `PIPELINE-RULES` của skill thì skill thắng: lỗi thường gặp viết đủ bốn phần (Tình huống, Chạy thử, Vì sao, Cách sửa, thêm mã sai khi môn có mã); Mục 5 có khối "Học cùng AI" và đúng 2 câu tự kiểm tra; trang có tối đa 3 khung chạy và 1 mô phỏng.
 
 ---
 
@@ -37,7 +39,7 @@ All Agents in the system MUST strictly follow these 15 guiding principles when c
 2. **15-Minute Micro-Learning Philosophy**:
    - **Priority**: Concise, scannable, easy to understand, visual-rich with bullet lists, sub-bullets, and diagrams.
    - **Avoid**: Monolithic walls of text, dry textbook jargon, overly lengthy passive theoretical explanations.
-   - **Goal**: Learner grasps core technical concepts within 15 minutes of reading (hard limit; 1.500-2.000 từ kể cả mã, nội dung trọng tâm).
+   - **Goal**: Learner grasps core technical concepts within 15 minutes of reading (hard limit, 16 for the first lesson of the course; prose excluding code: 1.000–1.300 từ, cap 1.400, first lesson 1.700).
 
 3. **Problem-First Approach**:
    - FORBIDDEN to start directly with abstract theoretical definitions.

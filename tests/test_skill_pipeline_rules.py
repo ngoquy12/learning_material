@@ -101,9 +101,7 @@ STAGE_1_SKILLS = ("reading_generator", "reading_questions_generator", "quiz_gene
 
 
 def skill_text(name: str) -> str:
-    """Thân SKILL.md, không gồm phần đầu: `description` được chép sang các tệp cửa vào (AGENTS.md, .claude/skills)
-    nên chỉ đổi cùng lượt chạy scripts/sync_agent_entrypoints.py."""
-    return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8").replace("\r\n", "\n").split("\n---\n", 1)[1]
+    return (SKILLS / name / "SKILL.md").read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 @pytest.mark.parametrize("name", STAGE_1_SKILLS)
@@ -111,7 +109,7 @@ def test_skill_blocks_have_no_old_rules(name):
     text = skill_text(name)
     assert "Applies ONLY when" not in text and "chỉ áp dụng khi" not in text
     for old in ("1,500-2,000", "240/720/520/280/240", "exactly 3 scenario-based", "Quizz lesson", "Quizz session",
-                "Bai doc", "Bài đọc/", "Câu hỏi bài đọc/", "Cau hoi bai doc", "quizz_dau_gio", "quizz_cuoi_gio",
+                "Bai doc", "Bài đọc/", "'Câu hỏi bài đọc'", "Câu hỏi bài đọc/", "Cau hoi bai doc", "quizz_dau_gio", "quizz_cuoi_gio",
                 "không thuộc KS26", "not KS26", "non-KS26"):
         assert old not in text, old
 

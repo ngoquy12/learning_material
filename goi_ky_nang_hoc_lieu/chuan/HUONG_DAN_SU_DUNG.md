@@ -32,6 +32,7 @@ Chốt các điểm sau với người đặt yêu cầu, vì sửa sau tốn nh
 - Đối tượng người học và mục tiêu cuối môn.
 - Công nghệ và phiên bản (`--tech-stack`, ví dụ `python/core`, `typescript/nestjs`).
 - Môn có viết mã hay không (quyết định cấu trúc bài đọc và bài tập).
+- Loại buổi của từng buổi. Loại ghi trong PM quyết định luồng sinh; tên buổi chỉ được xét khi PM không ghi loại.
 - Cấu trúc nào của ngôn ngữ chưa dạy (ví dụ `class`, `this`, `closure`, `module`). Danh sách này dùng cho cổng kiểm tra ở bước 6.
 - Chủ đề nghiệp vụ xuyên suốt từng session.
 
@@ -46,14 +47,18 @@ Chốt các điểm sau với người đặt yêu cầu, vì sửa sau tốn nh
 
 ### Bước 4. Chạy thử một lesson trước, rồi mới chạy cả buổi
 1. `python main.py --pm <file.xlsx> --session "Session 02" --parts html --approve-pm`
-2. Mở `reading.html`, đối chiếu năm điểm: đúng phạm vi kiến thức, đúng một kịch bản nghiệp vụ, độ dài 1.500 đến 2.000 từ, ví dụ chạy được, không emoji.
+2. Mở `reading.html`, đối chiếu năm điểm: đúng phạm vi kiến thức, đúng một kịch bản nghiệp vụ, văn bản không tính mã 1.000–1.300 từ, đúng 2 câu tự kiểm tra, ví dụ chạy được, không emoji.
 3. Nếu đạt, chạy đủ phần còn lại của buổi đó: bỏ `--parts` hoặc liệt kê (`html,quiz,practical_lab,video_script`).
 4. Sau cùng mới chạy `--session all`. Dùng `--parallel --concurrency 4` khi có nhiều lesson độc lập; hạ `--concurrency` nếu gặp giới hạn tốc độ (đặt `MAX_LLM_RPM` trong `.env`).
 
 Lưu ý quan trọng:
 - `--session "Session 1"` khớp theo chuỗi con, nên có thể bắt thêm Session 10 trở đi. Dùng đúng dạng `Session 01`.
 - Chạy lại cùng lệnh sẽ tiếp tục từ điểm lưu: phần đã duyệt không bị sinh lại. Cấu hình của lần chạy mới (`--parts`, phạm vi) luôn được áp dụng.
+- Học liệu đợt 1 (bài đọc, câu hỏi bài đọc, quiz lesson, quiz buổi) đã có nội dung trên đĩa được giữ nguyên. Slide, lab, bài tập chưa được bảo vệ như vậy: sao lưu môn trước khi chạy.
 - `--force` sinh lại tất cả và có thể ghi đè bản bạn đã chỉnh. Chỉ dùng cho đúng phần cần làm lại, và nên kèm `--session` và `--parts` hẹp.
+
+### Môn đã tạo trước chuẩn KS26
+Nếu môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`), pipeline và harness dừng. Sao lưu môn, rồi chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, thêm `--apply` để thực hiện, `--undo` để trả lại. Tên mới: `reading/`, `reading_questions/`, `lesson_quiz/`, `entrance_quiz/`, `exit_quiz/`. Cho tới khi xong đợt 2 và 3 (slide, lab, bài tập, video, đề thi), không chuyển đổi hay chạy lại môn thật khi chưa có bản sao.
 
 ### Bước 5. Rà soát kết quả
 Mỗi lượt chạy tạo `review_dashboard.html` trong thư mục khóa học, xếp những tài nguyên cần người xem lên đầu. Đọc trạng thái như sau:
@@ -89,7 +94,8 @@ Sau đó chạy `tests.html` của đáp án mẫu (phải đạt 100%) và củ
 
 ## 4. Quy tắc chất lượng cần nhớ khi đọc kết quả
 
-- Thời lượng bài đọc: 15 phút, tương đương 1.500 đến 2.000 từ kể cả mã và phần mô phỏng. Validator từ chối bài trên khoảng 2.400 hoặc dưới khoảng 750 từ. Nguồn của các con số: `core/reading_budget.py`.
+- Bài đọc: tối đa 15 phút (lesson đầu môn 16). Văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700); dưới 1.000 từ là cảnh báo, dưới 600 từ là lỗi. Tối đa 3 khung chạy, 1 mô phỏng, đúng 2 câu tự kiểm tra. Nguồn của các con số: `core/reading_budget.py`.
+- Câu hỏi bài đọc: 3 câu. Quiz lesson: 5 câu, 30 giây mỗi câu. Quiz đầu giờ và cuối giờ: 45 câu mỗi bộ, chỉ buổi lý thuyết; buổi lý thuyết đầu tiên chỉ có bộ cuối giờ.
 - Ranh giới kiến thức: chỉ dùng cái đã dạy đến bài hiện tại, kể cả tên biến và chú thích.
 - Một kịch bản nghiệp vụ duy nhất cho mỗi bài; cả buổi dùng chung một chủ đề nghiệp vụ.
 - Không emoji, không thẻ ngoặc vuông kiểu `[NOTE]`; dùng "Lưu ý:", "Mẹo:", "Cảnh báo:". Không dùng "gotcha", "anti-pattern", "bẫy".
@@ -116,6 +122,7 @@ Sau đó chạy `tests.html` của đáp án mẫu (phải đạt 100%) và củ
 | Bài đọc bị từ chối vì "quá dài" hoặc "quá ngắn" | Lesson chứa nhiều hơn một vấn đề chính, hoặc quá mỏng | Tách hoặc gộp lesson trong PM, rồi chạy lại |
 | Cảnh báo "lệch bối cảnh nghiệp vụ" | Bài viết không nhắc domain đã chọn cho buổi | Kiểm tra `chosen_domain`; nếu bài dùng domain khác thì sinh lại |
 | Cảnh báo "dùng khái niệm chưa học" | Phạm vi cấm trong PM thiếu hoặc quá chung | Bổ sung phạm vi cấm theo từng lesson, chạy lại |
+| Báo "Môn còn thư mục dùng tên cũ" | Môn tạo trước chuẩn KS26 | Sao lưu, rồi chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` (xem mục 3) |
 | Lesson bị bỏ qua không sinh gì | Loại buổi trong PM là dự án, thực hành hoặc thi | Đổi loại buổi trong PM nếu không đúng; loại lesson do buổi quyết định, không do tiêu đề lesson |
 | Chạy `--parts quiz` sau `--parts html` mà quiz không sinh | Bản cũ của hệ thống dùng lại cấu hình lần trước | Đã sửa; nếu vẫn gặp, chạy lại và báo kèm nhật ký |
 | Bài đã chỉnh tay bị ghi đè | Chưa `--approve`, hoặc dùng `--force` | Khôi phục từ bản sao lưu; lần sau duyệt bằng `--approve` trước khi chạy lại |
@@ -133,7 +140,7 @@ Sau đó chạy `tests.html` của đáp án mẫu (phải đạt 100%) và củ
 
 - PM đã qua rà soát, phạm vi cấm và loại buổi đúng.
 - Mọi lesson lý thuyết ở trạng thái Approved hoặc đã được duyệt bằng `--approve`; không còn FAILED, Pending Human Review hay Scope Warnings chưa xử lý.
-- Bài đọc 1.500 đến 2.000 từ, không emoji, không thẻ ngoặc vuông, đúng một kịch bản nghiệp vụ.
+- Bài đọc 1.000–1.300 từ không tính mã, không emoji, không thẻ ngoặc vuông, đúng một kịch bản nghiệp vụ.
 - Quiz hỏi đúng nội dung bài đọc; câu hỏi bài đọc gắn với dữ liệu cụ thể của bài.
 - Bài tập lập trình: cổng `check_exercise_scope.py` báo 0 vấn đề, đáp án mẫu 100% test, starter gần như không đạt, ít nhất sáu lời giải sai tiêu biểu đều bị test bắt.
 - Slide và kịch bản video khớp với bài đọc.

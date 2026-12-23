@@ -1,6 +1,8 @@
 # Chuẩn bổ sung cho chương trình KS26 (AI-first)
 
-Tệp này là NGUỒN DUY NHẤT cho mọi điểm khác biệt khi sản xuất học liệu cho chương trình KS26 (PTIT – Rikkei). Áp dụng khi đặc tả môn ghi `program: KS26`. Khi một skill khác nói khác tệp này, tệp này thắng cho môn KS26; với môn không thuộc KS26, giữ nguyên skill gốc.
+Áp dụng cho mọi môn. Tệp này là chuẩn chung để sản xuất học liệu (xuất phát từ chương trình KS26, PTIT – Rikkei), không còn điều kiện theo chương trình. Khi một skill khác nói khác tệp này, tệp này thắng.
+
+Phạm vi đã áp dụng trong mã (đợt 1): bài đọc, câu hỏi bài đọc, quiz lesson, quiz đầu giờ và cuối giờ, tên thư mục của các phần này. Phần của đợt 2 và 3 (slide, lab, bài tập, mini project, video, đề thi) chưa được pipeline áp dụng; skill của các phần đó còn điều kiện riêng thì theo skill cho tới khi đợt tương ứng xong.
 
 Lý do có tệp này: các môn trước (ReactJS, NodeJS, Python nhập môn...) được thiết kế khi sinh viên chưa được dùng AI để học. Từ KS26, sinh viên được dùng AI như công cụ nghề nghiệp, có kiểm soát theo 4 mức AI-0 đến AI-3 (sheet "AI Assessment Framework" trong file khung chương trình KS26). Học liệu vì vậy phải dạy sinh viên dùng AI đúng cách và kiểm chứng kết quả của AI, đồng thời vẫn xác minh được năng lực tự làm của từng người.
 
@@ -8,7 +10,7 @@ Lý do có tệp này: các môn trước (ReactJS, NodeJS, Python nhập môn..
 
 | Tầng | Tệp | Phạm vi |
 |---|---|---|
-| 1. Chuẩn KS26 chung | tệp này, `KS26_DESIGN_SYSTEM.md` | Mọi môn KS26, không gắn công nghệ |
+| 1. Chuẩn KS26 chung | tệp này, `KS26_DESIGN_SYSTEM.md` | Mọi môn, không gắn công nghệ |
 | 2. Hồ sơ nhóm môn | `docs/ks26/ho_so_mon/<ten>.md` | Khối nội dung, khung chạy, kiểm chứng, thời gian đọc, bộ hình video, mẫu lỗi phản biện AI theo loại kiến thức (thuật toán, toán và dữ liệu, ứng dụng AI, hạ tầng) |
 | 3. Đặc tả môn | `docs/ks26/vi_du_dac_ta_mon/course_spec_<ma>.md` (mẫu: `mau_dac_ta_mon_KS26.md`) | Phạm vi từng lesson, phạm vi cấm, API thống nhất, bối cảnh, ngân sách buổi |
 
@@ -21,7 +23,7 @@ Lý do có tệp này: các môn trước (ReactJS, NodeJS, Python nhập môn..
 1. **Đa số sinh viên ở mức trung bình.** Ưu tiên trực quan, ví dụ đời thường, nhận diện mẫu; không định nghĩa hình thức, không chứng minh; mỗi lesson tối đa 1-2 ý mới; nói rõ "vì sao phải học"; chỉ dạy đến mức CLO yêu cầu.
 2. **Học liệu e-learning và buổi trên lớp là hai việc khác nhau.** Gói skill sản xuất học liệu để sinh viên tự học trên e-learning (bài đọc 15 phút mỗi lesson, quiz, slide, video). Buổi trên lớp 2 giờ của KS26 là hoạt động giảng dạy riêng; các con số "1,5 giờ" trong skill gốc chỉ là mốc kích thước của một bộ slide cấp buổi, không phải thời lượng lớp học.
 3. **Nguồn đầu vào là sheet chi tiết môn trong file khung KS26** (cột Session, Lesson, Tiêu đề bài học, Nội dung chi tiết, Note) cộng với đặc tả môn (`course_spec_<mã>.md`) bổ sung phạm vi được dùng, phạm vi cấm, phiên bản công nghệ và bối cảnh nghiệp vụ. Tiêu đề bài học trong sheet là tên lesson của học liệu; không tự đổi.
-4. **Loại buổi khai báo tường minh** trong đặc tả: Lý thuyết, Thực hành, Mini project, Hackathon, Thi cuối môn, Project. Lesson đầu tiên của Session 01 KHÔNG mặc định là buổi định hướng; quy tắc R12 của `reading_generator` chỉ áp dụng khi đặc tả ghi loại buổi là Định hướng.
+4. **Loại buổi khai báo tường minh** trong đặc tả: Lý thuyết, Thực hành, Mini project, Hackathon, Thi cuối môn, Project. Lesson đầu tiên của Session 01 KHÔNG mặc định là buổi định hướng. Loại buổi ghi trong PM quyết định; tên buổi chỉ được xét khi PM không ghi loại.
 
 ## 1A. Ngân sách chuẩn bị bài (bắt buộc)
 
@@ -61,7 +63,7 @@ Mỗi đề thực hành, bài tập, Mini project và đề thi ghi rõ mức A
 - Thêm khối **"Học cùng AI"** ở Mục 5, đặt trước bộ tự kiểm tra, tối đa 80 từ, tính vào số từ văn bản của bài (mục 1A). Khối gồm đúng hai ý:
   1. Một câu lệnh mẫu để nhờ AI giải thích hoặc ra thêm câu hỏi luyện tập về đúng chủ đề bài (mức AI-1), có ràng buộc "không đưa lời giải hoàn chỉnh".
   2. Một việc kiểm chứng: chạy lại một đoạn mã trong bài hoặc so với một con số trong bài để phát hiện khi AI trả lời sai.
-- **Lesson đầu môn có khối "Định hướng môn học" riêng**, đặt trước Mục 1, gồm đúng ba phần theo thứ tự: môn học này học gì → học xong làm được gì → lợi ích cho sinh viên (môn sau, việc làm, làm việc cùng AI và mức AI của môn). Không trộn định hướng với nội dung kỹ thuật của lesson; Mục 1 bắt đầu bằng bài toán thực tế của chủ đề. Kịch bản video của lesson này cũng theo thứ tự đó. Chi tiết: R23 của `reading_generator`.
+- **Lesson đầu môn có khối "Định hướng môn học" riêng**, đặt trước Mục 1, gồm đúng ba phần theo thứ tự: môn học này học gì → học xong làm được gì → lợi ích cho sinh viên (môn sau, việc làm, làm việc cùng AI và mức AI của môn). Không trộn định hướng với nội dung kỹ thuật của lesson; Mục 1 bắt đầu bằng bài toán thực tế của chủ đề. Kịch bản video của lesson này cũng theo thứ tự đó. Chi tiết: khối `PIPELINE-RULES` của `reading_generator`.
 - Không dạy cách dùng công cụ AI cụ thể (Cursor, Copilot...), không quảng bá sản phẩm.
 - Số đo, kết quả chạy và cách kiểm chứng theo mục 3 của hồ sơ nhóm môn. Ví dụ hồ sơ `thuat_toan_python`: số đo `timeit`, giới hạn đệ quy lấy từ CPython thật, không đo trong sandbox Pyodide; hồ sơ `ung_dung_ai_llm`: kết quả ghi lại từ lần chạy thật kèm model, phiên bản, ngày chạy.
 
@@ -102,6 +104,8 @@ Mỗi đề thực hành, bài tập, Mini project và đề thi ghi rõ mức A
 
 ## 4. Bộ tài nguyên mặc định theo loại buổi (môn lập trình KS26)
 
+Bảng này là bộ tài nguyên đích. Pipeline hiện chưa sinh đủ: phần đợt 2, 3 giữ cách làm cũ.
+
 | Loại buổi | Cấp lesson | Cấp buổi |
 |---|---|---|
 | Lý thuyết | Bài đọc (`reading.md` + `reading.html`), câu hỏi bài đọc (3 câu), quiz lesson (5 câu), video (`video/`: `narration_script.md`, `scenes.tsx`, `video.mp4` theo `video_generator`), câu hỏi popup trong video (`video/popup.md`, đúng 2 câu) | Slide bài giảng trên lớp (`slide_html`, hệ thiết kế KS26), quiz đầu giờ và cuối giờ, bài tập về nhà (ngân hàng 16 bài, mục 3.3.4) |
@@ -124,7 +128,7 @@ Các script kiểm tra trong gói (`check_reading.py`, `check_deck.py`, `check_s
 
 ## 7. Yêu cầu chất lượng chốt 2026-12-23
 
-Áp cho mọi học liệu KS26. Khi một mục phía trên hoặc một skill nói khác, mục này thắng.
+Áp cho mọi học liệu. Khi một mục phía trên hoặc một skill nói khác, mục này thắng.
 
 | Học liệu | Yêu cầu |
 |---|---|
@@ -139,7 +143,7 @@ Các script kiểm tra trong gói (`check_reading.py`, `check_deck.py`, `check_s
 
 ## 8. Đặt tên bằng tiếng Anh (chốt 2026-12-23)
 
-Mọi biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là **tiếng Anh có nghĩa**; không dùng tiếng Việt, kể cả tiếng Việt không dấu. Chữ hiển thị cho sinh viên (tiêu đề, đề bài, chú thích mã, thông báo in ra) vẫn là tiếng Việt có dấu. Bảng này thay mọi tên thư mục và tệp tiếng Việt nêu ở mục khác hoặc ở skill; học liệu đã làm trước ngày này giữ nguyên tên.
+Mọi biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là **tiếng Anh có nghĩa**; không dùng tiếng Việt, kể cả tiếng Việt không dấu. Chữ hiển thị cho sinh viên (tiêu đề, đề bài, chú thích mã, thông báo in ra) vẫn là tiếng Việt có dấu. Bảng này thay mọi tên thư mục và tệp tiếng Việt nêu ở mục khác hoặc ở skill. Pipeline hiện dùng tên mới cho phần đợt 1 (`reading/`, `reading_questions/`, `lesson_quiz/`, `entrance_quiz/`, `exit_quiz/`); môn còn tên cũ của các phần này phải chuyển bằng `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` (`--apply` để thực hiện, `--undo` để trả lại). Thư mục của đợt 2, 3 tạm giữ tên cũ.
 
 | Thay cho | Tên dùng |
 |---|---|

@@ -107,9 +107,9 @@ Hệ thống tự động sinh toàn diện **16 loại tài nguyên học liệ
 
 | Nhóm Tài Nguyên | Tên Loại Học Liệu | Định dạng Đầu ra | Vị trí Thư mục Lưu trữ | Đặc tả & Tiêu chuẩn Kỹ thuật |
 | :--- | :--- | :--- | :--- | :--- |
-| **I. Lý Thuyết & Cổng Bài Đọc** | **1. Bài đọc lý thuyết cốt lõi** | `reading.html` | `<Lesson>/Bài đọc/` | Cấu trúc 5 phần chuẩn sư phạm, ảnh bối cảnh 16:9 2D vector, Dark Terminal Console, Code Tracker highlight, Sandbox Pyodide WASM chạy trực tiếp trên trình duyệt, form Interactive Self-Test. |
+| **I. Lý Thuyết & Cổng Bài Đọc** | **1. Bài đọc lý thuyết cốt lõi** | `reading.html` & `reading.md` | `<Lesson>/reading/` | Cấu trúc 5 phần chuẩn sư phạm, ảnh bối cảnh 16:9 2D vector, Code Tracker highlight, Sandbox Pyodide WASM chạy trực tiếp trên trình duyệt, khối "Học cùng AI", 2 câu tự kiểm tra. |
 | | **2. Bản thiết kế bài học** | `lesson_blueprint.json` | `<Lesson>/Blueprint/` | Bản đặc tả kiến trúc bài học, phân bổ thời gian, cấu trúc nội dung và liên kết chuẩn đầu ra CLO/PLO. |
-| | **3. Câu hỏi đọc hiểu sâu** | `reading_questions.md` & `.json` | `<Lesson>/Câu hỏi bài đọc/` | Bộ câu hỏi kiểm tra đọc hiểu sâu, thiết kế chống AI shortcut và bắt buộc bám sát dữ liệu/kịch bản cụ thể trong bài. |
+| | **3. Câu hỏi đọc hiểu sâu** | `reading_questions.md` | `<Lesson>/reading_questions/` | 3 câu kiểm tra đọc hiểu, thiết kế chống AI shortcut và bắt buộc bám sát dữ liệu/kịch bản cụ thể trong bài. |
 | **II. Giảng Dạy & Trình Chiếu** | **4. Slide PowerPoint chính thức** | `Slide_Bai_Giang_Session_XX.pptx` | `<Session>/Slide bài giảng/` | Master Slide PowerPoint chuẩn nhận diện Rikkei Education, bố cục Bento Grid, nguyên tắc 3-30-300 typography, phân màu thẻ kỹ thuật. |
 | | **5. Slide trình chiếu tương tác HTML** | `slides.html` | `<Session>/Bài giảng trên lớp/` (bản sao ở `Slide bài giảng/`) | Dựng từ `outline_bai_giang.md` vào khung `slides_frame.html`, hỗ trợ phím điều hướng; nghiệm thu bằng cổng `slide_html` của `core.harness`. Chưa có dàn ý thì không dựng. |
 | | **6. Dàn ý sư phạm cho giảng viên** | `outline_bai_giang.md` | `<Session>/Slide bài giảng/` | Kịch bản giảng dạy chi tiết theo từng slide kèm phân bổ thời gian (timecode) và gợi ý sư phạm cho giảng viên. |
@@ -117,12 +117,14 @@ Hệ thống tự động sinh toàn diện **16 loại tài nguyên học liệ
 | **III. Bài Tập & Đánh Giá Thực Hành** | **8. Bộ 16 bài tập phân tầng Bloom** | 16 thư mục Markdown + Code | `<Session>/Bài tập/<1..16>_*/` | 16 bài tập phân cấp nhận thức Bloom chuẩn Rikkei Education: Vận dụng cơ bản (1..6), Vận dụng nâng cao (7..9), Phân tích & Tối ưu (10..12), Sáng tạo Mini Project (13..15), Demo Giảng viên (16). |
 | | **9. Tiêu chí chấm điểm Rubric 100 điểm** | `tieu_chi_danh_gia.md` | `<Session>/Bài tập/` | Bảng Rubric 100 điểm phân chia theo 5 tiêu chuẩn đánh giá minh bạch ở thư mục gốc bài tập. |
 | | **10. Hướng dẫn thực hành (Lab)** | `lab_guide.md` | `<Session>/Bài thực hành/` | MỘT tệp cấp buổi, 3 đến 6 Lab (`## Lab N - <tên> (K phút)`) dựng từ các bài đọc của buổi; mỗi Lab có Kết quả mong đợi, Điểm kiểm tra, Lỗi hay gặp; cuối tệp có Tổng kết và Rubric. Nghiệm thu bằng cổng `lab`; hết lượt sinh mà còn lỗi thì ghi `can_duyet_tay.md` cạnh tệp. |
-| **IV. Khảo Thí & Quizz Trắc Nghiệm** | **11. Quizz trắc nghiệm bài học** | `Quizz_SessionXX_LessonYY.xlsx` & `quiz.json` | `<Lesson>/Quizz lesson/` | 5 câu hỏi trắc nghiệm/lesson phân tầng theo thang nhận thức Bloom. |
-| | **12. Quiz đầu giờ 45 câu (Entrance Quiz)** | `Session XX._Quizz_Dau_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm (30 câu ôn tập kiến thức Session cũ + 15 câu gợi mở chủ đề mới), chuẩn định dạng import LMS. |
-| | **13. Quiz cuối giờ 45 câu (Exit Quiz)** | `Session XX._Quizz_Cuoi_Gio_*.xlsx` & `.json` | `<Session>/Quizz session/` | 45 câu hỏi trắc nghiệm mới 100% đánh giá mức độ tiếp thu trọng tâm buổi học, chuẩn định dạng import LMS. |
+| **IV. Khảo Thí & Quizz Trắc Nghiệm** | **11. Quizz trắc nghiệm bài học** | `lesson_quiz_sNN_lNN.xlsx`, `quiz.md` & `quiz.json` | `<Lesson>/lesson_quiz/` | 5 câu hỏi trắc nghiệm/lesson, 30 giây mỗi câu. |
+| | **12. Quiz đầu giờ 45 câu (Entrance Quiz)** | `entrance_quiz.xlsx` & `.md` | `<Session>/entrance_quiz/` | 45 câu (30 câu ôn tập kiến thức buổi cũ + 15 câu gợi mở chủ đề mới). Chỉ buổi lý thuyết; buổi lý thuyết đầu tiên không có bộ này. |
+| | **13. Quiz cuối giờ 45 câu (Exit Quiz)** | `exit_quiz.xlsx` & `.md` | `<Session>/exit_quiz/` | 45 câu mới đánh giá mức tiếp thu trọng tâm buổi học, chỉ buổi lý thuyết, đúng mẫu import LMS. |
 | **V. Trực Quan Hóa** | **14. Mô phỏng cơ chế trực quan tương tác** | `index.html` | `<Session>/Visualizer/` | DOM Canvas trực quan hóa cơ chế hoạt động của thuật toán, mô hình bộ nhớ RAM và luồng thực thi dữ liệu từng bước (Step-by-step debugger). |
 | **VI. Đóng Gói LMS & Quản Trị Tri Thức** | **15. Gói xuất bản SCORM 1.2 LMS** | `scorm_package.zip` | `<Session>/` hoặc `output/` | Gói nén chuẩn SCORM 1.2 quốc tế (`imsmanifest.xml`, CSS/JS bundle) import trực tiếp vào Moodle, Canvas, Blackboard. |
 | | **16. Đồ thị tri thức Obsidian Vault** | Mạng lưới Markdown Notes | `obsidian_vault/` | Vault đồ thị tri thức 2 chiều với thẻ tri thức wikilinks `[[...]]`. |
+
+Chuẩn KS26 (`docs/ks26/KS26_AI_FIRST.md`) áp cho mọi môn; đợt 1 đã áp cho bài đọc, câu hỏi bài đọc, quiz lesson và quiz buổi. Môn còn thư mục tên cũ phải chuyển bằng `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` (xem trước), thêm `--apply` để thực hiện, `--undo` để trả lại. Cho tới khi xong đợt 2 và 3, không chạy hay chuyển đổi môn thật khi chưa có bản sao: slide, lab và bài tập chưa được bảo vệ khỏi bị ghi đè.
 
 ### 3.2. Quy Chuẩn Đặc Tả Bộ 16 Bài Tập Phân Tầng Thang Đo Bloom
 
@@ -386,7 +388,7 @@ Learning-Material/
 Mọi nội dung học liệu do Agent sinh ra đều phải tuân thủ nghiêm ngặt **10 Nguyên Tắc Cốt Lõi** quy định tại [.agents/AGENTS.md](file:///.agents/AGENTS.md):
 
 1. **Cấu trúc 5 phần bắt buộc**: Bài toán thực tế -> Cú pháp & Cơ chế -> Ví dụ thực tiễn lũy tiến -> Lỗi thường gặp & Giải pháp -> Tóm tắt & Form tự kiểm tra.
-2. **Triết lý 15-Minute Micro-Learning**: Giới hạn cứng 15 phút (1.500-2.000 từ kể cả mã), mỗi bài một vấn đề chính; ngắn gọn, súc tích, ngắt ý bằng bullet list, không sử dụng văn bản khối dài.
+2. **Triết lý 15-Minute Micro-Learning**: tối đa 15 phút đọc (lesson đầu môn 16), văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700), mỗi bài một vấn đề chính; ngắn gọn, súc tích, ngắt ý bằng bullet list, không sử dụng văn bản khối dài.
 3. **Tiếp cận từ vấn đề thực tế (Problem-First)**: Luôn xuất phát từ bối cảnh thực tế và bài toán doanh nghiệp trước khi giới thiệu cú pháp lý thuyết.
 4. **Chuẩn đồ họa 2D Flat Vector**: Đồ thị Mermaid chuẩn hóa 5 hình khối theo quy chuẩn kỹ thuật, ảnh bối cảnh 16:9 sắc nét, không dùng emoji hoặc hình ảnh 3D cường điệu.
 5. **Nghiêm cấm từ ngữ sáo rỗng (AI Cliché)**: Loại bỏ hoàn toàn các từ ngữ sáo rỗng và thay thế bằng thuật ngữ kỹ thuật tiêu chuẩn.

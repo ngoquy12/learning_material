@@ -90,7 +90,7 @@ graph TD
         
         %% Session level Quiz
         Publish -->|9. Sinh Quiz đầu/cuối giờ| SessQuiz[Session Quiz Engine]:::core
-        SessQuiz -->|Xuất Excel 13 cột| Out_Excel[Excel Quizz_Dau_Gio / Quizz_Cuoi_Gio.xlsx]:::output
+        SessQuiz -->|Xuất Excel 14 cột| Out_Excel[entrance_quiz.xlsx / exit_quiz.xlsx]:::output
     end
 
     subgraph Reactive [CƠ CHẾ PHẢN ỨNG DÂY CHUYỀN - REACTIVE UPDATE]
@@ -132,7 +132,7 @@ Scheduler_Agent:
     Đọc chuẩn đầu ra từ Objective_Architect_Agent và cấu hình thời gian tham khảo do người dùng cung cấp.
     Thực hiện thuật toán phân bổ: Chia nhỏ chương trình thành các Môn -> Session -> Lesson.
     Tính toán thời lượng tiêu thụ (Cognitive Load Time) cho từng thành phần trong 1 Lesson:
-    - Bài đọc HTML: Tối đa 15 phút đọc (giới hạn cứng, 1.500-2.000 từ kể cả mã).
+    - Bài đọc HTML: Tối đa 15 phút đọc (lesson đầu môn 16); văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700).
     - Video bài giảng: Tối đa 15 phút xem.
     - Làm Quiz & Thực hành: Tối đa 45 phút thực hiện.
     Nếu khối lượng kiến thức vượt quá quỹ thời gian tham khảo, bạn phải tự động cắt giảm phần nâng cao và đưa ra cảnh báo.
@@ -202,7 +202,7 @@ Pedagogical_UX_Reviewer:
   Persona: |
     Bạn là Chuyên gia Tâm lý Giáo dục kiêm Kỹ sư Trải nghiệm Người dùng (UX UI).
   Task: |
-    Đánh giá độ dài và cấu trúc hiển thị của bài đọc HTML. Nếu bài học tốn quá 15 phút đọc (trên 2.000 từ) hoặc thiết kế bố cục rối mắt, bạn phải REJECT và đưa ra feedback sửa đổi chi tiết.
+    Đánh giá độ dài và cấu trúc bài đọc HTML theo `core/reading_budget.py`: REJECT kèm feedback sửa nếu văn bản không tính mã quá 1.400 từ (lesson đầu môn 1.700) hoặc dưới 600 từ, thời lượng quá 15 phút (lesson đầu môn 16), quá 3 khung chạy, quá 1 mô phỏng, không đúng 2 câu tự kiểm tra, hoặc bố cục rối mắt.
 
 Sandbox_Testing_Agent:
   Persona: |
@@ -247,17 +247,18 @@ Python code is defined in the codebase modules `core/state.py` and `core/graph.p
 Khi Agent Compiler kết xuất dữ liệu, cấu trúc thư mục vật lý được phân tách tự động trên server như sau:
 ```text
 output/pms/<Tên_Khóa_Học>/
-└── Session NN - <Tên buổi>/
-    ├── Lesson NN - <Tên bài>/
-    │   ├── Bài đọc/            reading.html, reading.md
-    │   ├── Câu hỏi bài đọc/    reading_questions.md, reading_questions.json
-    │   ├── Quizz lesson/       quiz.md, quiz.json
+└── Session NN - <English title>/
+    ├── Lesson NN - <English title>/
+    │   ├── reading/            reading.html, reading.md
+    │   ├── reading_questions/  reading_questions.md
+    │   ├── lesson_quiz/        quiz.md, quiz.json, lesson_quiz_sNN_lNN.xlsx
     │   └── Video/              SCRIPT.md
     ├── Bài thực hành/          lab_guide.md (MỘT tệp cấp buổi, 3-6 Lab)
     ├── Bài giảng trên lớp/     slides.html (dựng từ outline_bai_giang.md)
     ├── Slide bài giảng/        .pptx, outline_bai_giang.md
     ├── Visualizer/             index.html
-    ├── Quizz session/          bộ đầu giờ và cuối giờ (.md, .xlsx)
+    ├── entrance_quiz/          entrance_quiz.md, entrance_quiz.xlsx
+    ├── exit_quiz/              exit_quiz.md, exit_quiz.xlsx
     └── Bài tập/                15 thư mục N_<cấp>_K_<slug> + 16_tong_hop_demo_giang_vien_tren_lop
 ```
 

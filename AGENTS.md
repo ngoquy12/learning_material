@@ -8,7 +8,7 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 
 1. Trước khi tạo hoặc sửa học liệu, tìm skill khớp việc trong bảng "Danh mục skill" bên dưới.
 2. Mở và làm đúng tệp `goi_ky_nang_hoc_lieu/skills/<tên>/SKILL.md` (đường dẫn tính từ gốc repo). Tài nguyên đi kèm (`reference/`, `scripts/`, `assets/`) nằm cạnh tệp đó; lệnh trong skill chạy từ gốc repo.
-3. Môn thuộc chương trình KS26 áp thêm `docs/ks26/` (hệ thiết kế, hồ sơ nhóm môn, đặc tả môn) đúng như skill chỉ dẫn.
+3. Chuẩn KS26 (`docs/ks26/`: chuẩn chung, hệ thiết kế, hồ sơ nhóm môn) áp cho mọi môn ở bài đọc, câu hỏi bài đọc, quiz lesson và quiz buổi. Skill của phần đợt 2, 3 còn ghi điều kiện riêng thì làm theo skill đó.
 4. Nguồn thật DUY NHẤT của skill là `goi_ky_nang_hoc_lieu/skills/` (không còn thư mục `skills/` ở gốc). Các tệp cửa vào (AGENTS.md, CLAUDE.md, GEMINI.md, `.github/copilot-instructions.md`, `.cursor/rules/`, `.claude/skills/`) sinh bằng `python scripts/sync_agent_entrypoints.py`.
 5. Kiểm chứng bằng các cổng của dự án (`python -m core.harness verify ...`) và script kiểm của từng skill; không báo xong khi chưa chạy kiểm.
 
@@ -33,10 +33,10 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 | `mini_project_generator` | Generate the in-class mini project package of a course session to the Rikkei Education standard - one project that integrates the sessions so far, a 6-section Vietnamese brief, a 100-point rubric, a runnable starter with public pytest tests, a reference solution, hidden tests and a grading guide, accepted by the mini_project harness gate. Output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/mini_project_generator/SKILL.md` |
 | `obsidian_graph_view` | Establish cross-linked Markdown note structure (WikiLinks) compatible with Obsidian Graph View for full course curriculum visualization. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/obsidian_graph_view/SKILL.md` |
 | `practice_session_generator` | Generate the exercise set of a practice (Thực hành / Luyện tập) session to the Rikkei Education standard - 5 runnable exercise packages from level 1 to level 5 (brief, rubric, starter, reference solution with pytest, teacher guide) that share one code base across the session, accepted by the exercise harness gate. Output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/practice_session_generator/SKILL.md` |
-| `quiz_generator` | Generate multiple-choice quiz banks for e-learning: the 5-question lesson quiz (code courses: SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION; non-code courses: CONCEPT, PROCESS_FLOW, SPEC_OR_DIAGRAM_TRACE, COMPARISON, ANTI_PATTERN_DETECTION) and the shared question schema, following Rikkei quiz principles. Use for any request to write lesson quiz questions (Quizz lesson). Session-level 45-question banks use quizz_session. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/quiz_generator/SKILL.md` |
+| `quiz_generator` | Generate multiple-choice quiz banks for e-learning: the 5-question lesson quiz (code courses: SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION; non-code courses: CONCEPT, PROCESS_FLOW, SPEC_OR_DIAGRAM_TRACE, COMPARISON, ANTI_PATTERN_DETECTION) and the shared question schema, following Rikkei quiz principles. Use for any request to write lesson quiz questions (folder lesson_quiz/). Session-level 45-question banks use quizz_session. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/quiz_generator/SKILL.md` |
 | `quizz_session` | Generate comprehensive session-level entrance and exit quizzes based on current and previous lesson topics, exported in the LMS session import template (sheet Template Import Quiz, 14 columns). Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/quizz_session/SKILL.md` |
 | `reading_generator` | Generate or revise the interactive HTML reading material (reading.html, a 15-minute lesson reading) for a programming, database, tooling or concept lesson at Rikkei Education. Fixed 5-section structure (section-1 to section-5), single business scenario, progressive examples, syntax-first explanations, live sandbox or static code cards by technology, step-by-step simulator, self-test. Includes a checker that runs the project's reading gate. Target output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/reading_generator/SKILL.md` |
-| `reading_questions_generator` | Generate exactly 3 practical scenario questions (3 difficulty levels — Thông hiểu/Vận dụng/Phân tích) anchored on reading.html code snippets to verify actual reading comprehension, exported as Markdown (reading_questions.md) inside the 'Câu hỏi bài đọc' folder. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/reading_questions_generator/SKILL.md` |
+| `reading_questions_generator` | Generate exactly 3 practical scenario questions (3 difficulty levels — Thông hiểu/Vận dụng/Phân tích) anchored on reading.html code snippets to verify actual reading comprehension, exported as Markdown (reading_questions.md) inside the reading_questions/ folder. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/reading_questions_generator/SKILL.md` |
 | `session_inclass_exercise_generator` | Generate the 30-minute in-class synthesis exercise (exercise 16 of the session suite, after the 15 exercises by level) for a theory session. It combines all concepts of the session into one enterprise scenario with explicit Input/Output, closed HOW (no code spoilers), a fixed 4-section layout (Mục tiêu, Mô tả bối cảnh và I/O, Các bước thực hiện và quy định kỹ thuật, Checklist nghiệm thu), a 100-point rubric with a Bonus section, 100% accented Vietnamese and no emoji or AI clichés. | `goi_ky_nang_hoc_lieu/skills/session_inclass_exercise_generator/SKILL.md` |
 | `session_reading_compiler` | ARCHIVED, operator-only reference, not used by the pipeline. Synchronize master session reading hub (reading_all.html) with modern light theme, Rikkei Education branding, redundant header stripping, and opacity-based iframe positioning for crisp Mermaid rendering. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/session_reading_compiler/SKILL.md` |
 | `slide_deck` | Build the lecture slide deck file (slide.pptx, "Slide bai giang") for a session. The agent writes ONLY a slides.json of content; the project's deck builder applies the Rikkei template, and two scripts lint the data and measure/render the result. Use for any request to create or fix a PowerPoint lecture deck from lesson readings. Not for slides.html (use slide_html). Output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/slide_deck/SKILL.md` |
@@ -51,7 +51,7 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 
 # Project Rules - Rikkei Education Learning Material Standards
 
-Đây là bản chuẩn DUY NHẤT của AGENTS.md (`goi_ky_nang_hoc_lieu/chuan/AGENTS.md` chỉ là con trỏ tới tệp này). Tệp chỉ dành cho agent vận hành (Claude Code, Antigravity): pipeline KHÔNG nạp nó vào prompt. Quy tắc cho model nằm trong khối `PIPELINE-RULES` của từng `goi_ky_nang_hoc_lieu/skills/*/SKILL.md`; từ cấm, emoji, thẻ ngoặc vuông ở `core/harness/text_rules.py`; định danh, fence, thụt lề ở `core/code_style.py`. Khi tệp này lệch với skill hoặc mã thì skill và mã thắng, và tệp này phải được sửa theo.
+Đây là bản chuẩn DUY NHẤT của AGENTS.md (`goi_ky_nang_hoc_lieu/chuan/AGENTS.md` là bản chép y hệt, sửa cả hai cùng lúc). Tệp chỉ dành cho agent vận hành (Claude Code, Antigravity): pipeline KHÔNG nạp nó vào prompt. Quy tắc cho model nằm trong khối `PIPELINE-RULES` của từng `goi_ky_nang_hoc_lieu/skills/*/SKILL.md`; từ cấm, emoji, thẻ ngoặc vuông ở `core/harness/text_rules.py`; định danh, fence, thụt lề ở `core/code_style.py`. Khi tệp này lệch với skill hoặc mã thì skill và mã thắng, và tệp này phải được sửa theo.
 
 ## Bắt đầu mỗi cuộc trò chuyện
 
@@ -72,27 +72,57 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 - Repo phục vụ nhiều môn (web/HTML/CSS, JavaScript, Python, C, Git, Agile, thiết kế...). KHÔNG mặc định Python. Chọn công cụ theo bản chất môn: môn lập trình chạy được dùng sandbox chạy mã trong trình duyệt (JS, Pyodide cho Python, SQL...); môn khái niệm/công cụ/quy trình (Git, CLI, Agile, kiến trúc, UML) dùng khối lệnh tĩnh, sơ đồ, bảng so sánh, KHÔNG dùng sandbox giả.
 - Chỉ dẫn agent và system prompt viết bằng tiếng Anh. Mọi sản phẩm đầu ra (bài đọc, bài tập, slide, câu hỏi, kịch bản, comment mã, nhãn giao diện, rubric) 100% tiếng Việt có dấu.
 
+## Chuẩn KS26 và phạm vi đã áp dụng
+
+- KS26 (`docs/ks26/KS26_AI_FIRST.md`) là chuẩn của mọi môn, không còn điều kiện theo chương trình.
+- Đợt 1 đã xong: bài đọc, câu hỏi bài đọc, quiz lesson, quiz đầu giờ và cuối giờ, tên thư mục của các phần này và công cụ chuyển đổi môn cũ.
+- Phần của đợt 2 và 3 (slide, lab, bài tập, mini project, video, đề thi) chưa đổi: mục 2, 3, 5, 6 bên dưới và các skill tương ứng giữ nguyên, kể cả điều kiện riêng ghi trong skill.
+- Cho tới khi xong đợt 2 và 3, không chạy pipeline hay chuyển đổi trên môn thật khi chưa có bản sao: slide, lab và bài tập về nhà chưa được bảo vệ khỏi bị ghi đè.
+
+## Cây thư mục và chuyển đổi môn cũ
+
+```text
+<môn>/Session NN - <English title>/
+  Lesson NN - <English title>/
+    reading/             reading.html, reading.md
+    reading_questions/   reading_questions.md
+    lesson_quiz/         quiz.md, quiz.json, lesson_quiz_sNN_lNN.xlsx
+  entrance_quiz/         entrance_quiz.md, entrance_quiz.xlsx
+  exit_quiz/             exit_quiz.md, exit_quiz.xlsx
+```
+
+- Bảng tên duy nhất: `core/course_layout.py`. Thư mục của đợt 2, 3 còn giữ tên cũ (`Video/`, `Slide bài giảng/`, `Bài giảng trên lớp/`, `Bài tập/`, `Bài thực hành/`, `Mini project/`).
+- Buổi và lesson được nhận theo số; thư mục đang có được giữ nguyên tên.
+- Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì pipeline và harness dừng. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
+- Học liệu đợt 1 đã có nội dung trên đĩa được giữ nguyên, trừ khi dùng `--force`. Lesson còn điểm lưu đang dở hoặc bản nháp thì được chạy tiếp.
+
+## Loại buổi
+
+- Loại buổi ghi trong PM quyết định luồng sinh. Tên buổi chỉ được xét khi PM không ghi loại hoặc ghi giá trị không nhận ra.
+- Hai loại đã ghi vẫn để tên buổi chọn luồng: "Kiểm tra" và loại ghép (lý thuyết + thực hành). Cả hai không có quiz đầu giờ, cuối giờ.
+
 ## 0. Nguyên tắc bắt buộc
 
 1. **Bài đọc 5 mục cố định** (`section-1` đến `section-5`):
    - Mục 1, Bài toán thực tế: tiêu đề do LLM sinh theo bài, nêu vấn đề cụ thể. Cấm tiêu đề chung như "Giới thiệu" hoặc chép nguyên tên bài. Tiêu đề tổng quát.
    - Mục 2, Cú pháp và cơ chế: tiêu đề nêu kiến thức kỹ thuật cụ thể. Bài lập trình/cú pháp: mỗi mục con (2.1, 2.2...) có khối chạy thử hoặc minh họa cú pháp ngay bên dưới. Bài khái niệm/công cụ/quy trình: không sandbox rỗng; dùng sơ đồ SVG/Mermaid, bảng so sánh, khối lệnh.
-   - Mục 3, Ví dụ tăng dần: tối thiểu 3 ví dụ (3.1 đơn giản, 3.2 nghiệp vụ, 3.3 doanh nghiệp), mỗi ví dụ có `<h3>` đánh số, khung yêu cầu và mã đầy đủ.
-   - Mục 4, Lỗi thường gặp và cách tránh: lỗi phổ biến, khi nào nên và không nên dùng (ma trận quyết định).
-   - Mục 5, Tóm tắt và tự kiểm tra tương tác 1 trang (nút "Kiểm tra đáp án").
-2. **15-Minute Micro-Learning**: 15 phút đọc (giới hạn cứng), 1.500-2.000 từ kể cả mã, nội dung trọng tâm vào một vấn đề chính. Gọn, dễ quét, nhiều hình; cấm tường chữ.
+   - Mục 3, Ví dụ tăng dần: ba ví dụ 3.1 (đơn giản), 3.2 (thêm một lớp), 3.3 (đầy đủ), mỗi ví dụ có `<h3>` đánh số, câu "Áp dụng mục 2.x", khung "Yêu cầu bài toán" và mã đầy đủ (môn không viết mã: khối lệnh, bảng hoặc sơ đồ).
+   - Mục 4, Lỗi thường gặp và cách tránh: 4.1 kiến thức trọng tâm, 4.2 bảng quyết định, rồi 1 hoặc 2 lỗi, mỗi lỗi một tiêu đề bắt đầu bằng "Lỗi" và đủ bốn phần: Tình huống, (mã sai nếu môn có mã), Chạy thử, Vì sao, Cách sửa.
+   - Mục 5, Tham khảo và tự kiểm tra: liên kết chính thức có thật, khối "Học cùng AI" (tối đa 80 từ, đúng 2 ý), đúng 2 câu tự kiểm tra trắc nghiệm, một nút kiểm tra.
+   - Lesson đầu môn có thêm khối "Định hướng môn học" đặt trước Mục 1.
+2. **15-Minute Micro-Learning**: tối đa 15 phút đọc (lesson đầu môn 16). Văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700); dưới 1.000 từ là cảnh báo, dưới 600 từ là lỗi; không nới 20%. Tối đa 3 khung chạy và 1 mô phỏng. Phút đọc = từ / 150 + dòng mã / 20 + 0,5 × khung chạy + 2 nếu có mô phỏng (`core/reading_budget.py`). Một vấn đề chính; gọn, dễ quét; cấm tường chữ.
 3. **Problem-First**: cấm mở đầu bằng định nghĩa trừu tượng. Trình tự: tình huống thực tế, nỗi đau nghiệp vụ, hạn chế cách cũ, rồi mới khái niệm mới.
 4. **Giàu hình ảnh**: bắt buộc có sơ đồ Mermaid, ảnh 16:9, visualizer khi phù hợp; không chỉ có chữ.
    - Mermaid dùng đúng 5 hình: Bắt đầu/Kết thúc `([...])`; Vào/Ra `[/.../]`; Quyết định `{"..."}`; Xử lý `["..."]`; Mũi tên `-->` hoặc `-->|Đúng|`/`-->|Sai|`. Cấm dùng hình bình hành cho hành động/tính toán.
    - Ảnh: vector phẳng 2D, tối giản, bảng màu doanh nghiệp (navy `#0f172a`, xám slate, xanh lục nhạt). Không chèn banner tiêu đề trong ảnh (tiêu đề thuộc `<h2>` và chú thích "Hình 1.1"). Nhãn trong ảnh 100% tiếng Việt có dấu, thuật ngữ kỹ thuật chuẩn (`API`, `SQL`) và biểu thức mã giữ nguyên tiếng Anh, còn lại tiếng Việt. Bố cục 3 lớp (ngữ cảnh, biến đổi dữ liệu, kết quả); cấm 3D, neon, cyberpunk.
 5. **Câu hỏi theo tình huống**: không hỏi học thuộc; 100% câu hỏi nhắm vào tình huống nghiệp vụ, ứng dụng thực tế.
-6. **Câu hỏi bài đọc chống tìm tắt** (`reading_questions.md`, self_test): kiểm tra người học thật sự đã đọc. Cấm câu hỏi giáo khoa chung ("Git là gì?"). Mỗi câu gắn với dữ liệu, mã, con số, trình tự, lỗi hoặc tham số tình huống riêng của chính bài đó, để tìm kiếm hay AI chung không trả lời được.
-7. **Tự kiểm tra nhúng 1 trang** cuối bài đọc, một nút kiểm tra.
+6. **Câu hỏi bài đọc chống tìm tắt** (`reading_questions.md`, self_test): kiểm tra người học thật sự đã đọc. Cấm câu hỏi giáo khoa chung ("Git là gì?"). Mỗi câu gắn với dữ liệu, mã, con số, trình tự, lỗi hoặc tham số tình huống riêng của chính bài đó, để tìm kiếm hay AI chung không trả lời được. Đúng 3 câu.
+7. **Tự kiểm tra nhúng 1 trang** cuối bài đọc: đúng 2 câu, một nút kiểm tra.
 8. **Video**: AI tạo kịch bản theo khung 3 phần (Mở đầu, Nội dung chính, Kết luận; mỗi phân cảnh có thời lượng, hình ảnh/hành động, lời thoại), mã, sơ đồ 2D, tài nguyên demo; giảng viên thật quay hình, live coding, giải thích. Chuẩn đầy đủ ở mục 6.
 9. **Chất lượng như người viết**: rõ, đủ, trực quan, thực tế, có chuẩn đầu ra đo lường được (động từ Bloom đo lường được, không "hiểu", "ghi nhớ").
     - Từ cấm và cụm sáo rỗng: danh sách duy nhất ở `core/harness/text_rules.py` (validator, cổng, script và khối quy tắc của skill cùng đọc từ đó); không chép tay danh sách vào tệp khác. Dùng "Lỗi thường gặp", "Sai sót phổ biến", "Ngoại lệ cần lưu ý".
     - Tránh so sánh nhất khoa trương ("bậc nhất", "vô cùng", "triệt để").
-10. **Chỉ Light Mode**: khung chứa, thẻ mã, callout, sidebar dùng nền sáng, tương phản cao (`bg-white`, `bg-slate-50`, `border-slate-200`, `text-slate-900`/`700`). Cấm panel nền tối hoặc đen trong bài đọc. Nền pastel dùng chữ tối, không `text-white`.
+10. **Trang nền sáng**: nền trang, khung chứa, thẻ, callout, sidebar dùng nền sáng, tương phản cao (`bg-white`, `bg-slate-50`, `border-slate-200`, `text-slate-900`/`700`). Chỉ khung mã và console được dùng nền tối (hệ thiết kế KS26: `#171719`). Nền pastel dùng chữ tối, không `text-white`. Không dùng lớp `dark:`.
 11. **Ranh giới kiến thức**: chỉ dùng kiến thức đã dạy đến bài hiện tại (bài đọc, mã, bài tập, quiz). Cấm nhắc khái niệm/lệnh chưa học, kể cả trong tên biến và comment. Bài mở đầu/tổng quan/khái niệm: cấm chuỗi lệnh thực thi thuộc bài sau (`git init`, `docker run`, `try-except`, `class`...); tập trung lý do, bài toán tổng quát, infographic, sơ đồ, bảng so sánh. Reviewer phải từ chối nội dung vi phạm.
 12. **Tiêu đề bài sạch**: `<h1>` chỉ là tên chủ đề, cấm tiền tố `Lesson 01 -`, `Bài 01 -`.
 13. **Thứ tự cú pháp**: khi giới thiệu cú pháp, đặt thẻ Cú pháp (Syntax Card) trước, ngay sau là danh sách giải thích từng thành phần; từ khóa/placeholder đặt trong `<code>` in đậm.
@@ -103,11 +133,11 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 
 - Không đoạn văn dài: dùng gạch đầu dòng và gạch con, mỗi ý 1-2 câu, in đậm thuật ngữ.
 - Mục 1 có đúng 1 ảnh bối cảnh 16:9: tối đa 800px, căn giữa, `border-radius: 12px`, `box-shadow: 0 4px 20px rgba(0,0,0,0.08)`, viền `1px solid var(--border-color)`, chú thích in nghiêng ngay dưới.
-- Thẻ so sánh Nên làm/Không nên làm: mã chuẩn có comment tốt đối lại mã dễ lỗi kèm comment giải thích lỗi.
+- Lỗi thường gặp viết theo dạng bốn phần ở nguyên tắc 1; mỗi nhãn mở một đoạn riêng, không đặt trong bảng.
 - Tự kiểm tra: `.selftest-question` có `justify-content: flex-start !important; gap: 8px !important; text-align: left !important;` (cấm `space-between`); `.selftest-answer` và phần tử con `text-align: left !important;`.
-- Trước MỖI sandbox chạy mã (Mục 2, 3) có khung yêu cầu `p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4` nêu bài toán ("Yêu cầu bài toán thực hành: ...").
+- Bài do pipeline sinh: mã Mục 2 là tĩnh, khung chạy (tối đa 3) dành cho Mục 3. Mỗi mục con 2.1–2.3 và mỗi ví dụ Mục 3 có khung "Yêu cầu bài toán" (sky) `p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-slate-800 my-4` đặt trước mã.
 - Đánh số `<h3>` theo mục cha (2.1, 2.2; 3.1, 3.2, 3.3; 4.1, 4.2), cấm đánh số độc lập 1., 2., 3.
-- Visualizer từng bước (theo nguyên tắc 14) rộng 100%: `w-full my-8 rounded-2xl overflow-hidden shadow-xl`; có Play/Pause, Bước trước, Bước sau, Reset; chọn tốc độ (1.5s, 1.0s, 0.5s); tô sáng dòng đang chạy; vùng trạng thái biến/bộ nhớ; vùng console đầu ra (nền sáng theo nguyên tắc 11).
+- Visualizer từng bước (theo nguyên tắc 14) rộng 100%: `w-full my-8 rounded-2xl overflow-hidden shadow-xl`; có Play/Pause, Bước trước, Bước sau, Reset; chọn tốc độ (1.5s, 1.0s, 0.5s); tô sáng dòng đang chạy; vùng trạng thái biến/bộ nhớ; vùng console đầu ra (nền theo nguyên tắc 10). Mỗi trang tối đa 1 mô phỏng.
 - Phong cách: câu, gạch đầu dòng, câu hỏi, giải thích và tiêu đề con kết thúc bằng dấu chấm. Chữ nghiêng chỉ cho chú thích dưới ảnh/sơ đồ. Cấm viết HOA toàn bộ trên tiêu đề, nút, nhãn (dùng Sentence Case hoặc Title Case). Cấm emoji dạng chữ; dùng biểu tượng SVG/Phosphor hoặc nhãn chữ `Lưu ý:`, `Mẹo:`, `Cảnh báo:`. Cấm thẻ ngoặc vuông viết hoa kiểu `[NOTE]`, `[TIP]`, `[WARNING]` (`core/harness/text_rules.py`).
 - Mã: đúng cú pháp; định danh (biến, hàm, lớp) bằng tiếng Anh theo quy ước ngôn ngữ; thụt lề theo `core/code_style.py` (JavaScript, TypeScript, HTML, CSS: 2 khoảng trắng; Python, C, Java, SQL: 4); nhãn khối mã đúng (`python`, `javascript`, `html`, `css`, `bash`, `sql`...).
 
@@ -126,6 +156,11 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và quy trình (tài nguyên đầu vào, bước đánh số); Checklist định lượng dạng `[ ]` để tự kiểm.
 
 ## 4. Quiz (9 nguyên tắc)
+
+- Quiz lesson: 5 câu, 30 giây mỗi câu.
+- Quiz đầu giờ và cuối giờ: 45 câu mỗi bộ, chỉ cho buổi lý thuyết. Buổi lý thuyết đầu tiên của môn (tính trên toàn bộ PM) chỉ có bộ cuối giờ.
+- Mẫu import LMS giữ nguyên.
+
 
 1. Mỗi câu đo đúng 1 khái niệm/kỹ năng cốt lõi của bài.
 2. Không hỏi kiến thức chung tra Google được.
@@ -151,7 +186,7 @@ Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và qu
 
 ## 7. Quy tắc dùng chung
 
-- Mã dùng màu tương phản cao (`#79c0ff` biến, `#7ee787` chuỗi/số, `#ff7b72` từ khóa, `#ffa657` hàm). Console đầu ra: panel terminal font `JetBrains Mono`, chữ `#4ade80` (riêng visualizer trong bài đọc theo nguyên tắc 11).
+- Mã dùng màu tương phản cao (`#79c0ff` biến, `#7ee787` chuỗi/số, `#ff7b72` từ khóa, `#ffa657` hàm). Console đầu ra: panel terminal font `JetBrains Mono`, chữ `#4ade80` (nền theo nguyên tắc 10).
 - Sandbox chạy mã Python dùng Pyodide (`https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js`) với nút Chạy; môn JS chạy mã JS thật trong trình duyệt (ô sửa mã, nút Chạy, console giả lập, chống lặp vô hạn). Môn không chạy mã: không nhúng runtime.
 
 ## 8. Lỗi thường gặp và cách tránh

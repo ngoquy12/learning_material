@@ -19,15 +19,15 @@ python -m core.harness verify <đường dẫn> [--kind K] [--runtime] [--render
 
 | Kind | Nhận diện | Kiểm tra |
 | --- | --- | --- |
-| `reading` | `Bài đọc/*.html` | Cấu trúc 5 mục, từ cấm, emoji, ngân sách từ |
+| `reading` | `reading/*.html` | Cấu trúc 5 mục, từ cấm, emoji, ngân sách từ và thời lượng |
 | `slide_pptx` | `Slide bài giảng/*.pptx` | Kiểm tĩnh bộ slide; `--render` đo chữ tràn bằng PowerPoint |
 | `slide_html` | `Bài giảng trên lớp/slides.html` | Kiểm tĩnh; `--runtime` đo vừa khung và lỗi console. Deck khung KS26 (`<main id="deck">` + `<section class="slide" data-chapter>`) dùng kiểm cấu trúc và đo 3 cỡ màn hình của `check_slides_ks26.py` thay cho đo cỡ chữ và `go(i)` của khung mặc định |
-| `quiz_lesson` | `Quizz lesson/` (`quiz.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz bài |
-| `quiz_session` | `Quizz session/` (`.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz buổi |
+| `quiz_lesson` | `lesson_quiz/` (`quiz.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz bài |
+| `quiz_session` | `entrance_quiz/`, `exit_quiz/` (`.md`, `.xlsx`) | Định dạng và quy tắc câu hỏi quiz buổi |
 | `exercise` | `Bài tập/<số>_<tên>/` | Kiểm tĩnh đề, rubric, starter; `--runtime` chạy test của đáp án mẫu và starter |
 | `lab` | `Bài thực hành/lab_guide.md` | Có mục `## Lab N - ... (K phút)` với số Lab tăng dần, không trùng; mỗi Lab có "Kết quả mong đợi" ngoài khối mã; có mục `Tổng kết` và `Rubric` |
 
-Nhận diện theo tên thư mục cha, không phân biệt hoa thường và dấu tiếng Việt.
+Nhận diện theo tên thư mục cha, không phân biệt hoa thường và dấu tiếng Việt. Môn còn thư mục tên cũ của bài đọc, câu hỏi bài đọc hoặc quiz thì harness báo lỗi và yêu cầu chuyển đổi bằng `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` (`--apply` để thực hiện, `--undo` để trả lại).
 
 Tệp không nhận diện được trong một cây có tài nguyên chỉ được liệt kê ở mức `info` (trạng thái `unknown`, đếm riêng, không tính là đạt). Một tệp lẻ không nhận diện được (không có `--kind`), hoặc một thư mục không có tài nguyên nào được nhận diện, là lỗi (mã 1).
 
@@ -68,7 +68,7 @@ Thiết kế: `docs/superpowers/specs/2026-10-27-harness-plan-design.md`. Mỗi 
 ```yaml
 course_id: ten_thu_muc_mon          # trùng tên thư mục môn
 title: Tên môn
-program: KS26                       # tùy chọn; chỉ ghi khi môn thuộc chương trình KS26
+program: KS26                       # tùy chọn, mặc định KS26; chuẩn KS26 áp cho mọi môn
 tech_stack: ""                      # tùy chọn
 notes: course_spec.md               # tùy chọn, tệp ghi chú tương đối từ thư mục môn
 defaults:
@@ -91,22 +91,22 @@ sessions:
     depends_on_sessions: [0]        # tùy chọn; mặc định: session theory ngay trước
 ```
 
-Tên thư mục so khớp không phân biệt hoa thường và dấu (`Bai doc` khớp `Bài đọc`). Lỗi đặc tả in ra kèm vị trí, ví dụ `sessions[1].lessons[0].resources`.
+Tên thư mục so khớp không phân biệt hoa thường và dấu (`Bai tap` khớp `Bài tập`). Lỗi đặc tả in ra kèm vị trí, ví dụ `sessions[1].lessons[0].resources`.
 
 ### Tài nguyên
 
 | Tài nguyên | Id nhiệm vụ | Đích (tương đối thư mục môn) | Cổng | Skill | Phụ thuộc |
 | --- | --- | --- | --- | --- | --- |
-| `reading` | `s01/l01/reading` | `<session>/<lesson>/Bai doc/reading.html` | `reading` | `reading_generator` | không |
-| `reading_questions` | `s01/l01/reading_questions` | `<session>/<lesson>/Cau hoi bai doc/reading_questions.md` | tồn tại | `reading_questions_generator` | reading của lesson |
-| `quiz_lesson` | `s01/l01/quiz_lesson` | `<session>/<lesson>/Quizz lesson/` | `quiz_lesson` | `quiz_generator` | reading của lesson |
-| `quiz_session` | `s01/quiz_session` | `<session>/Quizz session/` | `quiz_session` | `quizz_session` | mọi reading của session |
-| `exercises` | `s01/exercise_1` … `s01/exercise_N` | `<session>/Bai tap/<i>_*/` | `exercise` | `exercise_generator` | reading của session (theory) hoặc của session phụ thuộc (practice) |
-| `slide_html` | `s01/slide_html` | `<session>/Bai giang tren lop/slides.html` | `slide_html` | `slide_html` | mọi reading của session |
-| `slide_pptx` | `s01/slide_pptx` | `<session>/Slide bai giang/*.pptx` | `slide_pptx` | `slide_deck` | mọi reading của session |
-| `lab` | `s02/lab` | `<session>/Bai thuc hanh/lab_guide.md` | `lab` | `lab_generator` | mọi reading của session phụ thuộc |
+| `reading` | `s01/l01/reading` | `<session>/<lesson>/reading/reading.html` | `reading` | `reading_generator` | không |
+| `reading_questions` | `s01/l01/reading_questions` | `<session>/<lesson>/reading_questions/reading_questions.md` | `reading_questions` | `reading_questions_generator` | reading của lesson |
+| `quiz_lesson` | `s01/l01/quiz_lesson` | `<session>/<lesson>/lesson_quiz/` | `quiz_lesson` | `quiz_generator` | reading của lesson |
+| `quiz_session` | `s01/entrance_quiz`, `s01/exit_quiz` | `<session>/entrance_quiz/`, `<session>/exit_quiz/` | `quiz_session` | `quizz_session` | mọi reading của session |
+| `exercises` | `s01/exercise_1` … `s01/exercise_N` | `<session>/Bài tập/<i>_*/` | `exercise` | `exercise_generator` | reading của session (theory) hoặc của session phụ thuộc (practice) |
+| `slide_html` | `s01/slide_html` | `<session>/Bài giảng trên lớp/slides.html` | `slide_html` | `slide_html` | mọi reading của session |
+| `slide_pptx` | `s01/slide_pptx` | `<session>/Slide bài giảng/*.pptx` | `slide_pptx` | `slide_deck` | mọi reading của session |
+| `lab` | `s02/lab` | `<session>/Bài thực hành/lab_guide.md` | `lab` | `lab_generator` | mọi reading của session phụ thuộc |
 
-Mỗi đích nhận cả tên thư mục cũ và tên tiếng Anh (`docs/ks26/KS26_AI_FIRST.md` mục 8): `reading`, `reading_questions`, `lesson_quiz`, `homework`, `slides`, `lab_guide`. Đặc tả ghi `program: KS26` thì tên tiếng Anh được tìm trước và dùng làm đích gợi ý; môn khác giữ tên cũ. Quiz buổi đặt ở thư mục riêng thành hai nhiệm vụ `s01/entrance_quiz` và `s01/exit_quiz` thay cho `s01/quiz_session`; môn KS26 cần cả hai, trừ khi trước đó chưa có buổi lý thuyết nào thì chỉ cần `exit_quiz`. Buổi còn dùng thư mục `Quizz session/` thì vẫn là một nhiệm vụ.
+Bài đọc, câu hỏi bài đọc, quiz lesson và quiz buổi chỉ nhận tên mới. Thư mục của đợt 2, 3 (`homework`, `slides`, `lab_guide`) nhận cả tên mới (tìm trước) và tên cũ. Quiz buổi là hai nhiệm vụ `s01/entrance_quiz` và `s01/exit_quiz`: chỉ buổi `theory` cần, và buổi `theory` đầu tiên chỉ cần `exit_quiz`; bộ đã có trên đĩa vẫn được liệt kê.
 
 `s01`, `l01` là số thứ tự theo vị trí trong đặc tả. Cổng "tồn tại": đạt khi tệp đích có và không rỗng. Đợt của nhiệm vụ = 1 + đợt lớn nhất của các phụ thuộc.
 

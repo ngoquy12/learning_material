@@ -19,9 +19,9 @@ goi_ky_nang_hoc_lieu/
 
 | Skill | Tạo ra | Đầu ra / vị trí điển hình | Điểm chốt |
 |---|---|---|---|
-| `reading_generator` | Bài đọc tương tác | `Bai doc/reading.html` (các môn viết tay gần đây có thêm `reading.md` cùng nội dung) | 5 mục cố định, tối đa 15 phút (1.500-2.000 từ kể cả mã), một kịch bản nghiệp vụ, ví dụ chạy được, mô phỏng tương tác, hero SVG, câu tự kiểm tra; không emoji |
-| `reading_questions_generator` | 3 câu hỏi kiểm tra đã đọc | `Cau hoi bai doc/reading_questions.md` | 3 mức Thông hiểu, Vận dụng, Phân tích; bám dữ liệu cụ thể trong bài đọc, có gợi ý đáp án |
-| `quiz_generator` | Quiz lesson 5 câu (và lược đồ câu hỏi dùng chung) | `Quizz lesson/quiz.md` và tệp xlsx nhập hệ thống | Mỗi câu một khái niệm, tình huống thực tế, bốn phương án, đáp án đã chạy thật; thứ tự SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION |
+| `reading_generator` | Bài đọc tương tác | `reading/reading.html` và `reading.md` | 5 mục cố định, tối đa 15 phút (văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700)), một kịch bản nghiệp vụ, ví dụ chạy được, tối đa 1 mô phỏng, hero SVG, 2 câu tự kiểm tra; không emoji |
+| `reading_questions_generator` | 3 câu hỏi kiểm tra đã đọc | `reading_questions/reading_questions.md` | 3 mức Thông hiểu, Vận dụng, Phân tích; bám dữ liệu cụ thể trong bài đọc, có gợi ý đáp án |
+| `quiz_generator` | Quiz lesson 5 câu (và lược đồ câu hỏi dùng chung) | `lesson_quiz/quiz.md` và tệp xlsx nhập hệ thống | Mỗi câu một khái niệm, tình huống thực tế, bốn phương án, đáp án đã chạy thật; thứ tự SYNTAX, EXECUTION_FLOW, CODE_TRACE, COMPARISON, TRAP_PREDICTION |
 | `lab_generator` | Hướng dẫn thực hành của cả buổi (MỘT tệp, không còn bài thực hành theo lesson) | `Bai thuc hanh/lab_guide.md` | 3 đến 6 Lab `## Lab N - <tên> (K phút)` bám các bài đọc của buổi; mỗi Lab có Kết quả mong đợi, Điểm kiểm tra, Lỗi hay gặp; cuối tệp có Tổng kết và Rubric; cổng `lab` của `core.harness` |
 | `video_script_generator` | Kịch bản quay video | `Video/SCRIPT.md` | Chỉ sinh kịch bản, không dựng video; ba phần Mở đầu, Nội dung chính, Kết luận; phân cảnh gộp lời đọc và hình |
 | `visualizer_generator` | Mô phỏng tương tác theo chủ đề (chỉ dành cho người vận hành, pipeline không gọi) | khối HTML/JS dùng trong bài đọc hoặc bài giảng | Máy trạng thái bằng JavaScript thuần, lược đồ JSON đầu ra |
@@ -31,7 +31,7 @@ goi_ky_nang_hoc_lieu/
 
 | Skill | Tạo ra | Đầu ra / vị trí điển hình | Điểm chốt |
 |---|---|---|---|
-| `quizz_session` | Quiz cấp buổi 45 câu | `Quizz session/quizz_cuoi_gio.md` và xlsx 13 cột | Bố cục 18 + 15 + 12 câu, độ khó 6, 10, 11; phủ mọi lesson của buổi, không lặp câu quiz lesson |
+| `quizz_session` | Quiz cấp buổi 45 câu mỗi bộ, chỉ buổi lý thuyết | `entrance_quiz/entrance_quiz.md`, `exit_quiz/exit_quiz.md` và xlsx 14 cột | Bộ cuối giờ 18 + 15 + 12 câu; bộ đầu giờ 30 câu bài cũ + 15 câu bài mới (buổi lý thuyết đầu tiên không có) |
 | `exercise_generator` | Bộ bài tập lập trình có chấm tự động | `Bai tap/<N>_<cap_do>_<ten>/` gồm đề, rubric, starter, tài liệu giảng viên, đáp án mẫu | Đề 5 mục, rubric 100 + Bonus 10, "cổng kiểm chứng trước khi giao" (đáp án 100% test, starter chạy được nhưng đỏ, nhiều lời giải sai đều đỏ) |
 | `session_inclass_exercise_generator` | Bài 16: bài tập tổng hợp tại lớp 30 phút (giảng viên làm mẫu) | `Bai tap/16_tong_hop_demo_giang_vien_tren_lop/` (chỉ đề và tiêu chí; không có bài thứ 17) | Một tình huống nghiệp vụ gộp mọi lesson, nêu rõ Input/Output, không lộ lời giải |
 | `session_reading_compiler` | (lưu trữ, không dùng trong pipeline) | trang tổng hợp bài đọc cả buổi, không còn được sinh | Chỉ còn là ghi chép thiết kế cũ cho người vận hành |
@@ -62,7 +62,7 @@ Trong pipeline của dự án, các phần chọn bằng `--parts` gồm `html`,
 ## 4. Quy tắc chung đã chốt (áp dụng cho mọi skill)
 
 - Ngôn ngữ đầu ra: tiếng Việt có dấu, giữ nguyên thuật ngữ và từ khóa tiếng Anh. Không emoji, không thẻ ngoặc vuông kiểu `[NOTE]`, tránh từ sáo rỗng (nhé, bẫy lập trình, thần thánh, bí kíp, tất tần tật, thân mến, thực chiến, gotcha, anti-pattern, khám phá, tuyệt vời).
-- Bài đọc tối đa 15 phút: 1.500-2.000 từ kể cả mã, một vấn đề chính; hằng số `READING_WORD_BUDGET` ở `core/reading_budget.py` của dự án.
+- Bài đọc tối đa 15 phút (lesson đầu môn 16): văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700), một vấn đề chính; hằng số ở `core/reading_budget.py` của dự án. Chuẩn KS26 áp cho mọi môn.
 - Mọi đoạn mã, truy vấn, kết quả và đáp án trong tài liệu phải được CHẠY THẬT trước khi giao; câu hỏi dạng dự đoán có ba đáp án sai thật sự sai.
 - Không gắn cứng một môn hay một công nghệ vào skill hoặc prompt: dự án phục vụ nhiều môn, mọi giá trị riêng của môn nằm trong đặc tả môn.
 - Không tự thêm kiến thức chưa học vào bài, bài tập, quiz hay slide (giữ ranh giới phạm vi từng lesson).

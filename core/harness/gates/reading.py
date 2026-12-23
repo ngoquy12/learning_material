@@ -20,7 +20,7 @@ _LANG_RE = re.compile(r"\blanguage-([A-Za-z0-9_+#-]+)")
 
 
 def course_name_from_path(path: Path) -> str:
-    """Tên thư mục môn khi tệp nằm đúng cấu trúc <môn>/<buổi>/<bài>/Bài đọc/<tệp>; rỗng nếu không đủ cấp. Dấu gạch dưới đổi thành khoảng trắng để khớp theo từ."""
+    """Tên thư mục môn khi tệp nằm đúng cấu trúc <môn>/<buổi>/<bài>/reading/<tệp>; rỗng nếu không đủ cấp. Dấu gạch dưới đổi thành khoảng trắng để khớp theo từ."""
     parents = Path(path).parents
     return course_name_from_dir(parents[3].name) if len(parents) > 3 else ""
 
