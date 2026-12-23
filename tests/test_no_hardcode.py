@@ -56,6 +56,24 @@ class TestSandboxLanguage(unittest.TestCase):
         for call in run.call_args_list:
             self.assertEqual(call.kwargs.get("language"), "javascript")
 
+    def _languages_run(self, html):
+        from agents import reviewer_agents
+
+        state = {"session_id": "S1", "lesson_id": "L1", "technology_stack": "uml", "html_content": html, "quiz_json": [], "core_ssot": {}}
+        with mock.patch("core.sandbox.execute_code_safely", return_value={"status": "SUCCESS", "engine": "x"}) as run, \
+             mock.patch.object(reviewer_agents, "call_llm", return_value='{"status": "APPROVED", "feedback": ""}'), \
+             mock.patch.dict("os.environ", {"GEMINI_API_KEY": "x"}):
+            self.assertEqual(reviewer_agents.sandbox_testing_agent(state)["status"], "APPROVED")
+        return [call.kwargs["language"] for call in run.call_args_list]
+
+    def test_khoi_khong_co_bo_chay_khong_bi_chay_nhu_python(self):
+        """Bài UML đặt nội dung trong khối plaintext: sandbox từng chạy nó như Python nên quiz luôn bị từ chối ba lần."""
+        text = '<pre><code class="language-plaintext">Khách gửi yêu cầu, kho kiểm tra</code></pre>'
+        code = '<pre><code class="language-python">total = 1 + 2</code></pre>'
+        self.assertEqual(self._languages_run(text), [])
+        self.assertEqual(self._languages_run(text.replace("plaintext", "cpp")), [])
+        self.assertEqual(self._languages_run(text + code), ["python"])  # khối chạy được đứng sau vẫn được chạy
+
 
 if __name__ == "__main__":
     unittest.main()

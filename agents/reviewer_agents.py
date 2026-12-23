@@ -717,7 +717,12 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
     from core.sandbox import execute_code_safely
     
     # Extract code between code block tags (capturing language)
-    code_match = re.search(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL)
+    # Chỉ lấy khối thuộc ngôn ngữ có bộ chạy: sandbox chạy mọi ngôn ngữ lạ như Python, nên khối plaintext của môn không có
+    # mã (hoặc khối kết quả) từng làm quiz bị từ chối cả ba lần.
+    from core.sandbox.polyglot_runner import _RUNNERS, normalize_language
+
+    code_blocks = re.finditer(r'<code[^>]*class="[^"]*language-([a-zA-Z0-9_\-]+)[^"]*"[^>]*>(.*?)</code>', html_content, re.DOTALL)
+    code_match = next((m for m in code_blocks if normalize_language(m.group(1)) in _RUNNERS), None)
     if code_match:
         detected_lang = code_match.group(1).lower().strip()
         raw_code = code_match.group(2)
