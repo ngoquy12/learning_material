@@ -6,6 +6,7 @@ from core.memory_context import memory_prompt_block
 from core.utils.text_match import has_any_term
 from config.settings import get_agent_prompt
 from core.llm import call_llm
+from core.reading_budget import MAX_SANDBOXES, MAX_SIMULATORS, SELF_TEST_COUNT
 import re
 
 from core.scope_calculator import validate_text_against_scope
@@ -307,6 +308,70 @@ def check_structural_completeness(html_text: str, tech_stack: str = "") -> str:
 
     return ""
 
+def _ux_review_criteria(tech_stack: str, *, is_non_code: bool, is_orientation: bool, first_lesson: bool,
+                        simulator_optional: bool) -> str:
+    """Tiêu chí mô hình soát bài đọc, khớp khối PIPELINE-RULES của skill reading_generator và bộ kiểm KS26.
+    Một tiêu chí trái với prompt sinh bài sẽ từ chối bài đúng, và sinh lại không sửa được."""
+    if is_orientation:
+        structure = """        1. Structure of a session declared as Orientation:
+           - One lesson with three parts: course overview and roadmap, learning method and prerequisites, demo of the final product. It has NO code, NO sandbox and NO simulator; never ask for them, nor for the parts of an ordinary lesson.
+           - The roadmap names topics of later sessions: that is its purpose, not a digression and not a scope breach."""
+    else:
+        if is_non_code:
+            code_rules = """           - Non-code subject: NO programming code and NO simulator. Never ask for code or a simulator. Content is shown with Mermaid or UML diagrams, tables and scenarios (Gherkin, user stories); a Gherkin block is not programming code."""
+        else:
+            simulator = (
+                "The simulator is optional for this lesson: reject neither its presence nor its absence."
+                if simulator_optional else
+                "Reject a missing simulator only when the lesson teaches executable code."
+            )
+            code_rules = f"""           - Section 2 has a static code card in each of 2.1, 2.2 and 2.3, each adding one increment on the same scenario; never ask for a sandbox in Section 2 (one already there is not a fault).
+           - Runnable code belongs only to Section 3: at most {MAX_SANDBOXES} runnable sandboxes on the page, one code block per example. Code of a technology that does not run in the browser stays static.
+           - The page has at most {MAX_SIMULATORS} step-by-step simulator (2.4, or the end of Section 3) with the code lines, the variable state, a log and controls to step and reset. {simulator} Never ask for sliders, input fields or other controls, and do not judge its JavaScript: a linter checks it."""
+        wrong_code = (
+            " The deliberately wrong code of a mistake is shown on purpose: do not reject it as an error."
+            if not is_non_code else ""
+        )
+        orientation_block = (
+            """
+           - First lesson of the course: a separate block "Định hướng môn học" with three parts stands before Section 1. It has no code and no lesson scenario, and it names topics of later sessions: that is not a digression and not a scope breach."""
+            if first_lesson else ""
+        )
+        structure = f"""        1. Structure:
+           - Five sections: problem, syntax and mechanism, practical examples, summary and common mistakes, references and self-test.{orientation_block}
+{code_rules}
+           - Section 3 has three examples 3.1, 3.2, 3.3, each with the sentence "Áp dụng mục 2.x" and a requirement box.
+           - Section 4 has key takeaways, a decision table and 1 or 2 common mistakes, each with the four labels Tình huống, Chạy thử, Vì sao, Cách sửa. Never ask for more mistakes or for good-versus-bad code pairs.{wrong_code}
+           - Section 5 has reference links, one short block "Học cùng AI" (not a digression, not a stack mismatch) and exactly {SELF_TEST_COUNT} self-test questions."""
+
+    scenario = "" if is_orientation else """
+           - Section 1 is concise: at most 4 short paragraphs and one image with a caption. Reject if it is long-winded or academic.
+           - One real-world scenario runs through Sections 1 to 4 and the self-test."""
+    return f"""
+        IMPORTANT CRITERIA TO INSPECT (word count, reading time and block counts are already checked by a program: do not count them again, and never ask for longer content or extra blocks):
+{structure}
+        2. Lesson focus:
+           - Reading content MUST follow the lesson title and PM Lesson Details above, with no digression into other lessons.
+        3. Technology stack and knowledge scope (CRITICAL):
+           - Cross-check strictly with Target Technology Stack: "{tech_stack}". Any technology confusion or stack mismatch MUST BE REJECTED.
+           - Reject code, data structures, libraries or concepts that go beyond PM Lesson Details and Previous Lessons Info, for example a List in an introductory `for` loop lesson before List is taught. State it in the feedback: "REJECTED: Vượt phạm vi kiến thức - Sử dụng cấu trúc dữ liệu / kiến thức chưa học (List/Dict/Method...) trong bài học này."
+           - One closing sentence that only names a later session is allowed.
+        4. Presentation:
+           - Light page, balanced and pedagogical layout. Reject dark section or card backgrounds; dark code cards and a dark console are allowed.
+        5. Scenario and language:{scenario}
+           - Clear, practical, plain developer Vietnamese. Reject dry academic jargon, unverified formulas or hyperbolic fluff ("khám phá", "vô cùng", "bậc nhất", "tuyệt vời").
+
+        If the content fails any of these criteria, you MUST reject it! Reject for nothing else, except a known recurring defect listed below (if any).
+
+        Response MUST be a valid JSON matching this schema:
+        {{
+            "status": "APPROVED" or "REJECTED",
+            "feedback": "Detailed feedback in Vietnamese highlighting the exact reason (e.g. stack mismatch, digression, unscientific layout, etc.) to help the creator fix it."
+        }}
+        Return only raw JSON. Do not wrap in markdown code blocks.
+"""
+
+
 def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     """
     Pedagogical & UX Reviewer:
@@ -333,6 +398,10 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
     from core.course_nature import course_name_from_dir
 
     _course_name = course_name_from_dir(state.get("course_dir_name", ""))
+    # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây chỉ truyền
+    # lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm như bài lập trình
+    # (5 section, khối mã, giới hạn số từ) trong vòng thử lại.
+    _is_orientation = is_orientation_lesson(_lesson_title, _lesson_details, _session_kind, _is_first)
     is_valid_master, master_errs = validate_resource(
         "READING",
         html_content,
@@ -345,10 +414,7 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             "lesson_type": _session_kind,
             "course_name": _course_name,
             "is_first_lesson": _is_first,
-            # Cùng nguồn quyết định với bộ sinh bài đọc và validator chạy sau. Trước đây
-            # chỉ truyền lesson_type = session_kind ("THEORY") nên bài định hướng bị chấm
-            # như bài lập trình (5 section, khối mã, giới hạn số từ) trong vòng thử lại.
-            "is_orientation": is_orientation_lesson(_lesson_title, _lesson_details, _session_kind, _is_first),
+            "is_orientation": _is_orientation,
         },
     )
     if not is_valid_master:
@@ -436,7 +502,8 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
         prev_lessons = state.get("previous_lessons", [])
         
         t_lower = lesson_title.lower()
-        is_theory_only = is_non_code or has_any_term(t_lower, [
+        # Tiêu đề kiểu giới thiệu, cài đặt: bộ sinh vẫn có thể vẽ mô phỏng, nên có hay không đều được.
+        simulator_optional = has_any_term(t_lower, [
             "giới thiệu", "cài đặt", "môi trường", "ide", "tổng quan", "khái niệm cơ bản", "lý thuyết", "bản chất", "tìm hiểu", "khái quát",
             "lộ trình", "phương pháp", "hướng dẫn", "chuẩn bị", "tài liệu", "đánh giá", "roadmap", "method", "methodology", "study plan",
             "kế hoạch", "milestone", "milestones", "kỹ năng", "tự học"
@@ -446,7 +513,6 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             f"        Review the following HTML reading content for Session: {session_id}, Lesson: {lesson_id}.\n"
             f"        Attempt Number: {attempt_num}\n"
             f"        Target Technology Stack: {tech_stack}\n"
-            f"        Is Theory/Diagram Only Lesson (No Code visualizer needed): {is_theory_only}\n"
             f"        Is Non-Code Subject (Pure diagrams and process modeling): {is_non_code}\n"
             f"        \n"
             f"        PM Lesson Details: {json.dumps(pm_lesson_details, ensure_ascii=False)}\n"
@@ -454,40 +520,9 @@ def html_ux_reviewer(state: AgentState) -> Dict[str, Any]:
             f"        \n"
             f"        HTML Content:\n"
         )
-        _prompt_footer = (
-            "\n"
-            "        IMPORTANT CRITERIA TO INSPECT:\n"
-            "        1. Dynamic Web Visualizer & Interactive Playground Standard:\n"
-            "           - IMPORTANT NOTE: If this is a theory/intro/overview lesson or non-code subject (Is Theory/Diagram Only Lesson = True), the reading material DOES NOT need and MUST NOT have Code Tracker or step-by-step control panels (Start, Pause, Step, Reset). The reviewer MUST NOT penalize missing interactive components. Beautiful, clear, pedagogical layout with static diagrams/flowcharts is sufficient.\n"
-            "           - If this is a non-code subject (Agile Scrum / SAD), verify that NO programming code (Python/JS) is present, and diagrams/specifications are used instead.\n"
-            "           - If this is NOT a theory lesson (Is Theory/Diagram Only Lesson = False), reading material MUST be constructed as an Interactive Web Visualizer Application directly in the browser (complying with `skills/reading_generator/SKILL.md`), including Visualizer Canvas (`visualizer-canvas`), Interactive Control Panel (`▶ Start`, `⏸ Pause`, `⏭ Step`, `↻ Reset` buttons), Sliders & custom input fields, Code Tracker highlighting line-by-line execution (`active-line`), and real-time Terminal Console Log.\n"
-            "           - SPECIAL REVIEWER NOTE: ABSOLUTELY DO NOT reject due to JS runtime logic errors or missing JS functions (pause(), step(), reset()). Full JS engine injection will be handled server-side at a later stage! Your task is strictly to verify if HTML tags exist. If HTML tags exist, PASS IT and ignore JS logic errors.\n"
-            "        2. Lesson Focus & No Digression:\n"
-            "           - Reading content MUST adhere 100% to lesson title and PM Lesson Details above.\n"
-            "           - ABSOLUTELY NO digression into other lessons or unlearned topics.\n"
-            f"        3. Technology Stack & Knowledge Scope Boundary Isolation (CRITICAL):\n"
-            f"           - Cross-check strictly with Target Technology Stack: \"{tech_stack}\". ANY technology confusion or stack mismatch MUST BE REJECTED.\n"
-            "           - STRICT KNOWLEDGE SCOPE BOUNDARY AUDIT: Verify if content contains code, data structures, libraries, or concepts exceeding PM Lesson Details and Previous Lessons Info.\n"
-            '           - EXPLICIT SCOPE BREACH RULE: If a data structure (such as List `[1,2,3]`, Dict `{"a": 1}`, Tuple, Set or method has NOT been taught in previous lessons and is NOT in current lesson details (e.g. using List in an introductory `for` loop / `range()` lesson before List is introduced), YOU MUST REJECT THE CONTENT IMMEDIATELY. State clearly in feedback: "REJECTED: Vượt phạm vi kiến thức - Sử dụng cấu trúc dữ liệu / kiến thức chưa học (List/Dict/Method...) trong bài học này."\n'
-            "        4. Scientific Presentation & Aesthetics:\n"
-            "           - Layout must be pedagogical, balanced, and strictly Light Mode.\n"
-            "           - ABSOLUTELY REJECT if dark background panels (`bg-slate-900`, `bg-black`), dark container cards, or dark mode overrides are used.\n"
-            "        5. Code Snippet Rules:\n"
-            "           - FOR THEORY LESSONS (Is Theory/Diagram Only Lesson = True): Reviewer MUST NOT REJECT when material lacks code or code samples! Omission of code samples in theory lessons is CORRECT behavior. DO NOT flag missing code!\n"
-            "        6. Unified Threaded Real-World Scenario, Concise Problem Statement & Plain Language Audit:\n"
-            "           - Verify Section 1 is concise, punchy, and direct (max 2-3 brief paragraphs/bullets + 16:9 2D flat SVG diagram). Reject if Section 1 is long-winded, dry, or academic.\n"
-            "           - Verify a single unified real-world scenario is threaded continuously across Section 1, Section 2 (syntax variants), Section 3, Section 4, and Section 5.\n"
-            "           - For coding/syntax lessons, verify every syntax subsection in Section 2 (`2.1`, `2.2`...) contains a code sandbox snippet demonstrating that syntax variation progressively expanding on the unified scenario.\n"
-            "           - Verify language is clear, practical, plain developer Vietnamese. Reject if content uses dry academic jargon, unverified formulas, or hyperbolic AI fluff (\"khám phá\", \"vô cùng\", \"bậc nhất\", \"tuyệt vời\").\n"
-            "           \n"
-            "        If the content fails any of these criteria, you MUST reject it!\n"
-            "        \n"
-            "        Response MUST be a valid JSON matching this schema:\n"
-            '        {\n'
-            '            "status": "APPROVED" or "REJECTED",\n'
-            '            "feedback": "Detailed feedback in Vietnamese highlighting the exact reason (e.g. stack mismatch, digression, unscientific layout, missing interactive visualizer components, etc.) to help the creator fix it."\n'
-            "        }\n"
-            "        Return only raw JSON. Do not wrap in markdown code blocks.\n"
+        _prompt_footer = _ux_review_criteria(
+            tech_stack, is_non_code=is_non_code, is_orientation=_is_orientation, first_lesson=_is_first,
+            simulator_optional=simulator_optional,
         )
         user_prompt = _prompt_header + html_content + _prompt_footer
         _memory = memory_prompt_block(state)

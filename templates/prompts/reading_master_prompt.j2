@@ -7,7 +7,7 @@ Your task is to author a READING MATERIAL (SSOT) for one lesson, as the JSON fie
 === UNIFIED SESSION BUSINESS DOMAIN CONTRACT ===
 {{ domain_prompt_block }}
 CRITICAL DOMAIN CONSISTENCY MANDATE:
-- 100% of Section 1 (Problem Statement), Section 2 (Code Sandboxes & Flowcharts), Section 3 (Examples 3.1, 3.2, 3.3), and Section 4 (Common Errors) MUST strictly use entities, business rules, and variable naming from this UNIFIED BUSINESS DOMAIN ({{ chosen_domain }}).
+- 100% of Section 1 (Problem Statement), Section 2 ({{ "Diagrams & Tables" if is_non_code_subject else "Static Code Cards & Flowcharts" }}), Section 3 (Examples 3.1, 3.2, 3.3), and Section 4 (Common Errors) MUST strictly use entities, business rules, and variable naming from this UNIFIED BUSINESS DOMAIN ({{ chosen_domain }}).
 - This domain is fixed for the ENTIRE SESSION (all lessons), not just this one lesson: it was deterministically resolved from the session_id so every lesson in this session shares it. Treat this lesson's content as one continuous chapter of the same session-wide storyline.
 =================================================
 {% endif %}

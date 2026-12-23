@@ -195,3 +195,97 @@ def test_noi_dung_goc_xin_dung_2_cau_tu_kiem_tra():
     source = (ROOT / "agents" / "creators" / "common_utils.py").read_text(encoding="utf-8")
     assert "3 Scenario-based" not in source and "INCLUDING code" not in source
     assert source.split('"self_test": [\n        {{')[1].split('"references"')[0].count('"question"') == rb.SELF_TEST_COUNT
+
+
+# ---------- prompt mà bộ soát bài đọc gửi cho mô hình ----------
+
+@pytest.fixture
+def review_prompt(monkeypatch):
+    """Toàn bộ lời nhắc html_ux_reviewer gửi đi (cả phần hệ thống), không gồm HTML bài đọc; mô hình được thay bằng hàm giả."""
+    from agents import reviewer_agents
+
+    def run(tech_stack="python", **state):
+        sent = []
+        monkeypatch.setenv("GEMINI_API_KEY", "test")
+        monkeypatch.setattr(reviewer_agents, "validate_resource", lambda *a: (True, []))
+        for name in ("check_structural_completeness", "check_unaccented_vietnamese", "check_forbidden_emojis",
+                     "check_knowledge_scope_violations", "check_forbidden_keywords"):
+            monkeypatch.setattr(reviewer_agents, name, lambda *a, **k: "")
+        monkeypatch.setattr(reviewer_agents, "call_llm", lambda system, user, **k: sent.append(f"{system}\n{user}")
+                            or '{"status": "APPROVED", "feedback": ""}')
+        with contextlib.redirect_stdout(io.StringIO()):
+            review = reviewer_agents.html_ux_reviewer({
+                "session_id": "Session 02", "lesson_id": "Lesson 01", "tech_stack": tech_stack, "session_kind": "THEORY",
+                "html_content": "<p>trang</p>", "core_ssot": {"session_title": "Tra đơn hàng"}, **state})
+        assert review["status"] == "APPROVED" and len(sent) == 1
+        return sent[0]
+    return run
+
+
+REVIEW_CASES = {
+    "code": {},
+    "non_code": {"tech_stack": "agile"},
+    "first": {"is_first_lesson": True},
+    "orientation": {"session_kind": "ORIENTATION", "is_first_lesson": True},
+}
+
+
+@pytest.mark.parametrize("case", REVIEW_CASES)
+def test_prompt_soat_khong_con_tieu_chi_cu(review_prompt, case):
+    text = review_prompt(**REVIEW_CASES[case])
+    for old in ("contains a code sandbox snippet", "visualizer-canvas", "Visualizer Canvas", "Sliders", "active-line",
+                "code tĩnh khô khan", "Tạm dừng", "MUST NOT have Code Tracker", "2-3 brief paragraphs",
+                "ABSOLUTELY REJECT if dark background panels", "2.000", "2,000", "15 phút"):
+        assert old not in text, old
+
+
+def test_prompt_soat_mon_co_ma(review_prompt):
+    text = review_prompt()
+    for rule in ("static code card in each of 2.1, 2.2 and 2.3", "never ask for a sandbox in Section 2",
+                 "Runnable code belongs only to Section 3", f"at most {rb.MAX_SANDBOXES} runnable",
+                 f"at most {rb.MAX_SIMULATORS} step-by-step simulator", f"exactly {rb.SELF_TEST_COUNT} self-test questions",
+                 "Áp dụng mục 2.x", "Tình huống, Chạy thử, Vì sao, Cách sửa", "deliberately wrong code", "Học cùng AI",
+                 "at most 4 short paragraphs", "dark code cards"):
+        assert rule in text, rule
+    assert "Định hướng môn học" not in text
+
+
+def test_prompt_soat_tieu_de_gioi_thieu_van_duoc_co_mo_phong(review_prompt):
+    """Bộ sinh vẽ mô phỏng cho mọi bài có mã, kể cả tiêu đề "Giới thiệu ...": bộ soát không được từ chối vì có mô phỏng."""
+    text = review_prompt(core_ssot={"session_title": "Giới thiệu danh sách liên kết"})
+    assert "simulator is optional" in text and "static code card in each of 2.1, 2.2 and 2.3" in text
+
+
+def test_prompt_soat_mon_khong_ma(review_prompt):
+    text = review_prompt(tech_stack="agile")
+    assert "NO programming code" in text and "NO simulator" in text and "Never ask for code" in text
+    assert "Tình huống, Chạy thử, Vì sao, Cách sửa" in text
+    assert "static code card in each" not in text and "deliberately wrong code" not in text
+
+
+def test_prompt_soat_lesson_dau_mon(review_prompt):
+    text = review_prompt(is_first_lesson=True)
+    for rule in ("Định hướng môn học", "names topics of later sessions", "not a digression", "not a scope breach"):
+        assert rule in text, rule
+    assert "static code card in each of 2.1, 2.2 and 2.3" in text
+
+
+def test_prompt_soat_buoi_dinh_huong_khai_bao(review_prompt):
+    text = review_prompt(**REVIEW_CASES["orientation"])
+    assert "three parts" in text and "NO code" in text
+    for rule in ("Định hướng môn học", "static code card in each", "Tình huống, Chạy thử", "self-test questions"):
+        assert rule not in text, rule
+
+
+# ---------- Mục 2 thẻ mã tĩnh: cùng một lời ở mọi prompt ----------
+
+@pytest.mark.parametrize("non_code, label", [(False, "Static Code Cards"), (True, "Diagrams & Tables")])
+def test_prompt_boi_canh_nghiep_vu_khong_nhac_khung_chay_muc_2(non_code, label):
+    text = prompt_for(domain_prompt_block="Kho hàng", chosen_domain="Kho hàng", is_non_code_subject=non_code)
+    assert "Code Sandboxes & Flowcharts" not in text and f"Section 2 ({label}" in text
+
+
+def test_quy_tac_ma_tinh_muc_2_ghi_ro_la_cua_pipeline():
+    skill = (ROOT / "goi_ky_nang_hoc_lieu/skills/reading_generator/SKILL.md").read_text(encoding="utf-8")
+    assert "Pipeline rule (KS26 itself only sets the cap of 3): Section 2 code is static" in skill
+    assert "A page built by hand may place one of its 3 sandboxes in Section 2" in skill
