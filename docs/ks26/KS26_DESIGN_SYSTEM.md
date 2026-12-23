@@ -50,9 +50,9 @@ Nguồn gốc: slide mẫu Session 05 API Gateway (người duyệt gửi), đ�
 
 | Học liệu | Cách áp | Tệp |
 |---|---|---|
-| Slide bài giảng trên lớp | Bắt đầu từ khung đã duyệt, chỉ thay các section và sơ đồ | `skills/slide_html/reference/ks26_slide_frame.html`, ví dụ đầy đủ `skills/slide_html/reference/vi_du_IT301_S01/slides.html` |
-| Bài đọc | Bộ dựng `md_to_reading_html.py` tự áp; trang dựng tay thì chạy `apply_design.py` | `skills/reading_generator/reference/ks26_design.css`, `skills/reading_generator/scripts/apply_design.py` |
-| Video | Bộ thành phần Remotion đã theo hệ này; `scenes.tsx` chỉ dùng `C.*` từ `theme.ts`, không viết mã màu tay | `skills/video_generator/engine/src/lib/{theme.ts, ui.tsx, code.tsx, dsa.tsx}` |
+| Slide bài giảng trên lớp | Bắt đầu từ khung đã duyệt, chỉ thay các section và sơ đồ | `goi_ky_nang_hoc_lieu/skills/slide_html/reference/ks26_slide_frame.html`, ví dụ đầy đủ `goi_ky_nang_hoc_lieu/skills/slide_html/reference/vi_du_IT301_S01/slides.html` |
+| Bài đọc | Bộ dựng `md_to_reading_html.py` tự áp; trang dựng tay thì chạy `apply_design.py` | `goi_ky_nang_hoc_lieu/skills/reading_generator/reference/ks26_design.css`, `goi_ky_nang_hoc_lieu/skills/reading_generator/scripts/apply_design.py` |
+| Video | Bộ thành phần Remotion đã theo hệ này; `scenes.tsx` chỉ dùng `C.*` từ `theme.ts`, không viết mã màu tay | `goi_ky_nang_hoc_lieu/skills/video_generator/engine/src/lib/{theme.ts, ui.tsx, code.tsx, dsa.tsx}` |
 
 Đổi một token thì đổi ở cả ba nơi trên cùng lúc, rồi ghi vào `CHANGELOG_KS26.md`.
 

@@ -22,11 +22,11 @@ Session title, course name, session number, the finished `reading.md`/`reading.h
 2. Write `slides.json` (`{"slides": [...]}`) following `reference/slide_types.md`. Start from `reference/example_slides.json`.
 3. Build (this also lints the data and stops on errors):
    ```bash
-   python skills/slide_deck/scripts/build_deck.py slides.json "<session folder>/Slide bai giang/slide.pptx"
+   python goi_ky_nang_hoc_lieu/skills/slide_deck/scripts/build_deck.py slides.json "<session folder>/Slide bai giang/slide.pptx"
    ```
 4. Check and render:
    ```bash
-   python skills/slide_deck/scripts/check_deck.py "<...>/slide.pptx" --json slides.json --render
+   python goi_ky_nang_hoc_lieu/skills/slide_deck/scripts/check_deck.py "<...>/slide.pptx" --json slides.json --render
    ```
    It prints errors/warnings and writes `slide_anh/sheet_N.png` (6 slides per image).
 5. View every sheet. Fix the JSON (not the pptx) and repeat from step 3. At most 3 rounds; report remaining warnings to the user honestly.

@@ -130,3 +130,19 @@ def test_session_lesson_prefix_must_be_word(tmp_path):
     data = draft_spec(course)
     assert [s["folder"] for s in data["sessions"]] == ["Session 01 - A"]
     assert [x["folder"] for x in data["sessions"][0]["lessons"]] == ["Lesson 01 - X"]
+
+
+def test_draft_reads_english_folders(tmp_path):
+    course = tmp_path / "ks26_demo"
+    write_tree(course, {
+        "Session 01 - Intro/slides/slides.html": "x",
+        "Session 01 - Intro/exit_quiz/exit_quiz.md": "x",
+        "Session 01 - Intro/homework/1_basic_1_a/exercise_brief.md": "x",
+        "Session 01 - Intro/Lesson 01 - A/reading/reading.html": "x",
+        "Session 02 - Practice/lab_guide/lab_guide.md": "x",
+    })
+    s1, s2 = draft_spec(course)["sessions"]
+    assert s1["resources"] == ["quiz_session", "exercises", "slide_html"]
+    assert s1["exercises"] == 1
+    assert s1["lessons"][0]["resources"] == ["reading"]
+    assert s2["kind"] == "practice"

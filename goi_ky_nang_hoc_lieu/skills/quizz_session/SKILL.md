@@ -120,7 +120,7 @@ Session NN - <Ten buoi hoc ASCII>/
 
 Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chuẩn: `docs/ks26/KS26_AI_FIRST.md`, mục 3.2). Môn không thuộc KS26 giữ nguyên mọi mục trên, kể cả việc sinh cả hai bộ khi buổi có bài trước.
 
-1. **Hai bộ.** Môn KS26 làm cả bộ **đầu giờ** và bộ **cuối giờ** (mỗi bộ 45 câu ngân hàng, 15 câu đề phát theo mục 3.3). Buổi lý thuyết đầu tiên chưa có bài trước nên chỉ có bộ cuối giờ.
+1. **Hai bộ.** Môn KS26 làm cả bộ **đầu giờ** và bộ **cuối giờ** (mỗi bộ 45 câu ngân hàng, 15 câu đề phát theo mục 3.3). Buổi lý thuyết đầu tiên chưa có bài trước nên chỉ có bộ cuối giờ. Mỗi bộ một thư mục: `entrance_quiz/` (`entrance_quiz.md`, `.xlsx`) và `exit_quiz/` (`exit_quiz.md`, `.xlsx`).
 2. **Mỗi câu 30 giây.** Mọi câu của bộ cấp buổi cũng phải trả lời được trong 30 giây với sinh viên đã học bài; câu dài hơn thì rút gọn đề thay vì tăng thời gian.
 3. **Mức AI.** Quiz cấp buổi ở mức AI-0. Câu hỏi bám dữ liệu, mã, con số của buổi, không hỏi kiến thức chung mà AI trả lời được mà không cần học bài.
 4. **Ngân sách.** Bộ cuối giờ là hoạt động trên lớp (đề phát 15 câu), không cộng vào ngân sách chuẩn bị bài tối đa 120 phút ở nhà của buổi lý thuyết.

@@ -5,10 +5,10 @@ Cách dùng (trong thư mục KS26_video_remotion, đã bật .venv):
     python scripts/make_video.py "<thư mục Session>"   -> dựng lần lượt mọi Lesson có Video/scenes.tsx
 
 Thư mục Video của lesson cần có:
-    KICH_BAN_THU_AM.md   kịch bản giọng đọc (nguồn sự thật cho lời đọc và phụ đề)
+    narration_script.md  kịch bản giọng đọc (nguồn sự thật cho lời đọc và phụ đề)
     scenes.tsx           các phân cảnh của lesson, viết bằng bộ thành phần trong src/lib
 Script tạo ra trong Video:
-    voice/canhNN.wav, voice/timeline.json   giọng đọc từng cảnh và mốc thời gian từng câu
+    voice/sceneNN.wav, voice/timeline.json   giọng đọc từng cảnh và mốc thời gian từng câu
     video.mp4                               video hoàn chỉnh
     review/sheet.jpg                        ảnh ghép khung hình mỗi cảnh để soát nhanh
 
@@ -155,12 +155,11 @@ def main():
     root = Path(a.folder).expanduser().resolve()
     if root.name.lower() == "video":
         targets = [root]
-    elif (root / "Video" / "scenes.tsx").exists():
-        targets = [root / "Video"]
-    else:
-        targets = sorted(p.parent for p in root.glob("Lesson*/Video/scenes.tsx"))
+    else:  # tên mới video/, học liệu cũ dùng Video/
+        targets = sorted(p.parent for p in root.glob("[Vv]ideo/scenes.tsx")) or sorted(
+            p.parent for p in root.glob("Lesson*/[Vv]ideo/scenes.tsx"))
         if not targets:
-            sys.exit(f"Không thấy Video/scenes.tsx trong {root}")
+            sys.exit(f"Không thấy video/scenes.tsx trong {root}")
     for v in targets:
         print(f"\n=== {v.parent.name} ===")
         make_one(v, a)

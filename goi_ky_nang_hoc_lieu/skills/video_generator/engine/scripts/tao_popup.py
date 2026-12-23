@@ -146,9 +146,9 @@ def write(video: Path, qs: list[dict], times: dict) -> Path:
 
 
 def lessons(root: Path) -> list[Path]:
-    if (root / "Video" / "popup.md").exists():
-        return [root / "Video"]
-    return sorted(p.parent for p in root.glob("Lesson*/Video/popup.md"))
+    """Thư mục video của lesson (tên mới video/, học liệu cũ dùng Video/)."""
+    return sorted(p.parent for p in root.glob("[Vv]ideo/popup.md")) or sorted(
+        p.parent for p in root.glob("Lesson*/[Vv]ideo/popup.md"))
 
 
 def main() -> None:
@@ -176,7 +176,7 @@ def main() -> None:
         out = write(video, qs, times)
         print(f"ĐÃ GHI {name}: {', '.join(f'câu {k} lúc {v} giây' for k, v in times.items())} -> {out.name}")
     if not lessons(root):
-        print("Không thấy Video/popup.md nào")
+        print("Không thấy video/popup.md nào")
     sys.exit(1 if bad else 0)
 
 

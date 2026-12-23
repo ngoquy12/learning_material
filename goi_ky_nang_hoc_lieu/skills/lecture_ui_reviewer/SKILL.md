@@ -5,9 +5,9 @@ description: Visual and layout reviewer for in-class lecture pages. Reviews the 
 
 # Lecture UI Reviewer Skill (Thẩm định giao diện bài giảng trên lớp)
 
-Automated visual and structural review for **`Visualizer/index.html`** (scrolling dashboard) and **`Bai giang tren lop/slides.html`** (slide deck). The implementation is `agents/lecture_ui_reviewer_agent.py`; the generators are `classroom_lecture_generator` (dashboard) and `slide_html` (slides, which has its own stricter checker `skills/slide_html/scripts/check_slides_html.py`).
+Automated visual and structural review for **`Visualizer/index.html`** (scrolling dashboard) and **`Bai giang tren lop/slides.html`** (slide deck). The implementation is `agents/lecture_ui_reviewer_agent.py`; the generators are `classroom_lecture_generator` (dashboard) and `slide_html` (slides, which has its own stricter checker `goi_ky_nang_hoc_lieu/skills/slide_html/scripts/check_slides_html.py`).
 
-**Operator-only skill.** No step of the automatic workflow calls `review_lecture_ui`; run it by hand when you want a second opinion on a dashboard. Acceptance of `slides.html` in the pipeline is the `slide_html` gate of `core.harness` (static checks plus `--runtime` measurement), not this reviewer. The forbidden-style list, the minimum font size and the ALL CAPS rule are read from `skills/slide_html/scripts/check_slides_html.py`, so the reviewer and the gate cannot disagree.
+**Operator-only skill.** No step of the automatic workflow calls `review_lecture_ui`; run it by hand when you want a second opinion on a dashboard. Acceptance of `slides.html` in the pipeline is the `slide_html` gate of `core.harness` (static checks plus `--runtime` measurement), not this reviewer. The forbidden-style list, the minimum font size and the ALL CAPS rule are read from `goi_ky_nang_hoc_lieu/skills/slide_html/scripts/check_slides_html.py`, so the reviewer and the gate cannot disagree.
 
 ---
 

@@ -103,7 +103,7 @@ VĂN PHONG: 100% tiếng Việt có dấu. Giải thích ngay bằng ví dụ đ
 
 Mục này chỉ áp dụng khi đặc tả môn ghi KS26; môn khác giữ nguyên quy tắc ở mục 3 và 4. Mục này nằm ngoài khối `PIPELINE-RULES` nên không đưa vào prompt.
 
-- Môn KS26 dùng skill `video_generator` (giọng tổng hợp cộng cảnh Remotion, đầu ra `Video/KICH_BAN_THU_AM.md` và `Video/video.mp4`). Skill này chỉ dùng khi giảng viên tự quay video.
+- Môn KS26 dùng skill `video_generator` (giọng tổng hợp cộng cảnh Remotion, đầu ra `video/narration_script.md` và `video/video.mp4`). Skill này chỉ dùng khi giảng viên tự quay video.
 - Video là một phần của ngân sách chuẩn bị bài 120 phút mỗi buổi (`docs/ks26/KS26_AI_FIRST.md` mục 1A): mục tiêu 5-7 phút, trần cứng 10 phút.
 - Video không đọc lại toàn bộ bài đọc: chỉ nêu bài toán, ý chính, một ví dụ mã ngắn và lỗi quan trọng nhất; chi tiết để trong bài đọc.
 

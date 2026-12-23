@@ -106,9 +106,9 @@ Nguồn chuẩn: `docs/ks26/KS26_AI_FIRST.md` mục 3.3.6 (chốt 2026-11-06). M
 
 1. **Dùng cho buổi thực hành.** Một bài tổng hợp 30 phút tại lớp, gộp kiến thức các buổi trước đến buổi hiện tại (không chỉ một buổi), cùng bối cảnh nghiệp vụ của môn. Đây là 30 phút còn lại của buổi sau tầng Bắt buộc của lab (`lab_generator` mục 8).
 2. **Cho tên hàm và chữ ký để chấm tự động, không gợi ý cách làm.** Đề vẫn có Đầu vào/Đầu ra rõ và bảng ví dụ; không có thân hàm đã giải và không có bước thuật toán. Có bộ kiểm tra tự chạy và bộ kiểm tra ẩn. Mức AI-0, ghi dòng `Mức AI: AI-0` ở đầu phần yêu cầu.
-3. **Nơi lưu.** `Session NN/Bai tong hop tren lop/` gồm `de_bai.md`, `starter/` (chữ ký, `raise NotImplementedError`, test mẫu) và `Tai lieu giang vien/` (lời giải, `kiem_tra_an/`, ghi chú giảng viên với số test đỏ và xanh thật). Môn KS26 không đánh số bài này thành bài 16 hay 17 trong bộ bài tập về nhà; thư mục riêng ở trên là nơi duy nhất.
+3. **Nơi lưu.** `Session NN/in_class_exercise/` gồm `exercise_brief.md`, `grading_criteria.md`, `starter/` (chữ ký, `raise NotImplementedError`, test mẫu) và `teacher_materials/` (`reference_solutions/`, `hidden_tests/`, ghi chú giảng viên với số test đỏ và xanh thật). Môn KS26 không đánh số bài này thành bài 16 hay 17 trong bộ bài tập về nhà; thư mục riêng ở trên là nơi duy nhất.
 4. **Hai bài tổng hợp của buổi thực hành.** Ngoài bài này còn có bài thực hành về nhà tổng hợp 60-90 phút (xem `exercise_generator` mục 8, mục con 6); hai bài cùng một tình huống nghiệp vụ nhưng bài tại lớp ngắn và hẹp hơn.
-5. **Kiểm chứng.** Cổng `exercise` của dự án nhận bài tổng hợp theo số thứ tự lớn hơn 15 và bố cục bốn mục `##` của bản không starter, nên chưa kiểm được thư mục `Bai tong hop tren lop/` của KS26. Người soạn tự chạy bộ kiểm tra tự chạy trên lời giải (phải xanh hoàn toàn) và trên starter (phải còn đỏ), rồi chạy bộ kiểm tra ẩn trên lời giải; ghi số liệu thật vào ghi chú giảng viên.
+5. **Kiểm chứng.** Cổng `exercise` của dự án nhận bài tổng hợp theo số thứ tự lớn hơn 15 và bố cục bốn mục `##` của bản không starter, nên chưa kiểm được thư mục `in_class_exercise/` của KS26. Người soạn tự chạy bộ kiểm tra tự chạy trên lời giải (phải xanh hoàn toàn) và trên starter (phải còn đỏ), rồi chạy bộ kiểm tra ẩn trên lời giải; ghi số liệu thật vào ghi chú giảng viên.
 
 ## Yêu cầu chung cho đề bài (chốt 2026-12-23)
 

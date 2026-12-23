@@ -1,6 +1,6 @@
 """Dựng slide.pptx từ dữ liệu JSON bằng bộ dựng của dự án (core/renderers/pptx/deck_engine.py).
 
-  python skills/slide_deck/scripts/build_deck.py slides.json "<đầu ra>/slide.pptx" [--template mau.pptx]
+  python goi_ky_nang_hoc_lieu/skills/slide_deck/scripts/build_deck.py slides.json "<đầu ra>/slide.pptx" [--template mau.pptx]
 
 Bước 1: kiểm dữ liệu bằng deck_lint (dừng nếu có lỗi). Bước 2: dựng. Không sửa XML tay, không dùng python-pptx
 để tạo slide: toàn bộ màu, font, bố cục lấy từ template qua bộ dựng.

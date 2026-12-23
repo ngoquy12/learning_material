@@ -30,6 +30,12 @@ def _has(base: Path, name: str, pattern: str | None = None) -> bool:
     return resolve_target(base, [name], pattern) is not None
 
 
+def _has_slides(session: Path, old_name: str, pattern: str) -> bool:
+    """Thư mục cũ dành riêng cho một loại slide; `slides/` (tên mới) chứa cả hai loại nên phải xét tệp bên trong."""
+    old_exists = any(p.is_dir() and normalize_name(p.name) == normalize_name(old_name) for p in session.iterdir())
+    return old_exists or _has(session, "slides", pattern)
+
+
 def _title(folder: str) -> str:
     _, sep, rest = folder.partition(" - ")
     return rest.strip() if sep else ""
@@ -61,10 +67,10 @@ def _exercise_count(session: Path) -> int:
 def _draft_session(session: Path) -> dict:
     exercises = _exercise_count(session)
     present = {
-        "quiz_session": _has(session, "Quizz session"),
+        "quiz_session": any(_has(session, n) for n in ("Quizz session", "entrance_quiz", "exit_quiz")),
         "exercises": exercises > 0,
-        "slide_html": _has(session, "Bai giang tren lop"),
-        "slide_pptx": _has(session, "Slide bai giang"),
+        "slide_html": _has_slides(session, "Bai giang tren lop", "slides.html"),
+        "slide_pptx": _has_slides(session, "Slide bai giang", "*.pptx"),
         "lab": _has(session, "Bai thuc hanh"),
     }
     out: dict = {"folder": session.name}

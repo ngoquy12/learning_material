@@ -26,6 +26,18 @@ class Task:
     forbidden: list[str] = field(default_factory=list)
 
 
+# Tên thư mục cũ (đã chuẩn hóa) -> tên tiếng Anh của KS26 (docs/ks26/KS26_AI_FIRST.md mục 8).
+FOLDER_ALIASES = {
+    "bai doc": "reading",
+    "cau hoi bai doc": "reading_questions",
+    "quizz lesson": "lesson_quiz",
+    "bai tap": "homework",
+    "bai giang tren lop": "slides",
+    "slide bai giang": "slides",
+    "bai thuc hanh": "lab_guide",
+}
+
+
 class PlanError(Exception):
     pass
 
@@ -34,7 +46,24 @@ def _skipped(name: str) -> bool:
     return name.startswith("~$") or normalize_name(name) in SKIP_DIRS
 
 
-def resolve_target(course_dir: Path, parts: list[str], pattern: str | None = None) -> Path | None:
+def _english(part: str) -> str:
+    return FOLDER_ALIASES.get(normalize_name(part), part)
+
+
+def resolve_target(course_dir: Path, parts: list[str], pattern: str | None = None,
+                   english_first: bool = False) -> Path | None:
+    """Tìm đích theo tên thư mục cũ và tên tiếng Anh; `english_first` chọn tên nào được thử trước."""
+    variants = [parts, [_english(p) for p in parts]]
+    if english_first:
+        variants.reverse()
+    for variant in variants:
+        found = _resolve_exact(course_dir, variant, pattern)
+        if found is not None:
+            return found
+    return None
+
+
+def _resolve_exact(course_dir: Path, parts: list[str], pattern: str | None) -> Path | None:
     """Đi từng phần theo normalize_name; phần cuối có thể là mẫu (`*.pptx`, `^3_`)."""
     current = Path(course_dir)
     for part in parts:
@@ -67,20 +96,21 @@ def resolve_target(course_dir: Path, parts: list[str], pattern: str | None = Non
     return None
 
 
-def _disk_hint(course_dir: Path, hint_parts: list[str]) -> str:
-    """Gợi ý đường dẫn: dùng tên thật trên đĩa cho phần tiền tố đã có, phần còn lại giữ theo đặc tả."""
+def _disk_hint(course_dir: Path, hint_parts: list[str], english: bool = False) -> str:
+    """Gợi ý đường dẫn: dùng tên thật trên đĩa cho phần tiền tố đã có, phần còn lại giữ theo đặc tả.
+
+    `english`: môn KS26, thư mục chưa có trên đĩa thì gợi ý tên tiếng Anh."""
     out: list[str] = []
     current: Path | None = Path(course_dir)
     for part in hint_parts:
+        names = [_english(part), part] if english else [part, _english(part)]
         match = None
         if current is not None and current.is_dir():
-            key = normalize_name(part)
-            match = next(
-                (c for c in sorted(current.iterdir(), key=lambda p: p.name)
-                 if normalize_name(c.name) == key and not _skipped(c.name)),
-                None,
-            )
-        out.append(match.name if match else part)
+            for name in names:
+                match = _resolve_exact(current, [name], None)
+                if match is not None:
+                    break
+        out.append(match.name if match else names[0])
         current = match
     return "/".join(out)
 
@@ -96,12 +126,29 @@ def _dep_sessions(spec: CourseSpec, index: int) -> list[int]:
     return []
 
 
+def _quiz_sets(spec: CourseSpec, si: int, course_dir: Path) -> list[str]:
+    """Các bộ quiz buổi nằm ở thư mục riêng (entrance_quiz, exit_quiz); rỗng khi buổi dùng một thư mục `Quizz session`.
+
+    Môn KS26 cần cả hai bộ, trừ buổi chưa có buổi lý thuyết nào trước đó thì chỉ cần bộ cuối giờ."""
+    folder = spec.sessions[si].folder
+    if _resolve_exact(course_dir, [folder, "Quizz session"], None) is not None:
+        return []
+    needed = set()
+    if spec.program == "KS26":
+        needed.add("exit_quiz")
+        if any(s.kind == "theory" for s in spec.sessions[:si]):
+            needed.add("entrance_quiz")
+    return [name for name in ("entrance_quiz", "exit_quiz")
+            if name in needed or _resolve_exact(course_dir, [folder, name], None) is not None]
+
+
 def _sid(si: int) -> str:
     return f"s{si + 1:02d}"
 
 
 def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
     course_dir = Path(course_dir)
+    english = spec.program == "KS26"
     tasks: list[Task] = []
     readings: dict[int, list[str]] = {}
     for si, session in enumerate(spec.sessions):
@@ -112,11 +159,11 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         ]
 
     def add(si, kind, gate, skill, task_id, parts, pattern, hint_parts, deps, li=None, lesson=None):
-        target = resolve_target(course_dir, parts, pattern)
+        target = resolve_target(course_dir, parts, pattern, english_first=english)
         tasks.append(Task(
             id=task_id, kind=kind, gate=gate, skill=skill,
             target=target.resolve() if target else None,
-            target_hint=_disk_hint(course_dir, hint_parts), depends_on=list(deps),
+            target_hint=_disk_hint(course_dir, hint_parts, english), depends_on=list(deps),
             session_index=si, lesson_index=li,
             allowed=list(lesson.allowed) if lesson else [],
             forbidden=list(lesson.forbidden) if lesson else [],
@@ -128,8 +175,13 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         dep_readings = [r for d in _dep_sessions(spec, si) for r in readings[d]]
         res = session.resources
         if "quiz_session" in res:
-            add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/quiz_session",
-                [f, "Quizz session"], None, [f, "Quizz session"], own)
+            quiz_sets = _quiz_sets(spec, si, course_dir)
+            for name in quiz_sets:
+                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/{name}",
+                    [f, name], None, [f, name], own)
+            if not quiz_sets:
+                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/quiz_session",
+                    [f, "Quizz session"], None, [f, "Quizz session"], own)
         if "exercises" in res:
             deps = own if session.kind == "theory" else dep_readings
             for i in range(1, session.exercises + 1):

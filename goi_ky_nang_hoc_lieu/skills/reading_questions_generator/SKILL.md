@@ -226,6 +226,7 @@ Mục này chỉ áp dụng khi đặc tả môn ghi rõ KS26 (tài liệu chu�
 2. **Gợi ý đáp án ngắn.** Khối gợi ý của mỗi câu giữ 2-3 gạch đầu dòng, nằm trong khoảng 2-4 dòng mà cổng `reading_questions` cho phép.
 3. **Mức AI-0 và chống tra cứu.** Câu hỏi bám mã, con số hoặc dữ liệu chỉ có trong bài đọc, để một câu trả lời chung từ AI không thay được việc đã đọc bài. Cổng đã bắt buộc trích nguyên văn từ `reading.md`; mục này chỉ nhắc chọn đoạn trích mang dữ liệu riêng của bài thay vì đoạn mã quen thuộc.
 4. **Không đổi ma trận.** Vẫn đúng 3 câu theo ba mức, nguồn duy nhất là `reading_questions.md`, đối chiếu với `reading.md` khi có.
+5. **Thư mục.** Tệp câu hỏi ở `reading_questions/reading_questions.md`, bài đọc ở `reading/`, quiz lesson ở `lesson_quiz/` (thay cây thư mục ở mục 4).
 
 ## Đặt tên bằng tiếng Anh (chốt 2026-12-23)
 

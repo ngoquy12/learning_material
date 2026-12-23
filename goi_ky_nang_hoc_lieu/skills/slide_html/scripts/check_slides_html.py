@@ -1,6 +1,6 @@
 """Kiểm tra slides.html (bài giảng chiếu trên lớp): vừa khung, lỗi console, phong cách bị cấm, cỡ chữ.
 
-  python skills/slide_html/scripts/check_slides_html.py slides.html [--viewports 1366x768,1920x1080,1280x720]
+  python goi_ky_nang_hoc_lieu/skills/slide_html/scripts/check_slides_html.py slides.html [--viewports 1366x768,1920x1080,1280x720]
                                                          [--shots thư_mục_ảnh] [--clicks 15]
 
 Với từng độ phân giải: kích hoạt lần lượt từng slide bằng go(i), đo chiều cao nội dung so với khung (tràn DỌC

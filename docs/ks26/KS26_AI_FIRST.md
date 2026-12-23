@@ -37,7 +37,7 @@ Sinh viên chuẩn bị bài trên e-learning trong **2 giờ buổi tối** tr�
 
 - Buổi có ít hơn 4 lesson được phép dùng phần thời gian dư cho ví dụ, nhưng mỗi bài đọc vẫn không quá 1.300 từ.
 - Đặc tả môn ghi bảng ngân sách cho từng buổi lý thuyết; người soạn kiểm tra tổng ≤ 120 phút trước khi viết.
-- **Cách đo (chốt 2026-11-05)**, chạy `skills/reading_generator/scripts/dem_thoi_luong.py reading.md` (thêm `--first` cho lesson đầu môn):
+- **Cách đo (chốt 2026-11-05)**, chạy `goi_ky_nang_hoc_lieu/skills/reading_generator/scripts/dem_thoi_luong.py reading.md` (thêm `--first` cho lesson đầu môn):
   - Từ văn bản: cụm có chữ hoặc số trên `reading.md`, không tính khối mã, khối kết quả, chú thích HTML, URL, ký hiệu Markdown; bảng, câu tự kiểm tra, "Học cùng AI" có tính. Trang HTML hiện thêm vài trăm từ nhãn giao diện là bình thường.
   - Dòng mã: dòng không trống của khung chạy, mã tĩnh, mã sai.
   - Thời gian ước lượng cho sinh viên trung bình = từ văn bản / 150 + dòng mã / 20 + 0,5 phút mỗi khung chạy + 2 phút mô phỏng. Với 1.300 từ, 3 khung chạy và 1 mô phỏng, phần mã còn khoảng 45-55 dòng; bài ít chữ hơn được nhiều mã hơn (ví dụ bài tự cài một lớp).
@@ -68,10 +68,10 @@ Mỗi đề thực hành, bài tập, Mini project và đề thi ghi rõ mức A
 ### 3.2. Câu hỏi bài đọc, quiz lesson, quiz cấp buổi
 - Giữ mức AI-0 và nguyên tắc chống tra cứu: câu hỏi bám dữ liệu, mã, con số riêng của bài để AI chung không trả lời thay được.
 - Quiz cấp buổi của KS26 gồm **cả bộ đầu giờ và bộ cuối giờ** (mỗi bộ 45 câu ngân hàng, 15 câu đề phát; chốt 2026-12-23). Buổi lý thuyết đầu tiên của môn chưa có bài trước nên chỉ có bộ cuối giờ.
-- **Câu hỏi popup trong video (chốt 2026-11-06).** Mỗi video lesson có đúng 2 câu trắc nghiệm hiện giữa video, tệp `Video/popup.md` viết đúng khuôn `quiz.md` (bốn phương án, đáp án, giải thích, phản hồi khi chọn sai), thêm dòng `**Mốc:** "cụm"` chép nguyên văn từ một câu của lời đọc; popup hiện khi giọng đọc xong câu đó.
+- **Câu hỏi popup trong video (chốt 2026-11-06).** Mỗi video lesson có đúng 2 câu trắc nghiệm hiện giữa video, tệp `video/popup.md` viết đúng khuôn `quiz.md` (bốn phương án, đáp án, giải thích, phản hồi khi chọn sai), thêm dòng `**Mốc:** "cụm"` chép nguyên văn từ một câu của lời đọc; popup hiện khi giọng đọc xong câu đó.
   - Câu hỏi hỏi về **nội dung riêng của video**: ví dụ, nhân vật, con số, hình minh họa mà video vừa nói ("Trong video, khi chị Lan hỏi..., con số được nêu là bao nhiêu?"). Không hỏi kiến thức chung mà sinh viên tự suy ra được hoặc tra AI được. Không hỏi con số sinh viên tự tính được từ dữ kiện có trong chính câu hỏi (ví dụ "n bằng 4 thì bảng có bao nhiêu ô").
   - Mỗi câu ở một cảnh khác nhau, xếp theo thứ tự xuất hiện, tránh cảnh mở đầu và cảnh kết; mức AI-0.
-  - Kiểm tra cụm mốc: `python scripts/tao_popup.py <Lesson|Session> --check`. Sau khi có giọng (`voice/timeline.json`), chạy không có `--check` để ghi `**Thời điểm:**` vào `popup.md` và xuất `Video/Popup_SessionNN_LessonNN.xlsx` (định dạng tệp nhập quiz, thêm sheet "Mốc thời gian").
+  - Kiểm tra cụm mốc: `python scripts/tao_popup.py <Lesson|Session> --check`. Sau khi có giọng (`voice/timeline.json`), chạy không có `--check` để ghi `**Thời điểm:**` vào `popup.md` và xuất `video/Popup_SessionNN_LessonNN.xlsx` (định dạng tệp nhập quiz, thêm sheet "Mốc thời gian").
 
 ### 3.3. Buổi thực hành (`lab_generator`) và bài tập (`exercise_generator`)
 1. **Phân tầng bắt buộc/nâng cao.** Mỗi buổi thực hành có:
@@ -84,10 +84,10 @@ Mỗi đề thực hành, bài tập, Mini project và đề thi ghi rõ mức A
    - Sinh viên: (1) chạy test có sẵn hoặc tự viết test biên để phát hiện lỗi; (2) chỉ ra dòng gây lỗi và nguyên nhân; (3) sửa; (4) ghi **nhật ký giữ – sửa – loại bỏ** (bảng: đoạn mã, quyết định, lý do, bằng chứng).
    - Người soạn tự cài lỗi có chủ đích (hoặc lấy mã thật do AI sinh rồi kiểm chứng), ghi danh sách lỗi, test bắt lỗi và số test đỏ thật vào tài liệu giảng viên. Đề cho sinh viên không lộ lỗi (không chú thích kiểu "LỖI Ở ĐÂY").
    - Phần cài đặt cốt lõi của buổi vẫn ở mức AI-0.
-4. **Bài tập về nhà buổi lý thuyết: ngân hàng 16 bài** (chốt 2026-11-06), 4 mức × 4 bài: Cơ bản (C1-C4), Nâng cao/vận dụng (N1-N4), Phân tích (P1-P4), Sáng tạo (S1-S4). Đề giao mặc định theo cơ cấu chuẩn 6 bài (2 cơ bản, 2 nâng cao, 1 phân tích, 1 sáng tạo) chọn từ ngân hàng; giảng viên và hệ thống quyết số bài giao thực tế. Mỗi bài **ngắn và dễ hiểu**: đề khoảng 100-150 từ, một bối cảnh nghiệp vụ, Đầu vào/Đầu ra kèm ví dụ, Mức AI. Cơ bản và Nâng cao có khung chữ ký và kiểm tra tự chạy; Phân tích là đọc mã, đo, so sánh hoặc phản biện mã AI (ít nhất 1 bài AI-2 trong ngân hàng); Sáng tạo để sinh viên tự thiết kế, tự viết test, chấm bằng tiêu chí và bộ kiểm tra ẩn. Phạm vi: buổi đó và các buổi trước. Thư mục `Session NN/Bai tap ve nha/`. Chi tiết: `exercise_generator` mục 9.
+4. **Bài tập về nhà buổi lý thuyết: ngân hàng 16 bài** (chốt 2026-11-06), 4 mức × 4 bài: Cơ bản (C1-C4), Nâng cao/vận dụng (N1-N4), Phân tích (P1-P4), Sáng tạo (S1-S4). Đề giao mặc định theo cơ cấu chuẩn 6 bài (2 cơ bản, 2 nâng cao, 1 phân tích, 1 sáng tạo) chọn từ ngân hàng; giảng viên và hệ thống quyết số bài giao thực tế. Mỗi bài **ngắn và dễ hiểu**: đề khoảng 100-150 từ, một bối cảnh nghiệp vụ, Đầu vào/Đầu ra kèm ví dụ, Mức AI. Cơ bản và Nâng cao có khung chữ ký và kiểm tra tự chạy; Phân tích là đọc mã, đo, so sánh hoặc phản biện mã AI (ít nhất 1 bài AI-2 trong ngân hàng); Sáng tạo để sinh viên tự thiết kế, tự viết test, chấm bằng tiêu chí và bộ kiểm tra ẩn. Phạm vi: buổi đó và các buổi trước. Thư mục `Session NN/homework/`. Chi tiết: `exercise_generator` mục 8.
 6. **Buổi thực hành có thêm hai bài tổng hợp (chốt 2026-11-06)**, tổng hợp kiến thức các buổi trước đến buổi hiện tại, trong một tình huống nghiệp vụ:
-   - **Bài tổng hợp tại lớp, 30 phút** (`session_inclass_exercise_generator`): Đầu vào/Đầu ra rõ, chỉ cho tên hàm và chữ ký để chấm tự động, không gợi ý cách làm; mức AI-0. Thư mục `Bai tong hop tren lop/`.
-   - **Bài thực hành về nhà tổng hợp, 60-90 phút**: một bài lớn hơn, nhiều chức năng, chấm tự động bằng test có sẵn và bộ kiểm tra ẩn; có thể có một phần AI-2 kèm nhật ký. Thư mục `Bai thuc hanh ve nha/`.
+   - **Bài tổng hợp tại lớp, 30 phút** (`session_inclass_exercise_generator`): Đầu vào/Đầu ra rõ, chỉ cho tên hàm và chữ ký để chấm tự động, không gợi ý cách làm; mức AI-0. Thư mục `in_class_exercise/`.
+   - **Bài thực hành về nhà tổng hợp, 60-90 phút**: một bài lớn hơn, nhiều chức năng, chấm tự động bằng test có sẵn và bộ kiểm tra ẩn; có thể có một phần AI-2 kèm nhật ký. Thư mục `home_practice/`.
 5. **Bài tập luôn có bối cảnh nghiệp vụ.** Ví dụ môn thuật toán: tra cứu học viên, xếp hạng điểm, hàng đợi yêu cầu, nhật ký truy cập; không đặt đề khô kiểu "tính tổng mảng", "in tam giác sao". Mẫu lỗi cho bài phản biện AI và công cụ kiểm thử lấy theo mục 6, 7 của hồ sơ nhóm môn.
 
 ### 3.4. Mini project
@@ -104,7 +104,7 @@ Mỗi đề thực hành, bài tập, Mini project và đề thi ghi rõ mức A
 
 | Loại buổi | Cấp lesson | Cấp buổi |
 |---|---|---|
-| Lý thuyết | Bài đọc (`reading.md` + `reading.html`), câu hỏi bài đọc (3 câu), quiz lesson (5 câu), video (`Video/`: `KICH_BAN_THU_AM.md`, `scenes.tsx`, `video.mp4` theo `video_generator`), câu hỏi popup trong video (`Video/popup.md`, đúng 2 câu) | Slide bài giảng trên lớp (`slide_html`, hệ thiết kế KS26), quiz đầu giờ và cuối giờ, bài tập về nhà (ngân hàng 16 bài, mục 3.3.4) |
+| Lý thuyết | Bài đọc (`reading.md` + `reading.html`), câu hỏi bài đọc (3 câu), quiz lesson (5 câu), video (`video/`: `narration_script.md`, `scenes.tsx`, `video.mp4` theo `video_generator`), câu hỏi popup trong video (`video/popup.md`, đúng 2 câu) | Slide bài giảng trên lớp (`slide_html`, hệ thiết kế KS26), quiz đầu giờ và cuối giờ, bài tập về nhà (ngân hàng 16 bài, mục 3.3.4) |
 | Thực hành | Không có | Hướng dẫn lab nhiều chặng (tầng Bắt buộc khoảng 90 phút) có phân tầng + bài phản biện mã AI; bài tổng hợp tại lớp 30 phút; bài thực hành về nhà tổng hợp (mục 3.3.6) |
 | Mini project | Không có | Đề, khung code, test chấm tự động, tiêu chí chấm, tài liệu giảng viên |
 | Hackathon / Thi cuối môn | Không có | Theo `hackathon_exam_generator`: đề mẫu (docx, pdf, starter-kit, đáp án, bộ chấm tự động), ngân hàng trắc nghiệm, sau khi duyệt là bộ 12 đề |
@@ -149,7 +149,7 @@ Mọi biến, hàm, lớp, khóa JSON, tên tệp và tên thư mục đều là
 | `Quiz lesson/` | `lesson_quiz/` (`quiz.md`, `quiz.json`, `lesson_quiz_sNN_lNN.xlsx`) |
 | `Video/`, `KICH_BAN_THU_AM.md` | `video/`, `narration_script.md` (tệp giọng tự sinh `scene01.wav`) |
 | `Quiz dau gio/`, `Quiz cuoi gio/` | `entrance_quiz/` (`entrance_quiz.md`, `.xlsx`), `exit_quiz/` (`exit_quiz.md`, `.xlsx`) |
-| `Bai tap ve nha/` | `homework/<level>_<n>_<slug>/` |
+| `Bai tap ve nha/` | `homework/<N>_<level>_<k>_<slug>/` (N từ 1 đến 16, đứng đầu tên để cổng `exercise` nhận ra) |
 | `de_bai.md`, `tieu_chi_cham...md` | `exercise_brief.md`, `grading_criteria.md` |
 | `Tai lieu giang vien/`, `loi_giai/`, `kiem_tra_an/` | `teacher_materials/`, `reference_solutions/`, `hidden_tests/` |
 | `Slide bai giang/` | `slides/` |

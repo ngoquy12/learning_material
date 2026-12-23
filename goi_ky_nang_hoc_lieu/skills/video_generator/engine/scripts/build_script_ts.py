@@ -1,6 +1,6 @@
 """Sinh src/current/script.ts từ kịch bản thu âm.
 
-    python scripts/build_script_ts.py "<.../Video/KICH_BAN_THU_AM.md>" src/current/script.ts
+    python scripts/build_script_ts.py "<.../video/narration_script.md>" src/current/script.ts
 
 Đọc: dòng tiêu đề "# Kịch bản thu âm – Lesson NN: <tên bài>", dòng "Môn: <mã môn> <tên môn> · ..."
 và các khối "## Phân cảnh N – <tiêu đề>" + "> <lời đọc>".
@@ -28,7 +28,7 @@ def main():
     meta, scenes = parse(open(src, encoding="utf-8").read(), "scene" if src.endswith("narration_script.md") else "canh")
     if not scenes:
         sys.exit("Không đọc được phân cảnh nào trong kịch bản.")
-    ts = ("// Sinh tự động từ KICH_BAN_THU_AM.md bởi scripts/build_script_ts.py. Không sửa tay.\n"
+    ts = ("// Sinh tự động từ kịch bản đọc bởi scripts/build_script_ts.py. Không sửa tay.\n"
           "export type SceneText = {id: string; title: string; text: string};\n"
           f"export const META = {json.dumps(meta, ensure_ascii=False)};\n"
           "export const SCENES: SceneText[] = " + json.dumps(scenes, ensure_ascii=False, indent=2) + ";\n")

@@ -9,26 +9,28 @@ Skill chỉ cho môn thuộc chương trình KS26 (đặc tả môn ghi `program
 
 Ví dụ chuẩn đã duyệt: IT-301 Session 01 Lesson 01, xem `reference/vi_du_IT301_L01/` (kịch bản và `scenes.tsx`).
 
-## 1. Đầu ra (trọn trong thư mục Video của lesson)
+## 1. Đầu ra (trọn trong thư mục `video/` của lesson)
 
 ```
 Lesson NN - .../
-└── Video/
-    ├── KICH_BAN_THU_AM.md     kịch bản giọng đọc (nguồn sự thật cho lời đọc và phụ đề)
+└── video/
+    ├── narration_script.md    kịch bản giọng đọc (nguồn sự thật cho lời đọc và phụ đề)
     ├── scenes.tsx             các phân cảnh của lesson, viết bằng bộ thành phần ở mục 5
-    ├── voice/                 canhNN.wav + timeline.json (mốc từng câu) + durations.json   (sinh tự động)
+    ├── voice/                 sceneNN.wav + timeline.json (mốc từng câu) + durations.json   (sinh tự động)
     ├── video.mp4              video 1920x1080, 30 fps                                     (sinh tự động)
     └── review/sheet.jpg       ảnh ghép khung hình mỗi cảnh để soát                         (sinh tự động)
 ```
+
+Học liệu làm trước ngày 2026-12-23 giữ `Video/KICH_BAN_THU_AM.md` và `canhNN.wav`; các script nhận cả hai bộ tên.
 
 Claude viết hai tệp đầu. Ba mục sau do lệnh `make_video.py` sinh ra trên máy người dùng (mục 7).
 
 ## 2. Thứ tự làm
 
 1. Bài đọc của lesson đã được duyệt (video là bản rút gọn bằng lời của bài đọc; bài đọc là bản đầy đủ và mở rộng).
-2. Viết `KICH_BAN_THU_AM.md` theo mục 3 và mục 4.
+2. Viết `narration_script.md` theo mục 3 và mục 4.
 3. Viết `scenes.tsx` theo mục 5 và mục 6. Cụm canh thời điểm copy nguyên từ dòng `> ` của kịch bản.
-4. Chép hai tệp vào thư mục Video của lesson, chạy kiểm tra không dựng (`--no-render`, mục 7) qua shell của máy người dùng nếu có.
+4. Chép hai tệp vào thư mục `video/` của lesson, chạy kiểm tra không dựng (`--no-render`, mục 7) qua shell của máy người dùng nếu có.
 5. Nhờ người dùng chạy `make_video.py` (một lệnh cho cả lesson hoặc cả session).
 6. Lấy `review/sheet.jpg` (và cắt thêm khung hình nếu cần), soát theo mục 8, sửa, dựng lại.
 
@@ -72,9 +74,9 @@ Không phiên âm từng âm tiết kiểu "rích kây ét". Chưa nghe duyệt 
 
 ## 3B. Câu hỏi popup trong video (chốt 2026-11-06)
 
-- Mỗi video có `Video/popup.md`: **đúng 2 câu** trắc nghiệm, đúng khuôn `quiz.md` của lesson (`## Câu N (Nội dung video)`, bốn phương án A-D, `**Đáp án: X**`, `**Giải thích:**`, `**Phản hồi khi chọn sai:**`), thêm dòng cuối `**Mốc:** "cụm chép nguyên văn từ một câu của lời đọc"`.
+- Mỗi video có `video/popup.md`: **đúng 2 câu** trắc nghiệm, đúng khuôn `quiz.md` của lesson (`## Câu N (Nội dung video)`, bốn phương án A-D, `**Đáp án: X**`, `**Giải thích:**`, `**Phản hồi khi chọn sai:**`), thêm dòng cuối `**Mốc:** "cụm chép nguyên văn từ một câu của lời đọc"`.
 - Hỏi nội dung riêng của video (ví dụ, nhân vật, con số, hình vừa xuất hiện), không hỏi kiến thức chung tự suy ra hoặc tra AI được, không hỏi con số tự tính được từ dữ kiện trong câu hỏi. Mỗi câu ở một cảnh khác nhau, theo thứ tự, tránh cảnh 1 và cảnh cuối.
-- `python scripts/tao_popup.py <Lesson|Session> --check` kiểm cụm mốc (chạy được khi chưa có giọng). Có giọng rồi thì chạy không `--check`: ghi `**Thời điểm:**` (giọng đọc xong câu chứa cụm, tính cả 1 giây nghỉ cuối mỗi cảnh như `Lesson.tsx`) và xuất `Video/Popup_SessionNN_LessonNN.xlsx`. Sửa lời đọc thì chạy lại sau khi tạo giọng lại.
+- `python scripts/tao_popup.py <Lesson|Session> --check` kiểm cụm mốc (chạy được khi chưa có giọng). Có giọng rồi thì chạy không `--check`: ghi `**Thời điểm:**` (giọng đọc xong câu chứa cụm, tính cả 1 giây nghỉ cuối mỗi cảnh như `Lesson.tsx`) và xuất `video/Popup_SessionNN_LessonNN.xlsx`. Sửa lời đọc thì chạy lại sau khi tạo giọng lại.
 
 ## 3C. Lesson Thực hành thao tác công cụ (bổ sung 2026-11-13, IT103)
 
@@ -83,7 +85,7 @@ Lesson có dạng bài **Thực hành** (thao tác trên công cụ như Figma, 
 - Mỗi bước thao tác trong bài đọc có 1-2 cảnh riêng, mô phỏng từng cú bấm: con trỏ di chuyển và bấm (`ClickCursor` trong `web.tsx`), panel hoặc hộp thoại bật ra đúng vị trí trên giao diện công cụ, phím tắt hiện thành phím bấm, kết quả trước và sau. Lời đọc dẫn theo thứ tự thao tác ("bấm vào…, giữ phím…, kéo sang…").
 - Giữ mạch mở đầu, bài toán, lỗi thường gặp, tổng kết như mục 3; tên nút, menu, phím tắt bằng tiếng Anh chỉ hiện trên màn hình.
 
-## 4. Định dạng `KICH_BAN_THU_AM.md` (script đọc đúng mẫu này)
+## 4. Định dạng `narration_script.md` (script đọc đúng mẫu này)
 
 ```markdown
 # Kịch bản thu âm – Lesson 01: <Tiêu đề video, không chứa mã>
@@ -91,7 +93,7 @@ Lesson có dạng bài **Thực hành** (thao tác trên công cụ như Figma, 
 Môn: <Tên môn> · <số> phân cảnh · ...
 
 ## Phân cảnh 1 – <Tiêu đề cảnh>
-File: `canh01`
+File: `scene01`
 
 > <Lời đọc của cả phân cảnh, một đoạn, có thể có **in đậm** để nhấn giọng>
 

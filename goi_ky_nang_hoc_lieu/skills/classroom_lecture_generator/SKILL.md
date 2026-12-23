@@ -61,4 +61,4 @@ The builder turns `compute_logic` into a function with `new Function("params", .
 2. No horizontal overflow at 1366 and 1920 px width; no unrendered `{{`, `undefined`, `NaN` or `[object Object]`.
 3. No glass, blur, gradient, pulse animation, emoji or ALL CAPS labels (search the HTML for `backdrop`, `gradient`, `animate-pulse`).
 4. Cross-check the snippet outputs by running them for real; the trace text must match.
-5. Optionally run the lecture UI review by hand (`skills/lecture_ui_reviewer`, operator-only).
+5. Optionally run the lecture UI review by hand (`goi_ky_nang_hoc_lieu/skills/lecture_ui_reviewer`, operator-only).

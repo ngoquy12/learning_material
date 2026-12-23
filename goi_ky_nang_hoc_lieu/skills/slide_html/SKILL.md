@@ -25,7 +25,7 @@ Session title, the list of lessons with their finished readings, the output fold
 3. Write the slides with the recipes in section 3. Put simulation code in the final `<script>` block, one function group per slide with the slide id as prefix (`s4Next`, `s4Reset`).
 4. Check and take screenshots:
    ```bash
-   python skills/slide_html/scripts/check_slides_html.py "<...>/slides.html" --shots "<scratch>/shots"
+   python goi_ky_nang_hoc_lieu/skills/slide_html/scripts/check_slides_html.py "<...>/slides.html" --shots "<scratch>/shots"
    ```
 5. View every `sheet_N.png`. Fix, and repeat step 4. At most 3 rounds; report what remains honestly.
 
@@ -70,6 +70,7 @@ Sections 0-6 stay the default and are not changed by this section. When the cour
 4. **The opening line is a practical question** set in the running example, not a list sentence such as "Hệ thống lại toàn bộ kiến thức của ...".
 5. **No knowledge beyond the lessons**, not even under an "advanced" label.
 6. **Keep the design system.** Copy `reference/ks26_slide_frame.html` and replace only the `<section>` elements and the diagram functions. No change to CSS, fonts, colors, navigation or motion.
+7. **Output path.** `<session folder>/slides/slides.html` (instead of `Bai giang tren lop/slides.html`).
 
 ### 7.2 Procedure
 
@@ -80,7 +81,7 @@ Sections 0-6 stay the default and are not changed by this section. When the cour
 5. Write the slides into a copy of the frame. Animated diagrams are functions in the `diagrams` object of the script, drawn with the helpers `box`, `label`, `line`, `path`, `cells`, `packet`; the shared effect classes (`.n`, `.p`, `.bar`, `.col`, `.cell`, `.rise`) run on their own. Chapter numbers in `data-chapter`: `00` opening, `01`-`04` parts, `END`. No other libraries than the GSAP and ScrollTrigger already loaded by the frame.
 6. Check, view every `sheet_N.png`, fix and repeat (at most 3 rounds):
    ```bash
-   python skills/slide_html/scripts/check_slides_ks26.py "<...>/slides.html" --shots "<scratch>/shots" \
+   python goi_ky_nang_hoc_lieu/skills/slide_html/scripts/check_slides_ks26.py "<...>/slides.html" --shots "<scratch>/shots" \
        --forbid "<characters, scenario and data identifiers of the readings, comma separated>"
    ```
    `--forbid` is how the "own example" rule is enforced: pass the old names so that any reuse is an error.

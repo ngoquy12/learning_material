@@ -5,7 +5,7 @@ description: Generate the exercise set of a practice (Thực hành / Luyện t�
 
 # Practice Session Generator Skill - Rikkei Education Standards
 
-A practice session reuses the exercise package of `skills/exercise_generator/SKILL.md`: the same JSON contract (`templates/prompts/exercise_package.j2`), the same pipeline rules (its `PIPELINE-RULES` block is appended to the prompt) and the same gate (`python -m core.harness verify "<session>/Bài tập/<N>_..." --kind exercise --runtime`). This file only fixes what is specific to a practice session. Code: `agents/creators/practice_package_creator.py`.
+A practice session reuses the exercise package of `goi_ky_nang_hoc_lieu/skills/exercise_generator/SKILL.md`: the same JSON contract (`templates/prompts/exercise_package.j2`), the same pipeline rules (its `PIPELINE-RULES` block is appended to the prompt) and the same gate (`python -m core.harness verify "<session>/Bài tập/<N>_..." --kind exercise --runtime`). This file only fixes what is specific to a practice session. Code: `agents/creators/practice_package_creator.py`.
 
 ## 1. What a practice session contains
 

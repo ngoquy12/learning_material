@@ -47,6 +47,7 @@ class Defaults(_Strict):
 class CourseSpec(_Strict):
     course_id: str
     title: str = ""
+    program: Literal["", "KS26"] = ""
     tech_stack: str = ""
     notes: str = ""
     defaults: Defaults = Field(default_factory=Defaults)

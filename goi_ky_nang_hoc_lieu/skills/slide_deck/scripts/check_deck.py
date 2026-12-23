@@ -1,6 +1,6 @@
 """Kiểm tra bộ slide .pptx ĐÃ DỰNG: văn bản, cỡ chữ, hình học và, trên Windows có PowerPoint, đo chữ tràn thật.
 
-  python skills/slide_deck/scripts/check_deck.py deck.pptx [--json slides.json] [--render] [--out thư_mục_ảnh]
+  python goi_ky_nang_hoc_lieu/skills/slide_deck/scripts/check_deck.py deck.pptx [--json slides.json] [--render] [--out thư_mục_ảnh]
 
 Có --render: mở bằng PowerPoint (COM), đo chiều cao chữ thật của từng khung, xuất ảnh từng slide và ghép
 `sheet_N.png` (6 slide mỗi ảnh) để XEM BẰNG MẮT. Không có PowerPoint thì chỉ ước lượng và in cảnh báo

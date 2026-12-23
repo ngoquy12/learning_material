@@ -28,7 +28,7 @@ Môn IT-1xx, IT-2xx đã sản xuất trước KS26 bằng gói gốc; khi làm 
 5. **Bộ hình video:** thư viện thành phần trong `engine/src/lib/` dùng cho nhóm môn này.
 6. **Phản biện mã AI (AI-2):** mẫu lỗi điển hình để cài vào "mã do AI sinh", cách sinh viên làm lộ lỗi (test, đo, eval).
 7. **Thực hành:** công cụ kiểm thử, bộ kiểm tra ẩn, cách chấm.
-8. **Kinh nghiệm theo công nghệ:** trỏ tới nhóm B của `skills/lessons_learned/SKILL.md`.
+8. **Kinh nghiệm theo công nghệ:** trỏ tới nhóm B của `goi_ky_nang_hoc_lieu/skills/lessons_learned/SKILL.md`.
 
 ## Mở một nhóm môn mới
 

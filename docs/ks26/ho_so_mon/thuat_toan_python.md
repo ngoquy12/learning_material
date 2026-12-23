@@ -37,4 +37,4 @@ Trạng thái: **Đã kiểm chứng** qua IT-301 Session 01-09 (2026-10-28 đ�
 - `lessons_learned` B9 (Python cho CTDL & GT).
 
 ## Ví dụ đã duyệt
-- Bài đọc, video: IT-301 Session 01-09 trên `Desktop/KS26_hoc_lieu/IT-301 CTDL GT/`; slide: `skills/slide_html/reference/vi_du_IT301_S01/`; video: `skills/video_generator/reference/vi_du_IT301_L01/`.
+- Bài đọc, video: IT-301 Session 01-09 trên `Desktop/KS26_hoc_lieu/IT-301 CTDL GT/`; slide: `goi_ky_nang_hoc_lieu/skills/slide_html/reference/vi_du_IT301_S01/`; video: `goi_ky_nang_hoc_lieu/skills/video_generator/reference/vi_du_IT301_L01/`.

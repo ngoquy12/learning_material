@@ -68,6 +68,7 @@ Thiết kế: `docs/superpowers/specs/2026-10-27-harness-plan-design.md`. Mỗi 
 ```yaml
 course_id: ten_thu_muc_mon          # trùng tên thư mục môn
 title: Tên môn
+program: KS26                       # tùy chọn; chỉ ghi khi môn thuộc chương trình KS26
 tech_stack: ""                      # tùy chọn
 notes: course_spec.md               # tùy chọn, tệp ghi chú tương đối từ thư mục môn
 defaults:
@@ -104,6 +105,8 @@ Tên thư mục so khớp không phân biệt hoa thường và dấu (`Bai doc`
 | `slide_html` | `s01/slide_html` | `<session>/Bai giang tren lop/slides.html` | `slide_html` | `slide_html` | mọi reading của session |
 | `slide_pptx` | `s01/slide_pptx` | `<session>/Slide bai giang/*.pptx` | `slide_pptx` | `slide_deck` | mọi reading của session |
 | `lab` | `s02/lab` | `<session>/Bai thuc hanh/lab_guide.md` | `lab` | `lab_generator` | mọi reading của session phụ thuộc |
+
+Mỗi đích nhận cả tên thư mục cũ và tên tiếng Anh (`docs/ks26/KS26_AI_FIRST.md` mục 8): `reading`, `reading_questions`, `lesson_quiz`, `homework`, `slides`, `lab_guide`. Đặc tả ghi `program: KS26` thì tên tiếng Anh được tìm trước và dùng làm đích gợi ý; môn khác giữ tên cũ. Quiz buổi đặt ở thư mục riêng thành hai nhiệm vụ `s01/entrance_quiz` và `s01/exit_quiz` thay cho `s01/quiz_session`; môn KS26 cần cả hai, trừ khi trước đó chưa có buổi lý thuyết nào thì chỉ cần `exit_quiz`. Buổi còn dùng thư mục `Quizz session/` thì vẫn là một nhiệm vụ.
 
 `s01`, `l01` là số thứ tự theo vị trí trong đặc tả. Cổng "tồn tại": đạt khi tệp đích có và không rỗng. Đợt của nhiệm vụ = 1 + đợt lớn nhất của các phụ thuộc.
 

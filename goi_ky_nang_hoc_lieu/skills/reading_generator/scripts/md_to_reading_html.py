@@ -29,7 +29,7 @@ Hệ thiết kế KS26 (docs/ks26/KS26_DESIGN_SYSTEM.md): sau khi dựng, trang 
 scripts/apply_design.py (phông Space Grotesk, tông ấm, khung mã tối, nhãn "Mã môn · Session · Lesson · Bài đọc").
 
 Cách dùng:
-    python md_to_reading_html.py "<.../Bai doc>"    -> ghi "<.../Bai doc>/reading.html"
+    python md_to_reading_html.py "<.../reading>"    -> ghi "<.../reading>/reading.html"
 """
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ from apply_design import apply as apply_design  # noqa: E402
 
 
 def eyebrow_for(folder: Path) -> str:
-    """Nhãn đầu bài "IT-301 · Session 01 · Lesson 02 · Bài đọc" suy từ tên thư mục (.../<Môn>/Session NN - .../Lesson NN - .../Bai doc)."""
+    """Nhãn đầu bài "IT-301 · Session 01 · Lesson 02 · Bài đọc" suy từ tên thư mục (.../<Môn>/Session NN - .../Lesson NN - .../reading)."""
     parts = []
     lesson, session, course = folder.resolve().parent, folder.resolve().parent.parent, folder.resolve().parent.parent.parent
     m = re.match(r"([A-Z]{2,}-?\d+)", course.name)

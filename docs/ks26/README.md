@@ -17,7 +17,7 @@ Một môn được coi là thuộc KS26 khi đặc tả môn ghi dòng `program
 
 ## Skill đi kèm
 
-- `skills/video_generator/`: dựng video bài học (giọng đọc tổng hợp và cảnh Remotion) cho môn KS26.
-- `skills/hackathon_exam_generator/`: ra đề Hackathon và thi cuối môn cho môn KS26.
+- `goi_ky_nang_hoc_lieu/skills/video_generator/`: dựng video bài học (giọng đọc tổng hợp và cảnh Remotion) cho môn KS26.
+- `goi_ky_nang_hoc_lieu/skills/hackathon_exam_generator/`: ra đề Hackathon và thi cuối môn cho môn KS26.
 
 Hai skill này cần công cụ ngoài cài trên máy người dùng (xem phần đầu `SKILL.md` của từng skill). Các skill khác của dự án đọc tài liệu trong thư mục này khi đặc tả môn ghi KS26.

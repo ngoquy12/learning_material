@@ -1,6 +1,6 @@
 """Kiểm tra một bài đọc reading.html: chạy bộ kiểm tra có sẵn của dự án và thêm các kiểm tra mà nó chưa có.
 
-  python skills/reading_generator/scripts/check_reading.py reading.html --tech-stack javascript
+  python goi_ky_nang_hoc_lieu/skills/reading_generator/scripts/check_reading.py reading.html --tech-stack javascript
          [--course-name "NodeJS"] [--title "Tên bài"] [--orientation] [--no-budget]
 
 Bộ kiểm tra của dự án (core/validators/reading_validator.py): id section-1..section-5, Mục 3 có mã và ít nhất
