@@ -57,7 +57,8 @@ def main() -> None:
     _fake_environment()
     from fake_llm import FakeLLM
 
-    fake = FakeLLM(CONFIG["answers"], CONFIG["log"], CONFIG.get("long_reading", False))
+    fake = FakeLLM(CONFIG["answers"], CONFIG["log"], CONFIG.get("long_reading", False),
+                   CONFIG.get("reject_quiz", False), CONFIG.get("raise_for", ""))
     import core.llm
 
     # Trước mọi import khác: các module lấy hàm bằng `from core.llm import call_llm`.

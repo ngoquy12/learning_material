@@ -32,10 +32,13 @@ def _dump(value) -> str:
 
 
 class FakeLLM:
-    def __init__(self, answers_path: Path, log_path: Path, long_reading: bool = False):
+    def __init__(self, answers_path: Path, log_path: Path, long_reading: bool = False,
+                 reject_quiz: bool = False, raise_for: str = ""):
         self.answers = json.loads(Path(answers_path).read_text(encoding="utf-8"))
         self.log_path = Path(log_path)
         self.long_reading = long_reading
+        self.reject_quiz = reject_quiz
+        self.raise_for = raise_for  # "Session 01/Lesson 02": blueprint và bài đọc của lesson này hỏng vì lỗi dịch vụ
         self._lock = threading.Lock()
 
     # -------------------------------------------------------------- cửa vào
@@ -46,7 +49,13 @@ class FakeLLM:
         handler = getattr(self, "_on_" + re.sub(r"\W+", "_", name).lower(), None)
         if handler is None:
             self._unknown(agent_name, user_prompt)
-        return handler(system_prompt, user_prompt)
+        if name == "Reading_Creator_SSOT" and self.raise_for == f"{session_id}/{lesson_id}":
+            raise RuntimeError("Dịch vụ LLM giả ngừng trả lời")
+        try:
+            return handler(system_prompt, user_prompt)
+        except BaseException as err:  # câu trả lời viết sẵn không khớp yêu cầu: pipeline có thể nuốt lỗi này, nhật ký thì không
+            self._record("UNKNOWN", session_id, lesson_id, f"{agent_name}: {type(err).__name__}: {err}", user_prompt)
+            raise
 
     def call_llm_with_images(self, system_prompt, user_prompt, image_paths, agent_name="Vision_Agent", session_id="", lesson_id="") -> str:
         self._record(agent_name, session_id, lesson_id, system_prompt, user_prompt)
@@ -154,6 +163,8 @@ class FakeLLM:
 
     def _on_sandbox_agent(self, system, user):
         self._need(user, "Quiz JSON", "status", "feedback")
+        if self.reject_quiz:
+            return _dump({"status": "REJECTED", "feedback": "Câu 2 có hai phương án đúng"})
         return _dump({"status": "APPROVED", "feedback": ""})
 
     def _on_reading_questions_agent(self, system, user):

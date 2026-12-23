@@ -39,19 +39,32 @@ from core.artifact_status import (
 # Người rà soát mở trang này để tìm việc phải làm, không phải để ngắm thứ đã xong.
 _PRIORITY = {
     "failed": 0,
-    "needs_review": 1,
-    "pending": 2,
-    "approved": 3,
-    "skipped": 4,
+    "blocked": 1,
+    "needs_review": 2,
+    "pending": 3,
+    "kept": 4,
+    "approved": 5,
+    "skipped": 6,
 }
 
 _CATEGORY_LABEL = {
     "failed": "Hỏng — cần xử lý",
+    "blocked": "Bị chặn — cần sửa PM",
     "needs_review": "Cần người rà lại",
     "pending": "Chưa hoàn tất",
+    "kept": "Giữ bản cũ — lượt này không kiểm lại",
     "approved": "Đạt chuẩn",
     "skipped": "Không áp dụng",
 }
+
+
+# Nhóm cần người xử lý; các nhóm còn lại không làm lượt chạy thành chưa xong.
+_ACTION_CATEGORIES = ("failed", "blocked", "needs_review", "pending")
+
+
+def needs_action(status: Any) -> bool:
+    """Trạng thái này còn cần người xử lý (hỏng, bị chặn, chờ duyệt, chưa hoàn tất hoặc không nhận ra được)."""
+    return categorize(status) in _ACTION_CATEGORIES
 
 
 def categorize(status: Any) -> str:
@@ -63,6 +76,10 @@ def categorize(status: Any) -> str:
     if is_skipped(status):
         return "skipped"
     normalized = normalize(status)
+    if normalized is ArtifactStatus.BLOCKED:
+        return "blocked"
+    if normalized is ArtifactStatus.KEPT:
+        return "kept"
     if normalized in (ArtifactStatus.APPROVED, ArtifactStatus.APPROVED_WITH_WARNINGS,
                       ArtifactStatus.PUBLISHED):
         return "approved"
@@ -98,7 +115,7 @@ class DashboardData:
     @property
     def needs_attention(self) -> int:
         c = self.counts()
-        return c.get("failed", 0) + c.get("needs_review", 0) + c.get("pending", 0)
+        return sum(c.get(category, 0) for category in _ACTION_CATEGORIES)
 
 
 def _last_feedback(state: Dict[str, Any], artifact: str) -> str:
@@ -158,7 +175,7 @@ def build_dashboard_data(
             reason = reason_of(status)
 
             feedback = ""
-            if category in ("failed", "needs_review", "pending"):
+            if category in _ACTION_CATEGORIES:
                 feedback = _last_feedback(state, artifact)
             audit = scope_audits.get(artifact) if isinstance(scope_audits, dict) else None
             if isinstance(audit, dict) and audit.get("violations"):
@@ -214,6 +231,8 @@ h1 { font-size:22px; margin:0 0 4px; }
 .card.failed .n { color:#b91c1c; }
 .card.needs_review .n { color:#b45309; }
 .card.pending .n { color:#0369a1; }
+.card.blocked .n { color:#b91c1c; }
+.card.kept .n { color:#64748b; }
 .card.approved .n { color:#15803d; }
 .card.skipped .n { color:#64748b; }
 .wrap { overflow-x:auto; background:#fff; border:1px solid #e2e8f0; border-radius:10px; }
@@ -227,6 +246,8 @@ tr:last-child td { border-bottom:none; }
 .badge.failed { background:#fee2e2; color:#b91c1c; }
 .badge.needs_review { background:#fef3c7; color:#b45309; }
 .badge.pending { background:#e0f2fe; color:#0369a1; }
+.badge.blocked { background:#fee2e2; color:#b91c1c; }
+.badge.kept { background:#f1f5f9; color:#475569; }
 .badge.approved { background:#dcfce7; color:#15803d; }
 .badge.skipped { background:#f1f5f9; color:#64748b; }
 .fb { color:#475569; font-size:12px; max-width:520px; }
@@ -348,6 +369,7 @@ __all__ = [
     "ArtifactRow",
     "DashboardData",
     "categorize",
+    "needs_action",
     "build_dashboard_data",
     "render_dashboard_html",
     "write_dashboard",

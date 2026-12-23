@@ -50,6 +50,7 @@ def main_entry():
     from core.source_guard import SourceGuard
 
     guard = SourceGuard.start()
+    code = 0
     try:
         # 2. Handle AI PM syllabus automated design (--generate-pm)
         if args.generate_pm:
@@ -62,9 +63,11 @@ def main_entry():
             return
 
         # 3. Handle main course material generation workflow
-        execute_course_workflow(args)
+        code = execute_course_workflow(args)
     finally:
         guard.report()
+    if code:  # đã chạy hết mọi đơn vị nhưng còn đơn vị hỏng, bị chặn hoặc chờ duyệt
+        sys.exit(code)
 
 if __name__ == '__main__':
     main_entry()

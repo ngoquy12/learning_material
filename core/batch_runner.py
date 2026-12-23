@@ -13,6 +13,9 @@ import traceback
 import concurrent.futures
 from typing import List, Dict, Any, Callable, Tuple
 
+from core.artifact_status import ArtifactStatus
+from core.exceptions import PrerequisiteBlockedError
+
 class BatchLessonExecutor:
     """
     Executes a list of lesson states concurrently using a managed ThreadPoolExecutor.
@@ -29,6 +32,11 @@ class BatchLessonExecutor:
             res_state = workflow_fn(state)
             print(f"  [Batch Executor] [SUCCESS] Successfully finished: {lesson_id}")
             return res_state, None
+        except PrerequisiteBlockedError as exc:
+            print(f"  [Batch Executor] [BLOCKED] {lesson_id}: {exc.reason}")
+            state.setdefault("artifacts_status", {})["session"] = ArtifactStatus.BLOCKED
+            state["batch_error"], state["batch_blocked"] = exc.reason, True
+            return state, exc
         except Exception as exc:
             traceback.print_exc()
             print(f"  [Batch Executor] [FAILED] Error processing {lesson_id}: {exc}")

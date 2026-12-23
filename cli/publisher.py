@@ -192,15 +192,21 @@ def handle_approval_command(args) -> bool:
     return True
 
 
-def write_review_dashboard(course: str, states: list, course_dir) -> None:
-    """Dựng trang rà soát cuối lượt chạy và in đường dẫn cho người vận hành."""
+def write_review_dashboard(course: str, rows: list, course_dir) -> None:
+    """Dựng trang rà soát từ danh sách kết quả của lượt chạy (core/run_results.py) và in đường dẫn cho người vận hành."""
     try:
         from pathlib import Path as _Path
 
+        from core.artifact_status import is_skipped
         from core.review_dashboard import build_dashboard_data, write_dashboard
+        from core.run_results import dashboard_input
 
         destination = _Path(course_dir) / "review_dashboard.html"
-        written = write_dashboard(course, states, destination)
+        if destination.is_file() and all(is_skipped(row.get("status")) for row in rows):
+            print(f"\n[Rà soát] Lượt chạy này không xử lý đơn vị nào; giữ trang tổng hợp đang có: {destination}")
+            return
+        states, file_paths = dashboard_input(rows, course_dir)
+        written = write_dashboard(course, states, destination, file_paths)
         if not written:
             return
 
@@ -262,11 +268,10 @@ def print_generation_summary(summary: list):
         print(f"  - Video Script: {s['video_script_file']}")
         print()
 
-    # Đơn vị hết lượt thử mà vẫn chưa đạt được đánh dấu PENDING_HUMAN_REVIEW (hoặc
-    # FAILED). Liệt kê lại ở CUỐI báo cáo để không bị lẫn vào danh sách như đã xuất bản.
-    from core.artifact_status import is_failed, needs_human_review
+    # Liệt kê lại ở CUỐI báo cáo những đơn vị còn cần người xử lý để không bị lẫn vào danh sách như đã xuất bản.
+    from core.run_results import unfinished_units
 
-    flagged = [s for s in summary if needs_human_review(s.get("status")) or is_failed(s.get("status"))]
+    flagged = unfinished_units(summary)
     if flagged:
         print("=====================================================================")
         print(f"CẢNH BÁO: {len(flagged)} đơn vị CHƯA ĐẠT kiểm duyệt, CẦN DUYỆT TAY trước khi dùng:")

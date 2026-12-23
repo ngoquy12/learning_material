@@ -11,7 +11,7 @@ from core.persistence import lesson_checkpoint_key, save_checkpoint
 from core.existing_content import KEPT_NOTE, is_placeholder_html, reading_path
 from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.retry_feedback import clear_retry_feedback, set_retry_feedback
-from core.exceptions import GenerationError
+from core.exceptions import GenerationError, PrerequisiteBlockedError
 from core.scope_gate import STATUS_SCOPE_WARNING, audit_artifact_scope, record_scope_audit
 from core.session_types import SessionType, detect_session_type, is_part_allowed
 from agents import (
@@ -118,10 +118,11 @@ def node_prerequisite_check(state: AgentState) -> AgentState:
     if not is_valid and (stops_all or session_id in blocked):
         blocker_count = prereq_result.get("stats", {}).get("blocker_count", 0)
         where = "" if stops_all else f"{session_id}: "
-        raise ValueError(
+        raise PrerequisiteBlockedError(
             f"\n[PM CHƯA ĐẠT CHUẨN TUẦN TỰ] {where}PrerequisiteGuardAgent phát hiện {blocker_count} vi phạm BLOCKER trong cả môn.\n"
             f"Báo cáo chi tiết: {report_path}\n"
-            f"Vui lòng sửa PM để đảm bảo tính tuần tự tri thức trước khi biên dịch học liệu!"
+            f"Vui lòng sửa PM để đảm bảo tính tuần tự tri thức trước khi biên dịch học liệu!",
+            reason=f"PM chưa đạt chuẩn tuần tự kiến thức, xem {report_path}",
         )
 
     state["prerequisite_checked"] = True
@@ -250,7 +251,7 @@ def skip_if_locked(state: AgentState, artifact: str) -> bool:
         return True
     if artifact in (state.get("kept_parts") or []):
         print(f"  [Giữ bản cũ] '{artifact}': {KEPT_NOTE} (dùng --force để sinh lại).")
-        state.setdefault("artifacts_status", {})[artifact] = ArtifactStatus.APPROVED
+        state.setdefault("artifacts_status", {})[artifact] = ArtifactStatus.KEPT
         return True
     return False
 

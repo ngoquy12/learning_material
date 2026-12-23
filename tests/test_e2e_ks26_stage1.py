@@ -115,17 +115,17 @@ class Factory:
         return subprocess.run([sys.executable, *map(str, argv)], cwd=self.box, env=env, stdin=subprocess.DEVNULL, capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=300)
 
-    def run(self, *argv, long_reading: bool = False) -> Run:
+    def run(self, *argv, exit_code: int = 0, **fake_options) -> Run:
+        """`exit_code`: mã thoát phải có; `fake_options`: long_reading, reject_quiz, raise_for của LLM giả."""
         log, config = self.box / "llm.jsonl", self.box / "run.json"
         log.write_text("", encoding="utf-8")
-        config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log),
-                                      "long_reading": long_reading}), encoding="utf-8")
+        config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log), **fake_options}), encoding="utf-8")
         done = self.python(FIXTURES / "run_cli.py", config, "--pm", "KS26.xlsx", "--approve-pm", "--domain", "none", *argv)
         calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
         result = Run(done.returncode, done.stdout + done.stderr, calls)
         strange = [c for c in calls if c["agent"] in ("UNKNOWN", "NETWORK")]
         assert not strange, f"Yêu cầu LLM chưa biết hoặc cố mở mạng: {strange[0]['system']} {strange[0]['user'][:500]}"
-        assert done.returncode == 0, result.output[-3000:]
+        assert done.returncode == exit_code, result.output[-3000:]
         assert "Mã nguồn không bị thay đổi" in result.output
         return result
 
@@ -175,6 +175,15 @@ TREE_S3 = (_lesson_files(S3, 1, "Lesson 01 - Combined Rules")
 EXPECTED_TREE = TREE_S1 | TREE_S3  # buổi thực hành không có tệp nào của đợt 1
 
 
+def dashboard_rows(factory: Factory, unit: str = "") -> list[list[str]]:
+    """Các dòng của trang rà soát, mỗi dòng là chữ trong từng ô, buổi và lesson gộp thành ô đầu; lọc theo phần đầu của ô đó."""
+    page = (factory.course / "review_dashboard.html").read_text(encoding="utf-8")
+    rows = [[re.sub(r"<[^>]+>|\s+", " ", cell).strip() for cell in re.findall(r"<td.*?</td>", row, re.S)]
+            for row in re.findall(r"<tr.*?</tr>", page, re.S)]
+    rows = [[f"{row[0]} {row[1]}".strip(), *row[2:]] for row in rows if row]
+    return [row for row in rows if row[0].startswith(unit)]
+
+
 @pytest.fixture(scope="module", params=[PYTHON, JAVASCRIPT, UML], ids=lambda s: s.name)
 def stack(request, tmp_path_factory):
     """Môn đã chạy trọn một lượt; các kiểm thử dùng chung, kiểm thử nào làm thay đổi thì dùng `clone`."""
@@ -189,6 +198,7 @@ def stack(request, tmp_path_factory):
 def python_course(tmp_path_factory):
     factory = Factory.create(tmp_path_factory.mktemp("base") / "f", PYTHON)
     factory.first_run = factory.run(*PARTS)
+    factory.first_dashboard = dashboard_rows(factory)
     return factory
 
 
@@ -387,7 +397,7 @@ def test_checkpoint_from_before_the_migration_does_not_hide_missing_parts(python
 def test_failed_reading_is_not_reported_as_passed(tmp_path):
     """LLM luôn trả bài khoảng 2.000 từ: có bản nháp, trạng thái chờ duyệt tay, verify thoát 1."""
     course = Factory.create(tmp_path / "f", PYTHON)
-    run = course.run(*PARTS, "--session", "Session 03", long_reading=True)
+    run = course.run(*PARTS, "--session", "Session 03", long_reading=True, exit_code=1)
     assert run.agents()["Reading_Creator_SSOT"] == 3
     draft = to_long_path(course.course / S3 / "Lesson 01 - Combined Rules" / "reading" / "reading.html")
     assert "Đoạn kể thêm số 69" in draft.read_text(encoding="utf-8")
@@ -430,15 +440,52 @@ BLOCKED_S3 = replace(PYTHON, sessions=(*PYTHON.sessions[:2], ("Kế thừa lớp
 def test_blocked_session_does_not_end_a_parallel_run(tmp_path, stack, argv, blocked, published):
     """Một lesson hỏng ở chế độ --parallel từng làm cả lượt chạy thoát bằng traceback, các buổi sau không được dựng."""
     course = Factory.create(tmp_path / "f", stack)
-    parallel = course.run(*PARTS, "--parallel", *argv)
+    parallel = course.run(*PARTS, "--parallel", *argv, exit_code=1)
     rows = summary_rows(parallel)
     assert sorted(rows) == sorted(blocked + published)
     for unit in published:
         assert "- Status: PUBLISHED" in rows[unit][0], rows[unit]
     for unit in blocked:
-        assert "FAILED (" in rows[unit][0] and "HTML Reading: ERROR" in "".join(rows[unit]), rows[unit]
+        assert "BLOCKED (" in rows[unit][0] and "HTML Reading: ERROR" in "".join(rows[unit]), rows[unit]
     assert f"CẢNH BÁO: {len(blocked)} đơn vị CHƯA ĐẠT" in parallel.output
     # Chế độ tuần tự báo cùng lesson hỏng bằng đúng những dòng đó.
     session = blocked[0].split(" - ")[0]
-    sequential = summary_rows(course.run(*PARTS, "--session", session))
-    assert {unit: rows[unit] for unit in blocked} == sequential
+    run = course.run(*PARTS, "--session", session, exit_code=1)
+    assert {unit: rows[unit] for unit in blocked} == summary_rows(run)
+    # Buổi bị chặn không có tài nguyên cấp buổi nào, ở cả hai chế độ; trang rà soát ghi là bị chặn.
+    for output in (parallel.output, run.output):
+        assert output.count(f"{session}: buổi bị chặn nên không sinh tài nguyên cấp buổi") == 1
+    assert not [c for c in parallel.calls + run.calls if c["session"] == session and c["agent"].startswith("Session_Quiz")]
+    assert not list(to_long_path(course.course).glob(f"{session}*/e*_quiz/*"))
+    assert all("Bị chặn" in "".join(r) for r in dashboard_rows(course, session))
+
+
+# ---------------------------------------------------------------- mã thoát và trang rà soát ở mọi cách chạy
+
+
+@pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+def test_failing_run_exits_1_after_finishing_the_other_units(tmp_path, mode):
+    course = Factory.create(tmp_path / "f", PYTHON)
+    run = course.run(*PARTS, *mode, raise_for="Session 01/Lesson 01", exit_code=1)
+    rows = summary_rows(run)
+    assert "PUBLISHED" not in rows["Session 01 - Lesson 01"][0]
+    assert all("- Status: PUBLISHED" in rows[u][0] for u in ("Session 01 - Lesson 02", "Session 03 - Lesson 01"))
+    units = {row[0] for row in dashboard_rows(course)}
+    assert len([u for u in units if "Lesson" in u]) == 3
+    assert "Hỏng" in str(dashboard_rows(course, "Session 01 Lesson 01"))
+
+
+def test_dashboard_has_every_unit_in_a_parallel_run(python_course, tmp_path):
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.run(*PARTS, "--parallel")
+    assert sorted(dashboard_rows(course)) == sorted(python_course.first_dashboard)
+    assert not [r for r in dashboard_rows(course) if "slide" in r]
+
+
+@pytest.mark.parametrize("mode", [(), ("--parallel",)], ids=["tuan-tu", "song-song"])
+def test_dashboard_of_a_migrated_course_says_kept(python_course, tmp_path, mode):
+    course = _migrated_course(python_course, tmp_path / "f")
+    run = course.run(*PARTS, *mode)
+    rows = dashboard_rows(course)
+    assert rows and [r for r in rows if "Giữ bản cũ" not in r[3] and "SKIPPED" not in r[3]] == []
+    assert "Không có tài nguyên nào cần xử lý" in run.output

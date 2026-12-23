@@ -52,7 +52,9 @@ from cli.publisher import (
     write_review_dashboard,
     stamp_course_version,
 )
-from core.artifact_status import ArtifactStatus
+from core.artifact_status import ArtifactStatus, skipped
+from core.exceptions import PrerequisiteBlockedError
+from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row
 from core.semantic_cache import set_cache_namespace_prefix
 from core.session_types import declared_session_type, detect_session_type, first_theory_lesson, is_theory_session, quiz_skip_reason, session_quiz_sets
 
@@ -103,33 +105,25 @@ def _run_session_asset(summary, owner_session_id, label, fn, lock=None, course_k
         return fn(**kwargs)
     except Exception as err:
         print(f"  [Session Asset Error] {owner_session_id} - {label}: {err}")
-        summary.append({
-            "session_id": owner_session_id,
-            "lesson_id": "",
-            "title": label,
-            "html_file": "Skipped",
-            "slides_file": "Skipped",
-            "quiz_file": "Skipped",
-            "video_script_file": "Skipped",
-            "status": f"FAILED ({err})",
-            "review_count": 0,
-        })
+        summary.append(unit_row(owner_session_id, "", label, f"FAILED ({err})", outcome=Outcome.EXCEPTION, artifact=label, reason=str(err)))
         return None
 
 
-def _failed_lesson_row(session_id, lesson_id, title, err) -> dict:
-    """Dòng báo cáo của một lesson dừng vì ngoại lệ, giống nhau ở chế độ tuần tự và song song."""
-    return {
-        "session_id": session_id,
-        "lesson_id": lesson_id,
-        "title": title,
-        "html_file": "ERROR",
-        "slides_file": "ERROR",
-        "quiz_file": "ERROR",
-        "video_script_file": "ERROR",
-        "status": f"FAILED ({err})",
-        "review_count": 0,
-    }
+def _stopped_lesson_row(session_id, lesson_id, title, err) -> dict:
+    """Dòng báo cáo của một đơn vị dừng vì ngoại lệ, kèm thông báo trên màn hình; bị chặn bởi phép kiểm tiên quyết thì không phải lỗi."""
+    if isinstance(err, PrerequisiteBlockedError):
+        print(f"  [Tiên quyết] {session_id} {lesson_id}".rstrip() + f": bị chặn. {err.reason}")
+        return stopped_row(session_id, lesson_id, title, err.reason, blocked=True)
+    import traceback
+
+    traceback.print_exception(type(err), err, err.__traceback__)
+    print(f"❌ Error processing {session_id} - {lesson_id}: {err}")
+    return stopped_row(session_id, lesson_id, title, err)
+
+
+def _session_is_blocked(summary, session_id) -> bool:
+    """Phép kiểm tiên quyết đã dừng ít nhất một đơn vị của buổi trong lượt chạy này."""
+    return any(row["session_id"] == session_id and row["outcome"] is Outcome.BLOCKED for row in summary)
 
 
 def _run_session_lab_guide(summary, session_id, session_title, session_dir, tech_stack, chosen_domain,
@@ -165,27 +159,32 @@ def _keep_existing(state: AgentState, unit_dir: Path, cached_state, force: bool)
     print(f"  [Giữ bản cũ] {label}: {', '.join(sorted(kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
     if missing_parts(state["requested_parts"], state["session_kind"], kept):
         return False
+    state["artifacts_status"].update({part: ArtifactStatus.KEPT for part in kept})
     if "html" in kept:
         state["html_content"] = to_long_path(reading_path(unit_dir)).read_text(encoding="utf-8-sig", errors="replace")
-    state["artifacts_status"]["session"] = "Giữ bản cũ"
+    state["artifacts_status"]["session"] = ArtifactStatus.KEPT
     return True
 
 
-def execute_course_workflow(args):
-    """Executes the full course material generation workflow across sessions and lessons."""
+def execute_course_workflow(args) -> int:
+    """
+    Executes the full course material generation workflow across sessions and lessons.
+
+    Trả mã thoát: 1 nếu còn đơn vị hỏng, bị chặn hoặc chờ người duyệt (sau khi đã chạy hết mọi đơn vị), 0 nếu không.
+    """
     excel_path = args.pm
 
     # Thao tác quản trị (duyệt / xuất hồ sơ kiểm định) xử lý trước mọi thứ khác:
     # người dùng chạy chúng sau khi đọc trang rà soát, không phải để sinh nội dung.
     if handle_approval_command(args):
-        return
+        return 0
 
     if handle_xapi_ingest(args):
-        return
+        return 0
 
     if args.cache_stats:
         show_cache_statistics()
-        return
+        return 0
 
     if args.scorm:
         export_scorm_package_cli(
@@ -193,21 +192,21 @@ def execute_course_workflow(args):
             xapi_endpoint=getattr(args, "xapi_endpoint", ""),
             xapi_auth=getattr(args, "xapi_auth", ""),
         )
-        return
+        return 0
 
     if not os.path.exists(excel_path):
         print(f"Error: Excel PM file not found at {excel_path}")
-        return
+        return 0
 
     if args.obsidian:
         sessions = parse_all_sessions(excel_path)
         generate_obsidian_vault(excel_path, sessions)
-        return
+        return 0
 
     if args.scaffold:
         from scripts.scaffold_course_resources import scaffold_course_resources
         scaffold_course_resources(excel_path)
-        return
+        return 0
 
     requested_parts = [p.strip().lower() for p in args.parts.split(",")] if args.parts != "all" else ["html", "quiz", "practical_lab", "slide", "video_script", "homework"]
     _known_parts = {"html", "quiz", "practical_lab", "slide", "video_script", "video", "homework", "reading_questions"}
@@ -224,7 +223,7 @@ def execute_course_workflow(args):
         domain_mode = set_domain_mode(getattr(args, "domain", "auto"))
     except ValueError as exc:
         print(f"Lỗi: {exc}")
-        return
+        return 0
     if domain_mode != "auto":
         print(f"Chế độ domain: {domain_mode}")
 
@@ -309,10 +308,10 @@ def execute_course_workflow(args):
                 print("Vui lòng chạy lại hệ thống với file Excel mới (--pm) và cờ --approve-pm!")
             except Exception as e:
                 print(f"Lỗi khi cập nhật file Excel: {e}")
-            return
+            return 0
         else:
             print("Vui lòng xem báo cáo, tự điều chỉnh file PM và chạy lại với cờ --approve-pm!")
-            return
+            return 0
 
     # Một lượt dịch cho TOÀN môn (không phải danh sách đã lọc): `sessions` dùng chung dict nên cũng nhận title_en.
     # Buổi bị bỏ qua theo --parts không được tạo thư mục nên không cần tên; nếu tính cả chúng thì lượt nào cũng gọi LLM dịch lại.
@@ -329,9 +328,8 @@ def execute_course_workflow(args):
     initialize_skeleton_structure(all_sessions, course_dir, requested_parts, args.session.strip().lower())
     project_structure_reviewer_agent(all_sessions, course_dir, requested_parts, args.session.strip().lower())
 
+    # Kết quả của MỌI đơn vị trong lượt chạy (core/run_results.py): báo cáo cuối, trang rà soát và mã thoát đều lấy từ đây.
     summary = []
-    # State cuối của từng đơn vị, dùng để dựng trang rà soát ở cuối lượt chạy.
-    final_states = []
 
     for session in sessions:
         session_id = session["session_id"]
@@ -364,12 +362,8 @@ def execute_course_workflow(args):
         skipped_work = session_work_not_requested(session, requested_parts)
         if skipped_work:
             print(f"  [Bỏ qua buổi] {session_id}: bỏ qua {skipped_work} vì --parts không gồm homework hoặc practical_lab.")
-            note = "Skipped (Not In --parts)"
-            summary.append({
-                "session_id": session_id, "lesson_id": "", "title": session_title,
-                "html_file": note, "slides_file": note, "quiz_file": note, "video_script_file": note,
-                "status": "SKIPPED", "review_count": 0
-            })
+            summary.append(unit_row(session_id, "", session_title, "SKIPPED", note="Skipped (Not In --parts)", requested=requested_parts,
+                                    reason=f"{skipped_work}: --parts không gồm homework hoặc practical_lab"))
             continue
 
         if is_exam:
@@ -381,12 +375,7 @@ def execute_course_workflow(args):
                 (session_dir / folder_name("exam_practical")).mkdir(parents=True, exist_ok=True)
                 (session_dir / folder_name("exam_mcq")).mkdir(parents=True, exist_ok=True)
                 (session_dir / folder_name("exam_oral")).mkdir(parents=True, exist_ok=True)
-                summary.append({
-                    "session_id": session_id, "lesson_id": "", "title": session_title,
-                    "html_file": "Skipped (Exam Session)", "slides_file": "Skipped (Exam Session)",
-                    "quiz_file": "Skipped (Exam Session)", "video_script_file": "Skipped (Exam Session)",
-                    "status": "EXAM SKELETON CREATED", "review_count": 0
-                })
+                summary.append(unit_row(session_id, "", session_title, skipped("PM chưa duyệt, chỉ tạo khung"), note="Skipped (Exam Session)"))
                 continue
 
             title_lower = session_title.lower()
@@ -441,6 +430,7 @@ def execute_course_workflow(args):
             print(f"\n  ---> [Exam Session] Generating {exam_type_label} (Đề thi thực hành / trắc nghiệm / vấn đáp) for: {session_id} - {session_title}")
 
             from agents.exam_agents import generate_exam_session
+            exam_reason = ""
             try:
                 exam_result = generate_exam_session(
                     session_id=session_id,
@@ -457,130 +447,118 @@ def execute_course_workflow(args):
                     exam_status = "APPROVED"
                 else:
                     exam_status = str(ArtifactStatus.PENDING_HUMAN_REVIEW)
+                    exam_reason = str(exam_result.get("review_feedback", ""))
                     print(f"  [Exam Session] Bộ đề CHƯA qua reviewer, cần giảng viên rà lại: {exam_result.get('review_feedback', '')}")
             except Exception as e:
                 print(f"  [Exam Session Error] {session_id}: {e}")
-                exam_status = f"FAILED ({e})"
+                exam_status, exam_reason = f"FAILED ({e})", str(e)
 
-            summary.append({
-                "session_id": session_id,
-                "lesson_id": "",
-                "title": session_title,
-                "html_file": f"Generated ({exam_type_label})",
-                "slides_file": "Skipped (Exam Session)",
-                "quiz_file": f"Generated ({exam_type_label})",
-                "video_script_file": "Skipped (Exam Session)",
-                "status": exam_status,
-                "review_count": 0
-            })
+            summary.append(unit_row(session_id, "", session_title, exam_status, note="Skipped (Exam Session)", reason=exam_reason,
+                                    html_file=f"Generated ({exam_type_label})", quiz_file=f"Generated ({exam_type_label})"))
             continue
 
         if is_project_or_hackathon or is_practice:
             print(f"\n  ---> Processing Session-Level: {session_id} - {session_title}")
             
             if args.approve_pm:
-                session_dir = session_dir_for(course_dir, session)
-                session_dir.mkdir(parents=True, exist_ok=True)
-                
-                prior_sessions = []
-                for s in all_sessions:
-                    if s["session_id"] == session_id:
-                        break
-                    prior_sessions.append(s)
-                
-                previous_lessons_text = ""
-                latest_theory_session_text = ""
-                if prior_sessions:
-                    latest_s = prior_sessions[-1]
-                    latest_theory_session_text = f"Session: {latest_s.get('session_id', '')} - {latest_s.get('title', '')}\n"
-                    for l in latest_s.get("lessons", []):
-                        latest_theory_session_text += f"  * {l.get('lesson_id', '')}: {l.get('title', '')} ({l.get('details', '')})\n"
-                    
-                    for s in prior_sessions:
-                        for l in s.get("lessons", []):
-                            previous_lessons_text += f"- {l['lesson_id']}: {l['title']} ({l.get('details', '')})\n"
-                
-                combined_forbidden = forbidden_with_future_sessions(session.get("forbidden_scope", ""), all_sessions, session_id)
+                try:
+                    session_dir = session_dir_for(course_dir, session)
+                    session_dir.mkdir(parents=True, exist_ok=True)
 
-                session_payload = dict(session)
-                session_payload["forbidden_scope"] = combined_forbidden
-                session_payload["allowed_scope"] = previous_lessons_text
+                    prior_sessions = []
+                    for s in all_sessions:
+                        if s["session_id"] == session_id:
+                            break
+                        prior_sessions.append(s)
 
-                from core.domain_knowledge import get_domain_for_session as _get_domain_for_session
-                project_practice_domain_id = _get_domain_for_session(session_id, session_title).get("domain_id", "")
+                    previous_lessons_text = ""
+                    latest_theory_session_text = ""
+                    if prior_sessions:
+                        latest_s = prior_sessions[-1]
+                        latest_theory_session_text = f"Session: {latest_s.get('session_id', '')} - {latest_s.get('title', '')}\n"
+                        for l in latest_s.get("lessons", []):
+                            latest_theory_session_text += f"  * {l.get('lesson_id', '')}: {l.get('title', '')} ({l.get('details', '')})\n"
 
-                is_mini_project = (str(session.get("session_code", "")).strip().upper() == "MINI_PROJECT"
-                                   or str(session.get("session_type", "")).strip().lower() == "mini project")
-                if is_mini_project and _package_supported(tech_stack, session_title):
-                    # Môn có bộ chạy test: một gói mini project (starter + test công khai, đáp án, test ẩn) qua cổng mini_project.
-                    print(f"  [Mini project] Sinh gói mini project có kiểm thử cho: {session_title}")
-                    from agents.creators.mini_project_creator import generate_mini_project_package
-                    generate_mini_project_package(
-                        session_id=session_id,
-                        session_title=session_title,
-                        session_dir=session_dir,
-                        tech_stack=tech_stack,
-                        previous_lessons_text=previous_lessons_text,
-                        forbidden_scope=combined_forbidden,
-                        allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
-                        chosen_domain=project_practice_domain_id,
-                        session_requirements=session.get("details", ""),
-                        archive_root=Path("storage") / "archive" / "mini_project_cu",
-                    )
-                elif is_project_or_hackathon:
-                    print(f"  [Project/Hackathon] Generating Mini Project templates via Agent for: {session_title}")
-                    from agents.project_agents import generate_mini_project_session
-                    generate_mini_project_session(
-                        session_id=session_id,
-                        session_title=session_title,
-                        session_dir_path=str(session_dir),
-                        tech_stack=tech_stack,
-                        previous_lessons_text=previous_lessons_text,
-                        session_info=session_payload,
-                        chosen_domain=project_practice_domain_id
-                    )
-                elif is_practice and _package_supported(tech_stack, session_title):
-                    # Môn có bộ chạy test: 5 gói bài tập (starter, đáp án mẫu, pytest) qua cổng nghiệm thu, như bài tập về nhà.
-                    print(f"  [Practice] Sinh 5 gói bài tập thực hành có kiểm thử cho: {session_title}")
-                    from agents.creators.practice_package_creator import generate_practice_suite
-                    generate_practice_suite(
-                        session_id=session_id,
-                        session_title=session_title,
-                        session_dir=session_dir,
-                        tech_stack=tech_stack,
-                        previous_lessons_text=previous_lessons_text,
-                        forbidden_scope=combined_forbidden,
-                        allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
-                        chosen_domain=project_practice_domain_id,
-                        session_requirements=session.get("details", ""),
-                        archive_root=Path("storage") / "archive" / "bai_tap_thuc_hanh_cu",
-                    )
-                elif is_practice:
-                    print(f"  [Practice] Generating practice exercises via Agent for: {session_title}")
-                    from agents.practice_agents import generate_practice_session_exercises
-                    generate_practice_session_exercises(
-                        session_id=session_id,
-                        session_title=session_title,
-                        session_dir_path=str(session_dir),
-                        tech_stack=tech_stack,
-                        previous_lessons_text=previous_lessons_text,
-                        latest_theory_session=latest_theory_session_text,
-                        forbidden_scope=combined_forbidden,
-                        allowed_scope=previous_lessons_text,
-                        chosen_domain=project_practice_domain_id
-                    )
-                
-                summary.append({
-                    "session_id": session_id,
-                    "lesson_id": "",
-                    "title": session_title,
-                    "html_file": "Generated Project Templates" if is_project_or_hackathon else "Generated Practice Assignments",
-                    "slides_file": "Skipped (Project/Practice)",
-                    "quiz_file": "Skipped (Project/Practice)",
-                    "video_script_file": "Skipped (Project/Practice)",
-                    "status": "APPROVED",
-                    "review_count": 0
-                })
+                        for s in prior_sessions:
+                            for l in s.get("lessons", []):
+                                previous_lessons_text += f"- {l['lesson_id']}: {l['title']} ({l.get('details', '')})\n"
+
+                    combined_forbidden = forbidden_with_future_sessions(session.get("forbidden_scope", ""), all_sessions, session_id)
+
+                    session_payload = dict(session)
+                    session_payload["forbidden_scope"] = combined_forbidden
+                    session_payload["allowed_scope"] = previous_lessons_text
+
+                    from core.domain_knowledge import get_domain_for_session as _get_domain_for_session
+                    project_practice_domain_id = _get_domain_for_session(session_id, session_title).get("domain_id", "")
+
+                    is_mini_project = (str(session.get("session_code", "")).strip().upper() == "MINI_PROJECT"
+                                       or str(session.get("session_type", "")).strip().lower() == "mini project")
+                    if is_mini_project and _package_supported(tech_stack, session_title):
+                        # Môn có bộ chạy test: một gói mini project (starter + test công khai, đáp án, test ẩn) qua cổng mini_project.
+                        print(f"  [Mini project] Sinh gói mini project có kiểm thử cho: {session_title}")
+                        from agents.creators.mini_project_creator import generate_mini_project_package
+                        generate_mini_project_package(
+                            session_id=session_id,
+                            session_title=session_title,
+                            session_dir=session_dir,
+                            tech_stack=tech_stack,
+                            previous_lessons_text=previous_lessons_text,
+                            forbidden_scope=combined_forbidden,
+                            allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
+                            chosen_domain=project_practice_domain_id,
+                            session_requirements=session.get("details", ""),
+                            archive_root=Path("storage") / "archive" / "mini_project_cu",
+                        )
+                    elif is_project_or_hackathon:
+                        print(f"  [Project/Hackathon] Generating Mini Project templates via Agent for: {session_title}")
+                        from agents.project_agents import generate_mini_project_session
+                        generate_mini_project_session(
+                            session_id=session_id,
+                            session_title=session_title,
+                            session_dir_path=str(session_dir),
+                            tech_stack=tech_stack,
+                            previous_lessons_text=previous_lessons_text,
+                            session_info=session_payload,
+                            chosen_domain=project_practice_domain_id
+                        )
+                    elif is_practice and _package_supported(tech_stack, session_title):
+                        # Môn có bộ chạy test: 5 gói bài tập (starter, đáp án mẫu, pytest) qua cổng nghiệm thu, như bài tập về nhà.
+                        print(f"  [Practice] Sinh 5 gói bài tập thực hành có kiểm thử cho: {session_title}")
+                        from agents.creators.practice_package_creator import generate_practice_suite
+                        generate_practice_suite(
+                            session_id=session_id,
+                            session_title=session_title,
+                            session_dir=session_dir,
+                            tech_stack=tech_stack,
+                            previous_lessons_text=previous_lessons_text,
+                            forbidden_scope=combined_forbidden,
+                            allowed_scope=session.get("allowed_scope", "") or previous_lessons_text,
+                            chosen_domain=project_practice_domain_id,
+                            session_requirements=session.get("details", ""),
+                            archive_root=Path("storage") / "archive" / "bai_tap_thuc_hanh_cu",
+                        )
+                    elif is_practice:
+                        print(f"  [Practice] Generating practice exercises via Agent for: {session_title}")
+                        from agents.practice_agents import generate_practice_session_exercises
+                        generate_practice_session_exercises(
+                            session_id=session_id,
+                            session_title=session_title,
+                            session_dir_path=str(session_dir),
+                            tech_stack=tech_stack,
+                            previous_lessons_text=previous_lessons_text,
+                            latest_theory_session=latest_theory_session_text,
+                            forbidden_scope=combined_forbidden,
+                            allowed_scope=previous_lessons_text,
+                            chosen_domain=project_practice_domain_id
+                        )
+                except Exception as e:
+                    summary.append(_stopped_lesson_row(session_id, "", session_title, e))
+                    continue
+
+                summary.append(unit_row(
+                    session_id, "", session_title, "APPROVED", note="Skipped (Project/Practice)", requested=requested_parts,
+                    html_file="Generated Project Templates" if is_project_or_hackathon else "Generated Practice Assignments"))
                 continue
 
         if session["lessons"]:
@@ -601,77 +579,83 @@ def execute_course_workflow(args):
                 print(f"\n  ---> [Parallel Batch] Preparing parallel generation for Session: {session_id} ({len(session['lessons'])} lessons)")
                 batch_states = []
                 already_completed_states = []
+                outcomes = {}  # lesson đã xuất bản từ lượt trước
                 
                 for idx, lesson in enumerate(session["lessons"]):
                     lesson_id = lesson["lesson_id"]
                     if not lesson_matches(lesson_id, _wanted_lessons):
                         continue
-                    lesson_title = lesson["title"]
-                    lesson_details = lesson.get("details", "")
-                    expected_output = lesson.get("expected_output", "")
-                    
-                    # Bài đọc phải bị giới hạn đúng phạm vi kiến thức đã học tính đến lesson này —
-                    # tái dùng CHÍNH XÁC cơ chế đã dùng cho quiz (calculate_lesson_scope_contract),
-                    # trước đây reading generation không nhận forbidden_scope/allowed_scope nào cả.
-                    from core.scope_calculator import calculate_lesson_scope_contract
-                    _syllabus_for_scope = {"sessions": all_sessions}
-                    _s_idx_for_scope = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
-                    _allowed_set, _forbidden_set = calculate_lesson_scope_contract(_syllabus_for_scope, _s_idx_for_scope, idx)
+                    try:
+                        lesson_title = lesson["title"]
+                        lesson_details = lesson.get("details", "")
+                        expected_output = lesson.get("expected_output", "")
 
-                    state: AgentState = {
-                        "session_id": session_id,
-                        "lesson_id": lesson_id,
-                        "lesson_title": lesson_title,
-                        "session_title_en": session.get("title_en", ""),
-                        "lesson_title_en": lesson.get("title_en", ""),
-                        "pm_input": json.dumps(lesson, ensure_ascii=False),
-                        "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
-                        "course_curriculum": course_curriculum,
-                        "course_roadmap": course_roadmap_text(all_sessions),
-                        "time_reference": {"weeks": 1, "hours_per_week": 10},
-                        "learning_outcomes": {},
-                        "program_structure": {},
-                        "core_ssot": {
-                            "session_title": lesson_title,
-                            "lesson_details": lesson_details,
-                            "expected_output": expected_output
-                        },
-                        "previous_lessons": previous_lessons.copy(),
-                        "allowed_scope": sorted(_allowed_set),
-                        "forbidden_scope": sorted(_forbidden_set),
-                        "scope_source": "full_course",
-                        "session_kind": session_kind,
-                        "is_first_lesson": (session_id, lesson_id) == first_lesson,
-                        "artifacts_status": {
-                            "html": ArtifactStatus.PENDING, "slide": ArtifactStatus.PENDING,
-                            "quiz": ArtifactStatus.PENDING, "video_script": ArtifactStatus.PENDING,
-                            "session": ArtifactStatus.PENDING
-                        },
-                        "course_dir_name": course_dir_name,
-                        "course_key": course_key_from_pm(excel_path),
-                        "technology_stack": tech_stack,
-                        "session_domain": session_domain_data,
-                        "chosen_domain": session_domain_id,
-                        "html_content": "", "slide_markdown": "", "quiz_json": {},
-                        "video_script_markdown": "", "review_logs": [],
-                        "requested_parts": requested_parts,
-                        "force_rebuild": args.force,
-                        "pm_approved": args.approve_pm
-                    }
-                    
-                    from core.persistence import load_checkpoint
-                    checkpoint_key = lesson_checkpoint_key(course_dir.name, session_id, lesson_id)
-                    cached_state = load_checkpoint(checkpoint_key)
-                    if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
-                        print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Using cached state.")
-                        already_completed_states.append(cached_state)
-                    elif _keep_existing(state, lesson_dir_for(session_dir_for(course_dir, session), lesson), cached_state, args.force):
-                        already_completed_states.append(state)
-                    else:
-                        if cached_state and not args.force:
-                            state = merge_resume_state(cached_state, state)
-                        batch_states.append(state)
-                
+                        # Bài đọc phải bị giới hạn đúng phạm vi kiến thức đã học tính đến lesson này —
+                        # tái dùng CHÍNH XÁC cơ chế đã dùng cho quiz (calculate_lesson_scope_contract),
+                        # trước đây reading generation không nhận forbidden_scope/allowed_scope nào cả.
+                        from core.scope_calculator import calculate_lesson_scope_contract
+                        _syllabus_for_scope = {"sessions": all_sessions}
+                        _s_idx_for_scope = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
+                        _allowed_set, _forbidden_set = calculate_lesson_scope_contract(_syllabus_for_scope, _s_idx_for_scope, idx)
+
+                        state: AgentState = {
+                            "session_id": session_id,
+                            "lesson_id": lesson_id,
+                            "lesson_title": lesson_title,
+                            "session_title_en": session.get("title_en", ""),
+                            "lesson_title_en": lesson.get("title_en", ""),
+                            "pm_input": json.dumps(lesson, ensure_ascii=False),
+                            "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
+                            "course_curriculum": course_curriculum,
+                            "course_roadmap": course_roadmap_text(all_sessions),
+                            "time_reference": {"weeks": 1, "hours_per_week": 10},
+                            "learning_outcomes": {},
+                            "program_structure": {},
+                            "core_ssot": {
+                                "session_title": lesson_title,
+                                "lesson_details": lesson_details,
+                                "expected_output": expected_output
+                            },
+                            "previous_lessons": previous_lessons.copy(),
+                            "allowed_scope": sorted(_allowed_set),
+                            "forbidden_scope": sorted(_forbidden_set),
+                            "scope_source": "full_course",
+                            "session_kind": session_kind,
+                            "is_first_lesson": (session_id, lesson_id) == first_lesson,
+                            "artifacts_status": {
+                                "html": ArtifactStatus.PENDING, "slide": ArtifactStatus.PENDING,
+                                "quiz": ArtifactStatus.PENDING, "video_script": ArtifactStatus.PENDING,
+                                "session": ArtifactStatus.PENDING
+                            },
+                            "course_dir_name": course_dir_name,
+                            "course_key": course_key_from_pm(excel_path),
+                            "technology_stack": tech_stack,
+                            "session_domain": session_domain_data,
+                            "chosen_domain": session_domain_id,
+                            "html_content": "", "slide_markdown": "", "quiz_json": {},
+                            "video_script_markdown": "", "review_logs": [],
+                            "requested_parts": requested_parts,
+                            "force_rebuild": args.force,
+                            "pm_approved": args.approve_pm
+                        }
+
+                        from core.persistence import load_checkpoint
+                        checkpoint_key = lesson_checkpoint_key(course_dir.name, session_id, lesson_id)
+                        cached_state = load_checkpoint(checkpoint_key)
+                        if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
+                            print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Using cached state.")
+                            outcomes[lesson_id] = Outcome.PUBLISHED_EARLIER
+                            already_completed_states.append(cached_state)
+                        elif _keep_existing(state, lesson_dir_for(session_dir_for(course_dir, session), lesson), cached_state, args.force):
+                            already_completed_states.append(state)
+                        else:
+                            if cached_state and not args.force:
+                                state = merge_resume_state(cached_state, state)
+                            batch_states.append(state)
+                    except Exception as e:
+                        # Lỗi lúc chuẩn bị chỉ hỏng riêng lesson này; các lesson khác của buổi vẫn chạy.
+                        summary.append(_stopped_lesson_row(session_id, lesson_id, lesson["title"], e))
+
                 # Execute pending batch states concurrently
                 executed_states = []
                 if batch_states:
@@ -692,7 +676,8 @@ def execute_course_workflow(args):
                     
                     if "batch_error" in final_state:
                         # Lesson dừng vì ngoại lệ: không có gì mới để ghi, cũng không làm ngữ cảnh cho phần cấp buổi.
-                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, final_state["batch_error"]))
+                        summary.append(stopped_row(session_id, lesson_id, lesson_title, final_state["batch_error"],
+                                                   blocked=bool(final_state.get("batch_blocked"))))
                         continue
 
                     try:
@@ -707,23 +692,9 @@ def execute_course_workflow(args):
                                        "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                         else:
                             written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
-                        html_path = written["html"]
-                        quiz_reported_path = written["quiz"]
-                        video_script_path = written["video_script"]
+                        summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, lesson_id, lesson_title,
+                                                  lesson_dir, written, "Moved to Session Level", outcomes.get(lesson_id)))
 
-                        summary.append({
-                            "session_id": session_id,
-                            "lesson_id": lesson_id,
-                            "title": lesson_title,
-                            "html_file": str(html_path),
-                            "slides_file": "Moved to Session Level",
-                            "quiz_file": quiz_reported_path,
-                            "video_script_file": str(video_script_path),
-                            "status": final_state.get("artifacts_status", {}).get("session", ArtifactStatus.FAILED),
-                            "review_count": len(final_state.get("review_logs", []))
-                        })
-                    
-                        master_c = final_state.get("master_content", {})
                         rich_summary = build_lesson_summary(lesson_title, final_state)
 
                         previous_lessons.append({
@@ -732,102 +703,93 @@ def execute_course_workflow(args):
                             "html_summary": rich_summary
                         })
                     except Exception as e:
-                        import traceback
-                        traceback.print_exc()
-                        print(f"❌ Error processing {session_id} - {lesson_id}: {e}")
-                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, e))
+                        summary.append(_stopped_lesson_row(session_id, lesson_id, lesson_title, e))
             else:
                 # Standard Sequential Execution (Default)
                 for idx, lesson in enumerate(session["lessons"]):
                     lesson_id = lesson["lesson_id"]
                     if not lesson_matches(lesson_id, _wanted_lessons):
                         continue
-                    lesson_title = lesson["title"]
-                    lesson_details = lesson.get("details", "")
-                    expected_output = lesson.get("expected_output", "")
+                    try:
+                        lesson_title = lesson["title"]
+                        lesson_details = lesson.get("details", "")
+                        expected_output = lesson.get("expected_output", "")
 
-                    print(f"\n  ---> Processing: {session_id} - {lesson_id}: {lesson_title}")
+                        print(f"\n  ---> Processing: {session_id} - {lesson_id}: {lesson_title}")
 
-                    from core.scope_calculator import calculate_lesson_scope_contract
-                    _syllabus_for_scope = {"sessions": all_sessions}
-                    _s_idx_for_scope = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
-                    _allowed_set, _forbidden_set = calculate_lesson_scope_contract(_syllabus_for_scope, _s_idx_for_scope, idx)
+                        from core.scope_calculator import calculate_lesson_scope_contract
+                        _syllabus_for_scope = {"sessions": all_sessions}
+                        _s_idx_for_scope = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
+                        _allowed_set, _forbidden_set = calculate_lesson_scope_contract(_syllabus_for_scope, _s_idx_for_scope, idx)
 
-                    state: AgentState = {
-                        "session_id": session_id,
-                        "lesson_id": lesson_id,
-                        "lesson_title": lesson_title,
-                        "session_title_en": session.get("title_en", ""),
-                        "lesson_title_en": lesson.get("title_en", ""),
-                        "pm_input": json.dumps(lesson, ensure_ascii=False),
-                        "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
-                        "course_curriculum": course_curriculum,
-                        "course_roadmap": course_roadmap_text(all_sessions),
-                        "time_reference": {
-                            "weeks": 1,
-                            "hours_per_week": 10
-                        },
-                        "learning_outcomes": {},
-                        "program_structure": {},
-                        "core_ssot": {
-                            "session_title": lesson_title,
-                            "lesson_details": lesson_details,
-                            "expected_output": expected_output
-                        },
-                        "previous_lessons": previous_lessons.copy(),
-                        "allowed_scope": sorted(_allowed_set),
-                        "forbidden_scope": sorted(_forbidden_set),
-                        "scope_source": "full_course",
-                        "session_kind": session_kind,
-                        "is_first_lesson": (session_id, lesson_id) == first_lesson,
-                        "artifacts_status": {
-                            "html": ArtifactStatus.PENDING,
-                            "slide": ArtifactStatus.PENDING,
-                            "quiz": ArtifactStatus.PENDING,
-                            "video_script": ArtifactStatus.PENDING,
-                            "session": ArtifactStatus.PENDING
-                        },
-                        "course_dir_name": course_dir_name,
-                        "course_key": course_key_from_pm(excel_path),
-                        "technology_stack": tech_stack,
-                        "session_domain": session_domain_data,
-                        "chosen_domain": session_domain_id,
-                        "html_content": "",
-                        "slide_markdown": "",
-                        "quiz_json": {},
-                        "video_script_markdown": "",
-                        "review_logs": [],
-                        "requested_parts": requested_parts,
-                        "force_rebuild": args.force,
-                        "pm_approved": args.approve_pm
-                    }
-
-                    
-                    if args.approve_pm and (is_project_or_hackathon or is_practice):
-                        session_dir = session_dir_for(course_dir, session)
-                        lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
-                        lesson_dir.mkdir(parents=True, exist_ok=True)
-                        
-                        if is_project_or_hackathon:
-                            print(f"  [Skip] Skipping AI generation for Project/Hackathon: {lesson_title}")
-                            (lesson_dir / folder_name("entrance_test")).mkdir(exist_ok=True)
-                            (lesson_dir / folder_name("srs")).mkdir(exist_ok=True)
-                            (lesson_dir / folder_name("mini_project")).mkdir(exist_ok=True)
-                        elif is_practice:
-                            print(f"  [Skip] Skipping AI generation for Practice Session: {lesson_title}")
-                            (lesson_dir / folder_name("practice_exercises")).mkdir(exist_ok=True)
-                        
-                        summary.append({
+                        state: AgentState = {
                             "session_id": session_id,
                             "lesson_id": lesson_id,
-                            "title": lesson_title,
-                            "html_file": "Skipped (Project/Practice)",
-                            "slides_file": "Skipped (Project/Practice)",
-                            "quiz_file": "Skipped (Project/Practice)",
-                            "video_script_file": "Skipped (Project/Practice)",
-                            "status": "APPROVED",
-                            "review_count": 0
-                        })
+                            "lesson_title": lesson_title,
+                            "session_title_en": session.get("title_en", ""),
+                            "lesson_title_en": lesson.get("title_en", ""),
+                            "pm_input": json.dumps(lesson, ensure_ascii=False),
+                            "full_curriculum": json.dumps(get_context_curriculum(all_sessions, session_id), ensure_ascii=False),
+                            "course_curriculum": course_curriculum,
+                            "course_roadmap": course_roadmap_text(all_sessions),
+                            "time_reference": {
+                                "weeks": 1,
+                                "hours_per_week": 10
+                            },
+                            "learning_outcomes": {},
+                            "program_structure": {},
+                            "core_ssot": {
+                                "session_title": lesson_title,
+                                "lesson_details": lesson_details,
+                                "expected_output": expected_output
+                            },
+                            "previous_lessons": previous_lessons.copy(),
+                            "allowed_scope": sorted(_allowed_set),
+                            "forbidden_scope": sorted(_forbidden_set),
+                            "scope_source": "full_course",
+                            "session_kind": session_kind,
+                            "is_first_lesson": (session_id, lesson_id) == first_lesson,
+                            "artifacts_status": {
+                                "html": ArtifactStatus.PENDING,
+                                "slide": ArtifactStatus.PENDING,
+                                "quiz": ArtifactStatus.PENDING,
+                                "video_script": ArtifactStatus.PENDING,
+                                "session": ArtifactStatus.PENDING
+                            },
+                            "course_dir_name": course_dir_name,
+                            "course_key": course_key_from_pm(excel_path),
+                            "technology_stack": tech_stack,
+                            "session_domain": session_domain_data,
+                            "chosen_domain": session_domain_id,
+                            "html_content": "",
+                            "slide_markdown": "",
+                            "quiz_json": {},
+                            "video_script_markdown": "",
+                            "review_logs": [],
+                            "requested_parts": requested_parts,
+                            "force_rebuild": args.force,
+                            "pm_approved": args.approve_pm
+                        }
+
+
+                        if args.approve_pm and (is_project_or_hackathon or is_practice):
+                            session_dir = session_dir_for(course_dir, session)
+                            lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
+                            lesson_dir.mkdir(parents=True, exist_ok=True)
+
+                            if is_project_or_hackathon:
+                                print(f"  [Skip] Skipping AI generation for Project/Hackathon: {lesson_title}")
+                                (lesson_dir / folder_name("entrance_test")).mkdir(exist_ok=True)
+                                (lesson_dir / folder_name("srs")).mkdir(exist_ok=True)
+                                (lesson_dir / folder_name("mini_project")).mkdir(exist_ok=True)
+                            elif is_practice:
+                                print(f"  [Skip] Skipping AI generation for Practice Session: {lesson_title}")
+                                (lesson_dir / folder_name("practice_exercises")).mkdir(exist_ok=True)
+
+                            summary.append(unit_row(session_id, lesson_id, lesson_title, "APPROVED", note="Skipped (Project/Practice)"))
+                            continue
+                    except Exception as e:
+                        summary.append(_stopped_lesson_row(session_id, lesson_id, lesson["title"], e))
                         continue
 
                     # Run the pipeline for normal lessons
@@ -838,7 +800,6 @@ def execute_course_workflow(args):
                         if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
                             print(f"  [Checkpoint] Lesson {lesson_id} is already PUBLISHED. Loading from database...")
                             final_state = cached_state
-                            final_states.append(final_state)
                             loaded_published = True
                         else:
                             loaded_published = False
@@ -849,7 +810,6 @@ def execute_course_workflow(args):
                                     print(f"  [Checkpoint] Found intermediate checkpoint for {lesson_id}. Resuming...")
                                     state = merge_resume_state(cached_state, state)
                                 final_state = workflow.run(state)
-                                final_states.append(final_state)
                         
                         session_dir = session_dir_for(course_dir, session)
                         lesson_dir = lesson_dir_for(session_dir, lessons_by_id[lesson_id])
@@ -862,23 +822,10 @@ def execute_course_workflow(args):
                                        "quiz": str(lesson_dir / folder_name("lesson_quiz")), "video_script": "Skipped"}
                         else:
                             written = write_state_artifacts_to_disk(final_state, lesson_dir=lesson_dir)
-                        html_path = written["html"]
-                        quiz_reported_path = written["quiz"]
-                        video_script_path = written["video_script"]
+                        summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, lesson_id, lesson_title,
+                                                  lesson_dir, written, "Skipped (Moved to Session Level)",
+                                                  Outcome.PUBLISHED_EARLIER if loaded_published else None))
 
-                        summary.append({
-                            "session_id": session_id,
-                            "lesson_id": lesson_id,
-                            "title": lesson_title,
-                            "html_file": str(html_path),
-                            "slides_file": "Skipped (Moved to Session Level)",
-                            "quiz_file": quiz_reported_path,
-                            "video_script_file": str(video_script_path),
-                            "status": final_state.get("artifacts_status", {}).get("session", ArtifactStatus.FAILED),
-                            "review_count": len(final_state.get("review_logs", []))
-                        })
-                        
-                        master_c = final_state.get("master_content", {})
                         rich_summary = build_lesson_summary(lesson_title, final_state)
 
                         previous_lessons.append({
@@ -888,13 +835,14 @@ def execute_course_workflow(args):
                         })
 
                     except Exception as e:
-                        import traceback
-                        traceback.print_exc()
-                        print(f"❌ Error processing {session_id} - {lesson_id}: {e}")
-                        summary.append(_failed_lesson_row(session_id, lesson_id, lesson_title, e))
+                        summary.append(_stopped_lesson_row(session_id, lesson_id, lesson_title, e))
+
+            session_blocked = _session_is_blocked(summary, session_id)
+            if session_blocked:
+                print(f"  [Tiên quyết] {session_id}: buổi bị chặn nên không sinh tài nguyên cấp buổi (quiz buổi, bài tập, slide, bài thực hành).")
 
             # Automatically generate Session-Level Assets (Session Slides & Session Homework Exercises)
-            if args.approve_pm and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):
+            if args.approve_pm and not session_blocked and run_session_level_assets(_wanted_lessons) and not (is_project_or_hackathon or is_practice):
                 session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
                 
@@ -941,6 +889,7 @@ def execute_course_workflow(args):
                         )
                     except Exception as e_slide:
                         print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
+                        summary.append(unit_row(session_id, "", "Slide bài giảng", f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact="Slide bài giảng", reason=str(e_slide)))
 
                     # 2. Sinh Bài giảng trên lớp (slides.html) từ outline của bước 1; thiếu outline thì chỉ còn bản dashboard Visualizer
                     from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
@@ -997,7 +946,6 @@ def execute_course_workflow(args):
                 if cached_state and cached_state.get("artifacts_status", {}).get("session") == ArtifactStatus.PUBLISHED and not args.force:
                     print(f"  [Checkpoint] Session {session_id} is already PUBLISHED. Loading from database...")
                     final_state = cached_state
-                    final_states.append(final_state)
                     loaded_published = True
                 else:
                     loaded_published = False
@@ -1008,7 +956,6 @@ def execute_course_workflow(args):
                             print(f"  [Checkpoint] Found intermediate checkpoint for {session_id}. Resuming...")
                             state = merge_resume_state(cached_state, state)
                         final_state = workflow.run(state)
-                        final_states.append(final_state)
                 session_dir = session_dir_for(course_dir, session)
                 session_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1018,25 +965,11 @@ def execute_course_workflow(args):
                                "quiz": str(session_dir / folder_name("practice_quiz")), "video_script": "Skipped"}
                 else:
                     written = write_state_artifacts_to_disk(final_state, lesson_dir=session_dir)
-                html_path = written["html"]
-                quiz_reported_path = written["quiz"]
-                video_script_path = written["video_script"]
-                slides_path = "Skipped (Temporarily Commented Out)"
-
-                summary.append({
-                    "session_id": session_id,
-                    "lesson_id": "",
-                    "title": session_title,
-                    "html_file": str(html_path),
-                    "slides_file": str(slides_path),
-                    "quiz_file": quiz_reported_path,
-                    "video_script_file": str(video_script_path),
-                    "status": final_state.get("artifacts_status", {}).get("session", ArtifactStatus.FAILED),
-                    "review_count": len(final_state.get("review_logs", []))
-                })
+                summary.append(lesson_row(dict(final_state, requested_parts=requested_parts), session_id, "", session_title, session_dir,
+                                          written, "Skipped (Temporarily Commented Out)",
+                                          Outcome.PUBLISHED_EARLIER if loaded_published else None))
 
                 if args.approve_pm and not (is_project_or_hackathon or is_practice):
-                    master_c = final_state.get("master_content", {})
                     rich_summary = build_lesson_summary(session_title, final_state)
                         
                     session_lessons_text = rich_summary
@@ -1078,6 +1011,7 @@ def execute_course_workflow(args):
                             )
                         except Exception as e_slide:
                             print(f"  ⚠️ [Slide bài giảng] Lỗi khi sinh Slide PowerPoint: {e_slide}")
+                            summary.append(unit_row(session_id, "", "Slide bài giảng", f"FAILED ({e_slide})", outcome=Outcome.EXCEPTION, artifact="Slide bài giảng", reason=str(e_slide)))
                         from agents.classroom_lecture_generator_agent import classroom_lecture_generator_agent
                         _run_session_asset(summary, session_id, "Bài giảng trên lớp", classroom_lecture_generator_agent.generate_lecture,
                             lock="lecture", course_key=course_key_from_pm(excel_path), force=args.force,
@@ -1097,7 +1031,12 @@ def execute_course_workflow(args):
                     )
 
             except Exception as e:
-                print(f"❌ Error processing {session_id}: {e}")
+                summary.append(_stopped_lesson_row(session_id, "", session_title, e))
+                if isinstance(e, PrerequisiteBlockedError):
+                    print(f"  [Tiên quyết] {session_id}: buổi bị chặn nên không sinh tài nguyên cấp buổi (quiz buổi, bài tập, slide, bài thực hành).")
+
+        if _session_is_blocked(summary, session_id):
+            continue  # tài nguyên cấp buổi dựng từ các lesson đã bị chặn: không sinh, đã báo ở trên
 
         # Quiz đầu giờ và cuối giờ: chỉ buổi lý thuyết, tính trên toàn bộ PM (không phải danh sách đã lọc).
         quiz_sets = session_quiz_sets(all_sessions, session_id)
@@ -1108,71 +1047,73 @@ def execute_course_workflow(args):
         if quiz_sets and "quiz" in requested_parts and run_session_level_assets(_wanted_lessons):
             print(f"  ---> Generating Session-Level Quizzes (Entrance & Exit) for {session_id}...")
             session_title_str = next((s["title"] for s in sessions if s["session_id"] == session_id), "")
-            session_dir = session_dir_for(course_dir, session)
-            session_dir.mkdir(parents=True, exist_ok=True)
-            
-            # Mỗi bộ một thư mục riêng; tệp .md, .xlsx và tệp đánh dấu cần duyệt nằm cùng thư mục.
-            entrance_dir = session_dir / folder_name("entrance_quiz")
-            exit_dir = session_dir / folder_name("exit_quiz")
-            entrance_path = entrance_dir / file_name("entrance_quiz", "xlsx")
-            exit_path = exit_dir / file_name("exit_quiz", "xlsx")
-            
-            from core.quiz_engine import count_valid_session_questions, generate_entrance_quiz, generate_exit_quiz
-            from core.harness.quiz_rules import SESSION_QUIZ_SIZE
-            from core.quiz_excel import QuizWriteError, write_session_quiz_set
-            
-            current_topic = session_title_str
-            s_idx = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
-
-            # "Bài cũ" cho quizz đầu giờ phải là BÀI HỌC GẦN NHẤT của session lý thuyết gần nhất
-            # (không phải nguyên cả session N-1, và phải bỏ qua các session Project/Hackathon/
-            # Thực hành/Kiểm tra — những buổi không có nội dung lý thuyết để kiểm tra đầu giờ).
-            # Đồng thời gom thêm bối cảnh các session lý thuyết trước đó (không chỉ 1 session)
-            # để LLM có đủ ngữ cảnh ra đề "bài cũ" đa dạng, tránh bó hẹp vào đúng 1 lesson.
-            previous_topic = "Tổng quan"
-            previous_topics_context_list: list = []
-            previous_lesson_titles: list = []
-            for back_idx in range(s_idx - 1, -1, -1):
-                cand = all_sessions[back_idx]
-                if not is_theory_session(cand):
-                    continue
-                cand_lessons = cand.get("lessons", [])
-                cand_topic = cand_lessons[-1]["title"] if cand_lessons else cand.get("title", "")
-                if not previous_topics_context_list:
-                    previous_topic = cand_topic  # bài học gần nhất — trọng số chính
-                    # Nhóm "bài cũ" xoay vòng qua MỌI lesson của buổi lý thuyết gần nhất (trước đây chỉ lesson cuối nên
-                    # 30 câu cùng xoay quanh một chủ đề).
-                    previous_lesson_titles = [l.get("title", "") for l in cand_lessons if l.get("title")]
-                previous_topics_context_list.append(cand_topic)
-                if len(previous_topics_context_list) >= 8:  # đủ ngữ cảnh, tránh prompt phình to
-                    break
-
-            previous_topics_context_str = "; ".join(previous_topics_context_list)
-            # Nội dung của chính buổi này: nhóm "bài cũ" không được dùng; nhóm "bài mới" và bộ cuối giờ chỉ hỏi điều bài đọc đã dạy.
-            current_session_scope = "; ".join(
-                f"{l.get('title', '')} ({l.get('details', '')})" if l.get("details") else str(l.get("title", ""))
-                for l in all_sessions[s_idx].get("lessons", [])) or current_topic
-            from core.lesson_summary import session_reading_digest
-            reading_digest = session_reading_digest(session_dir)
-
-            from core.scope_calculator import calculate_lesson_scope_contract
-            syllabus_data = {"sessions": all_sessions}
-            num_lessons = len(all_sessions[s_idx].get("lessons", []))
-            allowed_set, forbidden_set = calculate_lesson_scope_contract(syllabus_data, s_idx, max(0, num_lessons - 1))
-
-            forbidden_scope_str = ", ".join(sorted(forbidden_set))
-            allowed_scope_str = ", ".join(sorted(allowed_set))
-
-            if is_session_asset_locked("session_quiz", course_key_from_pm(excel_path), session_id, args.force):
-                print(f"  [Approval Lock] {session_id} - Quiz đầu/cuối giờ đã được giảng viên duyệt, giữ nguyên.")
-                quiz_locked = True
-            else:
-                quiz_locked = False
-            # Bộ đã có trên đĩa được giữ (không có điểm lưu cho quiz buổi), trừ khi --force.
-            quiz_kept = set() if args.force or quiz_locked else session_quizzes_on_disk(session_dir)
-            if quiz_kept:
-                print(f"  [Giữ bản cũ] {session_id} {', '.join(sorted(quiz_kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
+            failures = []
+            quiz_status, quiz_paths = {}, {}
             try:
+                session_dir = session_dir_for(course_dir, session)
+                session_dir.mkdir(parents=True, exist_ok=True)
+
+                # Mỗi bộ một thư mục riêng; tệp .md, .xlsx và tệp đánh dấu cần duyệt nằm cùng thư mục.
+                entrance_dir = session_dir / folder_name("entrance_quiz")
+                exit_dir = session_dir / folder_name("exit_quiz")
+                entrance_path = entrance_dir / file_name("entrance_quiz", "xlsx")
+                exit_path = exit_dir / file_name("exit_quiz", "xlsx")
+
+                from core.quiz_engine import count_valid_session_questions, generate_entrance_quiz, generate_exit_quiz
+                from core.harness.quiz_rules import SESSION_QUIZ_SIZE, needs_review_path
+                from core.quiz_excel import QuizWriteError, write_session_quiz_set
+
+                current_topic = session_title_str
+                s_idx = next((i for i, s in enumerate(all_sessions) if s["session_id"] == session_id), 0)
+
+                # "Bài cũ" cho quizz đầu giờ phải là BÀI HỌC GẦN NHẤT của session lý thuyết gần nhất
+                # (không phải nguyên cả session N-1, và phải bỏ qua các session Project/Hackathon/
+                # Thực hành/Kiểm tra — những buổi không có nội dung lý thuyết để kiểm tra đầu giờ).
+                # Đồng thời gom thêm bối cảnh các session lý thuyết trước đó (không chỉ 1 session)
+                # để LLM có đủ ngữ cảnh ra đề "bài cũ" đa dạng, tránh bó hẹp vào đúng 1 lesson.
+                previous_topic = "Tổng quan"
+                previous_topics_context_list: list = []
+                previous_lesson_titles: list = []
+                for back_idx in range(s_idx - 1, -1, -1):
+                    cand = all_sessions[back_idx]
+                    if not is_theory_session(cand):
+                        continue
+                    cand_lessons = cand.get("lessons", [])
+                    cand_topic = cand_lessons[-1]["title"] if cand_lessons else cand.get("title", "")
+                    if not previous_topics_context_list:
+                        previous_topic = cand_topic  # bài học gần nhất — trọng số chính
+                        # Nhóm "bài cũ" xoay vòng qua MỌI lesson của buổi lý thuyết gần nhất (trước đây chỉ lesson cuối nên
+                        # 30 câu cùng xoay quanh một chủ đề).
+                        previous_lesson_titles = [l.get("title", "") for l in cand_lessons if l.get("title")]
+                    previous_topics_context_list.append(cand_topic)
+                    if len(previous_topics_context_list) >= 8:  # đủ ngữ cảnh, tránh prompt phình to
+                        break
+
+                previous_topics_context_str = "; ".join(previous_topics_context_list)
+                # Nội dung của chính buổi này: nhóm "bài cũ" không được dùng; nhóm "bài mới" và bộ cuối giờ chỉ hỏi điều bài đọc đã dạy.
+                current_session_scope = "; ".join(
+                    f"{l.get('title', '')} ({l.get('details', '')})" if l.get("details") else str(l.get("title", ""))
+                    for l in all_sessions[s_idx].get("lessons", [])) or current_topic
+                from core.lesson_summary import session_reading_digest
+                reading_digest = session_reading_digest(session_dir)
+
+                from core.scope_calculator import calculate_lesson_scope_contract
+                syllabus_data = {"sessions": all_sessions}
+                num_lessons = len(all_sessions[s_idx].get("lessons", []))
+                allowed_set, forbidden_set = calculate_lesson_scope_contract(syllabus_data, s_idx, max(0, num_lessons - 1))
+
+                forbidden_scope_str = ", ".join(sorted(forbidden_set))
+                allowed_scope_str = ", ".join(sorted(allowed_set))
+
+                if is_session_asset_locked("session_quiz", course_key_from_pm(excel_path), session_id, args.force):
+                    print(f"  [Approval Lock] {session_id} - Quiz đầu/cuối giờ đã được giảng viên duyệt, giữ nguyên.")
+                    quiz_locked = True
+                else:
+                    quiz_locked = False
+                # Bộ đã có trên đĩa được giữ (không có điểm lưu cho quiz buổi), trừ khi --force.
+                quiz_kept = set() if args.force or quiz_locked else session_quizzes_on_disk(session_dir)
+                if quiz_kept:
+                    print(f"  [Giữ bản cũ] {session_id} {', '.join(sorted(quiz_kept))}: {KEPT_NOTE} (dùng --force để sinh lại).")
                 if quiz_locked:
                     entrance_qs = exit_qs = None
                 else:
@@ -1205,7 +1146,6 @@ def execute_course_workflow(args):
                         )
             
                     # Mỗi bộ ghi độc lập: bộ thiếu câu không được thay bộ đang có, cũng không để lại tệp rỗng.
-                    failures = []
                     for kind, label, questions, folder, xlsx in (
                         ("entrance_quiz", "đầu giờ", entrance_qs, entrance_dir, entrance_path),
                         ("exit_quiz", "cuối giờ", exit_qs, exit_dir, exit_path),
@@ -1216,28 +1156,37 @@ def execute_course_workflow(args):
                         if valid < SESSION_QUIZ_SIZE:
                             failures.append(f"bộ {label} chỉ có {valid}/{SESSION_QUIZ_SIZE} câu hợp lệ nên không ghi, "
                                             "tệp đang có được giữ nguyên; chạy lại để sinh")
+                            quiz_status[kind] = ArtifactStatus.FAILED
                             continue
                         try:
                             write_session_quiz_set(questions, xlsx, folder / file_name(kind, "md"),
                                                    f"Quiz {label}: {session_title_str}")
                         except QuizWriteError as write_err:
                             failures.append(f"bộ {label}: {write_err}")
-                    if failures:
-                        raise RuntimeError("; ".join(failures))
+                            quiz_status[kind] = ArtifactStatus.FAILED
+                for kind in quiz_sets:
+                    folder = session_dir / folder_name(kind)
+                    quiz_paths[kind] = str(folder)
+                    if kind in quiz_status:
+                        continue
+                    if not quiz_locked and needs_review_path(to_long_path(folder / file_name(kind, "xlsx"))).is_file():
+                        quiz_status[kind] = ArtifactStatus.PENDING_HUMAN_REVIEW
+                    elif kind in quiz_kept:
+                        quiz_status[kind] = ArtifactStatus.KEPT
+                    else:
+                        quiz_status[kind] = ArtifactStatus.APPROVED
             except Exception as quiz_err:
+                failures.append(str(quiz_err))
+            if failures:
                 # Một lỗi sinh quiz đầu/cuối giờ không được làm dừng cả khóa; ghi nhận để rà lại.
-                print(f"  [Session Quiz Error] {session_id}: {quiz_err}")
-                summary.append({
-                    "session_id": session_id,
-                    "lesson_id": "",
-                    "title": f"{session_title_str} (Quiz đầu/cuối giờ)",
-                    "html_file": "Skipped",
-                    "slides_file": "Skipped",
-                    "quiz_file": "ERROR",
-                    "video_script_file": "Skipped",
-                    "status": f"FAILED ({quiz_err})",
-                    "review_count": 0,
-                })
+                print(f"  [Session Quiz Error] {session_id}: {'; '.join(failures)}")
+                overall = f"FAILED ({'; '.join(failures)})"
+            else:
+                overall = next((s for s in (ArtifactStatus.PENDING_HUMAN_REVIEW, ArtifactStatus.APPROVED) if s in quiz_status.values()),
+                               ArtifactStatus.KEPT)
+            summary.append(unit_row(session_id, "", f"{session_title_str} (Quiz đầu/cuối giờ)", overall, artifact="session_quiz",
+                                    quiz_file="ERROR" if failures else "; ".join(quiz_paths.values()), reason="; ".join(failures),
+                                    requested=requested_parts, parts=quiz_status, paths=quiz_paths))
 
     # Chuẩn hóa nhãn ngôn ngữ và thụt lề của các khối mã trong tệp .md (core/code_style.py).
     try:
@@ -1251,6 +1200,7 @@ def execute_course_workflow(args):
     # Đánh số phiên bản TRƯỚC khi dựng trang rà soát: trang rà soát chỉ là công cụ
     # quản trị, không phải học liệu, nên nó không được tính vào ảnh chụp phiên bản.
     stamp_course_version(course_dir.name, course_dir)
-    write_review_dashboard(course_dir.name, final_states, course_dir)
+    write_review_dashboard(course_dir.name, summary, course_dir)
     print_run_cost_report()
     print_generation_summary(summary)
+    return exit_code(summary)

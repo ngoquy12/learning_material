@@ -72,6 +72,12 @@ class ArtifactStatus(str, Enum):
     # nhánh chỉ hiện ra ở console rồi trôi mất.
     FAILED = "FAILED"
 
+    # Bị phép kiểm tiên quyết dừng trước khi sinh: phải sửa PM, chạy lại cũng không qua.
+    BLOCKED = "BLOCKED"
+
+    # --- Có từ lượt cũ, lượt này không sinh và không kiểm lại: không phải đạt, cũng không phải hỏng ---
+    KEPT = "Giữ bản cũ"
+
     # --- Cấp session: đã biên dịch và xuất bản xong ---
     PUBLISHED = "PUBLISHED"
 

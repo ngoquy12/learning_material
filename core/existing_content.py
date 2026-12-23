@@ -98,6 +98,19 @@ def reading_path(lesson_dir: Path) -> Path:
     return Path(lesson_dir) / folder_name("reading") / file_name("reading", "html")
 
 
+def part_path(unit_dir: Path, part: str) -> Path:
+    """Tệp (hoặc thư mục, với quiz) của một phần học liệu cấp lesson; buổi không có lesson con để quiz trong thư mục quiz thực hành."""
+    unit_dir = Path(unit_dir)
+    if part == "html":
+        return reading_path(unit_dir)
+    if part == "reading_questions":
+        return unit_dir / folder_name("reading_questions") / file_name("reading_questions", "md")
+    if part == "video_script":
+        return unit_dir / folder_name("video") / "SCRIPT.md"
+    practice = unit_dir / folder_name("practice_quiz")
+    return practice if to_long_path(practice).is_dir() else unit_dir / folder_name("lesson_quiz")
+
+
 def lesson_parts_on_disk(lesson_dir: Path) -> set[str]:
     """Phần học liệu đã có nội dung thật: tập con của {"html", "reading_questions", "quiz", "video_script"}."""
     lesson_dir = Path(lesson_dir)
@@ -140,8 +153,8 @@ def kept_parts(lesson_dir: Path, checkpoint: dict | None, force: bool) -> set[st
     return on_disk
 
 
-def missing_parts(requested_parts: list, session_kind: str, kept: set[str]) -> set[str]:
-    """Phần lesson được yêu cầu, hợp với loại buổi mà chưa giữ được bản nào, tức còn phải sinh."""
+def requested_lesson_parts(requested_parts: list, session_kind: str) -> set[str]:
+    """Phần cấp lesson mà --parts yêu cầu và hợp với loại buổi."""
     requested = set(requested_parts)
     wanted = {
         "html": "html" in requested,
@@ -155,5 +168,10 @@ def missing_parts(requested_parts: list, session_kind: str, kept: set[str]) -> s
         kind = None
     return {
         part for part, asked in wanted.items()
-        if asked and part not in kept and (part == "html" or kind is None or is_part_allowed(kind, part))
+        if asked and (part == "html" or kind is None or is_part_allowed(kind, part))
     }
+
+
+def missing_parts(requested_parts: list, session_kind: str, kept: set[str]) -> set[str]:
+    """Phần lesson được yêu cầu, hợp với loại buổi mà chưa giữ được bản nào, tức còn phải sinh."""
+    return requested_lesson_parts(requested_parts, session_kind) - kept
