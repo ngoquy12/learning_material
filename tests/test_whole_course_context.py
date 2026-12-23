@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from agents.reviewer_agents import sandbox_testing_agent
 from cli.commands import workflow_cmd
 from cli.curriculum_parser import detect_tech_stack_from_curriculum
 from core import graph, paths
@@ -91,3 +92,19 @@ def test_tech_stack_is_detected_by_the_llm(monkeypatch):
     monkeypatch.setattr("core.llm.call_llm", fake)
     assert detect_tech_stack_from_curriculum(_pm(), "Co_so_du_lieu.xlsx") == "database/sql"
     assert len(seen) == 1 and "Co so du lieu" in seen[0][1]
+
+
+def test_orientation_block_does_not_reject_the_quiz_of_the_first_lesson(monkeypatch):
+    """Khối định hướng nêu chủ đề các buổi sau theo thiết kế; html_ux_reviewer đã bỏ qua khối này, sandbox_testing_agent thì chưa."""
+    monkeypatch.setenv("GEMINI_API_KEY", "khoa-gia")
+    monkeypatch.setattr("agents.reviewer_agents.call_llm", lambda *a, **k: '{"status": "APPROVED", "feedback": ""}', raising=False)
+    monkeypatch.setattr("core.llm.call_llm", lambda *a, **k: '{"status": "APPROVED", "feedback": ""}')
+
+    def review(first, body=""):
+        page = f'<section id="course-orientation"><p>Chặng 3: từ điển</p></section><section id="section-1"><p>Vòng lặp {body}</p></section>'
+        return sandbox_testing_agent({"session_id": "Session 01", "lesson_id": "Lesson 01", "technology_stack": "python", "html_content": page,
+                                      "quiz_json": [], "forbidden_scope": ["từ điển"], "is_first_lesson": first, "review_logs": []})["status"]
+
+    assert review(first=True) == "APPROVED"
+    assert review(first=True, body="từ điển") == "REJECTED"
+    assert review(first=False) == "REJECTED"

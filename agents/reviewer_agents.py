@@ -749,10 +749,12 @@ def sandbox_testing_agent(state: AgentState) -> Dict[str, Any]:
     forbidden_scope = state.get("forbidden_scope") if state else None
     # Quét VĂN BẢN hiển thị, không quét HTML thô: thuộc tính class="..." và mã JS của trang
     # (this, class...) khiến mọi bài của môn cấm "class"/"this" bị từ chối oan (đã gặp thật).
-    from core.scope_gate import _strip_markup
+    # Khối định hướng của lesson đầu môn nêu chủ đề các buổi sau theo thiết kế (html_ux_reviewer cũng bỏ qua).
+    from core.scope_gate import _strip_markup, without_orientation_block
 
     forbidden_feedback = check_forbidden_keywords(
-        _strip_markup(html_content) + " " + json.dumps(quiz_json, ensure_ascii=False), tech_stack, forbidden_scope
+        _strip_markup(without_orientation_block(html_content, state)) + " " + json.dumps(quiz_json, ensure_ascii=False),
+        tech_stack, forbidden_scope
     )
     if forbidden_feedback:
         print(f"  - Result: REJECTED (Programmatic Stack Isolation check failed). Feedback: '{forbidden_feedback}'")
