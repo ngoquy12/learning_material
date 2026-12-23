@@ -20,7 +20,7 @@ def test_declared_type_with_separators(value, declared):
     ("Lý thuyết", "Hackathon cuối khóa", "buổi bài đọc", "dự án"),
     ("Thực hành", "Mini project quản lý kho", "buổi thực hành", "dự án"),
     ("Dự án", "Thi giữa kỳ", "dự án", "bài thi"),
-    ("Lý thuyết", "Giới thiệu lộ trình môn học", "buổi bài đọc", "buổi định hướng"),
+    ("Lý thuyết", "Định hướng môn học", "buổi bài đọc", "buổi định hướng"),
 ])
 def test_conflict_names_the_session_the_type_and_the_title(kind, title, used, suggested):
     message = type_title_conflict({"session_id": "Session 07", "session_type": kind, "title": title})
