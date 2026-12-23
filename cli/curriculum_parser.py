@@ -370,6 +370,36 @@ def is_practice_session(session: dict) -> bool:
     return False
 
 
+def _session_flow(session: dict) -> str:
+    """Luồng sinh học liệu của buổi, theo đúng thứ tự xét của pipeline."""
+    if is_exam_session(session):
+        return "bài thi"
+    if is_project_or_hackathon_session(session):
+        return "dự án"
+    if is_orientation_session(session):
+        return "buổi định hướng"
+    return "buổi thực hành" if is_practice_session(session) else "buổi bài đọc"
+
+
+def type_title_conflict(session: dict) -> str | None:
+    """
+    Lời cảnh báo khi loại buổi PM khai báo và tên buổi chỉ hai luồng khác nhau; None nếu không có gì trái nhau.
+
+    Loại khai báo luôn thắng. Tên buổi không gợi ý luồng nào thì không phải là trái nhau.
+    """
+    from core.session_types import flow_session_type
+
+    if flow_session_type(session) is None:
+        return None
+    title = str(session.get("title", "") or "")
+    used, suggested = _session_flow(session), _session_flow({"title": title})
+    if suggested in (used, "buổi bài đọc"):
+        return None
+    kind = session.get("session_code") if session.get("type_missing") else session.get("session_type") or session.get("session_code")
+    return (f"{session.get('session_id', '')} ghi loại '{kind}' nên xử lý như {used}, nhưng tên buổi '{title}' gợi ý {suggested}. "
+            "Nếu tên buổi mới đúng, hãy sửa loại buổi trong PM.")
+
+
 # Phần của --parts làm chạy bộ sinh của buổi thi, dự án, hackathon và buổi thực hành ("all" gồm cả hai).
 EXERCISE_PARTS = frozenset({"homework", "practical_lab"})
 

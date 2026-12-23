@@ -508,6 +508,17 @@ def test_test_session_with_exam_title_gets_its_exam(tmp_path, monkeypatch, kind,
     assert not list(session.glob("Lesson*"))
 
 
+def test_hyphenated_combined_session_gets_the_practice_set(tmp_path, monkeypatch):
+    assert _workflow_one(tmp_path, monkeypatch, "Lý thuyết - Thực hành", "Vòng lặp")[1:] == (["practice"], [])
+
+
+def test_type_that_contradicts_the_title_is_warned_once(tmp_path, monkeypatch, capsys):
+    _, agents, _ = _workflow_one(tmp_path, monkeypatch, "Thực hành", "Mini project quản lý kho")
+    assert agents == ["practice"]  # loại khai báo vẫn thắng
+    lines = [line for line in capsys.readouterr().out.splitlines() if "gợi ý dự án" in line]
+    assert len(lines) == 1 and all(part in lines[0] for part in ("CẢNH BÁO", "Session 01", "Thực hành", "Mini project quản lý kho"))
+
+
 def test_combined_session_gets_the_practice_set_and_says_so(tmp_path, monkeypatch, capsys):
     session, agents, generated = _workflow_one(tmp_path, monkeypatch, "Lý thuyết + Thực hành", "Vòng lặp")
     assert agents == ["practice"] and generated == []

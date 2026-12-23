@@ -137,7 +137,8 @@ _DECLARED_TYPE_PREFIXES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
 # Hai loại đã khai báo nhưng KHÔNG tự chọn luồng sinh học liệu (tên buổi chọn, như khi chưa có khai báo):
 # "TEST" ("Kiểm tra") và "COMBINED" (ghép lý thuyết với thực hành). Cả hai đều không có quiz đầu/cuối giờ.
 _FLOW_BY_TITLE = ("TEST", "COMBINED")
-_COMBINED_SEPARATORS = re.compile(r"\s*(?:\+|/|,|&|\bvà\b)\s*")
+# Dấu gạch chỉ tạo loại ghép khi hai vế là lý thuyết và thực hành, nên "mini-project" vẫn là một loại.
+_COMBINED_SEPARATORS = re.compile(r"\s*(?:[+/,;&–—-]|\bvà\b)\s*")
 
 
 def _is_combined_type(value: str) -> bool:

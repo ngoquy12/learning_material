@@ -28,6 +28,7 @@ from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.course_titles import apply_english_titles, translate_course_titles
 from cli.curriculum_parser import (
     parse_all_sessions,
+    type_title_conflict,
     parse_lesson_filter,
     lesson_matches,
     run_session_level_assets,
@@ -418,6 +419,9 @@ def execute_course_workflow(args) -> int:
         # sau chỉ đọc khai báo này thay vì tự đoán lại từ mã buổi.
         session_kind = detect_session_type(session).value
         print(f"  [Session Kind] {session_id} được phân loại là: {session_kind}")
+        conflict = type_title_conflict(session)
+        if conflict:
+            print(f"  [CẢNH BÁO] {conflict}")
         if declared_session_type(session) == "COMBINED":
             choice = ("bài thi" if is_exam else "dự án" if is_project_or_hackathon
                       else "buổi thực hành (sinh bộ bài thực hành)" if is_practice else "buổi bài đọc")
