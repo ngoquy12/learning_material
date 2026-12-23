@@ -1,0 +1,64 @@
+{
+  "course_code": "XUEBA",
+  "buoi": 0,
+  "lms_session": 0,
+  "lesson": 1,
+  "lesson_name": "Bài khóa mẫu",
+  "items": [
+    {
+      "stem": "Trong lớp học, câu 老师好 dùng để làm gì?",
+      "correct": "Chào thầy cô giáo một cách lịch sự",
+      "wrong": [
+        "Hỏi thầy cô giáo xem tên của thầy là gì",
+        "Giới thiệu tên của mình với thầy cô giáo",
+        "Xin phép thầy cô giáo để được ra ngoài"
+      ],
+      "explanation": "老师好 là lời chào dành cho thầy cô; muốn hỏi tên phải dùng 你叫什么名字.",
+      "feedback": "Chưa chính xác! Hãy ôn lại lời chào: 老师好 là câu chào thầy cô, không phải câu hỏi hay câu xin phép."
+    },
+    {
+      "stem": "Sắp xếp các từ 我 / 叫 / 李文 để được câu giới thiệu tên.",
+      "correct": "我叫李文",
+      "wrong": [
+        "叫我李文",
+        "我李文叫",
+        "李文我叫"
+      ],
+      "explanation": "Mẫu câu là chủ ngữ 我, rồi động từ 叫, rồi tên.",
+      "feedback": "Chưa chính xác! Hãy ôn lại mẫu 我 + 叫 + Tên: chủ ngữ đứng trước động từ, tên đứng sau cùng."
+    },
+    {
+      "stem": "Trong câu 我叫李文, từ 叫 giữ vai trò gì?",
+      "correct": "Động từ, đứng giữa chủ ngữ và tên",
+      "wrong": [
+        "Đại từ đứng đầu câu để chỉ người nói",
+        "Tính từ mô tả người có tên là Lý Văn",
+        "Trợ từ cuối câu để tạo câu hỏi"
+      ],
+      "explanation": "叫 là động từ nghĩa là tên là, nằm giữa 我 và tên 李文.",
+      "feedback": "Chưa chính xác! Hãy ôn lại từ loại của 叫: nó là động từ nối chủ ngữ với tên gọi."
+    },
+    {
+      "stem": "So sánh 你好 và 老师好, khẳng định nào đúng?",
+      "correct": "你好 chào bạn bè, 老师好 chào thầy cô",
+      "wrong": [
+        "你好 chào thầy cô, 老师好 chào bạn bè",
+        "Cả hai chỉ dùng để chào bạn bè",
+        "Cả hai chỉ dùng để chào thầy cô"
+      ],
+      "explanation": "你好 dùng với bạn bè; với thầy cô nói 老师好.",
+      "feedback": "Chưa chính xác! Hãy ôn lại hai lời chào: đối tượng chào quyết định chọn 你好 hay 老师好."
+    },
+    {
+      "stem": "Một bạn nói 叫我李文 để giới thiệu tên. Lỗi nằm ở đâu?",
+      "correct": "Chủ ngữ 我 phải đứng trước động từ 叫",
+      "wrong": [
+        "Thiếu từ 你 ở đầu câu nên câu chưa đủ ý",
+        "Tên người phải đứng trước động từ 叫 trong câu",
+        "Câu cần thêm 吗 ở cuối câu để thành câu hỏi"
+      ],
+      "explanation": "Câu đúng là 我叫李文: chủ ngữ đứng trước động từ.",
+      "feedback": "Chưa chính xác! Hãy ôn lại trật tự câu: 我 đứng trước 叫, không đổi chỗ như câu 叫我."
+    }
+  ]
+}

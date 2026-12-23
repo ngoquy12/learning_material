@@ -1,0 +1,17 @@
+{
+  "lesson_name": "Bài khóa mẫu",
+  "questions": [
+    {
+      "question": "Trong hội thoại, thầy hỏi 你叫什么名字？ và Lý Văn đáp 我叫李文。 Từ nào trong câu đáp thay cho 什么名字?",
+      "answer": "- Từ 李文 thay cho 什么名字.\n- 什么 là từ hỏi nên câu đáp thay nó bằng tên thật.\n- Phần 我叫 giữ nguyên trong câu đáp."
+    },
+    {
+      "question": "Nếu Lý Văn đổi tên thành 王一飞, câu giới thiệu theo mẫu 我 + 叫 + Tên sẽ viết thế nào và đọc ra sao?",
+      "answer": "- Câu mới là 我叫王一飞。\n- Pinyin là Wǒ jiào Wáng Yīfēi.\n- Chỉ phần tên thay đổi, mẫu câu giữ nguyên."
+    },
+    {
+      "question": "Một bạn chào thầy bằng 你好 rồi nói 叫我李文. Chỉ ra hai chỗ cần sửa và câu đúng.",
+      "answer": "- Chào thầy cô nên nói 老师好.\n- Câu giới thiệu phải để 我 trước 叫, tức là 我叫李文。\n- Hai lỗi đều thuộc trật tự và đối tượng chào."
+    }
+  ]
+}

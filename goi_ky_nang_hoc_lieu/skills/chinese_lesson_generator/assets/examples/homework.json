@@ -1,0 +1,117 @@
+{
+  "title": "Buổi mẫu, Bài khóa mẫu",
+  "points_per_question": 10,
+  "parts": [
+    {
+      "name": "Luyện phát âm",
+      "lms_type": "Ghi âm",
+      "level": "Dễ",
+      "instruction": "Ghi âm.",
+      "items": [
+        {
+          "prompt": "Đọc to hai lượt: 你好！老师好！我叫李文。",
+          "answer": "Nǐ hǎo! Lǎoshī hǎo! Wǒ jiào Lǐ Wén.",
+          "criteria": [
+            [
+              "Đọc đủ ba câu, mỗi câu hai lượt",
+              3
+            ],
+            [
+              "Thanh 3 của 你 đọc thành thanh 2 trong 你好",
+              4
+            ],
+            [
+              "Thanh điệu đúng ở lǎoshī và jiào",
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Trắc nghiệm",
+      "lms_type": "Trắc nghiệm",
+      "level": "Dễ",
+      "instruction": "Chọn đáp án đúng.",
+      "items": [
+        {
+          "prompt": "Câu nào là lời chào thầy cô giáo?",
+          "options": [
+            "你好！",
+            "老师好！",
+            "我叫李文。",
+            "你叫什么？"
+          ],
+          "answer": "B. 老师好！ Lǎoshī hǎo là lời chào thầy cô.",
+          "criteria": "Chọn đúng B được 10 điểm; chọn sai 0 điểm. Phương án C là câu giới thiệu tên, D là câu hỏi tên."
+        }
+      ]
+    },
+    {
+      "name": "Sắp xếp câu",
+      "lms_type": "Tự luận",
+      "level": "Khá",
+      "instruction": "Sắp xếp thành câu.",
+      "items": [
+        {
+          "prompt": "我 / 叫 / 李文",
+          "answer": "我叫李文。 Wǒ jiào Lǐ Wén.",
+          "criteria": [
+            [
+              "Đúng trật tự chủ ngữ, động từ, tên",
+              8
+            ],
+            [
+              "Có dấu câu cuối câu",
+              2
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Viết chữ Hán",
+      "lms_type": "Tự luận",
+      "level": "Giỏi",
+      "instruction": "Viết chữ Hán.",
+      "items": [
+        {
+          "prompt": "Viết bằng chữ Hán, kèm pinyin: \"Em chào thầy ạ.\"",
+          "answer": "老师好！ Lǎoshī hǎo!",
+          "criteria": [
+            [
+              "Đúng hai chữ 老师 và chữ 好",
+              6
+            ],
+            [
+              "Pinyin đúng dấu thanh",
+              4
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "notebook": {
+    "instruction": "Viết từ mới, bài khóa. Mỗi từ mới viết ít nhất 1 dòng.",
+    "extra": "Danh sách từ mới của buổi: 你, 好, 老师, 我, 叫.",
+    "criteria": [
+      [
+        "Đủ 5 từ, mỗi từ ít nhất một dòng",
+        4
+      ],
+      [
+        "Đúng thứ tự nét và cấu trúc chữ",
+        3
+      ],
+      [
+        "Pinyin có dấu thanh bên cạnh mỗi từ",
+        2
+      ],
+      [
+        "Nét chữ rõ ràng",
+        1
+      ]
+    ]
+  }
+}

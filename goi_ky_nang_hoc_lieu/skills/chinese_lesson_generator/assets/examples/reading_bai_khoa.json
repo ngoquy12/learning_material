@@ -1,0 +1,109 @@
+{
+  "course_label": "HSK 0-3 · Mẫu minh họa của bộ skill",
+  "eyebrow": "HSK 1 (HSK 3.0) · Buổi mẫu · Lesson mẫu",
+  "title_zh": "你好",
+  "title_vi": "Bài khóa: Chào hỏi và giới thiệu tên",
+  "lead": "Một đoạn hội thoại 4 câu và 5 từ mới: 你, 好, 老师, 我, 叫.",
+  "goals": [
+    "Đọc đúng pinyin và thanh điệu của 5 từ mới.",
+    "Đặt câu giới thiệu tên theo mẫu 我叫 + tên.",
+    "Phân biệt cách chào bạn bè 你好 và chào thầy cô 老师好.",
+    "Vẽ được đường nét của bốn thanh điệu và đọc đúng biến điệu của 你好."
+  ],
+  "sections": [
+    {
+      "title": "Bài khóa",
+      "sub": "课文 · Hội thoại gốc",
+      "blocks": [
+        {"t": "scene", "text": "<strong>Bối cảnh:</strong> Giờ đầu tiên của lớp, thầy giáo chào cả lớp rồi bạn Lý Văn tự giới thiệu."},
+        {"t": "dialogue", "lines": [
+          {"spk_zh": "王老师", "spk_py": "Wáng lǎoshī", "zh": "你们好！", "py": "Nǐmen hǎo!", "vi": "Chào các em!"},
+          {"spk_zh": "李文", "spk_py": "Lǐ Wén", "zh": "老师好！", "py": "Lǎoshī hǎo!", "vi": "Em chào thầy ạ!"},
+          {"spk_zh": "王老师", "spk_py": "Wáng lǎoshī", "zh": "你叫什么名字？", "py": "Nǐ jiào shénme míngzi?", "vi": "Em tên là gì?"},
+          {"spk_zh": "李文", "spk_py": "Lǐ Wén", "zh": "我叫李文。", "py": "Wǒ jiào Lǐ Wén.", "vi": "Em tên là Lý Văn."}
+        ]},
+        {"t": "callout", "kind": "tip", "label": "Mẹo nhớ:", "text": "Thầy giáo nói với học trò nên trong tiếng Việt xưng \"em\"; tiếng Hán vẫn dùng 你."}
+      ]
+    },
+    {
+      "title": "Từ mới",
+      "sub": "生词 · Năm từ cần nhớ",
+      "blocks": [
+        {"t": "vocab", "caption": "Bảng 2.1: Từ mới của bài khóa.", "rows": [
+          {"hanzi": "你", "pinyin": "nǐ", "pos": "đại từ", "meaning": "bạn, em, anh, chị", "strokes": "7"},
+          {"hanzi": "好", "pinyin": "hǎo", "pos": "tính từ", "meaning": "tốt, khỏe", "strokes": "6"},
+          {"hanzi": "老师", "pinyin": "lǎoshī", "pos": "danh từ", "meaning": "thầy giáo, cô giáo", "strokes": "老 6 · 师 6"},
+          {"hanzi": "我", "pinyin": "wǒ", "pos": "đại từ", "meaning": "tôi, em, mình", "strokes": "7"},
+          {"hanzi": "叫", "pinyin": "jiào", "pos": "động từ", "meaning": "tên là, gọi là", "strokes": "5"}
+        ]},
+        {"t": "callout", "kind": "note", "label": "Lưu ý:", "text": "Số nét ghi theo chữ giản thể; chữ nhiều nét thì ghi từng chữ."}
+      ]
+    },
+    {
+      "title": "Thanh điệu của bài",
+      "sub": "声调 · Bốn đường nét và một biến điệu",
+      "blocks": [
+        {"t": "tone_chart", "caption": "Hình 3.1: Đường nét cao độ của bốn thanh điệu trên âm tiết ma."},
+        {"t": "table", "headers": ["Từ", "Pinyin ghi trong sách", "Cách đọc thực tế", "Lý do"], "rows": [
+          ["你好", "nǐ hǎo", "ní hǎo", "Hai thanh 3 đứng liền: chữ đầu đọc thành thanh 2."]
+        ]},
+        {"t": "callout", "kind": "note", "label": "Lưu ý:", "text": "Pinyin trong bảng vẫn ghi thanh gốc; quy tắc biến điệu chỉ áp dụng khi đọc thành tiếng."}
+      ]
+    },
+    {
+      "title": "Mẫu câu giới thiệu tên",
+      "sub": "句型 · Một công thức, ba câu",
+      "blocks": [
+        {"t": "formula", "text": "我 + 叫 + Tên"},
+        {"t": "table", "headers": ["Câu", "Pinyin", "Nghĩa"], "rows": [
+          ["我叫李文。", "Wǒ jiào Lǐ Wén.", "Mình tên là Lý Văn."],
+          ["我叫王一飞。", "Wǒ jiào Wáng Yīfēi.", "Mình tên là Vương Nhất Phi."],
+          ["你叫什么名字？", "Nǐ jiào shénme míngzi?", "Bạn tên là gì?"]
+        ]},
+        {"t": "callout", "kind": "good", "label": "Tin vui cho người Việt:", "text": "Trật tự Chủ ngữ, Động từ, Tân ngữ giống tiếng Việt nên câu giới thiệu tên dễ đặt đúng."}
+      ]
+    },
+    {
+      "title": "Lỗi thường gặp",
+      "sub": "常见错误 · Hai lỗi của người mới học",
+      "blocks": [
+        {"t": "table", "headers": ["Sai", "Đúng", "Giải thích"], "rows": [
+          ["叫我李文。", "我叫李文。", "Chủ ngữ 我 đứng trước động từ 叫."],
+          ["老师你好！ (nói với thầy)", "老师好！", "Chào thầy cô nói 老师好, không dùng 你 để gọi thầy cô."]
+        ]}
+      ]
+    },
+    {
+      "title": "Luyện tập",
+      "sub": "练习 · Đọc to rồi tự kiểm tra",
+      "blocks": [
+        {"t": "h3", "text": "{n}.1. Luyện đọc"},
+        {"t": "drill", "items": [
+          {"zh": "你好！", "py": "Nǐ hǎo!", "vi": "Chào bạn."},
+          {"zh": "老师好！", "py": "Lǎoshī hǎo!", "vi": "Em chào thầy ạ."},
+          {"zh": "我叫李文。", "py": "Wǒ jiào Lǐ Wén.", "vi": "Mình tên là Lý Văn."}
+        ]},
+        {"t": "selftest", "items": [
+          {"q": "你好 trong sách ghi nǐ hǎo; khi đọc thành tiếng, chữ 你 mang thanh nào?", "a": "Thanh 2, đọc ní hǎo, vì hai thanh 3 đứng liền."},
+          {"q": "Chọn câu đúng khi tự giới thiệu: 我叫李文 hay 叫我李文?", "a": "我叫李文, vì chủ ngữ 我 đứng trước động từ 叫."},
+          {"q": "Chữ 老师 gồm hai chữ có số nét lần lượt là bao nhiêu?", "a": "老 6 nét, 师 6 nét."},
+          {"q": "Nói với thầy giáo, em chào bằng câu nào?", "a": "老师好！ (Lǎoshī hǎo!)"},
+          {"q": "Từ 叫 thuộc từ loại nào và có nghĩa gì trong 我叫李文?", "a": "Động từ, nghĩa là tên là."}
+        ]}
+      ]
+    },
+    {
+      "title": "Tóm tắt",
+      "sub": "小结 · Mang đi sau bài",
+      "blocks": [
+        {"t": "bullets", "items": [
+          "你好 (nǐ hǎo) chào bạn bè; 老师好 (lǎoshī hǎo) chào thầy cô.",
+          "Mẫu giới thiệu tên: 我叫 + Tên, ví dụ 我叫李文 (Wǒ jiào Lǐ Wén).",
+          "Hỏi tên: 你叫什么名字？ (Nǐ jiào shénme míngzi?).",
+          "Hai thanh 3 đứng liền: chữ đầu đọc thành thanh 2, 你好 đọc ní hǎo."
+        ]}
+      ]
+    }
+  ],
+  "footer": "HSK 0-3 · Bài mẫu minh họa cho bộ skill tạo học liệu tiếng Trung."
+}

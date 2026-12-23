@@ -1,0 +1,39 @@
+{
+  "duration_sec": 300,
+  "seed": 3,
+  "questions": [
+    {
+      "stem": "Chữ 你好 được đọc thành tiếng như thế nào?",
+      "correct": "ní hǎo, chữ đầu đổi sang thanh 2",
+      "wrong": [
+        "nǐ hǎo, cả hai giữ thanh 3",
+        "nì hǎo, chữ đầu đổi sang thanh 4",
+        "ni hǎo, chữ đầu đọc nhẹ không dấu"
+      ],
+      "time": 90,
+      "rewind": 30
+    },
+    {
+      "stem": "Câu nào là lời chào thầy cô giáo?",
+      "correct": "老师好！",
+      "wrong": [
+        "你叫什么？",
+        "我叫李文。",
+        "你们好吗？"
+      ],
+      "time": 180,
+      "rewind": 120
+    },
+    {
+      "stem": "Câu nào giới thiệu tên đúng mẫu?",
+      "correct": "我叫李文。",
+      "wrong": [
+        "叫我李文。",
+        "我李文叫。",
+        "李文叫我。"
+      ],
+      "time": 255,
+      "rewind": 200
+    }
+  ]
+}
