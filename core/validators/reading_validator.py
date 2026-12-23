@@ -101,6 +101,11 @@ _INLINE_TAGS = ("span", "strong", "b", "em", "i")
 _LABEL_TAGS = _TITLE_TAGS + ("p", "li", "div", "span", "td", "dd")
 _MISTAKE_TITLE_RE = re.compile(r"[\d.)\s]*(?:lỗi|sai lầm)\b", re.IGNORECASE)
 _MISTAKE_GROUP_RE = re.compile(r"(?:lỗi|sai lầm) thường gặp", re.IGNORECASE)
+# Tiêu đề chỉ giới thiệu các lỗi đứng sau nó (không nêu một lỗi cụ thể).
+_GROUP_TITLE_RE = re.compile(
+    r"[\d.)\s]*(?:(?:các|những|một số) )?(?:lỗi|sai lầm) thường gặp(?: và cách (?:tránh|khắc phục|sửa))?\s*[.:]?$",
+    re.IGNORECASE,
+)
 _OUTPUT_CLASSES = {"language-text", "language-txt", "language-output", "language-plaintext"}
 
 
@@ -200,8 +205,32 @@ def _starts_block(tag) -> bool:
     return True
 
 
+def _in_header_row(tag) -> bool:
+    """
+    Phần tử nằm trong hàng tiêu đề cột của bảng (bảng quyết định, bảng theo dõi), nên không phải nhãn.
+    Hàng có cả th và td là hàng mang nhãn ở đầu hàng. Hàng đầu toàn td chỉ là tiêu đề cột khi không
+    hàng nào khác của bảng mở đầu bằng một nhãn (bảng nhãn xếp dọc).
+    """
+    cell = tag if tag.name in ("td", "th") else tag.find_parent(["td", "th"])
+    row = cell.find_parent("tr") if cell is not None else None
+    if row is None:
+        return False
+    if row.find_parent("thead") is not None:
+        return True
+    kinds = {c.name for c in row.find_all(["td", "th"], recursive=False)}
+    if "th" in kinds:
+        return "td" not in kinds
+    rows = row.find_parent("table").find_all("tr") if row.find_parent("table") is not None else [row]
+    if row is not rows[0]:
+        return False
+    first_cells = (other.find(["td", "th"], recursive=False) for other in rows[1:])
+    return not any(c is not None and any(r.match(_text(c)) for r in _TITLE_LABEL_RES.values()) for c in first_cells)
+
+
 def _is_label(tag, label: str) -> bool:
     if tag.name not in _LABEL_TAGS or (tag.name in _INLINE_TAGS and not _starts_block(tag)):
+        return False
+    if _in_header_row(tag):
         return False
     patterns = _TITLE_LABEL_RES if tag.name in _TITLE_TAGS else _LABEL_RES
     return bool(patterns[label].match(_text(tag)))
@@ -232,7 +261,8 @@ def _mistake_errors(soup, is_non_code: bool) -> List[str]:
             segments[-1][1].append(tag)
 
     required = ", ".join(_MISTAKE_LABELS) + ("" if is_non_code else " và Mã sai")
-    errors, found, parents = [], 0, []
+    # (tiêu đề, số nhãn, số khối mã, có phải lỗi thường gặp) của từng đoạn.
+    checked, parents = [], []
     for i, (heading, tags) in enumerate(segments):
         title = _text(heading) if heading is not None else ""
         in_group = False
@@ -242,11 +272,21 @@ def _mistake_errors(soup, is_non_code: bool) -> List[str]:
             parents.append((heading.name, title))
         counts = {label: _label_count(tags, label) for label in _MISTAKE_LABELS}
         codes = sum(1 for t in tags if t.name == "pre" and _is_wrong_code(t))
-        if not any(counts.values()) and not codes:
+        is_mistake = bool(any(counts.values()) or codes)
+        if not is_mistake:
             following = segments[i + 1][0] if i + 1 < len(segments) else None
             is_container = heading is not None and following is not None and following.name > heading.name
-            if is_container or not (in_group or _MISTAKE_TITLE_RE.match(title)):
-                continue
+            is_mistake = not is_container and bool(in_group or _MISTAKE_TITLE_RE.match(title))
+        checked.append((title, counts, codes, is_mistake))
+
+    errors, found = [], 0
+    for i, (title, counts, codes, is_mistake) in enumerate(checked):
+        if not is_mistake:
+            continue
+        introduces = (not codes and not any(counts.values()) and _GROUP_TITLE_RE.match(title)
+                      and any(later[3] for later in checked[i + 1:]))
+        if introduces:
+            continue
         items = max(1, *counts.values())
         found += items
         missing = [label for label in _MISTAKE_LABELS if counts[label] < items]

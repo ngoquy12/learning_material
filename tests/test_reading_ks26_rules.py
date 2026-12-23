@@ -422,3 +422,77 @@ def test_mon_python_dem_khung_chay_that(sandboxes, script, flagged):
     html = f'<section id="section-3">{body}</section>{script.format()}'
     errors = validate_html_visual_layout(html, {"tech_stack": "python", "skip_size_check": True})[1]
     assert any("khung chạy" in e for e in errors) is flagged, errors
+
+
+# ── Mục 4: bảng và tiêu đề nhóm ──────────────────────────────────────────────
+
+
+def _snippet_decision_table() -> str:
+    """Bảng quyết định mẫu trong html_snippets.md của skill (có cột "Tình huống")."""
+    from pathlib import Path
+
+    path = (Path(__file__).resolve().parents[1]
+            / "goi_ky_nang_hoc_lieu/skills/reading_generator/reference/html_snippets.md")
+    block = path.read_text(encoding="utf-8").split("## 7. Decision table", 1)[1].split("```html", 1)[1].split("```", 1)[0]
+    assert "Tình huống" in block
+    return block.replace("{...}", "Tra theo mã")
+
+
+def _table(rows: str) -> str:
+    return f'<div class="overflow-x-auto"><table>{rows}</table></div>'
+
+
+BODY_ROW = "<tr><td>Tra theo mã</td><td>Từ điển</td></tr>"
+HEADER_TABLES = {
+    "snippet": _snippet_decision_table(),
+    "th_nen_dung": _table("<tr><th>Tình huống</th><th>Nên dùng</th></tr>" + BODY_ROW),
+    "th_su_dung": _table("<tr><th>Tình huống sử dụng</th><th>Cấu trúc</th></tr>" + BODY_ROW),
+    "loi_cach_sua": _table("<tr><th>Lỗi</th><th>Cách sửa</th></tr>" + BODY_ROW),
+    "td_thead": _table("<thead><tr><td>Tình huống</td><td>Cách chọn</td></tr></thead><tbody>" + BODY_ROW + "</tbody>"),
+    "td_strong_thead": _table("<thead><tr><td><strong>Tình huống</strong></td><td><strong>Cách chọn</strong></td></tr>"
+                              "</thead><tbody>" + BODY_ROW + "</tbody>"),
+    "td_dong_dau": _table("<tr><td>Tình huống</td><td>Cách chọn</td></tr>" + BODY_ROW),
+    "td_strong_dong_dau": _table("<tr><td><strong>Tình huống</strong></td><td><strong>Cách chọn</strong></td></tr>"
+                                 + BODY_ROW),
+}
+
+
+@pytest.mark.parametrize("name", HEADER_TABLES)
+def test_muc_4_tieu_de_cot_khong_phai_nhan(name):
+    table = HEADER_TABLES[name]
+    assert errors_of(_before_mistakes("<h3>4.3. Ma trận quyết định</h3>" + table)) == []
+    # Bảng đặt sau lỗi cuối, không có tiêu đề riêng: không được tính vào lỗi đó.
+    html = _drop_first(page(), '</section><section id="section-5">', table + '</section><section id="section-5">')
+    assert errors_of(html) == []
+
+
+def test_muc_4_bang_theo_doi_trong_chay_thu():
+    trace = _table("<tr><th>Bước</th><th>Tình huống</th></tr><tr><td>1</td><td>chưa thấy mã</td></tr>")
+    html = _drop_first(page(), "rồi dừng sai.</p>", "rồi dừng sai.</p>" + trace)
+    assert errors_of(html) == []
+
+
+@pytest.mark.parametrize("cell", ["th", "td"])
+def test_muc_4_bang_nhan_theo_hang_van_duoc_nhan(cell):
+    html = page()
+    start, end = html.index("<p><strong>Tình huống:</strong>"), html.index('<h3 id="sec-4-2">')
+    mistake = html[start:end]
+    rows = "".join(f"<tr><{cell}>{label}</{cell}><td>Mô tả.</td></tr>"
+                   for label in ("Tình huống", "Chạy thử", "Vì sao", "Cách sửa"))
+    code = mistake[mistake.index("<pre>"):mistake.index("</pre>") + len("</pre>")]
+    assert errors_of(html[:start] + _table(rows) + code + html[end:]) == []
+
+
+@pytest.mark.parametrize("heading", [
+    "<h3>Lỗi thường gặp</h3>", "<h3>4.0. Lỗi thường gặp</h3>", "<h3>4.0. Sai lầm thường gặp và cách tránh</h3>",
+])
+@pytest.mark.parametrize("between", ["", "<p>Hai lỗi hay gặp khi mới học.</p>"])
+def test_muc_4_tieu_de_nhom_truoc_cac_h3(heading, between):
+    assert errors_of(_before_mistakes(heading + between)) == []
+
+
+def test_muc_4_tieu_de_nhom_khong_gioi_thieu_loi_nao_van_la_loi():
+    html = page()
+    start, end = html.index('<h3 id="sec-4-1">'), html.index('<section id="section-5">')
+    errors = errors_of(html[:start] + "<h3>Lỗi thường gặp</h3><p>Ý.</p></section>" + html[end:])
+    assert len(errors) == 1 and "Mục 4" in errors[0], errors
