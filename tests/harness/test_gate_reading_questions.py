@@ -194,7 +194,7 @@ def test_command_quote_from_text_row_matches():
 
 
 def test_missing_reading_html_is_an_error_in_gate(tmp_path):
-    p = tmp_path / "Lesson 01 - A" / "Câu hỏi bài đọc" / "reading_questions.md"
+    p = tmp_path / "Lesson 01 - A" / "reading_questions" / "reading_questions.md"
     p.parent.mkdir(parents=True)
     p.write_text(GOOD_MD, encoding="utf-8")
     r = check_reading_questions(p, OPTS)
@@ -218,8 +218,8 @@ def test_registered_and_detected():
     assert GATES["reading_questions"] is check_reading_questions
 
 
-def test_gate_pass_with_accented_and_plain_folder_names(tmp_path):
-    for i, (rq, rd) in enumerate((("Câu hỏi bài đọc", "Bài đọc"), ("Cau hoi bai doc", "Bai doc"))):
+def test_gate_pass_with_ks26_folder_names_any_case(tmp_path):
+    for i, (rq, rd) in enumerate((("reading_questions", "reading"), ("Reading_Questions", "Reading"))):
         path = _lesson(tmp_path / str(i), rq, rd)
         assert detect_kind(path) == "reading_questions"
         r = check_reading_questions(path, OPTS)
@@ -228,7 +228,7 @@ def test_gate_pass_with_accented_and_plain_folder_names(tmp_path):
 
 
 def test_verify_path_on_lesson_folder_runs_the_gate(tmp_path):
-    path = _lesson(tmp_path, "Câu hỏi bài đọc", "Bài đọc", GOOD_MD.replace("`if booked_hours > 2:`", "`while x:`"))
+    path = _lesson(tmp_path, "reading_questions", "reading", GOOD_MD.replace("`if booked_hours > 2:`", "`while x:`"))
     report = verify_path(path.parent.parent, OPTS)
     kinds = {r.kind: r for r in report.results}
     assert kinds["reading_questions"].status == "fail"
@@ -236,20 +236,20 @@ def test_verify_path_on_lesson_folder_runs_the_gate(tmp_path):
 
 def test_old_format_file_fails_without_crashing(tmp_path):
     old = "# Câu hỏi bài đọc - Lesson 01: Demo\n\n## Câu 1\nNội dung dạng cũ.\n"
-    path = _lesson(tmp_path, "Cau hoi bai doc", "Bai doc", old)
+    path = _lesson(tmp_path, "reading_questions", "reading", old)
     r = check_reading_questions(path, OPTS)
     assert r.status == "fail" and r.findings
 
 
 def test_empty_and_unreadable_file(tmp_path):
-    path = _lesson(tmp_path, "Câu hỏi bài đọc", "Bài đọc", "")
+    path = _lesson(tmp_path, "reading_questions", "reading", "")
     assert check_reading_questions(path, OPTS).status == "fail"
     path.write_bytes(b"\xff\xfe\x00bad")
     assert check_reading_questions(path, OPTS).status == "fail"
 
 
 def test_needs_review_marker_is_reported(tmp_path):
-    path = _lesson(tmp_path, "Câu hỏi bài đọc", "Bài đọc")
+    path = _lesson(tmp_path, "reading_questions", "reading")
     marker = path.with_name("reading_questions.needs_review.json")
     marker.write_text('{"needs_review": true, "reasons": ["Câu 2 thiếu trích"]}', encoding="utf-8")
     r = check_reading_questions(path, OPTS)
@@ -258,9 +258,9 @@ def test_needs_review_marker_is_reported(tmp_path):
 
 def _lesson_with(tmp_path: Path, md: str, legacy_json: str | None) -> Path:
     lesson = tmp_path / "Lesson 01 - X"
-    (lesson / "Bài đọc").mkdir(parents=True)
-    (lesson / "Bài đọc" / "reading.html").write_text(READING, encoding="utf-8")
-    q = lesson / "Câu hỏi bài đọc"
+    (lesson / "reading").mkdir(parents=True)
+    (lesson / "reading" / "reading.html").write_text(READING, encoding="utf-8")
+    q = lesson / "reading_questions"
     q.mkdir()
     (q / "reading_questions.md").write_text(md, encoding="utf-8")
     if legacy_json is not None:
@@ -292,7 +292,7 @@ def test_json_rong_hoac_khop_md_khong_loi(tmp_path):
 def test_co_reading_md_thi_doi_chieu_voi_md(tmp_path):
     """reading.md là bản đưa lên LMS: đoạn trích chỉ có trong reading.html (md đã viết lại) là lỗi."""
     md_path = _lesson_with(tmp_path, GOOD_MD, None)
-    reading_md = md_path.parent.parent / "Bài đọc" / "reading.md"
+    reading_md = md_path.parent.parent / "reading" / "reading.md"
     reading_md.write_text("# Phí giữ xe\n\n```python\nhours = 3\nprint(hours)\n```\n", encoding="utf-8")
     errors = [f.message for f in check_reading_questions(md_path, OPTS).findings if f.severity == "error"]
     assert errors, "câu hỏi trích `if booked_hours > 2:` không có trong reading.md phải bị chặn"

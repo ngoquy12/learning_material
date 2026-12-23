@@ -18,15 +18,15 @@ def _course(tmp_path):
         "Session 02 - Thuc hanh/Bai thuc hanh/lab_guide.md": "x",
         "Session 02 - Thuc hanh/Bai tap/1_a/x.txt": "x",
         "Session 02 - Thuc hanh/Bai tap/2_b/x.txt": "x",
-        "Session 01 - Ly thuyet/Quizz session/quiz.md": "x",
+        "Session 01 - Ly thuyet/exit_quiz/exit_quiz.md": "x",
         "Session 01 - Ly thuyet/Bai tap/readme.md": "x",
         "Session 01 - Ly thuyet/Bai giang tren lop/slides.html": "x",
         "Session 01 - Ly thuyet/Slide bai giang/a.pptx": "x",
-        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Bài đọc/reading.html": "x",
-        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Câu hỏi bài đọc/reading_questions.md": "x",
-        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/Quizz lesson/quiz.md": "x",
-        "Session 01 - Ly thuyet/Lesson 02 - Chi tiet/Bai doc/reading.html": "x",
-        "Session 01 - Ly thuyet/Lesson 02 - Chi tiet/Cau hoi bai doc/reading_questions.md": "x",
+        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/reading/reading.html": "x",
+        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/reading_questions/reading_questions.md": "x",
+        "Session 01 - Ly thuyet/Lesson 01 - Tổng quan/lesson_quiz/quiz.md": "x",
+        "Session 01 - Ly thuyet/Lesson 02 - Chi tiet/reading/reading.html": "x",
+        "Session 01 - Ly thuyet/Lesson 02 - Chi tiet/reading_questions/reading_questions.md": "x",
         "Session 01 - Ly thuyet/_shared/f.txt": "x",
         "Session 01 - Ly thuyet/node_modules/f.txt": "x",
     }
@@ -146,3 +146,10 @@ def test_draft_reads_english_folders(tmp_path):
     assert s1["exercises"] == 1
     assert s1["lessons"][0]["resources"] == ["reading"]
     assert s2["kind"] == "practice"
+
+
+def test_retired_folder_stops_draft(tmp_path):
+    course = write_tree(tmp_path / "c", {"Session 01 - A/Lesson 01 - B/Bài đọc/reading.html": "x"})
+    with pytest.raises(ValueError, match="migrate_course_to_ks26.py"):
+        write_spec(course)
+    assert not (course / "course_spec.yaml").exists()

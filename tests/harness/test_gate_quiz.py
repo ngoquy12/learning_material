@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 import openpyxl
+import pytest
 
 from core.harness.gates import GATES
 from core.harness.gates.quiz import (
@@ -72,18 +73,18 @@ def session_xlsx(path: Path, rows=45, headers=None, shift=0, kind="cuoi_gio"):
 
 
 def make_lesson(tmp_path, md=None, **kw) -> Path:
-    d = tmp_path / "Lesson 01 - X" / "Quizz lesson"
+    d = tmp_path / "Lesson 01 - X" / "lesson_quiz"
     d.mkdir(parents=True)
     (d / "quiz.md").write_text(md if md is not None else lesson_md(), encoding="utf-8")
-    lesson_xlsx(d / "Quizz_S01_L01.xlsx", **kw)
+    lesson_xlsx(d / "lesson_quiz_s01_l01.xlsx", **kw)
     return d
 
 
 def make_session(tmp_path, md=None, **kw) -> Path:
-    d = tmp_path / "Quizz session"
+    d = tmp_path / "exit_quiz"
     d.mkdir(parents=True)
-    (d / "quizz_cuoi_gio.md").write_text(md if md is not None else session_md(), encoding="utf-8")
-    session_xlsx(d / "Session01.xlsx", **kw)
+    (d / "exit_quiz.md").write_text(md if md is not None else session_md(), encoding="utf-8")
+    session_xlsx(d / "exit_quiz.xlsx", **kw)
     return d
 
 
@@ -114,7 +115,7 @@ def test_lesson_ok(tmp_path):
 def test_lesson_path_may_be_file(tmp_path):
     d = make_lesson(tmp_path)
     assert check_quiz_lesson(d / "quiz.md", OPTS).status == "pass"
-    assert check_quiz_lesson(d / "Quizz_S01_L01.xlsx", OPTS).status == "pass"
+    assert check_quiz_lesson(d / "lesson_quiz_s01_l01.xlsx", OPTS).status == "pass"
 
 
 def test_lesson_missing_feedback(tmp_path):
@@ -161,7 +162,7 @@ def test_missing_xlsx_or_md(tmp_path):
 
 def test_ambiguous_and_lock_files(tmp_path):
     d = make_lesson(tmp_path)
-    (d / "~$Quizz_S01_L01.xlsx").write_bytes(b"lock")
+    (d / "~$lesson_quiz_s01_l01.xlsx").write_bytes(b"lock")
     assert check_quiz_lesson(d, OPTS).status == "pass"
     (d / "other.md").write_text("x", encoding="utf-8")
     assert any("nhiều" in m for m in errs(check_quiz_lesson(d, OPTS)))
@@ -197,7 +198,7 @@ def test_session_does_not_require_explanation_block(tmp_path):
 
 
 def _two_sets(tmp_path, extra=None) -> Path:
-    d = tmp_path / "Quizz session"
+    d = tmp_path / "bo_hai_tap"
     d.mkdir(parents=True)
     for tok in ("dau_gio", "cuoi_gio"):
         (d / f"quizz_{tok}.md").write_text(session_md(), encoding="utf-8")
@@ -368,9 +369,9 @@ def test_lesson_diem_tron_1_va_20_la_loi(tmp_path):
 
 def _make_multi_session(tmp_path, row_type="MULTIPLE_CHOICE"):
     d = make_session(tmp_path)
-    md = d / "quizz_cuoi_gio.md"
+    md = d / "exit_quiz.md"
     md.write_text(md.read_text(encoding="utf-8").replace("**Đáp án đúng:** B", "**Đáp án đúng:** D, B", 1), encoding="utf-8")
-    x = d / "Session01.xlsx"
+    x = d / "exit_quiz.xlsx"
     wb = openpyxl.load_workbook(x)
     ws = wb["Template Import Quiz"]
     ws.cell(row=2, column=2, value=row_type)
@@ -393,3 +394,15 @@ def test_letter_nhieu_dap_an():
     from core.harness.gates.quiz import _letter
     assert _letter("1,3") == "A,C" and _letter("2") == "B" and _letter(3) == "C"
     assert _letter("5") == "" and _letter("1,x") == "" and _letter(None) == ""
+
+
+@pytest.mark.parametrize("name,kind", [("entrance_quiz", "dau_gio"), ("exit_quiz", "cuoi_gio")])
+def test_set_kind_from_ks26_file_name(tmp_path, name, kind):
+    d = tmp_path / name
+    d.mkdir()
+    (d / f"{name}.md").write_text(session_md(), encoding="utf-8")
+    other = "cuoi_gio" if kind == "dau_gio" else "dau_gio"
+    session_xlsx(d / f"{name}.xlsx", kind=other)
+    assert any("Ma trận" in m for m in errs(check_quiz_session(d, OPTS)))
+    session_xlsx(d / f"{name}.xlsx", kind=kind)
+    assert check_quiz_session(d, OPTS).status == "pass"

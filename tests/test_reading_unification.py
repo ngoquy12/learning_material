@@ -314,19 +314,18 @@ def test_session_reading_compiler_danh_dau_luu_tru():
 
 # ---------- Thư mục có dấu (planner / spec_init) ----------
 
-def test_planner_dung_ten_thu_muc_co_dau():
+def test_planner_dung_ten_thu_muc_ks26():
     src = (ROOT / "core" / "harness" / "planner.py").read_text(encoding="utf-8")
-    assert '"Bài đọc"' in src and '"Câu hỏi bài đọc"' in src
-    assert '"Bai doc"' not in src and '"Cau hoi bai doc"' not in src
+    assert 'folder_name("reading")' in src and 'folder_name("reading_questions")' in src
+    assert '"Bài đọc"' not in src and '"Bai doc"' not in src
 
 
-@pytest.mark.parametrize("reading_dir,question_dir", [("Bài đọc", "Câu hỏi bài đọc"), ("Bai doc", "Cau hoi bai doc")])
-def test_nhan_ra_ca_ten_thu_muc_co_dau_va_khong_dau(tmp_path, reading_dir, question_dir):
+def test_nhan_ra_ten_thu_muc_ks26(tmp_path):
     from core.harness.planner import resolve_target
 
     lesson = tmp_path / "Session 01 - A" / "Lesson 01 - B"
-    (lesson / reading_dir).mkdir(parents=True)
-    (lesson / reading_dir / "reading.html").write_text("x", encoding="utf-8")
-    (lesson / question_dir).mkdir()
-    assert resolve_target(tmp_path, ["Session 01 - A", "Lesson 01 - B", "Bài đọc", "reading.html"]) is not None
-    assert resolve_target(tmp_path, ["Session 01 - A", "Lesson 01 - B", "Câu hỏi bài đọc"]) is not None
+    (lesson / "reading").mkdir(parents=True)
+    (lesson / "reading" / "reading.html").write_text("x", encoding="utf-8")
+    (lesson / "reading_questions").mkdir()
+    assert resolve_target(tmp_path, ["Session 01 - A", "Lesson 01 - B", "reading", "reading.html"]) is not None
+    assert resolve_target(tmp_path, ["Session 01 - A", "Lesson 01 - B", "reading_questions"]) is not None

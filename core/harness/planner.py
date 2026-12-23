@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import fnmatch
+import itertools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.course_layout import FOLDERS, file_name, folder_name
+from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.harness.course_spec import CourseSpec, SessionSpec
-from core.harness.registry import SKIP_DIRS, normalize_name
+from core.harness.registry import SKIP_DIRS, accepted_names, normalize_name
 
 
 @dataclass
@@ -26,18 +29,6 @@ class Task:
     forbidden: list[str] = field(default_factory=list)
 
 
-# Tên thư mục cũ (đã chuẩn hóa) -> tên tiếng Anh của KS26 (docs/ks26/KS26_AI_FIRST.md mục 8).
-FOLDER_ALIASES = {
-    "bai doc": "reading",
-    "cau hoi bai doc": "reading_questions",
-    "quizz lesson": "lesson_quiz",
-    "bai tap": "homework",
-    "bai giang tren lop": "slides",
-    "slide bai giang": "slides",
-    "bai thuc hanh": "lab_guide",
-}
-
-
 class PlanError(Exception):
     pass
 
@@ -46,18 +37,20 @@ def _skipped(name: str) -> bool:
     return name.startswith("~$") or normalize_name(name) in SKIP_DIRS
 
 
-def _english(part: str) -> str:
-    return FOLDER_ALIASES.get(normalize_name(part), part)
+def _variants(part: str) -> list[str]:
+    """Các tên được thử cho một phần đường dẫn: tên của loại học liệu (mới trước) hoặc chính nó."""
+    key = normalize_name(part)
+    for kind in FOLDERS:
+        names = accepted_names(kind)
+        if key in map(normalize_name, names):
+            return names
+    return [part]
 
 
-def resolve_target(course_dir: Path, parts: list[str], pattern: str | None = None,
-                   english_first: bool = False) -> Path | None:
-    """Tìm đích theo tên thư mục cũ và tên tiếng Anh; `english_first` chọn tên nào được thử trước."""
-    variants = [parts, [_english(p) for p in parts]]
-    if english_first:
-        variants.reverse()
-    for variant in variants:
-        found = _resolve_exact(course_dir, variant, pattern)
+def resolve_target(course_dir: Path, parts: list[str], pattern: str | None = None) -> Path | None:
+    """Tìm đích; thư mục của loại chưa tới đợt đổi tên được thử cả tên mới lẫn tên cũ."""
+    for variant in itertools.product(*map(_variants, parts)):
+        found = _resolve_exact(course_dir, list(variant), pattern)
         if found is not None:
             return found
     return None
@@ -96,21 +89,15 @@ def _resolve_exact(course_dir: Path, parts: list[str], pattern: str | None) -> P
     return None
 
 
-def _disk_hint(course_dir: Path, hint_parts: list[str], english: bool = False) -> str:
-    """Gợi ý đường dẫn: dùng tên thật trên đĩa cho phần tiền tố đã có, phần còn lại giữ theo đặc tả.
-
-    `english`: môn KS26, thư mục chưa có trên đĩa thì gợi ý tên tiếng Anh."""
+def _disk_hint(course_dir: Path, hint_parts: list[str]) -> str:
+    """Gợi ý đường dẫn: dùng tên thật trên đĩa cho phần tiền tố đã có, phần còn lại giữ theo bảng tên."""
     out: list[str] = []
     current: Path | None = Path(course_dir)
     for part in hint_parts:
-        names = [_english(part), part] if english else [part, _english(part)]
         match = None
         if current is not None and current.is_dir():
-            for name in names:
-                match = _resolve_exact(current, [name], None)
-                if match is not None:
-                    break
-        out.append(match.name if match else names[0])
+            match = resolve_target(current, [part])
+        out.append(match.name if match else part)
         current = match
     return "/".join(out)
 
@@ -127,19 +114,18 @@ def _dep_sessions(spec: CourseSpec, index: int) -> list[int]:
 
 
 def _quiz_sets(spec: CourseSpec, si: int, course_dir: Path) -> list[str]:
-    """Các bộ quiz buổi nằm ở thư mục riêng (entrance_quiz, exit_quiz); rỗng khi buổi dùng một thư mục `Quizz session`.
+    """Các bộ quiz của một buổi.
 
-    Môn KS26 cần cả hai bộ, trừ buổi chưa có buổi lý thuyết nào trước đó thì chỉ cần bộ cuối giờ."""
-    folder = spec.sessions[si].folder
-    if _resolve_exact(course_dir, [folder, "Quizz session"], None) is not None:
-        return []
+    Chỉ buổi lý thuyết cần quiz; buổi lý thuyết đầu tiên chỉ có bộ cuối giờ.
+    Bộ đã có trên đĩa thì luôn được liệt kê."""
+    session = spec.sessions[si]
     needed = set()
-    if spec.program == "KS26":
+    if session.kind == "theory":
         needed.add("exit_quiz")
         if any(s.kind == "theory" for s in spec.sessions[:si]):
             needed.add("entrance_quiz")
-    return [name for name in ("entrance_quiz", "exit_quiz")
-            if name in needed or _resolve_exact(course_dir, [folder, name], None) is not None]
+    return [kind for kind in ("entrance_quiz", "exit_quiz")
+            if kind in needed or resolve_target(course_dir, [session.folder, folder_name(kind)]) is not None]
 
 
 def _sid(si: int) -> str:
@@ -148,7 +134,10 @@ def _sid(si: int) -> str:
 
 def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
     course_dir = Path(course_dir)
-    english = spec.program == "KS26"
+    try:
+        ensure_ks26_layout(course_dir)  # tên đã bỏ là lỗi, không phải "thiếu"
+    except LegacyLayoutError as exc:
+        raise PlanError(str(exc)) from exc
     tasks: list[Task] = []
     readings: dict[int, list[str]] = {}
     for si, session in enumerate(spec.sessions):
@@ -159,11 +148,11 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         ]
 
     def add(si, kind, gate, skill, task_id, parts, pattern, hint_parts, deps, li=None, lesson=None):
-        target = resolve_target(course_dir, parts, pattern, english_first=english)
+        target = resolve_target(course_dir, parts, pattern)
         tasks.append(Task(
             id=task_id, kind=kind, gate=gate, skill=skill,
             target=target.resolve() if target else None,
-            target_hint=_disk_hint(course_dir, hint_parts, english), depends_on=list(deps),
+            target_hint=_disk_hint(course_dir, hint_parts), depends_on=list(deps),
             session_index=si, lesson_index=li,
             allowed=list(lesson.allowed) if lesson else [],
             forbidden=list(lesson.forbidden) if lesson else [],
@@ -175,29 +164,25 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         dep_readings = [r for d in _dep_sessions(spec, si) for r in readings[d]]
         res = session.resources
         if "quiz_session" in res:
-            quiz_sets = _quiz_sets(spec, si, course_dir)
-            for name in quiz_sets:
-                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/{name}",
-                    [f, name], None, [f, name], own)
-            if not quiz_sets:
-                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/quiz_session",
-                    [f, "Quizz session"], None, [f, "Quizz session"], own)
+            for name in _quiz_sets(spec, si, course_dir):
+                parts = [f, folder_name(name)]
+                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/{name}", parts, None, parts, own)
         if "exercises" in res:
             deps = own if session.kind == "theory" else dep_readings
+            homework = folder_name("homework")
             for i in range(1, session.exercises + 1):
                 add(si, "exercise", "exercise", "exercise_generator", f"{sid}/exercise_{i}",
-                    [f, "Bai tap"], f"^{i}_", [f, "Bai tap", f"{i}_..."], deps)
+                    [f, homework], f"^{i}_", [f, homework, f"{i}_..."], deps)
         if "slide_html" in res:
-            add(si, "slide_html", "slide_html", "slide_html", f"{sid}/slide_html",
-                [f, "Bai giang tren lop", "slides.html"], None,
-                [f, "Bai giang tren lop", "slides.html"], own)
+            parts = [f, folder_name("slide_html"), file_name("slide_html", "html")]
+            add(si, "slide_html", "slide_html", "slide_html", f"{sid}/slide_html", parts, None, parts, own)
         if "slide_pptx" in res:
+            slides = folder_name("slide_pptx")
             add(si, "slide_pptx", "slide_pptx", "slide_deck", f"{sid}/slide_pptx",
-                [f, "Slide bai giang"], "*.pptx", [f, "Slide bai giang", "*.pptx"], own)
+                [f, slides], "*.pptx", [f, slides, "*.pptx"], own)
         if "lab" in res:
-            add(si, "lab", "lab", "lab_generator", f"{sid}/lab",
-                [f, "Bai thuc hanh", "lab_guide.md"], None,
-                [f, "Bai thuc hanh", "lab_guide.md"], dep_readings)
+            parts = [f, folder_name("lab_guide"), file_name("lab_guide", "md")]
+            add(si, "lab", "lab", "lab_generator", f"{sid}/lab", parts, None, parts, dep_readings)
 
     for si, session in enumerate(spec.sessions):
         for li, lesson in enumerate(session.lessons):
@@ -207,17 +192,17 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
             reading_id = f"{lid}/reading"
             deps = [reading_id] if "reading" in res else []
             if "reading" in res:
+                parts = base + [folder_name("reading"), file_name("reading", "html")]
                 add(si, "reading", "reading", "reading_generator", reading_id,
-                    base + ["Bài đọc", "reading.html"], None,
-                    base + ["Bài đọc", "reading.html"], [], li, lesson)
+                    parts, None, parts, [], li, lesson)
             if "reading_questions" in res:
+                parts = base + [folder_name("reading_questions"), file_name("reading_questions", "md")]
                 add(si, "reading_questions", "reading_questions", "reading_questions_generator",
-                    f"{lid}/reading_questions",
-                    base + ["Câu hỏi bài đọc", "reading_questions.md"], None,
-                    base + ["Câu hỏi bài đọc", "reading_questions.md"], deps, li, lesson)
+                    f"{lid}/reading_questions", parts, None, parts, deps, li, lesson)
             if "quiz_lesson" in res:
+                parts = base + [folder_name("lesson_quiz")]
                 add(si, "quiz_lesson", "quiz_lesson", "quiz_generator", f"{lid}/quiz_lesson",
-                    base + ["Quizz lesson"], None, base + ["Quizz lesson"], deps, li, lesson)
+                    parts, None, parts, deps, li, lesson)
         session_tasks(si, session)
 
     _assign_waves(tasks)

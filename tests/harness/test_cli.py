@@ -11,6 +11,7 @@ import pytest
 from core.harness.gates import GATES
 from core.harness.report_io import write_report
 from core.harness.verify import VerifyOptions, main, verify_path
+from tests.harness._course_spec_samples import VALID, make_course_tree, write_yaml
 
 
 def _run(*args):
@@ -124,7 +125,7 @@ def test_default_report_root_inside_target_falls_back(valid_course_tree, monkeyp
 def test_kind_on_tree_filters_resources(valid_course_tree):
     rep = verify_path(valid_course_tree, VerifyOptions(kind="quiz_lesson"))
     assert [r.kind for r in rep.results if r.kind != "unknown"] == ["quiz_lesson"]
-    assert rep.results[0].path.endswith("Quizz lesson")
+    assert rep.results[0].path.endswith("lesson_quiz")
     assert rep.exit_code == 0
 
 
@@ -137,7 +138,7 @@ def test_kind_on_tree_without_that_kind_errors(valid_course_tree):
 
 
 def test_kind_on_single_resource_folder_runs_directly(valid_course_tree):
-    qs = next(valid_course_tree.rglob("Quizz session"))
+    qs = next(valid_course_tree.rglob("exit_quiz"))
     rep = verify_path(qs, VerifyOptions(kind="quiz_session"))
     assert [(r.kind, r.path) for r in rep.results] == [("quiz_session", str(qs))]
     renamed = qs.parent / "bo_cau_hoi"
@@ -201,3 +202,29 @@ def test_walk_oserror_is_error_result_not_traceback(valid_course_tree, tmp_path,
     [res] = data["results"]
     assert res["status"] == "fail"
     assert "Access is denied" in res["findings"][0]["message"]
+
+
+@pytest.mark.parametrize("where", ["course", "session", "lesson", "file"])
+def test_retired_name_is_error_not_missing(tmp_path, capsys, where):
+    course = make_course_tree(tmp_path, VALID)
+    spec = write_yaml(course, VALID)
+    session = course / "Session 01 - Ly thuyet"
+    lesson = session / "Lesson 01 - Tong quan"
+    page = lesson / "Bài đọc" / "reading.html"
+    page.parent.mkdir()
+    page.write_text("<html></html>", encoding="utf-8")
+    target = {"course": course, "session": session, "lesson": lesson, "file": page}[where]
+
+    report = verify_path(target, VerifyOptions())
+    errors = [f.message for r in report.results for f in r.findings if f.severity == "error"]
+    assert report.exit_code == 1 and len(errors) == 1
+    assert "migrate_course_to_ks26.py" in errors[0] and "Bài đọc" in errors[0]
+    for command in ("plan", "status"):
+        assert main([command, str(spec)]) == 1
+        assert errors[0] in capsys.readouterr().err
+
+
+def test_retired_folder_elsewhere_does_not_block_clean_lesson(valid_course_tree):
+    (valid_course_tree / "Session 02 - B" / "Lesson 01 - C" / "Bai doc").mkdir(parents=True)
+    lesson = valid_course_tree / "Session 01 - Ly thuyet" / "Lesson 01 - Mo dau"
+    assert verify_path(lesson, VerifyOptions()).exit_code == 0

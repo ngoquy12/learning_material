@@ -30,7 +30,7 @@ def _course(tmp_path, data=None):
     course = make_course_tree(tmp_path, data)
     spec = write_yaml(course, data)
     for lesson in ("Lesson 01 - Tong quan", "Lesson 02 - Chi tiet"):
-        p = course / "Session 01 - Ly thuyet" / lesson / "Bai doc"
+        p = course / "Session 01 - Ly thuyet" / lesson / "reading"
         p.mkdir(parents=True)
         (p / "reading.html").write_text("<html>x</html>", encoding="utf-8")
     return course, spec
@@ -50,7 +50,7 @@ def fake_verify(monkeypatch):
 
 def test_init_writes_then_refuses_without_force(tmp_path, capsys):
     course = tmp_path / "mon_demo"
-    write_tree(course, {"Session 01 - Ly thuyet/Lesson 01 - A/Bai doc/reading.html": "x"})
+    write_tree(course, {"Session 01 - Ly thuyet/Lesson 01 - A/reading/reading.html": "x"})
     assert main(["init", str(course)]) == 0
     out = capsys.readouterr().out
     assert "course_spec.yaml" in out and (course / "course_spec.yaml").is_file()
@@ -79,7 +79,7 @@ def test_plan_json_and_text(tmp_path, capsys):
     assert data and all({"id", "wave", "depends_on"} <= set(t) for t in data)
     by_id = {t["id"]: t for t in data}
     assert by_id["s01/l01/reading"]["wave"] == 1
-    assert by_id["s01/quiz_session"]["depends_on"] == ["s01/l01/reading", "s01/l02/reading"]
+    assert by_id["s01/exit_quiz"]["depends_on"] == ["s01/l01/reading", "s01/l02/reading"]
     assert main(["plan", str(spec)]) == 0
     text = capsys.readouterr().out
     assert "[1] s01/l01/reading" in text and "←" in text
@@ -89,7 +89,7 @@ def test_status_exit_3_and_json(tmp_path, capsys, fake_verify):
     _, spec = _course(tmp_path)
     assert main(["status", str(spec)]) == 3
     out = capsys.readouterr().out
-    assert "missing" in out and "[missing] s01/quiz_session" in out
+    assert "missing" in out and "[missing] s01/exit_quiz" in out
     assert str(st.state_path("demo")) in out and "Trạng thái tính lúc" in out
     assert main(["status", str(spec), "--json"]) == 3
     data = json.loads(capsys.readouterr().out)
@@ -135,7 +135,7 @@ def test_next_blocks_fields(tmp_path, capsys, fake_verify):
     data["sessions"][0]["lessons"][0]["allowed"] = ["biến"]
     data["sessions"][0]["lessons"][0]["forbidden"] = ["class"]
     course, spec = _course(tmp_path, data)
-    (course / "Session 01 - Ly thuyet" / "Lesson 01 - Tong quan" / "Bai doc" / "reading.html").unlink()
+    (course / "Session 01 - Ly thuyet" / "Lesson 01 - Tong quan" / "reading" / "reading.html").unlink()
     assert main(["next", str(spec), "--json"]) == 0
     blocks = {b["id"]: b for b in json.loads(capsys.readouterr().out)["tasks"]}
     reading = blocks["s01/l01/reading"]
@@ -160,7 +160,7 @@ def test_next_runtime_flag_for_exercise(tmp_path, capsys, fake_verify):
     blocks = {b["id"]: b for b in json.loads(capsys.readouterr().out)["tasks"]}
     assert blocks["s01/exercise_1"]["verify_command"].endswith("--kind exercise --runtime")
     assert blocks["s01/slide_html"]["verify_command"].endswith("--kind slide_html --runtime")
-    assert blocks["s01/quiz_session"]["verify_command"].endswith("--kind quiz_session")
+    assert blocks["s01/exit_quiz"]["verify_command"].endswith("--kind quiz_session")
 
 
 def test_next_text_output(tmp_path, capsys, fake_verify):

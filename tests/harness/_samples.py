@@ -37,20 +37,20 @@ READING_QUESTIONS_MD = """# Bộ câu hỏi kiểm tra bài đọc (Reading Comp
 def build_valid_course(root: Path) -> Path:
     """Cây môn nhỏ đủ 9 loại, mỗi tài nguyên hợp lệ với cổng tĩnh tương ứng."""
     s = root / SESSION
-    reading = s / "Lesson 01 - Mo dau" / "Bai doc"
+    reading = s / "Lesson 01 - Mo dau" / "reading"
     reading.mkdir(parents=True)
     (reading / "reading.html").write_text(READING_FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
-    rq = s / "Lesson 01 - Mo dau" / "Cau hoi bai doc"
+    rq = s / "Lesson 01 - Mo dau" / "reading_questions"
     rq.mkdir(parents=True)
     (rq / "reading_questions.md").write_text(READING_QUESTIONS_MD, encoding="utf-8")
-    ql = s / "Lesson 01 - Mo dau" / "Quizz lesson"
+    ql = s / "Lesson 01 - Mo dau" / "lesson_quiz"
     ql.mkdir(parents=True)
     (ql / "quiz.md").write_text(lesson_md(), encoding="utf-8")
-    lesson_xlsx(ql / "Quizz_S01_L01.xlsx")
-    qs = s / "Quizz session"
+    lesson_xlsx(ql / "lesson_quiz_s01_l01.xlsx")
+    qs = s / "exit_quiz"
     qs.mkdir(parents=True)
-    (qs / "quizz_cuoi_gio.md").write_text(session_md(), encoding="utf-8")
-    session_xlsx(qs / "Session01.xlsx")
+    (qs / "exit_quiz.md").write_text(session_md(), encoding="utf-8")
+    session_xlsx(qs / "exit_quiz.xlsx")
     (s / "Bai giang tren lop").mkdir(parents=True)
     (s / "Bai giang tren lop" / "slides.html").write_text(SLIDE_HTML, encoding="utf-8")
     (s / "Slide bai giang").mkdir(parents=True)

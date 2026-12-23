@@ -24,6 +24,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core.code_style import find_code_style_issues
+from core.course_layout import FOLDERS
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
@@ -123,7 +124,7 @@ def parse_quiz_md(text: str) -> list[QuizQuestion]:
 
 
 _SET_TOKENS = ("dau_gio", "cuoi_gio")
-_SET_ALIASES = {"entrance_quiz": "dau_gio", "exit_quiz": "cuoi_gio"}
+_SET_ALIASES = {FOLDERS["entrance_quiz"].new: "dau_gio", FOLDERS["exit_quiz"].new: "cuoi_gio"}
 
 
 def _set_token(name: str) -> str:

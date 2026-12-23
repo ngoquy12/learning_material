@@ -1,7 +1,7 @@
 """Cổng câu hỏi bài đọc: `reading_questions.md` đúng 3 câu, đúng định dạng của skill, mã trích có thật trong bài đọc.
 
 Quy tắc nằm ở `core/harness/reading_questions_rules.py` (creator gọi cùng hàm khi sinh). Bài đọc được đối chiếu là
-`reading.html` trong thư mục `Bài đọc` (hoặc tên cũ không dấu `Bai doc`) cùng bài; thiếu bài đọc là lỗi vì câu hỏi
+`reading.md` hoặc `reading.html` trong thư mục `reading` cùng bài; thiếu bài đọc là lỗi vì câu hỏi
 không có gì để neo.
 """
 from __future__ import annotations
@@ -10,6 +10,7 @@ import json
 import time
 from pathlib import Path
 
+from core.course_layout import folder_name
 from core.harness.findings import Finding, GateResult
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
@@ -28,11 +29,11 @@ GATE = "reading_questions"
 
 
 def find_sibling_reading(md_path: Path) -> Path | None:
-    """Bài đọc của cùng bài trong <bài>/<Bài đọc|Bai doc>/: ưu tiên `reading.md` (bản đưa lên LMS), không có thì `reading.html`."""
+    """Bài đọc của cùng bài trong <bài>/reading/: ưu tiên `reading.md` (bản đưa lên LMS), không có thì `reading.html`."""
     lesson = Path(md_path).resolve().parent.parent
     try:
         for child in sorted(lesson.iterdir(), key=lambda p: p.name):
-            if child.is_dir() and normalize_name(child.name) in ("bai doc", "reading"):
+            if child.is_dir() and normalize_name(child.name) == normalize_name(folder_name("reading")):
                 for name in ("reading.md", "reading.html"):
                     if (child / name).is_file():
                         return child / name
@@ -61,7 +62,7 @@ def check_reading_questions(path: Path, opts: VerifyOptions) -> GateResult:
     if reading is None:
         result.findings.append(Finding(
             "error", GATE,
-            "Không tìm thấy bài đọc cùng bài (Bài đọc/reading.md hoặc reading.html) để đối chiếu đoạn trích trong câu hỏi"))
+            "Không tìm thấy bài đọc cùng bài (reading/reading.md hoặc reading.html) để đối chiếu đoạn trích trong câu hỏi"))
     else:
         try:
             html = reading_as_html(reading)

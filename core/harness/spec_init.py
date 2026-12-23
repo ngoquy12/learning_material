@@ -7,6 +7,8 @@ from pathlib import Path
 
 import yaml
 
+from core.course_layout import FOLDERS, folder_name
+from core.course_migration import LegacyLayoutError, ensure_ks26_layout
 from core.harness.course_spec import LESSON_RESOURCES, SESSION_RESOURCES
 from core.harness.planner import resolve_target
 from core.harness.registry import SKIP_DIRS, normalize_name
@@ -30,10 +32,11 @@ def _has(base: Path, name: str, pattern: str | None = None) -> bool:
     return resolve_target(base, [name], pattern) is not None
 
 
-def _has_slides(session: Path, old_name: str, pattern: str) -> bool:
+def _has_slides(session: Path, kind: str, pattern: str) -> bool:
     """Thư mục cũ dành riêng cho một loại slide; `slides/` (tên mới) chứa cả hai loại nên phải xét tệp bên trong."""
+    old_name = FOLDERS[kind].old[0]
     old_exists = any(p.is_dir() and normalize_name(p.name) == normalize_name(old_name) for p in session.iterdir())
-    return old_exists or _has(session, "slides", pattern)
+    return old_exists or _has(session, FOLDERS[kind].new, pattern)
 
 
 def _title(folder: str) -> str:
@@ -43,15 +46,16 @@ def _title(folder: str) -> str:
 
 def _lesson_resources(lesson: Path) -> list[str]:
     present = {
-        "reading": _has(lesson, "Bài đọc"),
-        "reading_questions": _has(lesson, "Câu hỏi bài đọc"),
-        "quiz_lesson": _has(lesson, "Quizz lesson"),
+        "reading": _has(lesson, folder_name("reading")),
+        "reading_questions": _has(lesson, folder_name("reading_questions")),
+        "quiz_lesson": _has(lesson, folder_name("lesson_quiz")),
     }
     return [r for r in LESSON_RESOURCES if present[r]]
 
 
 def _exercise_count(session: Path) -> int:
-    bai_tap = resolve_target(session, ["Bai tap"])
+    homework = folder_name("homework")
+    bai_tap = resolve_target(session, [homework])
     if bai_tap is None or not bai_tap.is_dir():
         return 0
     numbers = [
@@ -59,7 +63,7 @@ def _exercise_count(session: Path) -> int:
         if p.is_dir() and (m := _EXERCISE_RE.match(p.name))
     ]
     for n in sorted(set(numbers), reverse=True):
-        if resolve_target(session, ["Bai tap"], f"^{n}_") is not None:
+        if resolve_target(session, [homework], f"^{n}_") is not None:
             return n
     return 0
 
@@ -67,11 +71,11 @@ def _exercise_count(session: Path) -> int:
 def _draft_session(session: Path) -> dict:
     exercises = _exercise_count(session)
     present = {
-        "quiz_session": any(_has(session, n) for n in ("Quizz session", "entrance_quiz", "exit_quiz")),
+        "quiz_session": any(_has(session, folder_name(k)) for k in ("entrance_quiz", "exit_quiz")),
         "exercises": exercises > 0,
-        "slide_html": _has_slides(session, "Bai giang tren lop", "slides.html"),
-        "slide_pptx": _has_slides(session, "Slide bai giang", "*.pptx"),
-        "lab": _has(session, "Bai thuc hanh"),
+        "slide_html": _has_slides(session, "slide_html", "slides.html"),
+        "slide_pptx": _has_slides(session, "slide_pptx", "*.pptx"),
+        "lab": _has(session, folder_name("lab_guide")),
     }
     out: dict = {"folder": session.name}
     if present["lab"]:
@@ -99,6 +103,10 @@ def draft_spec(course_dir: Path) -> dict:
     if not course_dir.is_dir():
         raise NotADirectoryError(f"Không tìm thấy thư mục môn: {course_dir}")
     course_dir = course_dir.resolve()
+    try:
+        ensure_ks26_layout(course_dir)  # nếu không, đặc tả nháp thiếu các tài nguyên mang tên cũ
+    except LegacyLayoutError as exc:
+        raise ValueError(str(exc)) from exc
     sessions = _subdirs(course_dir, "session")
     if not sessions:
         raise ValueError(f"Không tìm thấy thư mục Session nào trong {course_dir}")

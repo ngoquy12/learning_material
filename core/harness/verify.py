@@ -1,14 +1,17 @@
 """Điều phối kiểm chứng: verify_path; CLI nằm ở `core/harness/cli.py`."""
 from __future__ import annotations
 
+import re
 import time
 from datetime import datetime
 from pathlib import Path
 
+from core.course_layout import folder_name
+from core.course_migration import LegacyLayoutError, ensure_ks26_layout, find_retired_folders
 from core.harness.findings import Finding, GateResult, Report
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
-from core.harness.registry import detect_kind, discover
+from core.harness.registry import detect_kind, discover, normalize_name
 from core.harness.report_io import write_report
 
 __all__ = ["VerifyOptions", "verify_path", "write_report", "main"]
@@ -17,7 +20,8 @@ _NOT_RESOURCE = "Tệp không thuộc loại tài nguyên nào, bỏ qua"
 _FILE_NOT_RESOURCE = ("Tệp không thuộc loại tài nguyên nào được nhận diện (theo tên tệp và thư mục cha); "
                       "dùng --kind để chỉ định loại")
 _NOTHING_FOUND = ("Không tìm thấy tài nguyên nào được nhận diện trong thư mục; "
-                  "kiểm tra tên thư mục (Bài đọc, Quizz lesson, Bài tập/<số>_...) hoặc dùng --kind")
+                  f"kiểm tra tên thư mục ({folder_name('reading')}, {folder_name('lesson_quiz')}, "
+                  f"{folder_name('homework')}/<số>_...) hoặc dùng --kind")
 
 
 def _run_gate(kind: str, path: Path, opts: VerifyOptions) -> GateResult:
@@ -36,6 +40,21 @@ def _run_gate(kind: str, path: Path, opts: VerifyOptions) -> GateResult:
 def _unknown(path: Path, severity: str, message: str) -> GateResult:
     return GateResult(kind="unknown", path=str(path), gate="registry",
                       findings=[Finding(severity, "registry", message)])
+
+
+def _retired_layout_error(target: Path) -> str | None:
+    """Thông báo chuyển đổi nếu đích nằm trong, hoặc chứa, thư mục mang tên đã bỏ."""
+    target = target.resolve()
+    # Đích có thể là buổi, lesson hay tệp: tìm thư mục môn là cha của thư mục Session.
+    course = next((p.parent for p in (target, *target.parents)
+                   if re.match(r"^session\s*\d+", normalize_name(p.name))), target)
+    if not any(f == target or f in target.parents or target in f.parents for f in find_retired_folders(course)):
+        return None
+    try:
+        ensure_ks26_layout(course)
+    except LegacyLayoutError as exc:
+        return str(exc)
+    return None
 
 
 def _verify_tree(target: Path, opts: VerifyOptions) -> list[GateResult]:
@@ -66,8 +85,11 @@ def verify_path(target: Path, opts: VerifyOptions) -> Report:
     target = Path(target)
     started = datetime.now().isoformat(timespec="seconds")
     try:
+        retired = _retired_layout_error(target)
         detected = detect_kind(target)
-        if target.is_file():
+        if retired:
+            results = [_unknown(target, "error", retired)]
+        elif target.is_file():
             kind = opts.kind if opts.kind in GATES else detected
             results = [_run_gate(kind, target, opts)] if kind else [_unknown(target, "error", _FILE_NOT_RESOURCE)]
         elif detected:

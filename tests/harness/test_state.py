@@ -22,7 +22,7 @@ def _course(tmp_path):
     course = make_course_tree(tmp_path, data)
     spec = write_yaml(course, data)
     for lesson in ("Lesson 01 - Tong quan", "Lesson 02 - Chi tiet"):
-        p = course / "Session 01 - Ly thuyet" / lesson / "Bai doc"
+        p = course / "Session 01 - Ly thuyet" / lesson / "reading"
         p.mkdir(parents=True)
         (p / "reading.html").write_text("<html>x</html>", encoding="utf-8")
     return course, spec
@@ -60,7 +60,7 @@ def test_status_mapping_and_blocked_not_unlocking(tmp_path):
 
 def test_empty_file_is_missing(tmp_path):
     course, spec = _course(tmp_path)
-    (course / "Session 01 - Ly thuyet" / "Lesson 01 - Tong quan" / "Bai doc" / "reading.html").write_text("")
+    (course / "Session 01 - Ly thuyet" / "Lesson 01 - Tong quan" / "reading" / "reading.html").write_text("")
     snap = compute_status(spec, verify=lambda t, o: _report(0))
     assert snap.tasks["s01/l01/reading"].status == "missing"
     assert snap.tasks["s01/l02/reading"].status == "done"
