@@ -412,6 +412,24 @@ def test_failed_reading_is_not_reported_as_passed(tmp_path):
     assert errors_of(course.verify()) == []
 
 
+def test_rejected_lesson_quiz_waits_for_a_person(tmp_path):
+    """Quiz bị từ chối cả ba lần: giữ bản nháp, có tệp đánh dấu, không PUBLISHED, verify không cho qua."""
+    course = Factory.create(tmp_path / "f", PYTHON)
+    run = course.run(*PARTS, "--session", "Session 03", reject_quiz=True, exit_code=1)
+    assert run.agents()["Sandbox_Agent"] == 3
+    assert "PUBLISHED" not in summary_rows(run)["Session 03 - Lesson 01"][0]
+    folder = to_long_path(course.course / S3 / "Lesson 01 - Combined Rules" / "lesson_quiz")
+    marker = folder / "lesson_quiz_s03_l01.needs_review.json"
+    assert {p.name for p in folder.iterdir()} == {"quiz.json", "quiz.md", "lesson_quiz_s03_l01.xlsx", marker.name}
+    assert "hai phương án đúng" in marker.read_text(encoding="utf-8")
+    report = course.verify()
+    assert report["exit_code"] == 1 and any(marker.name in line for line in errors_of(report))
+    # Lượt sau đạt: xuất bản và gỡ tệp đánh dấu.
+    again = course.run(*PARTS, "--session", "Session 03")
+    assert "- Status: PUBLISHED" in again.output and not marker.exists()
+    assert errors_of(course.verify()) == []
+
+
 # ---------------------------------------------------------------- buổi vi phạm tiên quyết
 
 

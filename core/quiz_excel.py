@@ -38,6 +38,17 @@ def _write_needs_review_marker(questions: List[Dict[str, Any]], xlsx_path: str) 
     print(f"[Quiz Excel] Bộ quiz CẦN DUYỆT TAY ({len(flagged)} câu còn vi phạm): {marker}")
 
 
+def sync_lesson_quiz_marker(xlsx_path: Path, reasons: List[str]) -> None:
+    """Quiz lesson hết lượt thử mà vẫn bị từ chối: ghi tệp đánh dấu cạnh xlsx, cùng dạng với quiz buổi; `reasons` rỗng thì xóa."""
+    marker = needs_review_path(to_long_path(Path(xlsx_path)))
+    if not reasons:
+        marker.unlink(missing_ok=True)
+        return
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({"needs_review": True, "questions": [], "reasons": reasons}, ensure_ascii=False, indent=2),
+                      encoding="utf-8")
+
+
 class QuizWriteError(RuntimeError):
     """Không ghi được trọn bộ tệp quiz; các tệp đang có được giữ nguyên."""
 

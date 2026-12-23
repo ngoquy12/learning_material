@@ -412,8 +412,9 @@ def _check_set(md: Path | None, xlsx: Path | None, label: str, gate: str, result
             except (OSError, ValueError, AttributeError):
                 reasons = []
             detail = "; ".join(str(r) for r in reasons[:3]) or "không đọc được lý do"
+            # Quiz lesson bị người phản biện từ chối cả ba lần: nội dung sai, không chỉ là câu cần xem lại.
             result.findings.append(Finding(
-                "warning", gate,
+                "error" if lesson else "warning", gate,
                 f"Bộ quiz còn câu vi phạm sau 3 lần sinh, cần giảng viên duyệt tay ({marker.name}): {detail}", xlsx.name))
     if pre:
         result.findings[start:] = [replace(f, message=pre + f.message) for f in result.findings[start:]]

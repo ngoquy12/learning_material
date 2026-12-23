@@ -446,11 +446,16 @@ def pipeline_quiz_production(state: AgentState) -> AgentState:
         print(
             f"\n[CẢNH BÁO TỪ PM] Đáp án Quiz/Code Sandbox chưa hoàn toàn phù hợp ở {state.get('session_id', 'Session')} - {state.get('lesson_id', 'Lesson')}.\n"
             f"Phản hồi phản biện: {state['review_logs'][-1]['feedback'] if state.get('review_logs') else 'Không có phản hồi.'}\n"
-            f"Hệ thống BỎ QUA LỖI và tiếp tục tiến hành với bản nháp tốt nhất."
+            f"Quiz CHƯA ĐẠT sau 3 lần sinh lại: bản trên đĩa là bản nháp CẦN DUYỆT TAY "
+            f"(trạng thái {ArtifactStatus.PENDING_HUMAN_REVIEW.value}; báo cáo cuối lượt chạy sẽ liệt kê lại)."
         )
-        state.setdefault("artifacts_status", {})["quiz"] = ArtifactStatus.APPROVED_WITH_WARNINGS
+        state.setdefault("artifacts_status", {})["quiz"] = ArtifactStatus.PENDING_HUMAN_REVIEW
         save_state_checkpoint(state)
-    write_state_artifacts_to_disk(state)
+    written = write_state_artifacts_to_disk(state) or {}
+    if str(written.get("quiz", "")).endswith(".xlsx"):
+        from core.quiz_excel import sync_lesson_quiz_marker
+
+        sync_lesson_quiz_marker(Path(written["quiz"]), [] if approved else [state["review_logs"][-1]["feedback"]])
     return state
 
 @component
