@@ -32,7 +32,7 @@ Chốt các điểm sau với người đặt yêu cầu, vì sửa sau tốn nh
 - Đối tượng người học và mục tiêu cuối môn.
 - Công nghệ và phiên bản (`--tech-stack`, ví dụ `python/core`, `typescript/nestjs`).
 - Môn có viết mã hay không (quyết định cấu trúc bài đọc và bài tập).
-- Loại buổi của từng buổi. Loại ghi trong PM quyết định luồng sinh; tên buổi chỉ được xét khi PM không ghi loại.
+- Loại buổi của từng buổi. Loại ghi trong PM quyết định luồng sinh; tên buổi chỉ được xét khi PM không ghi loại hoặc ghi giá trị không nhận ra. Riêng "Kiểm tra" và loại ghép (lý thuyết + thực hành) vẫn để tên buổi chọn luồng; cả hai không có quiz đầu giờ, cuối giờ.
 - Cấu trúc nào của ngôn ngữ chưa dạy (ví dụ `class`, `this`, `closure`, `module`). Danh sách này dùng cho cổng kiểm tra ở bước 6.
 - Chủ đề nghiệp vụ xuyên suốt từng session.
 
@@ -58,7 +58,7 @@ Lưu ý quan trọng:
 - `--force` sinh lại tất cả và có thể ghi đè bản bạn đã chỉnh. Chỉ dùng cho đúng phần cần làm lại, và nên kèm `--session` và `--parts` hẹp.
 
 ### Môn đã tạo trước chuẩn KS26
-Nếu môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`), pipeline và harness dừng. Sao lưu môn, rồi chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, thêm `--apply` để thực hiện, `--undo` để trả lại. Tên mới: `reading/`, `reading_questions/`, `lesson_quiz/`, `entrance_quiz/`, `exit_quiz/`. Cho tới khi xong đợt 2 và 3 (slide, lab, bài tập, video, đề thi), không chuyển đổi hay chạy lại môn thật khi chưa có bản sao.
+Nếu môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`), lệnh sinh học liệu của pipeline và harness dừng (`--scaffold` thì không: nó vẫn tạo tệp rỗng tên mới cạnh thư mục cũ, khiến bước chuyển đổi báo xung đột). Sao lưu môn, rồi chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, thêm `--apply` để thực hiện, `--undo` để trả lại. Tên mới: `reading/`, `reading_questions/`, `lesson_quiz/`, `entrance_quiz/`, `exit_quiz/`. Cho tới khi xong đợt 2 và 3 (slide, lab, bài tập, video, đề thi), không chuyển đổi hay chạy lại môn thật khi chưa có bản sao.
 
 ### Bước 5. Rà soát kết quả
 Mỗi lượt chạy tạo `review_dashboard.html` trong thư mục khóa học, xếp những tài nguyên cần người xem lên đầu. Đọc trạng thái như sau:

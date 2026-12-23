@@ -128,7 +128,7 @@ Các script kiểm tra trong gói (`check_reading.py`, `check_deck.py`, `check_s
 
 ## 7. Yêu cầu chất lượng chốt 2026-12-23
 
-Áp cho mọi học liệu. Khi một mục phía trên hoặc một skill nói khác, mục này thắng.
+Dòng về bài đọc, quiz lesson và quiz buổi áp cho mọi môn. Dòng (hoặc phần của dòng) về video, popup, giọng đọc, bài tập, slide, lab, mini project và đề thi áp như trước, cho môn có đặc tả ghi KS26, cho tới khi xong đợt 2 và 3. Trong phạm vi đó, khi một mục phía trên hoặc một skill nói khác, mục này thắng.
 
 | Học liệu | Yêu cầu |
 |---|---|

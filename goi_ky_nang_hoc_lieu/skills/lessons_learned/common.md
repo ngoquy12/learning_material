@@ -2,7 +2,7 @@
 
 ### Cấu trúc bài đọc và kiểm định tự động
 
-- Bài đọc có đúng 5 mục với ID `section-1` đến `section-5`; mỗi mục tối thiểu 500 ký tự. Tổng độ dài theo ngân sách 15 phút đọc (văn bản không tính mã 1.000–1.300 từ, trần 1.400, lesson đầu môn 1.700; `core/reading_budget.py`), không đo bằng KB.
+- Bài đọc có đúng 5 mục với ID `section-1` đến `section-5`. Tổng độ dài theo ngân sách 15 phút đọc (văn bản không tính mã 1.000–1.300 từ, trần 1.400, lesson đầu môn 1.700; `core/reading_budget.py`), không đo bằng KB.
 - Mỗi thẻ `<img>` có chú thích ngay bên dưới bằng `<figcaption>` hoặc `<i>...</i>`.
 - Mọi thẻ `<table>` bọc trong `<div class="overflow-x-auto">` để không vỡ giao diện trên di động.
 - Đóng đủ cặp thẻ HTML, `<pre><code class="language-xxx">...</code></pre>` và khối SVG; không để nội dung bị cắt xén giữa chừng. Khối mã Markdown đóng bằng đúng ba dấu backtick, không kèm tên ngôn ngữ ở thẻ đóng.
@@ -15,13 +15,13 @@
 ### Giao diện, màu sắc, ký hiệu
 
 - Cấm emoji và ký tự biểu tượng Unicode (mũi tên, dấu tích, hình tròn màu...) trong bài đọc, mã, Quiz JSON. Thay bằng nhãn chữ như `Lưu ý:`, `Mẹo:`, `Cảnh báo:` (KHÔNG dùng thẻ ngoặc vuông viết hoa kiểu `[NOTE]`) hoặc Phosphor Icons `<i class="ph-bold ph-*"></i>`.
-- Giữ chuẩn Light Mode 100%: không dùng tiền tố `dark:`, không dùng nền tối (`bg-slate-900`, `bg-black`, `bg-slate-900/60`, mã `#020617`), không phối nền tối với `text-slate-700`.
+- Trang nền sáng: không dùng tiền tố `dark:`; nền trang, mục, thẻ và khung thông báo không dùng nền tối (`bg-slate-900`, `bg-black`, mã `#020617`). Chỉ khung mã và console được dùng nền tối (hệ KS26: `#171719`). Không phối nền tối với `text-slate-700`.
 - Trên khung nền sáng pastel (`bg-amber-50`, `bg-rose-50`, `bg-emerald-50`...) dùng chữ tối (`text-slate-800`, `text-slate-900`, `text-amber-950`...), không dùng `text-white`, `text-slate-50`, `text-sky-300`. Khung `#viz-console` phải đạt độ tương phản Light Mode.
 - Không dùng cụm từ sáo rỗng của AI; danh sách từ cấm chỉ có một bản ở `core/harness/text_rules.py`. Dùng "Lỗi thường gặp", "Ngoại lệ cần lưu ý", "Lưu ý thực tế".
 - Khung hiển thị mã: nhãn tiêu đề phải ghi đúng tên và phiên bản công nghệ của bài, không nhầm sang ngôn ngữ khác. Thuộc tính class dùng nhãn ngôn ngữ chuẩn viết thường (`language-python`, `language-bash`), không chèn chuỗi tech stack dài, không lặp thuộc tính `class` trong một thẻ.
 - Khối mã ngoặc nhọn và toán tử so sánh (`<`, `>`, `<=`, `>=`) nhúng vào HTML phải mã hóa thực thể (`&lt;`, `&gt;`) để tránh cắt xén cú pháp.
 - Khối mã tương đối dài, bổ sung có thể bọc trong `<details><summary>...</summary>...</details>` đạt chuẩn truy cập WCAG.
-- Thẻ so sánh ĐÚNG/SAI: cả hai cột đều có mã hoàn chỉnh và đóng đủ thẻ.
+- Lỗi thường gặp trong bài đọc viết theo bốn phần, mỗi nhãn một đoạn: Tình huống, Chạy thử, Vì sao, Cách sửa; môn có mã thêm khối mã sai đặt trước Chạy thử. Không ghép hai cột mã đúng và mã sai; Cách sửa chỉ tới đoạn mã đúng đã có trong bài.
 
 ### Phạm vi kiến thức và bối cảnh nghiệp vụ
 
@@ -31,7 +31,7 @@
 - Mục 3 áp dụng lần lượt từng ý của Mục 2 trên cùng một bối cảnh; ví dụ chỉ gọi lại một hàm thư viện hay lặp Mục 2 với số lớn hơn là lệch mạch. Mọi con số nêu trong bài có dữ liệu minh họa đi kèm.
 - Một bài chỉ dùng MỘT bối cảnh nghiệp vụ được giao (`chosen_domain` khi có; chế độ `--domain none` thì không gắn miền cụ thể); tên biến, tên hàm, chuỗi in ra đồng nhất theo bối cảnh đó.
 - Mã trong khối trực quan và khối chạy thử phải là mã thật gắn với chủ đề bài; cấm hàm mẫu chung chung (`processContext()`, `executeStepLogic()`, `load_input_parameters()`).
-- Khối trực quan từng bước: khai báo đầy đủ mảng `window.vizSteps` trong thẻ `<script>` trước khi `runVizStep()` và `updateRamMonitor()` truy xuất; thứ tự trace đi đúng vào phương thức/hàm được gọi thay vì chạy tuyến tính. Bài thực hành cấu trúc điều khiển cần canvas trạng thái biến, bộ nút điều khiển (Bắt đầu, Tạm dừng, Từng bước, Đặt lại), Code Tracker có lớp `active-line` đồng bộ dòng thực thi, và khi phù hợp có ô nhập hoặc thanh trượt để người học chỉnh giá trị.
+- Khối trực quan từng bước: khai báo đầy đủ mảng `window.vizSteps` trong thẻ `<script>` trước khi `runVizStep()` và `updateRamMonitor()` truy xuất; thứ tự trace đi đúng vào phương thức/hàm được gọi thay vì chạy tuyến tính. Bài thực hành cấu trúc điều khiển cần canvas trạng thái biến, bộ nút điều khiển (Bước trước, Tiếp theo, Đặt lại, Tự động chạy), Code Tracker có lớp `active-line` đồng bộ dòng thực thi; không thêm ô nhập hay điều khiển khác. Mỗi trang tối đa 1 mô phỏng.
 - Id phần tử HTML phải khớp 1-1 với bộ chọn JavaScript (`getElementById`); chữ ký hàm gắn sự kiện khớp thuộc tính `onclick` (ví dụ `copyCode(this, 'id')`). Khi ghi log vào `innerText` dùng ký tự gốc (`&&`), không dùng thực thể `&amp;&amp;`.
 - Bài tự kiểm tra: số lựa chọn A, B, C, D trong HTML khớp phím đáp án cấu hình trong hàm `checkSelfTest()`.
 
@@ -56,10 +56,10 @@
 - Lỗi mà test không bắt được (ví dụ quên `return` trước khi trả lỗi, `key={index}`) ghi riêng trong hướng dẫn giảng viên để chấm ở mục chất lượng mã.
 - Bộ chấm gọi công cụ kiểm thử bên ngoài (ví dụ `pytest`) phải kiểm tra công cụ đó đã cài trước khi chạy (`importlib.util.find_spec`); thiếu thì dừng và báo cài, không báo "bắt đủ lỗi" vì mọi lần chạy đều đỏ. Công cụ chấm test của người học chỉ tính test xanh với lời giải đúng.
 - Bộ kiểm tra ẩn phải bắt lời giải sai mà test công khai bỏ lọt: lỗi bộ nhớ phụ, lỗi chi phí ẩn (so tỉ lệ thời gian khi n gấp 2 hoặc gấp 4, ngưỡng rộng), sửa dữ liệu đầu vào tại chỗ, sai liên kết ở trường hợp biên. Mỗi bài thử ít nhất một lời giải sai hợp lý và ghi kết quả vào ghi chú giảng viên.
-- Số đo thời gian lấy khi máy rảnh (đo lúc máy bận làm số tuyệt đối cao gấp nhiều lần): dùng `timeit` lấy giá trị nhỏ nhất của nhiều lần lặp, đối chiếu với một mốc đã biết, lệch nhiều thì đo lại. Cùng một phép đo ở các bài khác nhau phải ra cùng cỡ số; so sánh theo tỉ lệ tăng khi n tăng, không theo giá trị tuyệt đối.
+- Số đo thời gian lấy khi máy rảnh (đo lúc máy bận làm số tuyệt đối cao gấp nhiều lần): dùng `timeit` lấy giá trị nhỏ nhất của nhiều lần lặp, đối chiếu với một mốc đã biết, lệch nhiều thì đo lại. Bài đọc chỉ nêu số đo khi dữ liệu bài học có số từ lần chạy thật; không có thì đếm số bước. Cùng một phép đo ở các bài khác nhau phải ra cùng cỡ số; so sánh theo tỉ lệ tăng khi n tăng, không theo giá trị tuyệt đối.
 - Số liệu và thông báo lỗi trong bài phải đúng trên phiên bản thấp nhất của máy lab (ví dụ kích thước đối tượng, ranh giới độ sâu đệ quy, nguyên văn thông báo lỗi khác nhau giữa các bản). Chọn ví dụ cho cùng kết quả ở mọi bản được hỗ trợ, hoặc dùng mốc an toàn nằm xa ranh giới.
 - Kết quả không cố định giữa các lần chạy (ví dụ `hash()` của chuỗi, thứ tự duyệt tập hợp chuỗi) không được in làm kết quả mong đợi hay đáp án; dùng hàm hoặc dữ liệu cố định do bài tự định nghĩa.
 - Lời đọc video mô tả từng bước của một lỗi (ví dụ dịch sai chiều) phải được chạy thật và đối chiếu với chuỗi hiển thị trên màn hình.
 - Test không phụ thuộc đồng hồ thật, số ngẫu nhiên hay múi giờ máy: không khẳng định chuỗi `createdAt`; timer dùng fake timers; thời gian chờ đủ lớn cho máy chậm.
 - Kết quả mong đợi trong lab (log máy chủ, thân JSON, hàng trong bảng) lấy từ lần chạy thật; tên cơ sở dữ liệu và cổng đặt thay đúng như tài liệu hướng dẫn sinh viên.
-- Số từ bài đọc đếm một cách thống nhất (cả mã, không tính mô phỏng); đề bài 350-700 từ chữ (không tính khối mã và bảng).
+- Số từ bài đọc đếm theo `core/reading_budget.py`: không tính mã, khối kết quả in ra và mô phỏng; bảng, phần tự kiểm tra và khối "Học cùng AI" có tính. Đề bài tập 350-700 từ chữ (không tính khối mã và bảng).

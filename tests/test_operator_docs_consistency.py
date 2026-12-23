@@ -107,3 +107,54 @@ def test_tieu_chuan_bai_doc_neu_dang_loi_moi():
     for rel in ("docs/TIEU_CHUAN_BAI_DOC.md", f"{_PACKAGE}/chuan/TIEU_CHUAN_BAI_DOC.md"):
         text = read(rel)
         assert all(label in text for label in ("Tình huống:", "Chạy thử:", "Vì sao:", "Cách sửa:")), rel
+
+
+# ---------- Cách viết khác của quy tắc cũ: bắt theo mẫu, trên mọi tài liệu vận hành ----------
+
+# Tài liệu lịch sử hoặc phân tích: ghi lại hiện trạng của một thời điểm, không phải quy tắc đang áp.
+# Thư mục con của docs/ (archive, specs, superpowers, reviews...) không nằm trong phạm vi quét.
+HISTORICAL_DOCS = {
+    "docs/PROJECT_STATE.md", "docs/SOLUTIONS_ARCHITECTURE_ANALYSIS.md", "docs/SYSTEM_OPTIMIZATION_PLAN.md",
+    "docs/multi_agent_system_presentation.md", "docs/ks26/KHAC_BIET_TAI_LIEU_CHUNG.md",
+}
+_OPERATOR_GLOBS = (
+    "*.md", ".agents/AGENTS.md", ".github/copilot-instructions.md", "docs/*.md", "docs/ks26/*.md",
+    f"{_PACKAGE}/README.md", f"{_PACKAGE}/chuan/*.md", f"{_PACKAGE}/skills/lessons_learned/**/*.md",
+    f"{_PACKAGE}/skills/reading_generator/reference/directive_map.md",
+)
+OPERATOR_DOCS = sorted({p.relative_to(ROOT).as_posix() for g in _OPERATOR_GLOBS for p in ROOT.glob(g)} - HISTORICAL_DOCS)
+
+OLD_RULE_PATTERNS = {
+    "mã được tính vào số từ": r"(?:[Ss]ố từ|[Đđ]ếm từ)[^.\n]*\((?:cả|gồm cả|tính cả|kể cả) (?:khối )?(?:mã|code)\b",
+    "khung chạy ở Mục 2": (r"sandbox\W+(?:nằm |đặt )?trong\W+(?:Section|Mục) 2"
+                           r"|yêu cầu bài toán\s*→\s*sandbox|trước (?:code|khối) sandbox"
+                           r"|mục con \(2\.1[^.\n]*khối chạy thử"),
+    "cặp so sánh ĐÚNG/SAI": r"ĐÚNG\s*/\s*SAI",
+    "cấm mọi nền tối": r"Light Mode 100%[^\n]*không dùng nền tối",
+    "mô phỏng có ô nhập hoặc thanh trượt": r"ô nhập hoặc thanh trượt",
+}
+# Lệnh và prompt để dán nằm trong khối ```; ở đó tên thư mục cũ sẽ được làm theo nguyên văn.
+_RETIRED_IN_COMMANDS = r"Bài đọc[/\\]|Câu hỏi bài đọc[/\\]|Quizz lesson|Quizz session"
+
+
+@pytest.mark.parametrize("rel", OPERATOR_DOCS)
+def test_khong_con_quy_tac_cu_viet_cach_khac(rel):
+    text = read(rel)
+    for name, pattern in OLD_RULE_PATTERNS.items():
+        found = re.search(pattern, text)
+        assert not found, f"{name}: {found.group(0)!r}"
+    for block in re.findall(r"^```[^\n]*\n(.*?)^```", text.replace("\r\n", "\n"), re.M | re.S):
+        found = re.search(_RETIRED_IN_COMMANDS, block)
+        assert not found, f"tên thư mục cũ trong lệnh hoặc prompt: {found.group(0)!r}"
+
+
+_RUNBOOKS = ("docs/runbook_IT301_session01.md", "docs/runbook_IT301_full_course.md")
+
+
+@pytest.mark.parametrize("rel", _RUNBOOKS)
+def test_runbook_theo_chuan_dot_1(rel):
+    text = read(rel)
+    for old in ("1.500-2.000", "vượt 2.000 từ", "bài ĐỊNH HƯỚNG", "Bài đọc/reading.html"):
+        assert old not in text, old
+    head = "\n".join(text.splitlines()[:8])
+    assert "đợt 2 và 3" in head and "bản sao" in head

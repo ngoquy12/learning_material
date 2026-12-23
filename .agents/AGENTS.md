@@ -42,7 +42,7 @@
 
 - Bảng tên duy nhất: `core/course_layout.py`. Thư mục của đợt 2, 3 còn giữ tên cũ (`Video/`, `Slide bài giảng/`, `Bài giảng trên lớp/`, `Bài tập/`, `Bài thực hành/`, `Mini project/`).
 - Buổi và lesson được nhận theo số; thư mục đang có được giữ nguyên tên.
-- Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì pipeline và harness dừng. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
+- Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì lệnh sinh học liệu của pipeline và harness dừng; `--scaffold` không qua bước kiểm này, vẫn tạo thư mục và tệp rỗng tên mới cạnh thư mục cũ (khiến bước chuyển đổi báo xung đột), nên chuyển đổi trước khi scaffold. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
 - Học liệu đợt 1 đã có nội dung trên đĩa được giữ nguyên, trừ khi dùng `--force`. Lesson còn điểm lưu đang dở hoặc bản nháp thì được chạy tiếp.
 
 ## Loại buổi
@@ -54,7 +54,7 @@
 
 1. **Bài đọc 5 mục cố định** (`section-1` đến `section-5`):
    - Mục 1, Bài toán thực tế: tiêu đề do LLM sinh theo bài, nêu vấn đề cụ thể. Cấm tiêu đề chung như "Giới thiệu" hoặc chép nguyên tên bài. Tiêu đề tổng quát.
-   - Mục 2, Cú pháp và cơ chế: tiêu đề nêu kiến thức kỹ thuật cụ thể. Bài lập trình/cú pháp: mỗi mục con (2.1, 2.2...) có khối chạy thử hoặc minh họa cú pháp ngay bên dưới. Bài khái niệm/công cụ/quy trình: không sandbox rỗng; dùng sơ đồ SVG/Mermaid, bảng so sánh, khối lệnh.
+   - Mục 2, Cú pháp và cơ chế: tiêu đề nêu kiến thức kỹ thuật cụ thể. Bài lập trình/cú pháp: mỗi mục con (2.1, 2.2...) có khối mã tĩnh minh họa cú pháp ngay bên dưới, không có khung chạy (bài dựng tay được đặt 1 trong 3 khung chạy ở Mục 2). Bài khái niệm/công cụ/quy trình: không sandbox rỗng; dùng sơ đồ SVG/Mermaid, bảng so sánh, khối lệnh.
    - Mục 3, Ví dụ tăng dần: ba ví dụ 3.1 (đơn giản), 3.2 (thêm một lớp), 3.3 (đầy đủ), mỗi ví dụ có `<h3>` đánh số, câu "Áp dụng mục 2.x", khung "Yêu cầu bài toán" và mã đầy đủ (môn không viết mã: khối lệnh, bảng hoặc sơ đồ).
    - Mục 4, Lỗi thường gặp và cách tránh: 4.1 kiến thức trọng tâm, 4.2 bảng quyết định, rồi 1 hoặc 2 lỗi, mỗi lỗi một tiêu đề bắt đầu bằng "Lỗi" và đủ bốn phần: Tình huống, (mã sai nếu môn có mã), Chạy thử, Vì sao, Cách sửa.
    - Mục 5, Tham khảo và tự kiểm tra: liên kết chính thức có thật, khối "Học cùng AI" (tối đa 80 từ, đúng 2 ý), đúng 2 câu tự kiểm tra trắc nghiệm, một nút kiểm tra.
@@ -109,7 +109,6 @@ Ba phần: Mục tiêu (2-3 kỹ năng, sản phẩm bàn giao); Mô tả và qu
 - Quiz lesson: 5 câu, 30 giây mỗi câu.
 - Quiz đầu giờ và cuối giờ: 45 câu mỗi bộ, chỉ cho buổi lý thuyết. Buổi lý thuyết đầu tiên của môn (tính trên toàn bộ PM) chỉ có bộ cuối giờ.
 - Mẫu import LMS giữ nguyên.
-
 
 1. Mỗi câu đo đúng 1 khái niệm/kỹ năng cốt lõi của bài.
 2. Không hỏi kiến thức chung tra Google được.

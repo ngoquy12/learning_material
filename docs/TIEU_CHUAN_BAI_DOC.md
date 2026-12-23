@@ -67,7 +67,7 @@ Toàn bộ vấn đề/ví dụ/bài toán trong 1 bài đọc phải cùng thu�
 | 1. Đặt vấn đề | → nằm trong **Section 1** |
 | 2. Phân tích | → nằm trong **Section 1** (đoạn giải thích "tại sao cách cũ không ổn") |
 | 3. Giới thiệu giải pháp | → mở đầu **Section 2** |
-| 4. Ví dụ minh họa | → phần code sandbox trong **Section 2** (mỗi cú pháp con có 1 ví dụ nhỏ đi kèm ngay) |
+| 4. Ví dụ minh họa | → khối mã tĩnh trong **Section 2** (mỗi cú pháp con có 1 ví dụ nhỏ đi kèm ngay) |
 | 5. Giải quyết vấn đề | → **Section 3** (ví dụ tiến triển, áp dụng để giải quyết trọn vẹn bài toán) |
 | 6. Tổng kết và lưu ý | → **Section 4** |
 | 7. Bộ câu hỏi kiểm tra | → **Section 5** (self-test, đổi từ 3 câu tự luận → 2 câu trắc nghiệm có giải thích tức thời) |
@@ -97,7 +97,7 @@ Mỗi `<h2>` section đánh số thứ tự `N. {title}`, có `id="section-N"` v
   Bên trong: logo (link cố định `https://rikkei.edu.vn/wp-content/uploads/2025/09/Logo.png`,
   `h-9`), tên bài học rút gọn (font `text-sm font-semibold text-slate-500`), và 1 thanh tiến trình
   cuộn trang (`#scroll-progress`, cao `h-1`, màu `bg-rikkei-red`, cập nhật `width` theo % scroll).
-- **Sidebar TOC** (desktop `lg:block`, `w-80`, `sticky top-24`): liệt kê đúng 5 mục, active-state
+- **Sidebar TOC** (desktop `lg:block`, `w-80`, `sticky top-24`): liệt kê 5 mục (lesson đầu môn thêm mục Định hướng), active-state
   tự động theo section đang xem (dùng `IntersectionObserver`, style active:
   `border-rikkei-red text-rikkei-red font-bold`).
 - **Mobile TOC**: nút tròn nổi góc dưới-phải (`fixed bottom-6 right-6`, nền đỏ, icon list) mở
@@ -162,14 +162,15 @@ Mọi khối nội dung dùng `rounded-xl`, `p-4`, `shadow-sm`, `my-4` để đ�
   dễ sai sót khi quy mô lớn), rồi đặt câu hỏi dẫn tới nhu cầu công nghệ/cú pháp sắp học.
 - Từ khóa kỹ thuật xuất hiện lần đầu phải được bọc `<code>` (class: nền `bg-slate-100`, chữ
   `text-rikkei-red`).
-- **Bắt buộc 1 hình minh họa** ngay sau đoạn văn — ảnh 2D flat vector tạo bằng skill `image_prompt_standard`
+- **1 hình minh họa** ngay sau đoạn văn — ảnh 2D flat vector tạo bằng skill `image_prompt_standard`
   (`context_image_url`, có chú thích "Hình 1.1: ..." ngay bên dưới và xử lý `onerror` ẩn khối nếu ảnh lỗi). Khi chưa
-  có ảnh, bộ dựng dùng **SVG sơ đồ luồng** tỷ lệ 16:9 làm dự phòng (3 khối: Input → Xử lý → Output, xem mục 6.4).
+  có ảnh, bộ dựng dùng **SVG sơ đồ luồng** tỷ lệ 16:9 do mô hình gửi làm dự phòng (xem mục 6.4). Không có cả hai thì
+  trang không có hình và người duyệt bổ sung.
 
 ### Section 2 — Cú pháp và cơ chế hoạt động
 
 Chia thành nhiều mục con `<h3>` đánh số `2.1`, `2.2`, ... — mỗi mục con là **MỘT ĐƠN VỊ HỌC ĐỘC
-LẬP** theo khuôn cố định:
+LẬP** theo khuôn cố định (lời nhắc sinh bài yêu cầu; bộ kiểm không bắt mục 2 và mục 4 dưới đây):
 
 1. 1 đoạn `<p>` giải thích khái niệm cú pháp.
 2. **1 khối "Yêu cầu bài toán"** (problem-box, màu sky) — đặt ra 1 bài toán nhỏ, CỤ THỂ, thuộc
@@ -190,8 +191,9 @@ giúp học viên "nhìn thấy" cơ chế chạy ngầm (biến trong RAM, dòn
 ### Section 3 — Các ví dụ ứng dụng thực tiễn
 
 3 ví dụ (`<h3>` đánh số `3.1`, `3.2`, `3.3`; tiêu đề chỉ mang số một lần, không tiền tố "Ví dụ" hay "Cơ bản:"). Ngay dưới tiêu đề mỗi ví dụ có câu "Áp dụng mục 2.x: ..." (lần lượt 2.1, 2.2, 2.3). Khuôn:
-`<p>` mô tả bối cảnh ví dụ → problem-box "Yêu cầu bài toán" → Code Sandbox hoàn chỉnh giải quyết
-trọn vẹn bài toán đó → (tùy chọn) `<ul>` giải thích nếu ví dụ có điểm kỹ thuật mới chưa nói ở
+`<p>` mô tả bối cảnh ví dụ → problem-box "Yêu cầu bài toán" → khối mã hoàn chỉnh giải quyết
+trọn vẹn bài toán đó (thành sandbox khi công nghệ chạy được trong trình duyệt, còn lại là mã tĩnh; môn không viết
+mã: bảng hoặc sơ đồ) → (tùy chọn) `<ul>` giải thích nếu ví dụ có điểm kỹ thuật mới chưa nói ở
 Section 2.
 
 **Nguyên tắc tiến triển độ khó (progressive complexity)**: ví dụ sau phải khó hơn hoặc kết hợp
@@ -200,7 +202,7 @@ nhảy + tính toán → 3.3 chuyển sang duyệt chuỗi + rẽ nhánh điều
 
 ### Section 4 — Tổng kết bài học & Các lỗi thường gặp
 
-Gồm các mục con theo thứ tự:
+Gồm các mục con sau (lời nhắc sinh bài yêu cầu thứ tự 4.1, 4.2 rồi tới lỗi; bộ kiểm chỉ bắt phần lỗi):
 
 - **`4.1. Kiến thức trọng tâm`**: `<ul>` 3-5 gạch đầu dòng, mỗi dòng một câu, không chép lại nguyên văn Mục 2. Không đặt khối mã.
 - **`4.2. Bảng quyết định`**: 1 bảng (bọc `div.overflow-x-auto`) giúp chọn đúng cú pháp/cách làm theo tình huống. Không đặt khối mã.
@@ -252,7 +254,7 @@ Gồm các mục con theo thứ tự:
 | `pyodide` | Tech stack là Python | `runPythonCode()` — nạp Pyodide Wasm, chạy Python thật trong trình duyệt |
 | `js_worker` | Tech stack là JavaScript/TypeScript | `runJsCode()` — chạy bằng `new Function()`, bắt `console.log/warn/error` |
 | `sql_sim` | Tech stack là SQL/Database | `runSqlCode()` — dùng AlaSQL mô phỏng truy vấn trong trình duyệt |
-| *(không set)* | CLI/Terminal, Git, Bash, DevOps, cấu hình... | KHÔNG dùng sandbox thực thi — chỉ hiển thị **block code tĩnh** cho phép copy (xem mục 6.1.1) |
+| *(không set)* | Java, C, C++, CLI/Terminal, Git, Bash, DevOps, cấu hình... | KHÔNG dùng sandbox thực thi — chỉ hiển thị **block code tĩnh** cho phép copy (xem mục 6.1.1) |
 
 #### 6.1.1 Block Code tĩnh (static, không sandbox)
 
@@ -306,9 +308,9 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
   2. **Khối giữa** (nền `#f0f9ff`, header xanh dương `#0284c7`): mô phỏng đúng cú pháp/cơ chế đang
      dạy — có thể nhúng 1 đoạn code rút gọn dạng "code trong khối màu tối" để trực quan.
   3. **Khối phải** (nền `#faf5ff`, header tím `#7e22ce`): Output/kết quả xử lý.
-- Bắt buộc `class="rikkei-diagram"` (đảm bảo responsive, `max-width:100%`), có `<figcaption>` mô tả
-  đầy đủ ý nghĩa hình (định dạng "Hình X.Y: mô tả...").
-- Wrap trong `<figure class="my-6 text-center max-w-[900px] mx-auto">`.
+- `class="rikkei-diagram"` (đảm bảo responsive, `max-width:100%`), có chú thích "Hình X.Y: mô tả..." ngay dưới.
+- Trang do pipeline dựng đặt chú thích bằng một đoạn in nghiêng; trang dựng tay dùng
+  `<figure class="my-6 text-center max-w-[900px] mx-auto">` và `<figcaption>`.
 
 ---
 
@@ -316,8 +318,8 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 
 1. **Một kịch bản nghiệp vụ, nhiều bài toán con**: chọn 1 bối cảnh doanh nghiệp cụ thể cho toàn bài
    (không đổi giữa các section), rồi chia thành các bài toán con nhỏ tương ứng từng mục cú pháp/ví
-   dụ — mỗi bài toán con nêu trong khối "Yêu cầu bài toán" (sky-box) ngay trước code sandbox liên
-   quan.
+   dụ — mỗi bài toán con nêu trong khối "Yêu cầu bài toán" (sky-box) ngay trước khối mã liên quan
+   (Mục 2 là mã tĩnh, Mục 3 là khung chạy khi công nghệ chạy được).
 2. **Số liệu cụ thể, không trừu tượng**: bài toán phải có số liệu/tên riêng thực tế (vd "5 sản
    phẩm", "mã voucher 'SUPER2024'"), không dùng biến chung chung `a, b, x, y, temp`.
 3. **Domain phải khớp Domain SSOT của Session** (nếu hệ thống đã ấn định domain thống nhất cho
@@ -346,14 +348,17 @@ Bố cục 2 cột trong 1 khung `bg-slate-50 border rounded-2xl p-5`:
 
 - [ ] Đúng 5 section theo bảng mục 2, đủ `id="section-N"`.
 - [ ] Toàn bài dùng đúng 1 kịch bản nghiệp vụ thống nhất, khớp Domain SSOT của session.
-- [ ] Section 1 có tiêu đề tổng quát, tình huống cụ thể + 1 hình minh họa có chú thích.
-- [ ] Section 2: mỗi mục con có đủ khuôn khái niệm → yêu cầu bài toán → sandbox → giải nghĩa cú
-      pháp; bài lập trình có Step-by-Step Visualizer ở 2.4 (hoặc một khối mô phỏng cuối Section 3).
-- [ ] Section 3: đủ 3 ví dụ tiến triển độ khó (có hộp "Yêu cầu bài toán"), giải quyết trọn vẹn bài toán Section 1.
-- [ ] Section 4: đủ 4.1 + 4.2 + 1 hoặc 2 lỗi, mỗi lỗi có Tình huống, mã sai (môn có mã), Chạy thử, Vì sao, Cách sửa.
+- [ ] Section 1 có tiêu đề tổng quát, tình huống cụ thể; hình minh họa (nếu dựng được) có chú thích.
+- [ ] Section 2: mỗi mục con 2.1–2.3 có đoạn giải thích và một minh họa (khối mã tĩnh, bảng hoặc sơ đồ), không có
+      khung chạy; cả trang tối đa 1 mô phỏng (2.4 hoặc cuối Section 3).
+- [ ] Section 3: đủ 3 ví dụ tiến triển độ khó (có câu "Áp dụng mục 2.x" và hộp "Yêu cầu bài toán"), giải quyết trọn vẹn bài toán Section 1.
+- [ ] Section 4: đủ 4.1 + 1 hoặc 2 lỗi, mỗi lỗi có Tình huống, mã sai (môn có mã), Chạy thử, Vì sao, Cách sửa.
 - [ ] Section 5: link tham khảo chính thức (URL thật) + khối "Học cùng AI" + đúng 2 câu self-test trắc nghiệm neo vào ví dụ thật.
 - [ ] Lesson đầu môn: có khối "Định hướng môn học" trước Mục 1; lesson khác không có.
 - [ ] Văn bản không tính mã 1.000–1.300 từ, trần 1.400 (lesson đầu môn 1.700); thời lượng ≤ 15 phút (lesson đầu môn 16); tối đa 3 khung chạy, 1 mô phỏng.
 - [ ] `engine_type` sandbox chọn đúng theo tech_stack (Pyodide/JS Worker/AlaSQL/không sandbox cho CLI).
 - [ ] Không vi phạm Zero-italic policy, không dùng AI cliché, không lộ prefix "Session/Lesson" ở H1.
 - [ ] Không dùng cú pháp/khái niệm vượt phạm vi đã học (scope boundary).
+
+Người duyệt xét thêm (lời nhắc sinh bài yêu cầu, bộ kiểm không bắt, không phải điều kiện đạt): khung "Yêu cầu bài
+toán" và danh sách giải nghĩa cú pháp ở mỗi mục con Section 2; bảng quyết định 4.2 trong Section 4.

@@ -1,11 +1,14 @@
 # Runbook: sinh tài nguyên IT-301 (Cấu trúc dữ liệu và giải thuật I), Session 01, trên Antigravity
 
+> Phần đợt 1 (bài đọc, câu hỏi bài đọc, quiz lesson, quiz buổi) theo chuẩn KS26. Slide, lab và bài tập về nhà vẫn theo chuẩn cũ cho tới khi xong đợt 2 và 3: chỉ chạy trên bản sao của môn.
+> Môn còn thư mục tên cũ thì lệnh sinh và lệnh kiểm dừng: trên bản sao, chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, rồi thêm `--apply` (`--undo` để trả lại).
+
 Mục tiêu: sinh đủ tài nguyên Session 01 bằng pipeline của dự án (Gemini qua proxy cục bộ), kiểm bằng `core.harness`, báo kết quả cho người duyệt. Agent chỉ chạy lệnh và báo cáo, không sửa mã nguồn.
 
 ## 0. Hiện trạng (khi bàn giao)
 
 - PM của agent: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx` (26 session, dựng từ PM thô KS26 bằng `--import-pm`).
-- Session 01 = 4 lesson lý thuyết: L01 Giới thiệu môn học và vai trò của thuật toán (bài ĐỊNH HƯỚNG, không code), L02 Đếm số bước và ký hiệu Big-O, L03 Nhận diện độ phức tạp thời gian từ code, L04 Độ phức tạp không gian.
+- Session 01 = 4 lesson lý thuyết: L01 Giới thiệu môn học và vai trò của thuật toán (lesson đầu môn: bài đọc thường cộng khối "Định hướng môn học"), L02 Đếm số bước và ký hiệu Big-O, L03 Nhận diện độ phức tạp thời gian từ code, L04 Độ phức tạp không gian.
 - Giai đoạn A và B đã chạy trên Antigravity: Lesson 01-04 đều có bài đọc và quiz lesson đạt cổng của THỜI ĐIỂM ĐÓ. Sau đó pipeline được thống nhất với skill (cổng bài đọc, quiz, slide, bài tập, bài thực hành siết chặt hơn: từ cấm mở rộng như "làm chủ", quiz không được trỏ về bài đọc, bài đọc phải có liên kết tham khảo ở Mục 5...). Vì vậy hãy chạy mục "Kiểm lại 4 lesson" ngay dưới đây TRƯỚC khi sinh tài nguyên cấp session.
 - Các tài nguyên cấp session hiện có trong output (bài giảng trên lớp, bài tập, quiz session, `practical_lab.*` cũ trong thư mục lesson) là bản cũ, sai chuẩn mới; Giai đoạn C/D/E/F sinh lại. Bài thực hành giờ là MỘT `lab_guide.md` cho cả buổi (thư mục `Bài thực hành` cấp buổi), không còn `practical_lab.*` theo lesson.
 - Đặc tả theo dõi: `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/course_spec.yaml`.
@@ -48,7 +51,7 @@ Mỗi lesson phải `pass` ở cả `reading` và `quiz_lesson`. Lesson nào `fa
 python main.py --pm $PM --session "Session 01" --lesson 1 --parts html,quiz --tech-stack "python/core" --domain none --force --approve-pm
 ```
 
-Cờ `--lesson` chỉ chạy lesson được chọn và KHÔNG sinh tài nguyên cấp session. Log mong đợi: dòng `Chế độ domain: none`, `0 BLOCKER` ở cổng tiên quyết, và Lesson 01 được nhận là bài ĐỊNH HƯỚNG (không có code).
+Cờ `--lesson` chỉ chạy lesson được chọn và KHÔNG sinh tài nguyên cấp session. Log mong đợi: dòng `Chế độ domain: none`, `0 BLOCKER` ở cổng tiên quyết, và bài đọc Lesson 01 (lesson đầu môn) có khối "Định hướng môn học" trước Mục 1.
 
 Kiểm:
 
@@ -56,7 +59,7 @@ Kiểm:
 python -m core.harness verify "$S1/Lesson 01 - Giới thiệu môn học và vai trò của thuật toán"
 ```
 
-Đạt khi: bài đọc không báo "quá dài", quiz lesson `pass`. Nếu bài đọc vẫn vượt 2.000 từ sau 3 lần thử, pipeline in `[CẢNH BÁO TỪ PM]` và vẫn xuất bản bản cuối: ghi lại số từ và báo người duyệt, không tự sửa mã.
+Đạt khi: bài đọc không báo "quá dài", quiz lesson `pass`. Nếu bài đọc vẫn vượt trần (lesson đầu môn 1.700 từ văn bản không tính mã) sau 3 lần thử, pipeline in `[CẢNH BÁO TỪ PM]` và vẫn xuất bản bản cuối: ghi lại số từ và báo người duyệt, không tự sửa mã.
 
 ### Giai đoạn B: Lesson 02, 03, 04 (khoảng 30 phút mỗi lesson)
 
@@ -66,7 +69,7 @@ Bản Lesson 02-04 cũ đặt tên biến bằng tiếng Việt (sai chuẩn mã
 python main.py --pm $PM --session "Session 01" --lesson 2,3,4 --parts html,quiz --tech-stack "python/core" --domain none --force --approve-pm
 ```
 
-Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư mục Lesson). Cả ba đều phải: bài đọc trong 1.500-2.000 từ, quiz lesson 5 câu `pass`. Lesson 02-04 là bài lập trình nên bài đọc cần có mô phỏng và code; Lesson 01 thì không.
+Kiểm từng lesson bằng `core.harness verify` như trên (đổi tên thư mục Lesson). Cả ba đều phải: bài đọc 1.000–1.300 từ văn bản không tính mã (trần 1.400), quiz lesson 5 câu `pass`. Lesson 02-04 là bài lập trình nên bài đọc cần có mô phỏng và code; Lesson 01 (bài giới thiệu) có hay không mô phỏng đều được.
 
 ### Giai đoạn C: toàn bộ tài nguyên cấp session (lâu nhất)
 
@@ -113,13 +116,13 @@ Get-Content "$S1/Slide bài giảng/slide_deck_review_report.md"
 python main.py --pm $PM --session "Session 01" --parts homework,quiz --tech-stack "python/core" --domain none --approve-pm
 ```
 
-Không dùng `--force`. Lệnh gọi Gemini tối đa khoảng 45 lần cho bài tập (mỗi bài thử tối đa 3 lần) cộng quiz session; ghi lại thời gian. Mỗi gói được nghiệm thu bằng cổng thật trước khi xuất bản: đáp án mẫu phải đạt 100% test, starter còn test chưa đạt. Bài nào hết 3 lần vẫn chưa đạt được giữ lại và ghi vào `Bài tập/tai_lieu_giang_vien/can_duyet_tay.md`.
+Không dùng `--force`. Bộ quiz buổi đã có nội dung được giữ nguyên; muốn sinh lại thì chuyển thư mục `exit_quiz` cũ ra ngoài môn trước. Lệnh gọi Gemini tối đa khoảng 45 lần cho bài tập (mỗi bài thử tối đa 3 lần) cộng quiz session; ghi lại thời gian. Mỗi gói được nghiệm thu bằng cổng thật trước khi xuất bản: đáp án mẫu phải đạt 100% test, starter còn test chưa đạt. Bài nào hết 3 lần vẫn chưa đạt được giữ lại và ghi vào `Bài tập/tai_lieu_giang_vien/can_duyet_tay.md`.
 
 Kiểm (cả hai lệnh phải đạt; `--runtime` chạy pytest thật):
 
 ```powershell
 python -m core.harness verify "$S1/Bài tập" --kind exercise --runtime
-python -m core.harness verify "$S1/Quizz session" --kind quiz_session
+python -m core.harness verify "$S1/exit_quiz" --kind quiz_session
 Get-Content "$S1/Bài tập/tai_lieu_giang_vien/can_duyet_tay.md" -ErrorAction SilentlyContinue
 ```
 
@@ -190,7 +193,7 @@ Bắt đầu bằng mục 1 (kiểm tra điều kiện) rồi Giai đoạn A.
 ```text
 Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài giảng trên lớp (slides.html) của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn D".
 
-Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn D. Chỉ chạy lệnh trong Giai đoạn D; không thêm --force, không chạy Giai đoạn A, B, C. Trước khi chạy, mở output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I và xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
+Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn D. Chỉ chạy lệnh trong Giai đoạn D; không thêm --force, không chạy Giai đoạn A, B, C. Trước khi chạy, mở output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I và xác nhận Lesson 01-04 đều có reading/reading.html; thiếu thì dừng và báo.
 
 Sau khi chạy: chạy hai lệnh kiểm trong Giai đoạn D, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail của slide_html, số slide, nội dung slide_deck_review_report.md, đường dẫn thư mục kết quả). Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa.
 
@@ -202,7 +205,7 @@ Ràng buộc: chỉ ghi vào output/ và storage/; không sửa mã nguồn, kh�
 ```text
 Bạn là agent vận hành pipeline học liệu trong thư mục D:\Rikkei Education\Elearning_Agent\Learning-Material (nhánh main). Nhiệm vụ: sinh lại Bài tập (15 bài + bài tổng hợp trên lớp) và Quiz session của Session 01 môn IT-301 theo docs/runbook_IT301_session01.md, mục "Giai đoạn E".
 
-Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn E. Chỉ chạy lệnh trong Giai đoạn E; không thêm --force, không chạy Giai đoạn A, B, C, D. Trước khi chạy, xác nhận Lesson 01-04 đều có Bài đọc/reading.html; thiếu thì dừng và báo.
+Làm đúng mục 1 (kiểm tra điều kiện), các biến dùng chung ở mục 2, rồi Giai đoạn E. Chỉ chạy lệnh trong Giai đoạn E; không thêm --force, không chạy Giai đoạn A, B, C, D. Trước khi chạy, xác nhận Lesson 01-04 đều có reading/reading.html; thiếu thì dừng và báo.
 
 Sau khi chạy: chạy các lệnh kiểm trong Giai đoạn E, rồi báo cáo theo mục 5 (lệnh đã chạy, thời gian, pass/fail từng cổng, số thư mục bài tập pass, nội dung can_duyet_tay.md nếu có, đường dẫn thư mục kết quả). Gặp lỗi ngoài bảng ở mục 4 thì dừng và báo nguyên văn 30 dòng log cuối, không tự sửa.
 

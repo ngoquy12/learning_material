@@ -10,5 +10,5 @@ match: c, c11, gcc
 - Nhập mảng bằng vòng lặp `for` truyền đúng địa chỉ `&array[i]` vào `scanf()`.
 - Khai báo `char a[N] = "..."`: phần tử còn lại tự gán `'\0'` theo C99/C11; chỉ mảng không khởi tạo (`char a[N];`) mới chứa giá trị rác.
 - Bài `fgets()` và bộ đệm bàn phím: dùng "Lưu ý thực tế", "Các lỗi thường gặp", không dùng "hàm" khi bài chưa dạy. Bài nhập xuất mảng struct không đưa dọn bộ đệm hay hàm tự định nghĩa vào nếu ngoài phạm vi; định dạng cột bằng `%-Ns`, `%-N.2f`.
-- Bài mảng cần khối trực quan có ô nhập hoặc thanh trượt cho `index` và giá trị phần tử trước khi chạy từng bước.
+- Bài mảng: khối trực quan từng bước cho thấy `index` và giá trị phần tử thay đổi qua từng bước; không thêm ô nhập hay điều khiển khác.
 - Mã theo quy ước của `core/code_style.py`: thụt lề 4 khoảng trắng, `snake_case`.

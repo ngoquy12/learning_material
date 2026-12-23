@@ -1,5 +1,8 @@
 # Runbook: sinh toàn bộ tài nguyên môn IT-301 (Cấu trúc dữ liệu và giải thuật I) trên Antigravity
 
+> Phần đợt 1 (bài đọc, câu hỏi bài đọc, quiz lesson, quiz buổi) theo chuẩn KS26. Slide, lab và bài tập về nhà vẫn theo chuẩn cũ cho tới khi xong đợt 2 và 3: chỉ chạy trên bản sao của môn.
+> Môn còn thư mục tên cũ thì lệnh sinh và lệnh kiểm dừng: trên bản sao, chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, rồi thêm `--apply` (`--undo` để trả lại).
+
 Phạm vi: 26 session của PM `output/pms/Cấu_trúc_dữ_liệu_và_giải_thuật_I/PM_IT301_CTDL_GT_I.xlsx`. Runbook này thay cho việc chạy từng session lẻ; các chi tiết lệnh và xử lý sự cố của Session 01 nằm ở `docs/runbook_IT301_session01.md` (mục 1, 4, 5 vẫn áp dụng nguyên: điều kiện trước khi chạy, bảng sự cố, quy tắc cho agent).
 
 ## 1. Cấu trúc môn và nhánh xử lý
@@ -60,7 +63,7 @@ $S = Get-SessionDir NN
 foreach ($d in Get-ChildItem $S -Directory | Where-Object { $_.Name -like "Lesson*" }) { python -m core.harness verify $d.FullName }
 python -m core.harness verify "$S/Bài thực hành" --kind lab
 python -m core.harness verify "$S/Bài tập" --kind exercise --runtime
-python -m core.harness verify "$S/Quizz session" --kind quiz_session
+foreach ($q in "entrance_quiz","exit_quiz") { if (Test-Path "$S/$q") { python -m core.harness verify "$S/$q" --kind quiz_session } }
 python -m core.harness verify "$S/Bài giảng trên lớp" --kind slide_html --runtime
 python -m core.harness verify "$S/Slide bài giảng" --kind slide_pptx
 Get-ChildItem $S -Recurse -Include can_duyet_tay.md,*.needs_review.json | Select-Object FullName
