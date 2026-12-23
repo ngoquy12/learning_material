@@ -731,6 +731,25 @@ def test_failing_run_exits_1_after_finishing_the_other_units(tmp_path, mode):
     assert "Hỏng" in str(dashboard_rows(course, "Session 01 Lesson 01"))
 
 
+def test_results_file_lets_the_overnight_script_see_a_healed_lesson(tmp_path):
+    """Lượt chính thoát 1 vì một lesson; sinh lại riêng lesson đó đạt thì buổi đã xong, còn hỏng thì chưa."""
+    from scripts.run_course_overnight import SessionOutcome
+
+    course, outcome, path = Factory.create(tmp_path / "f", PYTHON), SessionOutcome(), tmp_path / "rows.json"
+    broken = "Session 01/Lesson 01"
+
+    def step(lesson, code, *argv, **options):
+        path.unlink(missing_ok=True)
+        course.run(*PARTS, "--session", "Session 01", "--results-file", path, *argv, exit_code=code, **options)
+        outcome.record(lesson, code, json.loads(path.read_text(encoding="utf-8")))
+        return outcome.problems()
+
+    assert any(p.startswith("Lesson 01") for p in step("", 1, raise_for=broken))
+    regen = ("--lesson", "1", "--force")
+    assert step("Lesson 01", 1, *regen, raise_for=broken)
+    assert step("Lesson 01", 0, *regen) == []
+
+
 def test_dashboard_has_every_unit_in_a_parallel_run(python_course, tmp_path):
     course = Factory.create(tmp_path / "f", PYTHON)
     course.run(*PARTS, "--parallel")

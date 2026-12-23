@@ -58,7 +58,7 @@ from cli.publisher import (
 from core.artifact_status import ArtifactStatus, is_approved, skipped
 from core.draft_guard import LESSON_DRAFTS, edited_files, replacing_draft, snapshot
 from core.exceptions import PrerequisiteBlockedError
-from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row
+from core.run_results import Outcome, exit_code, lesson_row, stopped_row, unit_row, write_results
 from core.course_nature import non_code_of_state
 from core.renderers.reading_renderer import resolve_domain_engine
 from core.semantic_cache import set_cache_namespace_prefix
@@ -1295,4 +1295,6 @@ def execute_course_workflow(args) -> int:
     write_review_dashboard(course_dir.name, summary, course_dir)
     print_run_cost_report()
     print_generation_summary(summary)
+    if getattr(args, "results_file", ""):
+        write_results(summary, args.results_file)
     return exit_code(summary)

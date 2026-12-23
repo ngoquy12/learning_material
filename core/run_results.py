@@ -5,6 +5,7 @@ Mỗi đơn vị (buổi, lesson, hoặc bộ tài nguyên cấp buổi) là m�
 """
 from __future__ import annotations
 
+import json
 from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional
@@ -100,6 +101,13 @@ def unfinished_units(rows: Iterable[Mapping[str, Any]]) -> List[Mapping[str, Any
 def exit_code(rows: Iterable[Mapping[str, Any]]) -> int:
     """1 nếu còn đơn vị cần người xử lý. Phần giữ từ lượt cũ và phần bị bỏ qua không ảnh hưởng."""
     return 1 if unfinished_units(rows) else 0
+
+
+def write_results(rows: Iterable[Mapping[str, Any]], path: Path) -> None:
+    """Ghi trạng thái cuối của từng đơn vị cho tiến trình gọi main.py; `needs_action` theo đúng quy tắc của mã thoát."""
+    Path(path).write_text(json.dumps([
+        {"session_id": r["session_id"], "lesson_id": r["lesson_id"], "artifact": r["artifact"], "status": str(r["status"]),
+         "needs_action": bool(unfinished_units([r]))} for r in rows], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def dashboard_input(rows: Iterable[Mapping[str, Any]], course_dir: Path) -> tuple[List[dict], Dict[str, Dict[str, str]]]:

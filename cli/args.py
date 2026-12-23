@@ -189,5 +189,11 @@ def parse_cli_arguments():
         default=4,
         help="Maximum concurrent worker threads for parallel batch execution (default: 4)"
     )
+    parser.add_argument(
+        "--results-file",
+        type=str,
+        default="",
+        help="Ghi trạng thái cuối của từng đơn vị trong lượt chạy ra tệp JSON này (scripts/run_course_overnight.py dùng để biết session đã xong chưa)"
+    )
     return parser.parse_args()
 

@@ -5,8 +5,9 @@
 
 Với mỗi session (theo thứ tự): chạy lệnh `main.py` đúng loại (lý thuyết có `--parts`, buổi khác không), kiểm bằng cổng
 `core.harness`, sinh lại ĐÚNG lesson rớt cổng cấp lesson một lần (`--lesson K --force`), ghi nhật ký `run_log_<môn>.md`.
-Lượt `main.py` thoát khác 0 (còn đơn vị hỏng, bị chặn hoặc chờ duyệt tay) thì session được ghi là cần duyệt tay: không tính là
-hoàn tất, không tự chạy lại, và được liệt kê ở cuối báo cáo. Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
+Session chỉ hoàn tất khi sau bước cuối cùng không còn đơn vị nào hỏng hay chờ duyệt (kết quả mới nhất của từng đơn vị, gộp từ mọi
+lượt `main.py` của session) và mọi cổng đều đạt. Ngược lại, hoặc khi không xác định được, session được ghi là cần duyệt tay: không
+tính là hoàn tất, không tự chạy lại, và được liệt kê ở cuối báo cáo. Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
 sinh tệp nào. Chạy lại cùng lệnh sẽ bỏ qua các session đã hoàn tất (trạng thái ở storage/run_state_<môn>.json).
 Giữ máy không ngủ trong lúc chạy (SetThreadExecutionState). Cuối cùng gọi scripts/review_course.py.
 """
@@ -150,6 +151,36 @@ def _status(results: Sequence[dict]) -> str:
     return ", ".join(f"{k}={'fail' if any(v) else 'pass'}" for k, v in sorted(kinds.items()))
 
 
+def _failing_kinds(results: Sequence[dict]) -> List[str]:
+    return sorted({r.get("kind", "?") for r in results if not r.get("skipped_reason")
+                   and any(f.get("severity") == "error" for f in r.get("findings", []))})
+
+
+class SessionOutcome:
+    """Trạng thái cuối của các đơn vị trong một session: lượt chạy sau thay kết quả của lượt trước cho đúng đơn vị mà nó báo cáo."""
+
+    def __init__(self):
+        self.open: Dict[Tuple[str, str], str] = {}  # (lesson, tài nguyên) còn hỏng hoặc chờ duyệt
+        self.unknown: Dict[str, str] = {}  # lesson ("" là cả session) mà lượt chạy cuối không cho biết kết quả
+
+    def record(self, lesson: str, rc: int, rows: Optional[Sequence[dict]]) -> None:
+        """Một lượt main.py cho `lesson` ("": cả session). `rows` None: lượt đó không ghi được danh sách kết quả."""
+        rows = [{**r, "lesson_id": re.sub(r"^.*?(\d+).*$", lambda m: f"Lesson {int(m[1]):02d}", r["lesson_id"])} for r in rows or []]
+        latest: Dict[Tuple[str, str], str] = {}
+        for r in rows:
+            key = (r["lesson_id"], r["artifact"])
+            latest[key] = latest.get(key) or (f"{r['lesson_id'] or 'cả buổi'} {r['artifact']}: {r['status']}" if r["needs_action"] else "")
+        self.open = {k: v for k, v in {**self.open, **latest}.items() if v}
+        reported = {lesson_id for lesson_id, _ in latest}
+        for lesson_id in reported:
+            self.unknown.pop(lesson_id, None)
+        if not reported or (lesson and lesson not in reported) or (rc != 0 and not any(latest.values())):
+            self.unknown[lesson] = f"{lesson or 'main.py'}: không xác định được kết quả (rc={rc})"
+
+    def problems(self) -> List[str]:
+        return [*self.open.values(), *self.unknown.values()]
+
+
 def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
     summary: dict = {"sessions": [], "stopped": None}
     crashes = CrashCounter(cfg.crash_limit)
@@ -168,6 +199,13 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
             io.write_log(f"| {sid} | {kind} | dừng | {summary['stopped']} |")
             break
         regens: List[int] = []
+        outcome = SessionOutcome()
+
+        def regenerate(command, k: int, step: str) -> None:
+            label = f"{sid}_{step}_{k}"
+            code, _ = io.run(command(cfg, n, k), label, cfg.regen_timeout_s)
+            outcome.record(f"Lesson {k:02d}", code, io.results(label))
+
         adopted = n in cfg.adopt
         if adopted:
             io.wait_pid(cfg.adopt[n])
@@ -177,34 +215,43 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
                 if reading.is_file() and reading.stat().st_size > 500:
                     for k in failing_lessons(io.verify(ldir, False)):
                         if k not in regens:
-                            io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
+                            regenerate(build_regen_command, k, "regen")
                             regens.append(k)
         if adopted:
             rc, produced = 0, True
+            outcome.unknown[""] = "tiến trình nhận nuôi: không có danh sách kết quả"
         else:
             rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
+            outcome.record("", rc, io.results(f"{sid}_main"))
         # main.py chạy hết mà còn đơn vị cần xử lý cũng thoát 1; chỉ là chết khi chưa in được báo cáo cuối.
         crashed = rc != 0 and not produced and not io.log_contains(f"{sid}_main", "FINAL GENERATION REPORT")
         note = "BLOCKER" if io.log_contains(f"{sid}_main", "BLOCKER") else ""
         status = "không kiểm được"
+        failing: List[str] = []
         sdir = find_session_dir(cfg.course_dir, n)
         if kind == "theory" and sdir is not None and not crashed:
             for k in failing_lessons(io.verify(sdir, False)):
                 if k not in regens:
-                    io.run(build_regen_command(cfg, n, k), f"{sid}_regen_{k}", cfg.regen_timeout_s)
+                    regenerate(build_regen_command, k, "regen")
                     regens.append(k)
             for k in missing_quiz_lessons(io.verify(sdir, False)):  # lesson chưa có quiz: sinh riêng quiz
-                io.run(build_quiz_regen_command(cfg, n, k), f"{sid}_quiz_{k}", cfg.regen_timeout_s)
+                regenerate(build_quiz_regen_command, k, "quiz")
             if _quiz_failing(io.verify(sdir, False)):  # sửa đúng câu quiz sai, không sinh lại lesson
                 io.repair(sdir)
-            status = _status(io.verify(sdir, cfg.runtime_checks))
+            final = io.verify(sdir, cfg.runtime_checks)
+            status = _status(final)
+            failing = _failing_kinds(final)
         elif kind == "other":
             status = "đã sinh (chưa có cổng)" if produced else "không sinh được tệp nào"
+        problems = outcome.problems() + [f"cổng {k} rớt" for k in failing]
+        if kind == "theory" and status in ("không kiểm được", "chưa có cổng") and not failing:
+            problems.append("không kiểm được bằng cổng")
         elapsed = int((datetime.now() - started).total_seconds() // 60)
         row = {"session": sid, "kind": kind, "returncode": rc, "regens": regens, "status": status, "minutes": elapsed, "note": note,
-               "needs_review": rc != 0 and not crashed}
+               "done": not crashed and not problems, "needs_review": not crashed and bool(problems)}
         if row["needs_review"]:
-            row["note"] = note = ", ".join(filter(None, (note, "cần duyệt tay")))
+            reasons = re.sub(r"[|\s]+", " ", "; ".join(problems))[:400]
+            row["note"] = note = ", ".join(filter(None, (note, f"cần duyệt tay ({reasons})")))
         summary["sessions"].append(row)
         io.write_log(f"| {sid} | {kind} | rc={rc} | sinh lại lesson: {regens or '-'} | {status} | {elapsed} phút | {note} |")
         io.session_done(n, row)
@@ -225,6 +272,7 @@ class RealIO:
         self.claims_dir = REPO / "storage" / f"run_claims_{course_name}"
         self.state = self._load_state()
         self._logs: Dict[str, Path] = {}
+        self._results: Dict[str, Path] = {}
         if not self.run_log.exists():
             self.run_log.write_text("# Nhật ký chạy toàn môn\n\n| Session | Loại | Mã thoát | Sinh lại lesson | Trạng thái cổng | Thời gian | Ghi chú |\n|---|---|---|---|---|---|---|\n", encoding="utf-8")
 
@@ -248,7 +296,7 @@ class RealIO:
         return n in self.completed() | self.awaiting_review()
 
     def session_done(self, n: int, row: dict) -> None:
-        if row["returncode"] == 0 or row.get("needs_review"):
+        if row.get("done", row["returncode"] == 0) or row.get("needs_review"):
             self.state = self._load_state()  # nhiều luồng cùng ghi: đọc lại ngay trước khi ghi
             bucket, other = ("needs_review", "done") if row.get("needs_review") else ("done", "needs_review")
             self.state.setdefault(other, {}).pop(str(n), None)
@@ -307,6 +355,9 @@ class RealIO:
     def run(self, cmd: List[str], label: str, timeout: int) -> Tuple[int, bool]:
         log = self.log_dir / f"{label}_{datetime.now():%Y%m%d_%H%M%S}.log"
         self._logs[label] = log
+        results = self._results[label] = log.with_suffix(".results.json")
+        results.unlink(missing_ok=True)
+        cmd = [*cmd, "--results-file", str(results)]
         m = re.search(r"Session (\d+)", label)
         sdir = find_session_dir(self.cfg.course_dir, int(m.group(1))) if m else None
         before = self._newest(sdir if sdir else Path(self.cfg.course_dir))
@@ -322,6 +373,13 @@ class RealIO:
         sdir = find_session_dir(self.cfg.course_dir, int(m.group(1))) if m else None
         after = self._newest(sdir if sdir else Path(self.cfg.course_dir))
         return rc, after > before
+
+    def results(self, label: str) -> Optional[List[dict]]:
+        """Danh sách kết quả mà lượt main.py mang nhãn `label` ghi lại; None nếu nó chết, quá giờ hoặc dừng sớm."""
+        try:
+            return json.loads(self._results[label].read_text(encoding="utf-8"))
+        except (KeyError, OSError, ValueError):
+            return None
 
     def verify(self, directory, runtime: bool) -> List[dict]:
         cmd = [self.cfg.python, "-m", "core.harness", "verify", str(directory), "--json"] + (["--runtime"] if runtime else [])
