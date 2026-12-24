@@ -9,7 +9,9 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core.harness import reviews
 from core.harness import state as st
+from core.harness.briefing import brief
 from core.harness.course_spec import SpecError, load_spec, missing_titles
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
@@ -20,6 +22,9 @@ from core.harness.spec_init import write_spec
 from core.harness.verify import _summary, verify_path
 
 _STATUS_ORDER = ("done", "missing", "failed", "blocked_tool")
+_REVIEW_STATUSES = ("needs_review", "review_failed", "needs_person")
+_ACTIONS = {"missing": "write", "needs_review": "review"}  # còn lại là "fix"
+_ACTION_LABELS = {"write": "viết", "fix": "sửa", "review": "soát (người soát phải khác người viết)"}
 _RUNTIME_GATES = {"exercise", "slide_html", "mini_project"}
 _EXISTENCE_NOTE = "Cổng tồn tại: đạt khi tệp đích tồn tại và không rỗng; không có lệnh verify riêng"
 
@@ -75,9 +80,17 @@ def _build_parser() -> argparse.ArgumentParser:
     n = sub.add_parser("next", help="in nhiệm vụ sẵn sàng")
     n.add_argument("spec")
     n.add_argument("--limit", type=_positive_int)
+    n.add_argument("--only", help="chỉ các việc có mã bắt đầu bằng tiền tố này, vd. s02/l01")
     n.add_argument("--json", action="store_true")
     n.add_argument("--cached", action="store_true",
                    help="dùng lại state.json nếu còn mới (đặc tả chưa sửa sau lần tính trước)")
+
+    r = sub.add_parser("review", help="ghi kết quả soát nội dung của một việc (đặc tả tạo từ PM)")
+    r.add_argument("spec")
+    r.add_argument("task_id", help="mã việc do `next` in ra, vd. s02/l01/reading")
+    r.add_argument("--result", choices=reviews.RESULTS, required=True)
+    r.add_argument("--by", required=True, help="ai soát; phải khác người viết")
+    r.add_argument("--note", default="", help="lý do; bắt buộc khi fail hoặc needs-person")
     return parser
 
 
@@ -223,7 +236,14 @@ def _target_of(t: st.TaskState, course_dir: Path) -> str:
 
 def _counts(snap: st.StateSnapshot) -> dict[str, int]:
     c = Counter(t.status for t in snap.tasks.values())
-    return {k: c.get(k, 0) for k in _STATUS_ORDER}
+    return {k: c.get(k, 0) for k in _STATUS_ORDER} | {k: c[k] for k in _REVIEW_STATUSES if c.get(k)}
+
+
+def _print_unsupported(snap: st.StateSnapshot) -> None:
+    if snap.unsupported:
+        print("Chưa hỗ trợ (chưa giao tự động, môn chưa hoàn thành):")
+        for line in snap.unsupported:
+            print(f"  - {line}")
 
 
 def _cmd_status(args) -> int:
@@ -243,6 +263,7 @@ def _cmd_status(args) -> int:
         if t.status != "done":
             line = f"[{t.status}] {t.id}  {_target_of(t, course_dir)}"
             print(f"{line}  {t.first_error}" if t.first_error else line)
+    _print_unsupported(snap)
     print(f"Trạng thái tính lúc {snap.updated_at}")
     print(f"Trạng thái: {path}")
     return code
@@ -278,10 +299,15 @@ def _verify_command(t: st.TaskState, target: str) -> str:
     return cmd + " --runtime" if t.kind in _RUNTIME_GATES else cmd
 
 
-def _block(t: st.TaskState, course_dir: Path, notes: str) -> dict:
+def _block(t: st.TaskState, course_dir: Path, notes: str, spec, spec_path: Path) -> dict:
     target = _target_of(t, course_dir)
     command = _verify_command(t, target)
+    extra = {} if not spec.pm else {
+        "action": _ACTIONS.get(t.status, "fix"), "brief": brief(spec, t),
+        "review_command": f'python -m core.harness review "{spec_path}" {t.id} --result pass|fail|needs-person '
+                          '--by "<người soát>" --note "<lý do>"'}
     return {
+        **extra,
         "id": t.id, "kind": t.kind, "wave": t.wave, "target": target, "status": t.status,
         "skill": f"goi_ky_nang_hoc_lieu/skills/{t.skill}/SKILL.md", "depends_on": list(t.depends_on), "notes": notes,
         "allowed": list(t.allowed), "forbidden": list(t.forbidden), "first_error": t.first_error,
@@ -290,41 +316,86 @@ def _block(t: st.TaskState, course_dir: Path, notes: str) -> dict:
     }
 
 
+def _print_lessons(title: str, lessons: list[dict]) -> None:
+    for l in lessons:
+        print(f"   {title}: {l['id']} - {l['title']}")
+        if l["details"]:
+            print(f"      Nội dung: {l['details']}")
+        if l["expected_output"]:
+            print(f"      Chuẩn đầu ra: {l['expected_output']}")
+        for label, key in (("Đã học", "allowed"), ("Cấm", "forbidden")):
+            if l[key]:
+                print(f"      {label}: {'; '.join(l[key])}")
+
+
+def _print_brief(b: dict) -> None:
+    info = b["brief"]
+    print(f"   Việc: {_ACTION_LABELS[b['action']]}")
+    print(f"   Buổi: {info['session']}")
+    _print_lessons("Lesson", info["lessons"])
+    _print_lessons("Bài cũ", info.get("previous_lessons", []))
+    for label, key in (("Lesson đã học trước đó", "learned"), ("Lesson chưa học, không dạy trước", "not_yet")):
+        if info.get(key):
+            print(f"   {label}: {'; '.join(info[key])}")
+    print(f"   Công nghệ: {info['tech_stack'] or '(PM không ghi)'}")
+    if info["profile"]:
+        print(f"   Hồ sơ nhóm môn: {info['profile']}")
+    print(f"   Kinh nghiệm phải đọc: {', '.join(info['experience_files'])}")
+
+
 def _print_block(b: dict) -> None:
     print(f"== [{b['wave']}] {b['id']} ({b['kind']}, {b['status']})")
+    if "brief" in b:
+        _print_brief(b)
     print(f"   Đích: {b['target']}")
     print(f"   Skill: {b['skill']}")
     print(f"   Phụ thuộc: {', '.join(b['depends_on']) or '(không)'}")
     if b["notes"]:
         print(f"   Ghi chú môn: {b['notes']}")
-    if b["allowed"]:
+    if b["allowed"] and "brief" not in b:
         print(f"   Được dạy: {', '.join(b['allowed'])}")
-    if b["forbidden"]:
+    if b["forbidden"] and "brief" not in b:
         print(f"   Không được dạy: {', '.join(b['forbidden'])}")
     if b["first_error"]:
         print(f"   Lỗi đầu tiên: {b['first_error']}")
     print(f"   Kiểm: {b['verify_command'] or b['verify_note']}")
+    if "brief" in b:
+        print(f"   Ghi kết quả soát: {b['review_command']}")
 
 
 def _cmd_next(args) -> int:
     spec_path = Path(args.spec)
     spec = _load(spec_path)
+    untitled = missing_titles(spec, spec_path.parent)
+    if untitled:
+        raise _UserError([f"Còn {len(untitled)} mục chưa có tên tiếng Anh (title_en) để đặt thư mục; điền vào {spec_path} "
+                          "rồi cho người dùng xem trước khi viết:", *(f"  - {u}" for u in untitled)])
     snap = st.load_state(spec.course_id) if args.cached else None
     if snap is None or _is_stale(snap, spec, spec_path):
         snap = _compute(spec_path, runtime=False)  # luôn tĩnh; kiểm runtime dùng `status --runtime`
     course_dir = spec_path.parent.resolve()
     notes = str((course_dir / spec.notes).resolve()) if spec.notes else ""
-    ready = st.ready_tasks(snap)
+    if spec.pm and notes and not Path(notes).is_file():
+        notes = ""  # môn mới: tệp ghi chú chỉ có sau góp ý đầu tiên
+    ready = [t for t in st.ready_tasks(snap) if t.id.startswith(args.only or "")]
     if args.limit:
         ready = ready[:args.limit]
-    blocks = [_block(t, course_dir, notes) for t in ready]
+    blocks = [_block(t, course_dir, notes, spec, spec_path) for t in ready]
+    waiting = [t.id for t in snap.tasks.values() if t.status == "needs_person"]
     if args.json:
-        print(json.dumps({"updated_at": snap.updated_at, "tasks": blocks}, ensure_ascii=False, indent=2))
+        print(json.dumps({"updated_at": snap.updated_at, "tasks": blocks,
+                          **({"needs_person": waiting, "unsupported": snap.unsupported} if spec.pm else {})},
+                         ensure_ascii=False, indent=2))
         return 0
     print(f"Trạng thái tính lúc {snap.updated_at}")
+    if waiting:
+        print(f"Chờ người dùng quyết định: {', '.join(waiting)}")
     if not blocks:
         done = all(t.status == "done" for t in snap.tasks.values())
-        print("Mọi nhiệm vụ đã xong." if done else
+        _print_unsupported(snap)
+        print("Mọi nhiệm vụ đã xong." if done and not snap.unsupported else
+              "Các việc được giao tự động đã xong; môn còn buổi chưa hỗ trợ." if done else
+              f"Không có nhiệm vụ sẵn sàng có mã bắt đầu bằng '{args.only}'." if args.only else
               "Không có nhiệm vụ sẵn sàng; chạy `status` để xem nhiệm vụ đang chờ.")
         return 0
     for b in blocks:
@@ -332,8 +403,46 @@ def _cmd_next(args) -> int:
     return 0
 
 
+def _cmd_review(args) -> int:
+    spec_path = Path(args.spec)
+    spec = _load(spec_path)
+    if not spec.pm:
+        raise _UserError(["Lệnh review chỉ dùng cho đặc tả tạo từ PM (init --pm); môn khác chỉ xét cổng kiểm"])
+    by, note = args.by.strip(), args.note.strip()
+    if not by:
+        raise _UserError(["--by: ghi rõ ai soát"])
+    if args.result != "pass" and not note:
+        raise _UserError([f"--note: bắt buộc nêu lý do khi kết quả là {args.result}"])
+    try:
+        by_id = {t.id: t for t in build_tasks(spec, spec_path.parent)}
+        task = by_id.get(args.task_id)
+        if task is None:
+            raise _UserError([f"Không có việc '{args.task_id}'; xem mã việc bằng lệnh plan"])
+        with contextlib.redirect_stdout(sys.stderr):
+            snap = st.compute_status(spec_path, verify=st.verify_path, only={task.id, *task.depends_on})
+            gate = st.gate_status(task)
+        if args.result == "pass" and gate["status"] != "done":
+            raise _UserError([f"Không ghi được 'pass': {task.id} chưa qua cổng kiểm ({gate['status']}) "
+                              f"{gate.get('first_error', '')}".rstrip()])
+        if args.result == "fail" and gate["status"] == "missing":
+            raise _UserError([f"{task.id} chưa có học liệu để soát"])
+        waiting = [d for d in task.depends_on if snap.tasks[d].status != "done"]
+        if args.result == "pass" and waiting:
+            raise _UserError([f"Không ghi được 'pass': học liệu mà {task.id} dựa vào chưa được soát đạt: {', '.join(waiting)}"])
+        path = reviews.add_review(spec_path.parent, task.id, args.result, by, note, st.review_marks(spec, task, by_id))
+        st.state_path(spec.course_id).unlink(missing_ok=True)  # để `next --cached` không dùng trạng thái trước khi soát
+    except PlanError as exc:
+        raise _UserError([str(exc)]) from exc
+    except OSError as exc:
+        raise _UserError([f"Không ghi được kết quả soát: {exc}"]) from exc
+    print(f"Đã ghi: {task.id} {args.result} ({by}) - {path}")
+    if args.result != "pass" and reviews.needs_person(reviews.load_history(spec_path.parent, task.id)):
+        print("Việc này chờ người dùng quyết định; làm việc khác.")
+    return 0
+
+
 _COMMANDS = {"verify": _cmd_verify, "init": _cmd_init, "plan": _cmd_plan,
-             "status": _cmd_status, "next": _cmd_next}
+             "status": _cmd_status, "next": _cmd_next, "review": _cmd_review}
 
 
 def main(argv: list[str] | None = None) -> int:

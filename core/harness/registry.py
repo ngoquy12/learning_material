@@ -18,7 +18,7 @@ KINDS = (
     "quiz_lesson", "quiz_session", "exercise", "lab", "mini_project",
 )
 
-SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vien", "teacher_materials", "legacy"})
+SKIP_DIRS = frozenset({"node_modules", ".git", "screenshots", "tai_lieu_giang_vien", "teacher_materials", "legacy", "reviews"})
 _EXERCISE_RE = re.compile(r"^\d+_")
 _QUIZ_SUFFIXES = (".md", ".xlsx")
 # Mảnh HTML mà bộ dựng bài đọc (md_to_reading_html.py) chèn vào reading.html, không phải bài đọc riêng.

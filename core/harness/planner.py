@@ -135,8 +135,13 @@ def _quiz_sets(spec: CourseSpec, si: int, course_dir: Path) -> list[str]:
     return out
 
 
-def _sid(si: int) -> str:
-    return f"s{si + 1:02d}"
+def _sid(spec: CourseSpec, si: int) -> str:
+    """Môn tạo từ PM dùng số buổi của PM (chèn buổi không làm đổi mã việc), môn khác dùng thứ tự."""
+    return f"s{spec.sessions[si].number or si + 1:02d}"
+
+
+def _lid(spec: CourseSpec, si: int, li: int) -> str:
+    return f"{_sid(spec, si)}/l{spec.sessions[si].lessons[li].number or li + 1:02d}"
 
 
 def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
@@ -149,7 +154,7 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
     readings: dict[int, list[str]] = {}
     for si, session in enumerate(spec.sessions):
         readings[si] = [
-            f"{_sid(si)}/l{li + 1:02d}/reading"
+            f"{_lid(spec, si, li)}/reading"
             for li, lesson in enumerate(session.lessons)
             if "reading" in spec.lesson_resources(lesson)
         ]
@@ -166,14 +171,18 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
         ))
 
     def session_tasks(si: int, session: SessionSpec) -> None:
-        sid, f = _sid(si), session.folder
+        sid, f = _sid(spec, si), session.folder
         own = readings[si]
         dep_readings = [r for d in _dep_sessions(spec, si) for r in readings[d]]
+        # Quiz đầu giờ hỏi cả bài cũ: với môn tạo từ PM, chờ luôn bài đọc của buổi lý thuyết trước.
+        previous = [j for j in range(si) if spec.sessions[j].kind == "theory"] if spec.pm else []
+        old = readings[previous[-1]] if previous else []
         res = session.resources
         if "quiz_session" in res:
             for name in _quiz_sets(spec, si, course_dir):
                 parts = [f, folder_name(name)]
-                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/{name}", parts, None, parts, own)
+                add(si, "quiz_session", "quiz_session", "quizz_session", f"{sid}/{name}", parts, None, parts,
+                    old + own if name == "entrance_quiz" else own)
         if "exercises" in res:
             deps = own if session.kind == "theory" else dep_readings
             homework = folder_name("homework")
@@ -194,7 +203,7 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
     for si, session in enumerate(spec.sessions):
         for li, lesson in enumerate(session.lessons):
             res = spec.lesson_resources(lesson)
-            lid = f"{_sid(si)}/l{li + 1:02d}"
+            lid = _lid(spec, si, li)
             base = [session.folder, lesson.folder]
             reading_id = f"{lid}/reading"
             deps = [reading_id] if "reading" in res else []

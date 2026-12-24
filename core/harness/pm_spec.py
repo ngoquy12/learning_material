@@ -131,7 +131,7 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
                           + ", ".join(f"'{t}'" for t in s["other_titles"]))
         kind = _kind(s)
         title = _PREFIX_RE.sub("", " ".join(str(s.get("title") or "").split()))
-        out = {**_unit(s, sid, title), "kind": kind}
+        out = {"id": sid, "kind": kind, **_unit(s, sid, title)}
         lessons = []
         for l in s.get("lessons", []):
             ln = _number(l["lesson_id"], "lesson")
@@ -150,6 +150,8 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
         stacks.append(str(s.get("tech_stack_convention") or "").strip())
         out["resources"] = _default_resources(kind, lessons)
         out["lessons"] = lessons
+        if lessons:  # hàng đầu của buổi cũng là hàng của lesson đầu: phạm vi đó là của lesson
+            out["allowed"], out["forbidden"] = [], []
         sessions.append(out)
         if declared_session_type(s) is None:
             shown = "" if s.get("type_missing") else str(s.get("session_type") or "").strip()
