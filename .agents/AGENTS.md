@@ -6,7 +6,7 @@
 
 1. Đọc `docs/PROJECT_STATE.md` trước tiên để nắm hiện trạng. Không phân tích lại toàn bộ dự án.
 2. Chỉ làm việc người dùng yêu cầu trong cuộc trò chuyện này. Mục "Việc tiếp theo" trong tệp trạng thái chỉ để THAM KHẢO: nếu người dùng chưa nói việc gì, tóm tắt hiện trạng rồi HỎI muốn làm gì, không tự bắt đầu.
-3. Chỉ cập nhật `docs/PROJECT_STATE.md` khi người dùng gọi `/handoff` hoặc yêu cầu. Workflow: `/resume`, `/handoff`.
+3. Chỉ cập nhật `docs/PROJECT_STATE.md` khi người dùng gọi `/handoff` hoặc yêu cầu. Workflow: `/resume`, `/handoff`, `/course`.
 4. Chi tiết (kích thước, lớp CSS, danh sách cấm đầy đủ): `docs/quy_chuan_chi_tiet.md`, chỉ mở khi cần.
 
 ## Ranh giới sửa đổi (quan trọng)
@@ -44,6 +44,12 @@
 - Buổi và lesson được nhận theo số; thư mục đang có được giữ nguyên tên.
 - Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì lệnh sinh học liệu của pipeline, `--scaffold` và harness đều dừng, in cách chuyển đổi. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
 - Học liệu đợt 1 đã có nội dung trên đĩa được giữ nguyên, trừ khi dùng `--force`. Lesson còn điểm lưu đang dở hoặc bản nháp thì được chạy tiếp.
+
+## Tạo học liệu từ PM (đường chính)
+
+- Người dùng đưa PM hoặc bảo làm tiếp một môn: làm theo `goi_ky_nang_hoc_lieu/skills/course_from_pm/SKILL.md` (Antigravity: `/course`). Agent tự viết học liệu, không cần khóa API.
+- `main.py` là đường phụ, chỉ dùng khi người dùng yêu cầu rõ.
+- Môn có đặc tả tạo từ PM: một việc chỉ xong khi cổng đạt VÀ một người soát khác người viết đã ghi `review ... --result pass`.
 
 ## Loại buổi
 
@@ -149,6 +155,6 @@ Kho kinh nghiệm theo nhóm: `goi_ky_nang_hoc_lieu/skills/lessons_learned/SKILL
 - Mã 1 là có lỗi: sửa học liệu rồi chạy lại. Mã 2 là không có lỗi nhưng một cổng bị bỏ qua vì máy thiếu công cụ: phải nêu rõ công cụ thiếu trong báo cáo, không được coi là đạt.
 - Bài tập lập trình và slide HTML cần thêm `--runtime` (chạy test thật, đo vừa khung bằng trình duyệt). Slide `.pptx` thêm `--render` khi có PowerPoint trên Windows.
 - Báo cáo nằm ở `storage/harness_reports/`. Cách dùng, bảng loại tài nguyên và công cụ tùy chọn: `docs/harness.md`.
-- Môn có `course_spec.yaml` ở gốc thư mục môn (môn đã có thì dựng nháp bằng `python -m core.harness init <thư mục môn>`, rồi đọc lại và bổ sung `allowed`/`forbidden`, `tech_stack`).
+- Môn có `course_spec.yaml` ở gốc thư mục môn (môn mới: `python -m core.harness init --pm <PM.xlsx>`; môn đã có mà không có PM thì dựng nháp bằng `python -m core.harness init <thư mục môn>`, rồi đọc lại và bổ sung `allowed`/`forbidden`, `tech_stack`).
 - Trước khi giao hoặc nhận việc: `python -m core.harness next <course_spec.yaml>` tính lại trạng thái (chế độ tĩnh; kiểm runtime dùng `status --runtime`) rồi liệt kê nhiệm vụ sẵn sàng kèm đích, skill phải đọc và lệnh kiểm; làm đúng skill và lệnh kiểm đó. `--cached` chỉ dùng khi chắc đĩa không đổi.
-- Tiến độ môn: `python -m core.harness status <course_spec.yaml>`; chỉ coi môn là xong khi mã thoát 0 (3 là còn thiếu, 1 là có lỗi, 2 là thiếu công cụ). Không đánh dấu xong bằng tay.
+- Tiến độ môn: `python -m core.harness status <course_spec.yaml>`; chỉ coi môn là xong khi mã thoát 0 (3 là còn thiếu hoặc chờ soát, 1 là có lỗi, 2 là thiếu công cụ, 4 là còn buổi chưa hỗ trợ). Không đánh dấu xong bằng tay.

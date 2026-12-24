@@ -99,6 +99,7 @@ Each set has its own folder in the session folder, with one md and one xlsx: `en
 2. md: title line, then groups `## Nhóm: <Bài cũ|Bài mới> - <Bloom type> (<difficulty code>)`, each question as `### Câu N`, the question, the options `A.` to `D.`, `**Đáp án đúng:** X`, and the explanation of each option as `- A: ...` to `- D: ...`, questions separated by `---`.
 3. Cells with code are HTML (`<code>`, `<pre><code class="language-...">`), converted by `core/quiz_excel.py` through `core/lms_html.py`; the md keeps Markdown. The gate rejects a backtick left in an xlsx cell.
 4. The md and the xlsx are written from the same list after the options are rebalanced, so they agree on the correct answer.
+5. **When you write the set by hand** (no pipeline): write only `entrance_quiz.json` or `exit_quiz.json` in that folder, then run `python -m core.harness export-quiz "<that json>" --balance`. It writes the md and the xlsx, spreads the correct answers over A to D, and names every incomplete question. The json is a list of objects with the keys `question_content`, `category` (`BAI_CU` or `BAI_MOI`), `difficulty` (code of section 3), `bloom` (the type name of section 3), `answer_1` to `answer_4`, `isCorrect` (1 to 4) and `explanation_answer_1` to `explanation_answer_4`.
 
 ## 5. Generation and review flow (in `core/quiz_engine.py`)
 

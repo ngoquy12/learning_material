@@ -7,7 +7,7 @@ Gói chứa các skill dùng để tạo học liệu. `goi_ky_nang_hoc_lieu/ski
 ```
 goi_ky_nang_hoc_lieu/
 ├── README.md                  tệp này: danh mục, thứ tự làm việc, cách dùng
-├── skills/                    19 skill, mỗi skill một thư mục có SKILL.md (`slide_deck` và `slide_html` có thêm `scripts/` và `reference/`)
+├── skills/                    mỗi skill một thư mục có SKILL.md (`slide_deck` và `slide_html` có thêm `scripts/` và `reference/`)
 ├── chuan/                     chuẩn chung: AGENTS.md, quy_chuan_chi_tiet.md, TIEU_CHUAN_BAI_DOC.md, HUONG_DAN_SU_DUNG.md
 ├── mau/                       mẫu giao diện: reading.html, SLIDE TEMPLATE.pptx, các mẫu .j2, PM_Template_Standard.xlsx
 └── vi_du_dac_ta_mon/          đặc tả và brief mẫu của hai môn đã làm (ReactJS, NodeJS) để bắt đầu một môn mới
@@ -31,6 +31,7 @@ goi_ky_nang_hoc_lieu/
 
 | Skill | Tạo ra | Đầu ra / vị trí điển hình | Điểm chốt |
 |---|---|---|---|
+| `course_from_pm` | Điều phối: đọc PM, viết, kiểm, soát và làm tiếp cả môn bằng agent, không cần khóa API | `course_spec.yaml`, `reviews/` và học liệu đợt 1 | Dừng cho duyệt lesson mẫu; người soát khác người viết |
 | `quizz_session` | Quiz cấp buổi 45 câu mỗi bộ, chỉ buổi lý thuyết | `entrance_quiz/entrance_quiz.md`, `exit_quiz/exit_quiz.md` và xlsx 14 cột | Bộ cuối giờ 18 + 15 + 12 câu; bộ đầu giờ 30 câu bài cũ + 15 câu bài mới (buổi lý thuyết đầu tiên không có) |
 | `exercise_generator` | Bộ bài tập lập trình có chấm tự động | `Bai tap/<N>_<cap_do>_<ten>/` gồm đề, rubric, starter, tài liệu giảng viên, đáp án mẫu | Đề 5 mục, rubric 100 + Bonus 10, "cổng kiểm chứng trước khi giao" (đáp án 100% test, starter chạy được nhưng đỏ, nhiều lời giải sai đều đỏ) |
 | `session_inclass_exercise_generator` | Bài 16: bài tập tổng hợp tại lớp 30 phút (giảng viên làm mẫu) | `Bai tap/16_tong_hop_demo_giang_vien_tren_lop/` (chỉ đề và tiêu chí; không có bài thứ 17) | Một tình huống nghiệp vụ gộp mọi lesson, nêu rõ Input/Output, không lộ lời giải |

@@ -94,6 +94,8 @@ The pipeline (`core/artifact_writer.py`, `core/quiz_excel.py`) writes three file
 
 The md and the xlsx must agree on the correct answer of every question.
 
+**When you write the quiz by hand** (no pipeline): write only `quiz.json`, then run `python -m core.harness export-quiz "<...>/lesson_quiz/quiz.json" --balance`. It writes the md and the xlsx, spreads the correct answers over A to D, and names every incomplete question.
+
 ---
 
 ## 4. Code styling in questions

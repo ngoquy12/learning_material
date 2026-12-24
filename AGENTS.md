@@ -22,6 +22,7 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 | `chinese_reading_builder` | Step 2 of the Chinese-language resource set. From lesson_analysis.json, writes reading.json and builds the interactive Rikkei-branded reading.html (pronunciation lesson or text-and-vocabulary lesson with Hanzi, pinyin, Vietnamese gloss, listen buttons, tone chart, tables and a 5-question self-test) with scripts/build_reading.py, then writes the 3 reading questions with answers. Use for any request to create or fix a Chinese reading. Output language is 100% accented Vietnamese with Hanzi and pinyin. | `goi_ky_nang_hoc_lieu/skills/chinese_reading_builder/SKILL.md` |
 | `chinese_video_analyzer` | Step 1 of the Chinese-language resource set. Takes a YouTube link or a video file of a Chinese lesson (pronunciation, text and vocabulary, grammar), gets the transcript and the textbook text, and writes a structured lesson_analysis.json - lesson type, dialogue, vocabulary with pinyin and stroke counts, grammar patterns, teacher warnings, chapters with time marks, and a list of what is uncertain. Use before any reading, quiz or homework is written for a Chinese lesson. Output language is 100% accented Vietnamese with Hanzi and pinyin. | `goi_ky_nang_hoc_lieu/skills/chinese_video_analyzer/SKILL.md` |
 | `classroom_lecture_generator` | Generate the interactive lecture dashboard (Visualizer, file Visualizer/index.html) for a session: per lesson, a few theory cards on the left and a live code or process demo with runtime trace on the right, on one real business scenario, flat light style. This is a dashboard, NOT slides: for projected slides (slides.html) use slide_html and for the PowerPoint deck use slide_deck. Target output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/classroom_lecture_generator/SKILL.md` |
+| `course_from_pm` | Orchestrator that turns one course PM (Excel) into KS26 learning material written by the agent itself, with no API key and without main.py. Reads the PM into course_spec.yaml, writes one sample lesson for approval, then loops over the harness task list (write, verify, independent review), resumes where the last session stopped, and learns from feedback. Use when the user hands over a PM or says "làm học liệu từ PM", "làm tiếp môn ...", "soát học liệu môn ...". Output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/course_from_pm/SKILL.md` |
 | `effective_biz_generator` | Generate self-contained, high-impact interactive HTML Visualizations & Strategic Framework Diagrams (based on plannotator/effective-html) for Business Administration, Economics, Management, and Non-IT subjects. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/effective_biz_generator/SKILL.md` |
 | `exam_generator` | Generate midterm and final practical/MCQ/oral examinations that adapt their exam format to the course's underlying architecture pattern (CLI console app, Web Backend REST API, Web Frontend UI, Mobile App, Database SQL, DevOps/Cloud) — exported as Markdown (Đề thi thực hành, Câu hỏi vấn đáp) and JSON (Đề thi trắc nghiệm) inside the exam session folder. Target output language is 100% Accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/exam_generator/SKILL.md` |
 | `exercise_generator` | Generate the 15-exercise suite of one course session (plus the in-class synthesis exercise 16) to the Rikkei Education exercise standard - enterprise scenarios, closed HOW, edge-case traps, scope isolation, a runnable starter and reference solution per exercise, a 100-point rubric, and a 3-attempt acceptance loop against the harness gate. Output language is 100% accented Vietnamese. | `goi_ky_nang_hoc_lieu/skills/exercise_generator/SKILL.md` |
@@ -57,7 +58,7 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 
 1. Đọc `docs/PROJECT_STATE.md` trước tiên để nắm hiện trạng. Không phân tích lại toàn bộ dự án.
 2. Chỉ làm việc người dùng yêu cầu trong cuộc trò chuyện này. Mục "Việc tiếp theo" trong tệp trạng thái chỉ để THAM KHẢO: nếu người dùng chưa nói việc gì, tóm tắt hiện trạng rồi HỎI muốn làm gì, không tự bắt đầu.
-3. Chỉ cập nhật `docs/PROJECT_STATE.md` khi người dùng gọi `/handoff` hoặc yêu cầu. Workflow: `/resume`, `/handoff`.
+3. Chỉ cập nhật `docs/PROJECT_STATE.md` khi người dùng gọi `/handoff` hoặc yêu cầu. Workflow: `/resume`, `/handoff`, `/course`.
 4. Chi tiết (kích thước, lớp CSS, danh sách cấm đầy đủ): `docs/quy_chuan_chi_tiet.md`, chỉ mở khi cần.
 
 ## Ranh giới sửa đổi (quan trọng)
@@ -95,6 +96,12 @@ Tệp này dùng chung cho mọi công cụ (Claude Code, Codex, Cursor, GitHub 
 - Buổi và lesson được nhận theo số; thư mục đang có được giữ nguyên tên.
 - Môn còn thư mục tên cũ (`Bài đọc/`, `Câu hỏi bài đọc/`, `Quizz lesson/`, `Quizz session/`) thì lệnh sinh học liệu của pipeline, `--scaffold` và harness đều dừng, in cách chuyển đổi. Chuyển đổi: `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` chỉ in việc sẽ làm; thêm `--apply` để thực hiện, `--undo` để trả lại theo nhật ký `.ks26_migration.json`. Gặp xung đột thì không đổi gì. Tệp trong `Quizz session/` không rõ đầu giờ hay cuối giờ được chuyển vào `legacy/Quizz session/` và in ra.
 - Học liệu đợt 1 đã có nội dung trên đĩa được giữ nguyên, trừ khi dùng `--force`. Lesson còn điểm lưu đang dở hoặc bản nháp thì được chạy tiếp.
+
+## Tạo học liệu từ PM (đường chính)
+
+- Người dùng đưa PM hoặc bảo làm tiếp một môn: làm theo `goi_ky_nang_hoc_lieu/skills/course_from_pm/SKILL.md` (Antigravity: `/course`). Agent tự viết học liệu, không cần khóa API.
+- `main.py` là đường phụ, chỉ dùng khi người dùng yêu cầu rõ.
+- Môn có đặc tả tạo từ PM: một việc chỉ xong khi cổng đạt VÀ một người soát khác người viết đã ghi `review ... --result pass`.
 
 ## Loại buổi
 
@@ -200,6 +207,6 @@ Kho kinh nghiệm theo nhóm: `goi_ky_nang_hoc_lieu/skills/lessons_learned/SKILL
 - Mã 1 là có lỗi: sửa học liệu rồi chạy lại. Mã 2 là không có lỗi nhưng một cổng bị bỏ qua vì máy thiếu công cụ: phải nêu rõ công cụ thiếu trong báo cáo, không được coi là đạt.
 - Bài tập lập trình và slide HTML cần thêm `--runtime` (chạy test thật, đo vừa khung bằng trình duyệt). Slide `.pptx` thêm `--render` khi có PowerPoint trên Windows.
 - Báo cáo nằm ở `storage/harness_reports/`. Cách dùng, bảng loại tài nguyên và công cụ tùy chọn: `docs/harness.md`.
-- Môn có `course_spec.yaml` ở gốc thư mục môn (môn đã có thì dựng nháp bằng `python -m core.harness init <thư mục môn>`, rồi đọc lại và bổ sung `allowed`/`forbidden`, `tech_stack`).
+- Môn có `course_spec.yaml` ở gốc thư mục môn (môn mới: `python -m core.harness init --pm <PM.xlsx>`; môn đã có mà không có PM thì dựng nháp bằng `python -m core.harness init <thư mục môn>`, rồi đọc lại và bổ sung `allowed`/`forbidden`, `tech_stack`).
 - Trước khi giao hoặc nhận việc: `python -m core.harness next <course_spec.yaml>` tính lại trạng thái (chế độ tĩnh; kiểm runtime dùng `status --runtime`) rồi liệt kê nhiệm vụ sẵn sàng kèm đích, skill phải đọc và lệnh kiểm; làm đúng skill và lệnh kiểm đó. `--cached` chỉ dùng khi chắc đĩa không đổi.
-- Tiến độ môn: `python -m core.harness status <course_spec.yaml>`; chỉ coi môn là xong khi mã thoát 0 (3 là còn thiếu, 1 là có lỗi, 2 là thiếu công cụ). Không đánh dấu xong bằng tay.
+- Tiến độ môn: `python -m core.harness status <course_spec.yaml>`; chỉ coi môn là xong khi mã thoát 0 (3 là còn thiếu hoặc chờ soát, 1 là có lỗi, 2 là thiếu công cụ, 4 là còn buổi chưa hỗ trợ). Không đánh dấu xong bằng tay.

@@ -108,7 +108,7 @@ Tên thư mục so khớp không phân biệt hoa thường và dấu (`Bai tap`
 
 Bài đọc, câu hỏi bài đọc, quiz lesson và quiz buổi chỉ nhận tên mới. Thư mục của đợt 2, 3 (`homework`, `slides`, `lab_guide`) nhận cả tên mới (tìm trước) và tên cũ. Quiz buổi là hai nhiệm vụ `s01/entrance_quiz` và `s01/exit_quiz`: chỉ buổi `theory` cần, và buổi `theory` đầu tiên chỉ cần `exit_quiz`; bộ đã có trên đĩa vẫn được liệt kê.
 
-`s01`, `l01` là số thứ tự theo vị trí trong đặc tả. Cổng "tồn tại": đạt khi tệp đích có và không rỗng. Đợt của nhiệm vụ = 1 + đợt lớn nhất của các phụ thuộc.
+`s01`, `l01` là số thứ tự theo vị trí trong đặc tả (đặc tả tạo từ PM: số buổi, số lesson của PM). Cổng "tồn tại": đạt khi tệp đích có và không rỗng. Tệp khung rỗng tính là `missing` ở mọi loại. Đợt của nhiệm vụ = 1 + đợt lớn nhất của các phụ thuộc.
 
 ### Lệnh
 
@@ -126,14 +126,31 @@ python -m core.harness next <course_spec.yaml> [--limit N] [--json] [--cached]
 
 Lỗi đặc tả, thư mục không tồn tại, tệp đã có hoặc không ghi được `state.json`: in thông báo ra stderr, mã 1. Với `--json`, stdout chỉ chứa JSON.
 
+### Đặc tả tạo từ PM
+
+```bash
+python -m core.harness init --pm "<PM.xlsx>" [--sheet "<tên sheet>"] [--course-dir "<thư mục môn>"] [--update]
+python -m core.harness next <course_spec.yaml> [--only s02/l01]
+python -m core.harness review <course_spec.yaml> <mã việc> --result pass|fail|needs-person --by "<ai soát>" --note "<lý do>"
+python -m core.harness export-quiz "<...>/lesson_quiz/quiz.json" [--balance]
+```
+
+- Quy trình cho agent: `goi_ky_nang_hoc_lieu/skills/course_from_pm/SKILL.md`.
+- Đặc tả có khóa `pm`; buổi và lesson dùng `id` theo số trong PM, thư mục suy từ `id` và `title_en`. `next` dừng khi còn `title_en` trống.
+- Các khóa thêm: `title`, `title_en`, `details`, `expected_output`, `allowed`, `forbidden` ở buổi và lesson; `kind` nhận thêm `orientation`, `combined`, `test`, `mini_project`, `hackathon`, `exam`, `project`.
+- Một việc là `done` khi cổng đạt và kết quả soát còn hiệu lực. Trạng thái thêm: `needs_review` (cổng đạt, chờ soát), `review_failed`, `needs_person` (ba lần soát không đạt, hoặc được giao cho người).
+- Kết quả soát nằm ở `reviews/` trong thư mục môn, hết hiệu lực khi học liệu, bài đọc mà nó dựa vào hoặc thông tin PM của lesson đổi. Lệnh chỉ ghi lời khai của người soát.
+- Đặc tả không có `pm` giữ cách tính cũ: cổng đạt là xong.
+
 ### Mã thoát của `status`
 
 | Mã | Ý nghĩa |
 | --- | --- |
 | 0 | Mọi nhiệm vụ `done` |
-| 1 | Có nhiệm vụ `failed`, hoặc đặc tả lỗi |
-| 3 | Còn nhiệm vụ `missing`, không có `failed` (chưa xong, không phải lỗi) |
+| 1 | Có nhiệm vụ `failed` hoặc `review_failed`, hoặc đặc tả lỗi |
+| 3 | Còn nhiệm vụ `missing`, `needs_review` hoặc `needs_person`, không có lỗi (chưa xong) |
 | 2 | Chỉ còn nhiệm vụ `blocked_tool` (thiếu công cụ); không được coi là xong |
+| 4 | Mọi việc được giao đã xong nhưng môn tạo từ PM còn buổi chưa hỗ trợ; không được coi là xong |
 
 ## Kết quả đã biết (2026-10-27)
 

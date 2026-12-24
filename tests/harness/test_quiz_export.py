@@ -8,8 +8,10 @@ import pytest
 
 from core.harness.cli import main
 from core.harness.options import VerifyOptions
+from core.harness.pm_spec import init_from_pm
 from core.harness.quiz_rules import ENTRANCE_PLAN, EXIT_PLAN
 from core.harness.verify import verify_path
+from tests.harness._pm_samples import fill_titles, write_pm
 
 TYPES = ("SYNTAX", "EXECUTION_FLOW", "CODE_TRACE", "COMPARISON", "TRAP_PREDICTION")
 
@@ -81,6 +83,14 @@ def test_incomplete_questions_are_named_and_nothing_is_written(tmp_path, capsys,
     assert main(["export-quiz", str(path)]) == 1
     assert words in capsys.readouterr().err
     assert [p.name for p in path.parent.iterdir()] == ["exit_quiz.json"]
+
+
+def test_quiz_title_is_the_vietnamese_one_of_the_pm(tmp_path):
+    spec = init_from_pm(write_pm(tmp_path / "pm.xlsx"), tmp_path / "mon").path
+    fill_titles(spec)
+    folder = spec.parent / "Session 02 - Topic 02" / "Lesson 01 - Part 01" / "lesson_quiz"
+    assert main(["export-quiz", str(write(folder, "quiz.json", lesson_items()))]) == 0
+    assert (folder / "quiz.md").read_text(encoding="utf-8").splitlines()[0] == "# Quiz lesson: Bài 2.1"
 
 
 def test_unknown_folder_and_broken_json(tmp_path, capsys):

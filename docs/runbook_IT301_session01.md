@@ -1,5 +1,7 @@
 # Runbook: sinh tài nguyên IT-301 (Cấu trúc dữ liệu và giải thuật I), Session 01, trên Antigravity
 
+> Tài liệu của cách làm cũ (`main.py` và Gemini). Cách làm hiện nay: agent tự viết học liệu từ PM theo `goi_ky_nang_hoc_lieu/skills/course_from_pm/SKILL.md`.
+>
 > Phần đợt 1 (bài đọc, câu hỏi bài đọc, quiz lesson, quiz buổi) theo chuẩn KS26. Slide, lab và bài tập về nhà vẫn theo chuẩn cũ cho tới khi xong đợt 2 và 3: chỉ chạy trên bản sao của môn.
 > Môn còn thư mục tên cũ thì lệnh sinh và lệnh kiểm dừng: trên bản sao, chạy `python scripts/migrate_course_to_ks26.py "<thư mục môn>"` để xem trước, rồi thêm `--apply` (`--undo` để trả lại).
 

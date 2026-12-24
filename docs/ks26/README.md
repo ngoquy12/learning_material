@@ -1,8 +1,8 @@
 # Tài liệu chuẩn chương trình KS26
 
-Thư mục này là bộ tài liệu chuẩn dành riêng cho các môn thuộc chương trình KS26 (AI-first, bốn mức AI). Môn không thuộc KS26 không dùng thư mục này và tiếp tục theo `.agents/AGENTS.md` và `docs/quy_chuan_chi_tiet.md`.
+Thư mục này là bộ tài liệu chuẩn KS26 (AI-first, bốn mức AI), áp cho mọi môn. Phần đã chuyển: bài đọc, câu hỏi bài đọc, quiz lesson, quiz đầu giờ và cuối giờ. Slide, lab, bài tập, mini project, video và đề thi chuyển ở đợt 2 và 3, tới lúc đó vẫn theo skill của từng loại.
 
-Một môn được coi là thuộc KS26 khi đặc tả môn ghi dòng `program: KS26`. Khi tài liệu ở đây khác với chuẩn chung, tài liệu ở đây thắng trong phạm vi môn KS26; các quy tắc chung còn lại vẫn giữ nguyên.
+Khi tài liệu ở đây khác với `.agents/AGENTS.md` hoặc `docs/quy_chuan_chi_tiet.md` ở phần đã chuyển, tài liệu ở đây thắng.
 
 ## Danh sách tệp
 
@@ -20,4 +20,4 @@ Một môn được coi là thuộc KS26 khi đặc tả môn ghi dòng `program
 - `goi_ky_nang_hoc_lieu/skills/video_generator/`: dựng video bài học (giọng đọc tổng hợp và cảnh Remotion) cho môn KS26.
 - `goi_ky_nang_hoc_lieu/skills/hackathon_exam_generator/`: ra đề Hackathon và thi cuối môn cho môn KS26.
 
-Hai skill này cần công cụ ngoài cài trên máy người dùng (xem phần đầu `SKILL.md` của từng skill). Các skill khác của dự án đọc tài liệu trong thư mục này khi đặc tả môn ghi KS26.
+Hai skill này cần công cụ ngoài cài trên máy người dùng (xem phần đầu `SKILL.md` của từng skill). Các skill khác của dự án đọc tài liệu trong thư mục này theo chỉ dẫn trong từng `SKILL.md`.
