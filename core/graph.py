@@ -743,7 +743,8 @@ def node_generate_master_content(state: AgentState) -> AgentState:
                     print(f"  [Sync] Tự động nạp file reading.html từ đĩa: {html_path} ({len(disk_html)} ký tự)")
                     state["html_content"] = disk_html
                     # Đặt lại status của html thành Pending nếu nó chưa được duyệt Approved trong state cũ
-                    if not is_approved(state.get("artifacts_status", {}).get("html")):
+                    # (bài đọc còn dở mà lượt này không yêu cầu thì giữ nguyên trạng thái đã biết).
+                    if not is_approved(state.get("artifacts_status", {}).get("html")) and "html" not in (state.get("unfinished_parts") or []):
                         state.setdefault("artifacts_status", {})["html"] = ArtifactStatus.PENDING
     except Exception as e:
         print(f"  [Sync Warning] Lỗi khi nạp bài đọc từ đĩa: {e}")

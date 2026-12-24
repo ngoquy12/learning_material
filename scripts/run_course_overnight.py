@@ -5,7 +5,7 @@
 
 Với mỗi session (theo thứ tự): chạy lệnh `main.py` đúng loại (lý thuyết có `--parts`, buổi khác không), kiểm bằng cổng
 `core.harness`, sinh lại ĐÚNG lesson rớt cổng cấp lesson một lần (`--lesson K --force`), ghi nhật ký `run_log_<môn>.md`.
-Session chỉ hoàn tất khi sau bước cuối cùng không còn đơn vị nào hỏng hay chờ duyệt (kết quả mới nhất của từng đơn vị, gộp từ mọi
+Session chỉ hoàn tất khi sau bước cuối cùng không còn phần nào của đơn vị nào hỏng hay chờ duyệt (kết quả mới nhất của từng phần, gộp từ mọi
 lượt `main.py` của session) và mọi cổng đều đạt. Ngược lại, hoặc khi không xác định được, session được ghi là cần duyệt tay: không
 tính là hoàn tất, không tự chạy lại, và được liệt kê ở cuối báo cáo. Cổng rớt không làm dừng. Chỉ dừng khi proxy Gemini mất quá hạn hoặc N session liên tiếp chết bằng lỗi chương trình và không
 sinh tệp nào. Chạy lại cùng lệnh sẽ bỏ qua các session đã hoàn tất (trạng thái ở storage/run_state_<môn>.json).
@@ -30,6 +30,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
 from core.course_layout import folder_name  # noqa: E402
+from core.run_results import LESSON_PARTS, covered_parts  # noqa: E402
 from core.session_types import is_theory_session  # noqa: E402
 
 PROXY_URL = "http://127.0.0.1:8045/v1/models"
@@ -156,29 +157,43 @@ def _failing_kinds(results: Sequence[dict]) -> List[str]:
                    and any(f.get("severity") == "error" for f in r.get("findings", []))})
 
 
+def _parts_of(command: Sequence[str]) -> List[str]:
+    """Các phần cấp lesson mà lệnh main.py này chạy; không có `--parts` là mọi phần."""
+    return covered_parts(command[command.index("--parts") + 1].split(",")) if "--parts" in command else list(LESSON_PARTS)
+
+
 class SessionOutcome:
-    """Trạng thái cuối của các đơn vị trong một session: lượt chạy sau thay kết quả của lượt trước cho đúng đơn vị mà nó báo cáo."""
+    """Kết quả mới nhất của từng phần trong một session: một lượt chạy chỉ thay kết quả của đúng những phần mà nó chạy."""
 
     def __init__(self):
-        self.open: Dict[Tuple[str, str], str] = {}  # (lesson, tài nguyên) còn hỏng hoặc chờ duyệt
-        self.unknown: Dict[str, str] = {}  # lesson ("" là cả session) mà lượt chạy cuối không cho biết kết quả
+        self.open: Dict[Tuple[str, str], str] = {}  # (lesson, phần hoặc tài nguyên cấp buổi) còn hỏng, còn dở hoặc chờ duyệt
+        self.unknown: Dict[Tuple[str, str], str] = {}  # (lesson, phần) mà lượt chạy cuối của phần đó không cho biết kết quả
 
-    def record(self, lesson: str, rc: int, rows: Optional[Sequence[dict]]) -> None:
-        """Một lượt main.py cho `lesson` ("": cả session). `rows` None: lượt đó không ghi được danh sách kết quả."""
-        rows = [{**r, "lesson_id": re.sub(r"^.*?(\d+).*$", lambda m: f"Lesson {int(m[1]):02d}", r["lesson_id"])} for r in rows or []]
-        latest: Dict[Tuple[str, str], str] = {}
-        for r in rows:
-            key = (r["lesson_id"], r["artifact"])
-            latest[key] = latest.get(key) or (f"{r['lesson_id'] or 'cả buổi'} {r['artifact']}: {r['status']}" if r["needs_action"] else "")
-        self.open = {k: v for k, v in {**self.open, **latest}.items() if v}
-        reported = {lesson_id for lesson_id, _ in latest}
-        for lesson_id in reported:
-            self.unknown.pop(lesson_id, None)
-        if not reported or (lesson and lesson not in reported) or (rc != 0 and not any(latest.values())):
-            self.unknown[lesson] = f"{lesson or 'main.py'}: không xác định được kết quả (rc={rc})"
+    def record(self, lesson: str, rc: int, rows: Optional[Sequence[dict]], parts: Optional[Sequence[str]] = None) -> None:
+        """
+        Một lượt main.py cho `lesson` ("": cả session) chạy các phần `parts` (None: mọi phần cấp lesson).
+        `rows` None: lượt đó không ghi được danh sách kết quả.
+        """
+        parts = list(LESSON_PARTS if parts is None else parts)
+        covered, failing = set(), {}
+        for r in rows or []:
+            unit = re.sub(r"^.*?(\d+).*$", lambda m: f"Lesson {int(m[1]):02d}", r["lesson_id"])
+            artifact, name = r["artifact"], unit or "cả buổi"
+            ran = r.get("covered", parts if artifact == "session" else [artifact]) or [artifact]
+            covered |= {(unit, p) for p in ran}
+            bad = {p: f"{name} {p}: {s['status']}" for p, s in (r.get("parts") or {}).items() if s["needs_action"]}
+            if r["needs_action"] and not bad:  # dừng vì ngoại lệ hoặc bị chặn: không phần nào của lượt này được xác nhận
+                bad = dict.fromkeys(ran, f"{name} {artifact}: {r['status']}")
+            failing.update({(unit, p): text for p, text in bad.items()})
+        # Phần không thuộc lượt này vẫn giữ kết quả cũ; phần mà lượt này báo còn dở thì luôn tính, dù nó có chạy phần đó hay không.
+        self.open = {**{k: v for k, v in self.open.items() if k not in covered}, **failing}
+        self.unknown = {k: v for k, v in self.unknown.items() if k not in covered}
+        if not covered or (lesson and lesson not in {unit for unit, _ in covered}) or (rc != 0 and not failing):
+            for part in parts if lesson else [""]:
+                self.unknown[lesson, part] = f"{f'{lesson} {part}' if lesson else 'main.py'}: không xác định được kết quả (rc={rc})"
 
     def problems(self) -> List[str]:
-        return [*self.open.values(), *self.unknown.values()]
+        return list(dict.fromkeys([*self.open.values(), *self.unknown.values()]))
 
 
 def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
@@ -203,8 +218,9 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
 
         def regenerate(command, k: int, step: str) -> None:
             label = f"{sid}_{step}_{k}"
-            code, _ = io.run(command(cfg, n, k), label, cfg.regen_timeout_s)
-            outcome.record(f"Lesson {k:02d}", code, io.results(label))
+            cmd = command(cfg, n, k)
+            code, _ = io.run(cmd, label, cfg.regen_timeout_s)
+            outcome.record(f"Lesson {k:02d}", code, io.results(label), _parts_of(cmd))
 
         adopted = n in cfg.adopt
         if adopted:
@@ -219,10 +235,11 @@ def run_course(cfg: Config, sessions: Sequence[dict], io) -> dict:
                             regens.append(k)
         if adopted:
             rc, produced = 0, True
-            outcome.unknown[""] = "tiến trình nhận nuôi: không có danh sách kết quả"
+            outcome.unknown["", ""] = "tiến trình nhận nuôi: không có danh sách kết quả"
         else:
-            rc, produced = io.run(build_main_command(cfg, n, kind), f"{sid}_main", cfg.main_timeout_s)
-            outcome.record("", rc, io.results(f"{sid}_main"))
+            cmd = build_main_command(cfg, n, kind)
+            rc, produced = io.run(cmd, f"{sid}_main", cfg.main_timeout_s)
+            outcome.record("", rc, io.results(f"{sid}_main"), _parts_of(cmd))
         # main.py chạy hết mà còn đơn vị cần xử lý cũng thoát 1; chỉ là chết khi chưa in được báo cáo cuối.
         crashed = rc != 0 and not produced and not io.log_contains(f"{sid}_main", "FINAL GENERATION REPORT")
         note = "BLOCKER" if io.log_contains(f"{sid}_main", "BLOCKER") else ""

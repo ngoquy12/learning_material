@@ -6,6 +6,7 @@ trong thư mục tạm, nên output/, storage/, dist/ của kho mã không bị 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -117,7 +118,7 @@ class Factory:
                               text=True, encoding="utf-8", errors="replace", timeout=300)
 
     def run(self, *argv, exit_code: int = 0, **fake_options) -> Run:
-        """`exit_code`: mã thoát phải có; `fake_options`: long_reading, reject_quiz, raise_for, kill_at của LLM giả."""
+        """`exit_code`: mã thoát phải có; `fake_options`: long_reading, reject_quiz, raise_for, kill_at, reject_reading, empty_quiz của LLM giả."""
         log, config = self.box / "llm.jsonl", self.box / "run.json"
         log.write_text("", encoding="utf-8")
         config.write_text(json.dumps({"answers": str(FIXTURES / f"{self.stack.name}.json"), "log": str(log), **fake_options}), encoding="utf-8")
@@ -821,6 +822,65 @@ def test_results_file_lets_the_overnight_script_see_a_healed_lesson(tmp_path):
     regen = ("--lesson", "1", "--force")
     assert step("Lesson 01", 1, *regen, raise_for=broken)
     assert step("Lesson 01", 0, *regen) == []
+
+
+L1_READING = {"reject_reading": "Session 01/Lesson 01"}
+L1_QUIZ = {"empty_quiz": "Session 01/Lesson 01"}
+
+
+@pytest.mark.parametrize("main, done", [({**L1_READING, **L1_QUIZ}, False), (L1_QUIZ, True)], ids=["bai-doc-cho-duyet", "chi-thieu-quiz"])
+def test_overnight_quiz_run_does_not_hide_a_reading_awaiting_review(tmp_path, monkeypatch, main, done):
+    """Bài đọc bị từ chối ba lần nhưng qua cổng máy: lượt sinh riêng quiz thành công từng làm cả buổi được ghi là xong."""
+    from cli.curriculum_parser import parse_all_sessions
+
+    course = Factory.create(tmp_path / "f", PYTHON)
+    course.course.mkdir(parents=True)
+    spec = importlib.util.spec_from_file_location("overnight_in_box", course.box / "scripts" / "run_course_overnight.py")
+    overnight = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, "overnight_in_box", overnight)
+    spec.loader.exec_module(overnight)
+    monkeypatch.setattr(overnight, "THEORY_PARTS", "html,quiz")
+    ran = []
+
+    class IO(overnight.RealIO):
+        def proxy_ok(self):
+            return True
+
+        def run(self, cmd, label, timeout):
+            ran.append(label)
+            config = course.box / "run.json"
+            config.write_text(json.dumps({"answers": str(FIXTURES / "python.json"), "log": str(course.box / "llm.jsonl"),
+                                          **(main if label.endswith("_main") else {})}), encoding="utf-8")
+            return super().run([cmd[0], str(FIXTURES / "run_cli.py"), str(config), *cmd[2:]], label, timeout)
+
+    cfg = overnight.Config(pm=course.pm, course_dir=str(course.course), python=sys.executable, runtime_checks=False, last=1)
+    io = IO(cfg, "KS26")
+    monkeypatch.setenv("STORAGE_DIR", str(course.box / "storage"))
+    row = overnight.run_course(cfg, parse_all_sessions(str(course.box / course.pm)), io)["sessions"][0]
+    assert ran == ["Session 01_main", "Session 01_quiz_1"] and "fail" not in row["status"], row
+    assert (row["done"], row["needs_review"]) == (done, not done), row
+    assert (io.completed(), io.awaiting_review()) == (({1}, set()) if done else (set(), {1}))
+    assert ("Lesson 01 html" in row["note"]) is not done
+    # Điểm lưu cũng còn nhớ bài đọc chưa đạt: lượt đủ phần kiểm lại nó, rồi mới xong.
+    again = course.run("--parts", "html,quiz", "--session", "Session 01")
+    assert (again.agents()["UX_Reviewer"] > 0) is not done
+    assert "- Status: PUBLISHED" in summary_rows(again)["Session 01 - Lesson 01"][0]
+
+
+@MODES
+@pytest.mark.parametrize("options, fewer, part, status", [
+    ({"reject_reading": "Session 03/Lesson 01"}, "quiz", "html", "Pending Human Review"), ({"reject_quiz": True}, "html", "quiz", "Pending Human Review")])
+def test_forced_run_of_one_part_keeps_the_other_part_unfinished(tmp_path, options, fewer, part, status, mode):
+    course = Factory.create(tmp_path / "f", PYTHON)
+    where, unit = ("--session", "Session 03"), "Session 03 - Lesson 01"
+    course.run(*PARTS, *where, *mode, exit_code=1, **options)
+    for _ in range(2):  # lượt --force thứ hai cũng không quên
+        run = course.run("--parts", fewer, *where, *mode, "--force", exit_code=1)
+        assert summary_rows(run)[unit][0].strip() == f"- Status: {status}"
+        assert f"{part}: {status}" in run.output.split("CẢNH BÁO:", 1)[1]
+    assert "- Status: PUBLISHED" in summary_rows(course.run(*PARTS, *where, *mode))[unit][0]
+    assert "- Status: PUBLISHED" in summary_rows(course.run("--parts", fewer, *where, *mode, "--force"))[unit][0]
+    assert _content_calls(course.run(*PARTS, *where, *mode)) == []
 
 
 def test_dashboard_has_every_unit_in_a_parallel_run(python_course, tmp_path):

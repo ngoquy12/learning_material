@@ -34,13 +34,15 @@ def _dump(value) -> str:
 
 class FakeLLM:
     def __init__(self, answers_path: Path, log_path: Path, long_reading: bool = False,
-                 reject_quiz: bool = False, raise_for: str = "", kill_at: str = ""):
+                 reject_quiz: bool = False, raise_for: str = "", kill_at: str = "", reject_reading: str = "", empty_quiz: str = ""):
         self.answers = json.loads(Path(answers_path).read_text(encoding="utf-8"))
         self.log_path = Path(log_path)
         self.long_reading = long_reading
         self.reject_quiz = reject_quiz
         self.raise_for = raise_for  # "Session 01/Lesson 02": blueprint và bài đọc của lesson này hỏng vì lỗi dịch vụ
         self.kill_at = kill_at  # "Session 01/Lesson 02/Sandbox_Agent": tiến trình chết ngay khi agent này được gọi cho lesson đó
+        self.reject_reading = reject_reading  # "Session 01/Lesson 01": người phản biện từ chối bài đọc của lesson này (cổng máy vẫn đạt)
+        self.empty_quiz = empty_quiz  # "Session 01/Lesson 01": không trả câu quiz nào cho lesson này
         self._lock = threading.Lock()
 
     # -------------------------------------------------------------- cửa vào
@@ -55,6 +57,10 @@ class FakeLLM:
             self._unknown(agent_name, user_prompt)
         if name == "Reading_Creator_SSOT" and self.raise_for == f"{session_id}/{lesson_id}":
             raise RuntimeError("Dịch vụ LLM giả ngừng trả lời")
+        if name == "UX_Reviewer" and self.reject_reading == f"{session_id}/{lesson_id}":
+            return _dump({"status": "REJECTED", "feedback": "Giải thích sai khái niệm"})
+        if name == "Quiz_Agent" and self.empty_quiz == f"{session_id}/{lesson_id}":
+            return "[]"
         try:
             return handler(system_prompt, user_prompt)
         except BaseException as err:  # câu trả lời viết sẵn không khớp yêu cầu: pipeline có thể nuốt lỗi này, nhật ký thì không

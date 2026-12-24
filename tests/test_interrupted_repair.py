@@ -124,3 +124,29 @@ def test_all_requested_parts_kept_still_reports_the_unfinished_one(tmp_path):
     state, must_run, _ = _prepare_unit({**_fresh("Lesson 01"), "requested_parts": ["html"]}, tmp_path, cached, False)
     row = lesson_row(state, "Session 02", "Lesson 01", "t", tmp_path, {"html": "a", "quiz": "b", "video_script": "c"}, "")
     assert not must_run and row["parts"]["quiz"] == "Pending" and exit_code([row]) == 1
+
+
+@pytest.mark.parametrize("html, session, after", [
+    ("Pending Human Review", "Pending Human Review", "Pending Human Review"), ("FAILED", "FAILED", "FAILED"), ("Pending", "Pending", "Pending"),
+    ("Approved", "Pending Human Review", "PUBLISHED"), ("Skipped", "PUBLISHED", "PUBLISHED"), (None, None, "PUBLISHED")])
+def test_forced_run_of_the_quiz_remembers_the_reading(tmp_path, html, session, after):
+    """`--parts quiz --force`: bài đọc còn dở giữ lesson chưa xuất bản; đã đạt, đã xuất bản hoặc không có điểm lưu thì không."""
+    _write(tmp_path, "lesson_quiz")
+    cached = _published(tmp_path, "Lesson 01")
+    cached["artifacts_status"].update(html=html, session=session)
+    fresh = {**_fresh("Lesson 01"), "requested_parts": ["quiz"], "force_rebuild": True}
+    state, must_run, _ = _prepare_unit(fresh, tmp_path, cached if html else None, True)
+    assert must_run and "quiz" not in {*state["kept_parts"], *state["edited_parts"]}  # phần được yêu cầu vẫn được sinh lại
+    assert str(state["artifacts_status"].get("quiz", "Pending")) == "Pending"
+    if html in ("Pending", "FAILED", "Pending Human Review"):
+        assert state["written_hashes"]["html"] == cached["written_hashes"]["html"]  # lượt sau còn biết bài đọc có bị sửa tay không
+    assert _run_parts(state)["session"] == after
+
+
+def test_part_approved_by_the_lecturer_does_not_hold_a_forced_run(tmp_path, monkeypatch):
+    monkeypatch.setattr("cli.commands.workflow_cmd.is_state_artifact_locked", lambda state, part: part == "html" and not state["force_rebuild"])
+    _write(tmp_path, "lesson_quiz")
+    cached = _published(tmp_path, "Lesson 01")
+    cached["artifacts_status"].update(html="Pending Human Review", session="Pending Human Review")
+    state, *_ = _prepare_unit({**_fresh("Lesson 01"), "requested_parts": ["quiz"], "force_rebuild": True}, tmp_path, cached, True)
+    assert _run_parts(state)["session"] == "PUBLISHED"

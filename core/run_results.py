@@ -103,11 +103,24 @@ def exit_code(rows: Iterable[Mapping[str, Any]]) -> int:
     return 1 if unfinished_units(rows) else 0
 
 
-def write_results(rows: Iterable[Mapping[str, Any]], path: Path) -> None:
-    """Ghi trạng thái cuối của từng đơn vị cho tiến trình gọi main.py; `needs_action` theo đúng quy tắc của mã thoát."""
-    Path(path).write_text(json.dumps([
-        {"session_id": r["session_id"], "lesson_id": r["lesson_id"], "artifact": r["artifact"], "status": str(r["status"]),
-         "needs_action": bool(unfinished_units([r]))} for r in rows], ensure_ascii=False, indent=1), encoding="utf-8")
+def covered_parts(requested_parts: Iterable[str]) -> List[str]:
+    """Các phần cấp lesson mà một lượt chạy với `--parts` này sinh hoặc kiểm (`--parts quiz` gồm cả câu hỏi bài đọc)."""
+    return sorted(requested_lesson_parts(list(requested_parts), ""))
+
+
+def write_results(rows: Iterable[Mapping[str, Any]], path: Path, requested_parts: Iterable[str] = LESSON_PARTS) -> None:
+    """
+    Ghi kết quả của từng đơn vị cho tiến trình gọi main.py: trạng thái từng phần (`parts`) và các phần mà lượt này chạy (`covered`),
+    để nơi gộp nhiều lượt chỉ thay kết quả của đúng những phần đó. `needs_action` theo đúng quy tắc của mã thoát.
+    """
+    def entry(r: Mapping[str, Any]) -> Dict[str, Any]:
+        parts = r.get("parts") or {}
+        covered = covered_parts(r.get("requested") or requested_parts) if r["artifact"] == "session" else sorted({r["artifact"], *parts})
+        return {"session_id": r["session_id"], "lesson_id": r["lesson_id"], "artifact": r["artifact"], "status": str(r["status"]),
+                "needs_action": bool(unfinished_units([r])), "covered": covered,
+                "parts": {p: {"status": str(s), "needs_action": needs_action(s)} for p, s in parts.items()}}
+
+    Path(path).write_text(json.dumps([entry(r) for r in rows], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def dashboard_input(rows: Iterable[Mapping[str, Any]], course_dir: Path) -> tuple[List[dict], Dict[str, Dict[str, str]]]:

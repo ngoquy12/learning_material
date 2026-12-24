@@ -1,5 +1,6 @@
 """scripts/run_course_overnight.py: bộ điều phối chạy cả môn theo chính sách của runbook (thay agent LLM)."""
 import importlib.util
+import json
 import re
 import sys
 from pathlib import Path
@@ -431,3 +432,61 @@ def test_phan_loai_theo_dung_quy_tac_cua_pipeline():
     assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "LT", "lessons": [1]}) == "theory"
     assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "Lý thuyết ", "lessons": [1]}) == "theory"
     assert mod.classify({"session_id": "Session 01", "title": "Vòng lặp", "session_type": "Lý thuyết + Thực hành", "lessons": [1]}) == "other"
+
+
+# ---------------------------------------------------------------- từng phần: một lượt chỉ thay kết quả của phần nó chạy
+
+
+def lesson_unit(lesson, covered, **parts):
+    """Dòng kết quả của một lesson kèm trạng thái từng phần và các phần mà lượt đó chạy."""
+    bad = {p for p, status in parts.items() if status not in ("Approved", "Skipped")}
+    return {**unit(S01, lesson), "needs_action": bool(bad), "status": "Pending Human Review" if bad else "PUBLISHED", "covered": list(covered),
+            "parts": {p: {"status": status, "needs_action": p in bad} for p, status in parts.items()}}
+
+
+BOTH, QUIZ = ("html", "reading_questions", "quiz"), ("reading_questions", "quiz")
+QUIZ_OK = lesson_unit(L1, QUIZ, quiz="Approved", reading_questions="Approved")
+ALL_OK = lesson_unit(L1, BOTH, html="Approved", quiz="Approved", reading_questions="Approved")
+WAITING = "Pending Human Review"
+
+
+@pytest.mark.parametrize("steps, left", [
+    pytest.param([(BOTH, 1, [lesson_unit(L1, BOTH, html=WAITING, quiz="FAILED")]), (QUIZ, 0, [QUIZ_OK])], ["Lesson 01 html"], id="bai-doc-con-cho"),
+    pytest.param([(BOTH, 1, [lesson_unit(L1, BOTH, html="Approved", quiz="FAILED")]), (QUIZ, 0, [QUIZ_OK])], [], id="quiz-da-chua"),
+    pytest.param([(BOTH, 124, None), (QUIZ, 0, [QUIZ_OK])], ["Lesson 01 html"], id="khong-ro-chi-xoa-phan-da-chay"),
+    pytest.param([(BOTH, 124, None), (BOTH, 0, [ALL_OK])], [], id="khong-ro-roi-chay-du"),
+    pytest.param([(BOTH, 1, [unit(S01, L1, "FAILED (hết lượt)")]), (QUIZ, 0, [QUIZ_OK])], ["Lesson 01 session: FAILED"], id="ngoai-le-roi-quiz-dat"),
+    pytest.param([(BOTH, 1, [unit(S01, L1, "FAILED (hết lượt)")]), (BOTH, 0, [ALL_OK])], [], id="ngoai-le-roi-chay-du"),
+    pytest.param([(BOTH, 0, [ALL_OK]), (QUIZ, 1, [lesson_unit(L1, QUIZ, quiz="Approved", html=WAITING)])], ["Lesson 01 html"], id="lan-sau-moi-lo-ra"),
+    pytest.param([(QUIZ, 0, [QUIZ_OK, unit(S01, L1, "FAILED (ghi tệp)")])], ["Lesson 01 session: FAILED"], id="hai-dong-cung-lesson"),
+])
+def test_a_run_replaces_only_the_parts_it_covered(steps, left):
+    outcome = load().SessionOutcome()
+    for parts, rc, rows in steps:
+        outcome.record(L1, rc, rows, parts)
+    problems = outcome.problems()
+    assert len(problems) == len(left) and all(p.startswith(text) for p, text in zip(problems, left)), problems
+
+
+def test_sinh_lai_qua_gio_roi_sinh_rieng_quiz_van_can_duyet(tmp_path, monkeypatch):
+    """Lượt sinh lại cả lesson quá giờ (không rõ kết quả); lượt sinh riêng quiz sau đó đạt không xác nhận được bài đọc."""
+    def verify(io, directory, runtime):
+        missing = [] if "Session 01_quiz_2" in io.labels else ["Quiz phải có đúng 5 câu, hiện có 0"]
+        return [result("reading", str(io.lesson / "reading" / "reading.html"), io.gate), result("quiz_lesson", str(io.lesson / "lesson_quiz"), missing)]
+
+    monkeypatch.setattr(StateIO, "verify", verify)
+    quiz = [lesson_unit(L2, QUIZ, quiz="Approved", reading_questions="Approved")]
+    io = _run(tmp_path, {MAIN: (0, OK, BAD), REGEN: (124, None, ()), "Session 01_quiz_2": (0, quiz, None)})
+    assert _verdict(io.row) == "duyệt tay" and "Lesson 02 html" in io.row["note"]
+
+
+def test_tep_ket_qua_mang_trang_thai_tung_phan(tmp_path):
+    from core.run_results import stopped_row, unit_row, write_results
+
+    write_results([unit_row(S01, L1, "A", "Pending", requested=["quiz"], parts={"quiz": "Approved", "html": WAITING}),
+                   stopped_row(S01, L2, "B", "lỗi"), unit_row(S01, "", "Quiz", "Approved", artifact="session_quiz", parts={"exit_quiz": "Approved"})],
+                  tmp_path / "rows.json", ["quiz", "homework"])
+    first, second, third = json.loads((tmp_path / "rows.json").read_text(encoding="utf-8"))
+    assert first["covered"] == second["covered"] == ["quiz", "reading_questions"] and third["covered"] == ["exit_quiz", "session_quiz"]
+    assert first["parts"] == {"quiz": {"status": "Approved", "needs_action": False}, "html": {"status": WAITING, "needs_action": True}}
+    assert (second["parts"], second["needs_action"]) == ({}, True)

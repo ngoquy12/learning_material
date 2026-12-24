@@ -246,7 +246,24 @@ def _prepare_unit(state: AgentState, unit_dir: Path, cached_state, force: bool) 
         else:
             _protect_edited_parts(state, unit_dir, cached_state.get("edited_parts") or {})
         _mark_unfinished_parts(state, unit_dir)
+    elif force:
+        _recall_unrequested_parts(state, unit_dir, cached_state)
     return state, True, None
+
+
+def _recall_unrequested_parts(state: AgentState, unit_dir: Path, cached_state) -> None:
+    """
+    `--force` sinh lại phần được yêu cầu từ đầu, nhưng điều đã biết về các phần khác không được mất: phần còn hỏng, còn dở hay chờ
+    duyệt giữ lesson chưa xuất bản, phần đã đạt vẫn là đã đạt, và dấu lần ghi cuối còn đó để lượt sau nhận ra bản sửa tay.
+    """
+    cached = cached_state or {}
+    statuses, parts = cached.get("artifacts_status") or {}, _unrequested_parts(state, unit_dir)
+    unfinished = {part for part in parts if is_failed(statuses.get(part)) or needs_human_review(statuses.get(part))}
+    state["kept_parts"] = sorted((kept_parts(unit_dir, cached_state, False) & parts) - unfinished)
+    state["artifacts_status"].update({part: statuses[part] for part in parts if part in statuses})
+    state["written_hashes"] = {part: h for part, h in (cached.get("written_hashes") or {}).items() if part in parts}
+    _protect_edited_parts(state, unit_dir, cached.get("edited_parts") or {}, parts)
+    _mark_unfinished_parts(state, unit_dir)
 
 
 def _record_failed_writes(final_state: AgentState, written: dict) -> None:
@@ -277,13 +294,14 @@ def _forget_missing_parts(state: AgentState, missing: set) -> None:
             state["artifacts_status"][part] = ArtifactStatus.PENDING
 
 
-def _protect_edited_parts(state: AgentState, unit_dir: Path, to_review: dict) -> None:
+def _protect_edited_parts(state: AgentState, unit_dir: Path, to_review: dict, only: set = frozenset(LESSON_DRAFTS)) -> None:
     """
     Chia các phần dở của lượt trước thành bản đã sửa tay (`edited_parts`) và bản nháp của pipeline (`replaced_drafts`).
     `to_review`: `edited_parts` của lượt trước; phần nào lượt đó chưa kịp kiểm lại (bị ngắt) thì vẫn chỉ kiểm lại, không sinh.
+    `only`: chỉ xét các phần này.
     """
     recorded = state.get("written_hashes") or {}
-    for part in sorted(lesson_parts_on_disk(unit_dir) & set(LESSON_DRAFTS) - set(state["kept_parts"])):
+    for part in sorted(lesson_parts_on_disk(unit_dir) & set(LESSON_DRAFTS) & only - set(state["kept_parts"])):
         changed = edited_files(unit_dir, part, recorded.get(part), state["technology_stack"])
         if not changed and part in to_review and state["artifacts_status"].get(part) == ArtifactStatus.PENDING:
             state["edited_parts"][part] = to_review[part]
@@ -1331,5 +1349,5 @@ def execute_course_workflow(args) -> int:
     print_run_cost_report()
     print_generation_summary(summary)
     if getattr(args, "results_file", ""):
-        write_results(summary, args.results_file)
+        write_results(summary, args.results_file, requested_parts)
     return exit_code(summary)
