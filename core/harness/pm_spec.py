@@ -26,6 +26,7 @@ _ASSUMED_TITLE = 30  # độ dài ước tính của một tên tiếng Anh chư
 
 _NUMBER_RE = {level: re.compile(rf"{level}\s*0*(\d+)(?:\.0+)?(?!\s*[-–—]\s*\d)\b", re.I) for level in ("session", "lesson")}
 _JOINED_RE = re.compile(r"^\s*(?:[-–—&+,/.]|và|đến|to)\s*\d", re.I)  # "Session 3 & 4", "Session 1.5"
+_LIST_RE = re.compile(r"^session\s*(\d+(?:\s*(?:[-–—,&+]|và|đến|to)\s*\d+)+)$", re.I)
 _NUMBERED_RE = re.compile(r"^\D{0,12}\d")
 _PREFIX_RE = re.compile(r"^\s*session\s*\d+\s*[-:.–—]+\s*", re.I)
 _PM_FIELDS = ("title", "details", "expected_output", "allowed", "forbidden")
@@ -101,6 +102,24 @@ def _pm_number(raw_id: str, level: str) -> int | None:
     return int(match.group(1)) if match and not _JOINED_RE.match(text[match.end():]) else None
 
 
+def _split_joined(raw: list[dict], warnings: list[str]) -> list[dict]:
+    """Một hàng ghi nhiều buổi mà không có lesson ("Session 27, 28, 29", vd. dự án) thành từng buổi riêng."""
+    out = []
+    for s in raw:
+        match = _LIST_RE.match(str(s["session_id"]).strip())
+        if not match or s.get("lessons"):
+            out.append(s)
+            continue
+        numbers: list[int] = []
+        for sep, digits in re.findall(r"(\D*)(\d+)", match.group(1)):
+            n = int(digits)
+            is_range = sep.strip().lower() in ("-", "–", "—", "đến", "to")
+            numbers += range(numbers[-1] + 1, n + 1) if is_range and numbers and n - numbers[-1] < 50 else [n]
+        warnings.append(f"Hàng '{s['session_id']}' được tách thành {len(numbers)} buổi riêng")
+        out += [{**s, "session_id": f"Session {n:02d}"} for n in numbers]
+    return out
+
+
 def _default_resources(kind: str, lessons: list) -> list[str]:
     return ["quiz_session"] if kind == "theory" and lessons else []
 
@@ -131,6 +150,7 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str, list[
     warnings = [f"Bỏ qua hàng {r}, cột {c}: '{v}'" for r, c, v in unread if not _NUMBERED_RE.match(v)]
     if len(names) > 1 and not sheet:
         warnings.append(f"PM có {len(names)} sheet, đã đọc '{used}'. Môn nằm ở sheet khác thì chạy lại với --sheet: {', '.join(names)}")
+    raw = _split_joined(raw, warnings)
     types: dict[str, str] = {}
     sessions: list[dict] = []
     stacks: list[str] = []
@@ -241,14 +261,17 @@ def _merge_unit(old: dict, new: dict, last: dict | None, name: str, changes: lis
 def _moves(old_titles: dict[str, str], new_units: list[dict], where: str, changes: list[str]) -> None:
     """PM chèn một mục thì các mục sau đổi số: báo để đổi tên thư mục trước khi viết đè."""
     for unit in new_units:
-        before = old_titles.get(unit["title"]) if unit["title"] else None
-        if before and before != unit["id"]:
-            changes.append(f"{where}'{unit['title']}' có vẻ chuyển từ {before} sang {unit['id']}: học liệu đã có vẫn ở thư mục "
-                           f"của {before}; sửa title_en, đổi thư mục trước khi viết tiếp")
+        before = old_titles.get(unit["id"])
+        if unit["title"] == before:
+            continue
+        source = next((i for i, title in old_titles.items() if title == unit["title"]), None) if unit["title"] else None
+        if source:
+            changes.append(f"{where}'{unit['title']}' có vẻ chuyển từ {source} sang {unit['id']}: học liệu đã có vẫn ở thư mục "
+                           f"của {source}; sửa title_en, đổi thư mục trước khi viết tiếp")
 
 
 def _titles(units: list[dict], level: str) -> dict[str, str]:
-    return {u["title"]: _unit_id(u, level) for u in units if u.get("title")}
+    return {_unit_id(u, level): u["title"] for u in units if u.get("title")}
 
 
 def _merge(old: dict, draft: dict, undeclared: set[str], last: dict | None) -> tuple[dict, list[str], list[str]]:

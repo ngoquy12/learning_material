@@ -87,6 +87,19 @@ def test_unreadable_lesson_cells_are_refused(tmp_path, cell):
         init(tmp_path, [*theory(1, "A", 1), row("", "", "", cell)])
 
 
+@pytest.mark.parametrize("cell, ids", [("Session 27, 28, 29", [27, 28, 29]), ("Session 3-5", [3, 4, 5]), ("Session 03 & 04", [3, 4])])
+def test_joined_sessions_without_lessons_become_one_session_each(tmp_path, cell, ids):
+    result = init(tmp_path, [*theory(1, "A", 1), row(cell, "Project", "Dự án nhóm")])
+    assert [s["id"] for s in result.sessions[1:]] == [f"Session {n:02d}" for n in ids]
+    assert any(cell in w for w in result.warnings)
+
+
+def test_two_sessions_with_the_same_title_are_not_a_move(tmp_path):
+    rows = [*theory(1, "Tối ưu", 1), *theory(2, "Tối ưu", 1)]
+    init(tmp_path, rows)
+    assert init(tmp_path, rows).changes == []
+
+
 def test_session_name_repeated_in_the_lesson_column_is_fine(tmp_path):
     assert init(tmp_path, [*theory(1, "A", 1), row("Session 02", "Thực hành", "Luyện 5 bài", "Luyện 5 bài")]).warnings == []
 
