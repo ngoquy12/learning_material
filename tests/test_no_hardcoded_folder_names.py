@@ -45,6 +45,7 @@ ALLOWED_LABELS: dict[tuple[str, str], tuple[int, str]] = {
     ("agents/practice_agents.py", "bai tap"): (1, _WORD),
     ("agents/practice_agents.py", "bài tập"): (1, _WORD),
     ("core/course_architecture.py", "bài tập"): (1, _WORD),
+    ("core/harness/pm_spec.py", "mini project"): (1, _SESSION_TYPE),
     ("core/harness/quiz_rules.py", "slide bài giảng"): (1, _WORD),
     ("core/harness/quiz_rules.py", "bài đọc"): (1, _WORD),
     ("core/harness/reading_questions_rules.py", "bài thực hành"): (1, _WORD),
