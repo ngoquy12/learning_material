@@ -42,10 +42,24 @@ def pm_sheet_names(excel_path: str) -> tuple[list[str], str]:
     finally:
         wb.close()
 
-def parse_all_sessions(excel_path: str, sheet: str | None = None):
+_LESSON_CELL_RE = re.compile(
+    r"^(lesson\s*\d+(?:\.\d+)*(?:\s*[-–—&+,/]\s*\d+(?=\s*:))?)\s*[:\-–—.]*\s*(.*)$", re.I | re.S)
+
+
+def _split_lesson_cell(cell: str) -> tuple[str, str]:
+    """'Lesson 01 - Vòng lặp for: cú pháp' -> ('Lesson 01', 'Vòng lặp for: cú pháp'): tách ở dấu đầu tiên sau số."""
+    match = _LESSON_CELL_RE.match(cell)
+    if match:
+        return match.group(1).strip(), match.group(2).strip() or cell
+    head, sep, tail = cell.partition(":")
+    return (head.strip(), tail.strip()) if sep else (cell, cell)
+
+
+def parse_all_sessions(excel_path: str, sheet: str | None = None, unread: list | None = None):
     """
     Parses all sessions and their corresponding lessons
     from the PM software engineering spreadsheet or a JSON syllabus template.
+    `unread` (nếu có) nhận (số hàng, tên cột, nội dung) của mỗi ô buổi/lesson không đọc được.
     """
     if excel_path.endswith(".json"):
         import json
@@ -124,6 +138,7 @@ def parse_all_sessions(excel_path: str, sheet: str | None = None):
                     "forbidden_scope": "",
                     "allowed_scope": "",
                     "tech_stack_convention": "",
+                    "note": str(note or "").strip() if not str(lesson_title or "").strip() else "",
                     "lessons": []
                 }
                 sessions.append(current_session)
@@ -135,6 +150,7 @@ def parse_all_sessions(excel_path: str, sheet: str | None = None):
                     "lesson_id": l_id,
                     "title": str(lesson_title).strip(),
                     "details": str(lesson_title).strip(),
+                    "note": str(note or "").strip(),
                     "expected_output": "",
                     "forbidden_scope": "",
                     "allowed_scope": "",
@@ -182,16 +198,20 @@ def parse_all_sessions(excel_path: str, sheet: str | None = None):
     h_s_code = headers.get("session_code", 2)
     h_s_title = headers.get("session_title", 3)
     h_lesson = headers.get("lesson", 4)
-    h_details = headers.get("details", 5)
-    h_out = headers.get("expected_output", 6)
-    h_forbidden = headers.get("forbidden_scope", 7)
-    h_allowed = headers.get("allowed_scope", 8)
-    h_tech = headers.get("tech_stack_convention", 9)
+    # Đã nhận ra hàng tiêu đề thì cột nội dung không có tên là KHÔNG CÓ: không lấy nhầm cột khác (vd. "Ghi chú") làm phạm vi.
+    absent = ws.max_column + 1
+    def content_column(name: str, position: int) -> int:
+        return headers.get(name, absent if headers else position)
+    h_details = content_column("details", 5)
+    h_out = content_column("expected_output", 6)
+    h_forbidden = content_column("forbidden_scope", 7)
+    h_allowed = content_column("allowed_scope", 8)
+    h_tech = content_column("tech_stack_convention", 9)
     
     sessions = []
     current_session = None
     
-    for row in ws.iter_rows(min_row=header_row_idx + 1, values_only=True):
+    for row_idx, row in enumerate(ws.iter_rows(min_row=header_row_idx + 1, values_only=True), start=header_row_idx + 1):
         if not any(row): continue # Skip empty rows
         
         session_val = str(row[h_sess]).strip() if h_sess < len(row) and row[h_sess] else ""
@@ -205,8 +225,18 @@ def parse_all_sessions(excel_path: str, sheet: str | None = None):
         allowed_val = str(row[h_allowed]).strip() if h_allowed < len(row) and row[h_allowed] else ""
         tech_val = str(row[h_tech]).strip() if h_tech < len(row) and row[h_tech] else ""
         
+        is_lesson = lesson_val.lower().startswith("lesson")
+        is_header = session_val.lower() in ["session", "session / stt", "stt session"]
+        if unread is not None and not is_header:
+            if session_val and not session_val.lower().startswith("session"):
+                unread.append((row_idx, "Session", session_val))
+            # Buổi không có lesson: PM mẫu ghi lại tên buổi ở cột lesson.
+            repeats_session = lesson_val == content_val or lesson_val.lower().startswith("session")
+            if lesson_val and not repeats_session and not (is_lesson and (current_session or session_val)):
+                unread.append((row_idx, "Lesson", lesson_val))
         # If a new Session is found (and not the table header row)
-        if session_val.startswith("Session") and session_val.lower() not in ["session", "session / stt", "stt session"]:
+        if session_val.lower().startswith("session") and not is_header:
+            session_val = "Session" + session_val[len("Session"):]
             # Check if we already have it
             existing = [s for s in sessions if s["session_id"] == session_val]
             if existing:
@@ -224,22 +254,16 @@ def parse_all_sessions(excel_path: str, sheet: str | None = None):
                     "allowed_scope": allowed_val,
                     "tech_stack_convention": tech_val,
                     # Dòng của chính session (buổi không có lesson: thực hành, mini project...): yêu cầu và sản phẩm của buổi.
-                    "details": details_val if not lesson_val.startswith("Lesson") else "",
-                    "expected_output": output_val if not lesson_val.startswith("Lesson") else "",
+                    "details": details_val if not is_lesson else "",
+                    "expected_output": output_val if not is_lesson else "",
+                    "own_row": not is_lesson,
                     "lessons": []
                 }
                 sessions.append(current_session)
             
         # Add lessons under the current session
-        if lesson_val.startswith("Lesson") and current_session:
-            # Try to safely split Lesson ID and Title
-            if ":" in lesson_val:
-                l_id, l_title = lesson_val.split(":", 1)
-            elif "-" in lesson_val:
-                l_id, l_title = lesson_val.split("-", 1)
-            else:
-                l_id, l_title = lesson_val, lesson_val
-                
+        if is_lesson and current_session:
+            l_id, l_title = _split_lesson_cell(lesson_val)
             current_session["lessons"].append({
                 "lesson_id": l_id.strip(),
                 "title": l_title.strip(),

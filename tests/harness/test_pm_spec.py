@@ -34,7 +34,7 @@ def test_template_gives_every_session_with_its_kind_and_scope(tmp_path):
     assert spec.tech_stack == "Python 3.12 (PEP 8)"
     assert spec.lesson_resources(spec.sessions[0].lessons[0]) == ["reading"]
     assert spec.sessions[1].resources == ["quiz_session"] and spec.sessions[2].resources == []
-    assert [p.name for p in (tmp_path / "mon").iterdir()] == ["course_spec.yaml"]
+    assert [p.name for p in (tmp_path / "mon").iterdir()] == [".pm_snapshot.json", "course_spec.yaml"]
 
 
 def test_ptit_layout_asks_once_for_absent_columns(tmp_path):

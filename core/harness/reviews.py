@@ -14,7 +14,7 @@ from pathlib import Path
 from core.course_layout import to_long_path
 
 REVIEWS_DIR = "reviews"
-RESULTS = ("pass", "fail", "needs-person")
+RESULTS = ("pass", "fail", "needs-person", "reopen")  # reopen: người dùng cho làm lại, đếm lại từ đầu
 MAX_FAILURES = 3
 _TEXT = {".html", ".md", ".json", ".txt", ".css", ".js", ".py"}
 
@@ -74,12 +74,12 @@ def add_review(course_dir: Path, task_id: str, result: str, by: str, note: str, 
 
 
 def needs_person(history: list[dict]) -> bool:
-    """Được giao cho người, hoặc ba lần liền không đạt; giữ nguyên tới khi có kết quả "đạt"."""
+    """Được giao cho người, hoặc ba lần liền không đạt; giữ tới khi có kết quả "đạt" hoặc được cho làm lại."""
     failures = 0
     for item in reversed(history):
         if item["result"] == "needs-person":
             return True
-        if item["result"] == "pass":
+        if item["result"] in ("pass", "reopen"):
             break
         failures += 1
     return failures >= MAX_FAILURES

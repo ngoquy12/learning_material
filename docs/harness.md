@@ -131,7 +131,7 @@ Lỗi đặc tả, thư mục không tồn tại, tệp đã có hoặc không g
 ```bash
 python -m core.harness init --pm "<PM.xlsx>" [--sheet "<tên sheet>"] [--course-dir "<thư mục môn>"] [--update]
 python -m core.harness next <course_spec.yaml> [--only s02/l01]
-python -m core.harness review <course_spec.yaml> <mã việc> --result pass|fail|needs-person --by "<ai soát>" --note "<lý do>"
+python -m core.harness review <course_spec.yaml> <mã việc> --result pass|fail|needs-person|reopen --by "<ai soát>" --note "<lý do>"
 python -m core.harness export-quiz "<...>/lesson_quiz/quiz.json" [--balance]
 ```
 
@@ -139,7 +139,10 @@ python -m core.harness export-quiz "<...>/lesson_quiz/quiz.json" [--balance]
 - Đặc tả có khóa `pm`; buổi và lesson dùng `id` theo số trong PM, thư mục suy từ `id` và `title_en`. `next` dừng khi còn `title_en` trống.
 - Các khóa thêm: `title`, `title_en`, `details`, `expected_output`, `allowed`, `forbidden` ở buổi và lesson; `kind` nhận thêm `orientation`, `combined`, `test`, `mini_project`, `hackathon`, `exam`, `project`.
 - Một việc là `done` khi cổng đạt và kết quả soát còn hiệu lực. Trạng thái thêm: `needs_review` (cổng đạt, chờ soát), `review_failed`, `needs_person` (ba lần soát không đạt, hoặc được giao cho người).
-- Kết quả soát nằm ở `reviews/` trong thư mục môn, hết hiệu lực khi học liệu, bài đọc mà nó dựa vào hoặc thông tin PM của lesson đổi. Lệnh chỉ ghi lời khai của người soát.
+- `reopen`: người dùng cho làm lại một việc đang chờ người; đếm lại số lần không đạt.
+- `init --pm --update` chỉ áp phần PM đổi so với lần trước (`.pm_snapshot.json` trong thư mục môn), giữ phần đã sửa trong đặc tả; sheet đã chọn được nhớ ở `pm_sheet`.
+- Phạm vi, nội dung ghi ở dòng của buổi áp cho mọi lesson của buổi. Buổi ghép luôn được liệt kê ở "Chưa hỗ trợ" vì phần thực hành chưa giao tự động.
+- Kết quả soát nằm ở `reviews/` trong thư mục môn, hết hiệu lực khi học liệu, bài đọc mà nó dựa vào hoặc thông tin PM của lesson, công nghệ của môn đổi; PM không có phạm vi thì cả khi danh sách lesson đã học trước đổi. Lệnh chỉ ghi lời khai của người soát.
 - Đặc tả không có `pm` giữ cách tính cũ: cổng đạt là xong.
 
 ### Mã thoát của `status`

@@ -435,6 +435,8 @@ class Builder:
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):  # console Windows cp1252 không in được tiếng Việt
+        sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__)
         sys.exit(0 if len(sys.argv) == 2 else 2)

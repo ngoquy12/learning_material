@@ -12,7 +12,7 @@ from typing import Callable, Literal, get_args
 
 from core.existing_content import holds_only_skeletons, is_placeholder
 from core.harness import reviews
-from core.harness.briefing import pm_facts
+from core.harness.briefing import review_facts
 from core.harness.course_spec import CourseSpec, load_spec
 from core.harness.options import VerifyOptions
 from core.harness.planner import Task, build_tasks
@@ -122,15 +122,20 @@ def review_marks(spec: CourseSpec, task: Task, by_id: dict[str, Task]) -> dict:
     """Dấu của mọi thứ mà một lần soát dựa vào."""
     return {"target": reviews.fingerprint(task.target),
             "depends_on": {d: reviews.fingerprint(by_id[d].target) for d in task.depends_on},
-            "pm": reviews.text_digest(pm_facts(spec, task.kind, task.id, task.session_index, task.lesson_index))}
+            "pm": reviews.text_digest(review_facts(spec, task))}
 
 
 def _unsupported(spec: CourseSpec, tasks: list[Task]) -> list[str]:
     """Buổi của môn tạo từ PM mà chưa có việc nào được giao."""
     covered = {t.session_index for t in tasks}
-    return [f"{s.id or s.folder} ({s.kind}) {s.title}".rstrip() + (
-                "" if s.kind != "theory" else ": chưa có lesson trong đặc tả")
-            for i, s in enumerate(spec.sessions) if i not in covered]
+    out = []
+    for i, s in enumerate(spec.sessions):
+        name = f"{s.id or s.folder} ({s.kind}) {s.title}".rstrip()
+        if i not in covered:
+            out.append(name + (": chưa có lesson trong đặc tả" if s.kind == "theory" else ""))
+        elif s.kind == "combined":
+            out.append(f"{name}: phần thực hành")
+    return out
 
 
 def compute_status(spec_path: Path, runtime: bool = False, verify=verify_path, only: set[str] | None = None) -> StateSnapshot:

@@ -18,6 +18,8 @@ SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "l
 LESSON_KINDS = ("theory", "orientation", "combined", "test")
 _ID_RE = {"session": re.compile(r"Session (\d{2,})"), "lesson": re.compile(r"Lesson (\d{2,})")}
 
+_FOLDER_NUMBER_RE = re.compile(r"(?:session|lesson)\s*0*(\d+)\b", re.I)
+
 
 class SpecError(Exception):
     def __init__(self, messages: list[str]):
@@ -42,7 +44,10 @@ class _Unit(_Strict):
 
     @property
     def number(self) -> int | None:
-        return int(self.id.split()[-1]) if self.id else None
+        if self.id:
+            return int(self.id.split()[-1])
+        match = _FOLDER_NUMBER_RE.match(self.folder)
+        return int(match.group(1)) if match else None
 
 
 class LessonSpec(_Unit):
@@ -65,6 +70,7 @@ class Defaults(_Strict):
 class CourseSpec(_Strict):
     course_id: str
     pm: str = ""
+    pm_sheet: str = ""
     title: str = ""
     program: Literal["", "KS26"] = "KS26"
     tech_stack: str = ""

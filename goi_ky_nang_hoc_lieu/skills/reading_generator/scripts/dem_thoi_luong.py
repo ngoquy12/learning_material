@@ -34,6 +34,8 @@ def measure(md: str):
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):  # console Windows cp1252 không in được tiếng Việt
+        sys.stdout.reconfigure(encoding="utf-8")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     first = "--first" in sys.argv
     bad = 0

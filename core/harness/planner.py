@@ -135,13 +135,17 @@ def _quiz_sets(spec: CourseSpec, si: int, course_dir: Path) -> list[str]:
     return out
 
 
+def _number(spec: CourseSpec, unit, index: int) -> int:
+    return unit.number if spec.pm and unit.number is not None else index + 1
+
+
 def _sid(spec: CourseSpec, si: int) -> str:
     """Môn tạo từ PM dùng số buổi của PM (chèn buổi không làm đổi mã việc), môn khác dùng thứ tự."""
-    return f"s{spec.sessions[si].number or si + 1:02d}"
+    return f"s{_number(spec, spec.sessions[si], si):02d}"
 
 
 def _lid(spec: CourseSpec, si: int, li: int) -> str:
-    return f"{_sid(spec, si)}/l{spec.sessions[si].lessons[li].number or li + 1:02d}"
+    return f"{_sid(spec, si)}/l{_number(spec, spec.sessions[si].lessons[li], li):02d}"
 
 
 def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
@@ -221,6 +225,9 @@ def build_tasks(spec: CourseSpec, course_dir: Path) -> list[Task]:
                     parts, None, parts, deps, li, lesson)
         session_tasks(si, session)
 
+    repeated = sorted({t.id for t in tasks if sum(x.id == t.id for x in tasks) > 1})
+    if repeated:  # trạng thái và kết quả soát lưu theo mã việc: trùng mã là mất việc
+        raise PlanError(f"Trùng mã nhiệm vụ {', '.join(repeated)}: mỗi buổi, mỗi lesson cần một số riêng trong đặc tả")
     _assign_waves(tasks)
     tasks.sort(key=lambda t: (t.wave, t.id))
     return tasks

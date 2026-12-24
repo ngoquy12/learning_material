@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 import re
 from collections import Counter
@@ -18,11 +19,14 @@ from core.harness.spec_init import SPEC_NAME
 
 PMS_DIR = Path(__file__).resolve().parents[2] / "output" / "pms"
 NOTES_NAME = "course_notes.md"
+SNAPSHOT_NAME = ".pm_snapshot.json"  # giá trị PM lần ghi trước, để biết PM đổi hay người đã sửa đặc tả
 MAX_PATH = 260
 _LONGEST_TAIL = "/reading_questions/reading_questions.md"
 _ASSUMED_TITLE = 30  # độ dài ước tính của một tên tiếng Anh chưa đặt
 
 _NUMBER_RE = {level: re.compile(rf"{level}\s*0*(\d+)(?:\.0+)?(?!\s*[-–—]\s*\d)\b", re.I) for level in ("session", "lesson")}
+_JOINED_RE = re.compile(r"^\s*(?:[-–—&+,/.]|và|đến|to)\s*\d", re.I)  # "Session 3 & 4", "Session 1.5"
+_NUMBERED_RE = re.compile(r"^\D{0,12}\d")
 _PREFIX_RE = re.compile(r"^\s*session\s*\d+\s*[-:.–—]+\s*", re.I)
 _PM_FIELDS = ("title", "details", "expected_output", "allowed", "forbidden")
 _LABELS = {"kind": "loại buổi", "title": "tên", "details": "nội dung chi tiết", "expected_output": "chuẩn đầu ra",
@@ -52,10 +56,11 @@ def _scope(text: str) -> list[str]:
 
 
 def _unit(raw: dict, unit_id: str, title: str) -> dict:
-    details = str(raw.get("details") or "").strip()
+    details, note = str(raw.get("details") or "").strip(), str(raw.get("note") or "").strip()
+    if " ".join(details.split()) == title:
+        details = ""  # dạng khung PTIT không có cột chi tiết: bộ đọc PM chép tên lesson vào đó
     return {"id": unit_id, "title": title, "title_en": "",
-            # Dạng khung PTIT không có cột chi tiết: bộ đọc PM chép tên lesson vào đó.
-            "details": "" if details == title else details,
+            "details": "\n".join(x for x in (details, f"Ghi chú của PM: {note}" if note else "") if x),
             "expected_output": str(raw.get("expected_output") or "").strip(),
             "allowed": _scope(raw.get("allowed_scope", "")), "forbidden": _scope(raw.get("forbidden_scope", ""))}
 
@@ -89,6 +94,13 @@ def _number(raw_id: str, level: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _pm_number(raw_id: str, level: str) -> int | None:
+    """Số của một ô trong PM; ô gộp nhiều buổi hoặc số lẻ thì không đoán."""
+    text = str(raw_id).strip()
+    match = _NUMBER_RE[level].match(text)
+    return int(match.group(1)) if match and not _JOINED_RE.match(text[match.end():]) else None
+
+
 def _default_resources(kind: str, lessons: list) -> list[str]:
     return ["quiz_session"] if kind == "theory" and lessons else []
 
@@ -99,26 +111,31 @@ def _lesson_resources(kind: str) -> list[str] | None:
     return None if kind in LESSON_KINDS else []
 
 
-def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
-    """(đặc tả nháp, câu hỏi về loại buổi theo id buổi, sheet đã đọc)."""
+def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str, list[str]]:
+    """(đặc tả nháp, câu hỏi về loại buổi theo id buổi, sheet đã đọc, cảnh báo)."""
     from cli.curriculum_parser import parse_all_sessions, pm_sheet_names, type_title_conflict
     from core.session_types import declared_session_type
 
     try:
-        used = sheet or pm_sheet_names(str(pm))[1]
-        raw = parse_all_sessions(str(pm), sheet)
+        unread: list[tuple] = []
+        names, default = pm_sheet_names(str(pm))
+        used = sheet or default
+        raw = parse_all_sessions(str(pm), sheet, unread)
     except Exception as exc:  # noqa: BLE001 - tệp hỏng, bị khóa, sai định dạng: openpyxl ném nhiều loại lỗi
         raise PmError([f"Không đọc được PM {pm}: {exc}"]) from exc
     where = f" (sheet '{used}')" if used else ""
     if not raw:
         raise PmError([f"Không tìm thấy buổi nào trong PM {pm}{where}; kiểm tra lại sheet hoặc hàng tiêu đề, "
                        "chọn sheet khác bằng --sheet"])
-    errors: list[str] = []
+    errors = [f"Hàng {r}, cột {c}: không đọc được '{v}'; ghi dạng '{c} 05'" for r, c, v in unread if _NUMBERED_RE.match(v)]
+    warnings = [f"Bỏ qua hàng {r}, cột {c}: '{v}'" for r, c, v in unread if not _NUMBERED_RE.match(v)]
+    if len(names) > 1 and not sheet:
+        warnings.append(f"PM có {len(names)} sheet, đã đọc '{used}'. Môn nằm ở sheet khác thì chạy lại với --sheet: {', '.join(names)}")
     types: dict[str, str] = {}
     sessions: list[dict] = []
     stacks: list[str] = []
     for s in raw:
-        number = _number(s["session_id"], "session")
+        number = _pm_number(s["session_id"], "session")
         if number is None:
             errors.append(f"Không đọc được số buổi từ '{s['session_id']}': mỗi buổi cần một số riêng, dạng 'Session 05'")
             continue
@@ -134,7 +151,7 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
         out = {"id": sid, "kind": kind, **_unit(s, sid, title)}
         lessons = []
         for l in s.get("lessons", []):
-            ln = _number(l["lesson_id"], "lesson")
+            ln = _pm_number(l["lesson_id"], "lesson")
             if ln is None:
                 errors.append(f"{sid}: không đọc được số lesson từ '{l['lesson_id']}'")
                 continue
@@ -150,7 +167,7 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
         stacks.append(str(s.get("tech_stack_convention") or "").strip())
         out["resources"] = _default_resources(kind, lessons)
         out["lessons"] = lessons
-        if lessons:  # hàng đầu của buổi cũng là hàng của lesson đầu: phạm vi đó là của lesson
+        if lessons and not s.get("own_row"):  # hàng đầu của buổi cũng là hàng của lesson đầu: phạm vi đó là của lesson
             out["allowed"], out["forbidden"] = [], []
         sessions.append(out)
         if declared_session_type(s) is None:
@@ -165,7 +182,7 @@ def _read(pm: Path, sheet: str | None) -> tuple[dict, dict[str, str], str]:
     if len(distinct) > 1:
         types["tech_stack"] = (f"PM ghi {len(distinct)} công nghệ khác nhau ({'; '.join(distinct[:4])}); "
                                f"đang dùng '{distinct[0]}' cho cả môn. Có đúng không?")
-    return {"pm": "", "tech_stack": distinct[0] if distinct else "", "sessions": sessions}, types, used
+    return {"pm": "", "tech_stack": distinct[0] if distinct else "", "sessions": sessions}, types, used, warnings
 
 
 def _compact(unit: dict) -> dict:
@@ -191,27 +208,62 @@ def _show(value) -> str:
     return f"'{text[:80]}...'" if len(text) > 80 else f"'{text}'"
 
 
-def _merge_unit(old: dict, new: dict, name: str, changes: list[str], fields=_PM_FIELDS) -> None:
-    """Chép trường của PM vào `old`; trường PM để trống thì giữ nội dung đang có."""
+def _merge_field(old: dict, new: dict, last: dict | None, key: str, name: str, changes: list[str]) -> None:
+    """Chỉ áp phần PM thật sự đổi kể từ lần ghi trước (`last`), nên phần người sửa trong đặc tả được giữ.
+
+    Không có lần ghi trước (đặc tả dựng từ thư mục) thì PM có giá trị nào dùng giá trị đó."""
+    value, current = new.get(key) or None, old.get(key) or None
+    if value == current or (last is not None and value == (last.get(key) or None)):
+        return
+    if value is None:
+        if last is None:
+            return
+        if current != last.get(key):
+            changes.append(f"{name}: PM đã xóa {_LABELS[key]}; đặc tả giữ bản đã sửa tay {_show(current)}")
+            return
+    changes.append(f"{name}: {_LABELS[key]} {_show(current)} -> {_show(value)}")
+    if value is None:
+        old.pop(key, None)
+    else:
+        old[key] = value
+
+
+def _merge_unit(old: dict, new: dict, last: dict | None, name: str, changes: list[str]) -> None:
+    title = old.get("title")
     old["id"] = new["id"]
-    for key in fields:
-        if new.get(key) and old.get(key) != new[key]:
-            changes.append(f"{name}: {_LABELS[key]} {_show(old.get(key))} -> {_show(new[key])}")
-            old[key] = new[key]
+    for key in _PM_FIELDS:
+        _merge_field(old, new, last, key, name, changes)
+    if title and old.get("title") != title and (old.get("title_en") or old.get("folder")):
+        shown = old.get("title_en") or old.get("folder")
+        changes.append(f"{name}: tên đã đổi, xem lại title_en và thư mục đang dùng ('{shown}') có còn đúng nội dung không")
 
 
-def _merge(old: dict, draft: dict, undeclared: set[str]) -> tuple[dict, list[str], list[str]]:
+def _moves(old_titles: dict[str, str], new_units: list[dict], where: str, changes: list[str]) -> None:
+    """PM chèn một mục thì các mục sau đổi số: báo để đổi tên thư mục trước khi viết đè."""
+    for unit in new_units:
+        before = old_titles.get(unit["title"]) if unit["title"] else None
+        if before and before != unit["id"]:
+            changes.append(f"{where}'{unit['title']}' có vẻ chuyển từ {before} sang {unit['id']}: học liệu đã có vẫn ở thư mục "
+                           f"của {before}; sửa title_en, đổi thư mục trước khi viết tiếp")
+
+
+def _titles(units: list[dict], level: str) -> dict[str, str]:
+    return {u["title"]: _unit_id(u, level) for u in units if u.get("title")}
+
+
+def _merge(old: dict, draft: dict, undeclared: set[str], last: dict | None) -> tuple[dict, list[str], list[str]]:
     """Đặc tả đang có + PM mới. Trả (đặc tả gộp, chỗ khác nhau, mục không còn trong PM)."""
     out = copy.deepcopy(old)
+    linking = not old.get("pm")  # đặc tả dựng từ thư mục chỉ ghi tài nguyên đang có: bổ sung phần môn cần
     changes: list[str] = []
     removed: list[str] = []
-    if draft["tech_stack"] and out.get("tech_stack") != draft["tech_stack"]:
-        changes.append(f"Môn: công nghệ {_show(out.get('tech_stack'))} -> {_show(draft['tech_stack'])}")
-        out["tech_stack"] = draft["tech_stack"]
+    last_sessions = {s["id"]: s for s in (last or {}).get("sessions", [])}
+    _merge_field(out, draft, last, "tech_stack", "Môn", changes)
     sessions = out["sessions"]
     dep_ids = {id(s): [_unit_id(sessions[i], "session") for i in s["depends_on_sessions"]]
                for s in sessions if s.get("depends_on_sessions")}
     by_id = {_unit_id(s, "session"): s for s in sessions}
+    session_titles = _titles(sessions, "session")
     for new in draft["sessions"]:
         sid = new["id"]
         cur = by_id.get(sid)
@@ -219,30 +271,37 @@ def _merge(old: dict, draft: dict, undeclared: set[str]) -> tuple[dict, list[str
             changes.append(f"{sid}: buổi mới '{new['title']}'")
             sessions.append(copy.deepcopy(new))
             continue
+        before = last_sessions.get(sid)
+        before_lessons = {l["id"]: l for l in (before or {}).get("lessons", [])}
         old_kind, old_lessons = cur.get("kind", "theory"), cur.get("lessons") or []
         untouched = (cur.get("resources") or []) == _default_resources(old_kind, old_lessons)
-        _merge_unit(cur, new, sid, changes)
+        _merge_unit(cur, new, before, sid, changes)
         # PM không ghi loại thì loại đang có trong đặc tả là câu trả lời của người dùng.
-        if sid not in undeclared and old_kind != new["kind"]:
+        if sid not in undeclared and old_kind != new["kind"] and new["kind"] != (before or {}).get("kind"):
             changes.append(f"{sid}: loại buổi '{old_kind}' -> '{new['kind']}'")
             cur["kind"] = new["kind"]
         kind = cur.get("kind", "theory")
         lessons = cur.setdefault("lessons", [])
+        lesson_titles = _titles(lessons, "lesson")
         known = {_unit_id(l, "lesson"): l for l in lessons}
         for lesson in new["lessons"]:
             if lesson["id"] in known:
                 target = known[lesson["id"]]
-                _merge_unit(target, lesson, f"{sid} / {lesson['id']}", changes)
+                _merge_unit(target, lesson, before_lessons.get(lesson["id"]), f"{sid} / {lesson['id']}", changes)
                 if kind != old_kind and target.get("resources") == _lesson_resources(old_kind):
                     target["resources"] = _lesson_resources(kind)
             else:
                 changes.append(f"{sid} / {lesson['id']}: lesson mới '{lesson['title']}'")
                 lessons.append({**copy.deepcopy(lesson), "resources": _lesson_resources(kind)})
+        _moves(lesson_titles, new["lessons"], f"{sid}: ", changes)
         wanted = {l["id"] for l in new["lessons"]}
         removed += [f"{sid} / {i or l.get('folder', '')}" for i, l in known.items() if i not in wanted]
         lessons.sort(key=lambda l: _unit_id(l, "lesson"))
         if untouched:
             cur["resources"] = _default_resources(kind, lessons)
+        if linking:
+            _complete_resources(cur, kind, sid, changes)
+    _moves(session_titles, draft["sessions"], "", changes)
     wanted = {s["id"] for s in draft["sessions"]}
     removed += [i or s.get("folder", "") for i, s in by_id.items() if i not in wanted]
     sessions.sort(key=lambda s: _number(_unit_id(s, "session"), "session") or 0)
@@ -251,6 +310,32 @@ def _merge(old: dict, draft: dict, undeclared: set[str]) -> tuple[dict, list[str
         if id(s) in dep_ids:
             s["depends_on_sessions"] = [order[d] for d in dep_ids[id(s)]]
     return out, changes, removed
+
+
+def _complete_resources(session: dict, kind: str, sid: str, changes: list[str]) -> None:
+    have = session.get("resources") or []
+    if extra := [r for r in _default_resources(kind, session["lessons"]) if r not in have]:
+        session["resources"] = [*have, *extra]
+        changes.append(f"{sid}: thêm tài nguyên {', '.join(extra)}")
+    needed = _lesson_resources(kind)
+    needed = list(LESSON_RESOURCES) if needed is None else needed
+    for lesson in session["lessons"]:
+        have = lesson.get("resources")
+        if have is not None and (extra := [r for r in needed if r not in have]):
+            lesson["resources"] = [*have, *extra]
+            changes.append(f"{sid} / {_unit_id(lesson, 'lesson')}: thêm tài nguyên {', '.join(extra)}")
+
+
+def _load_snapshot(course_dir: Path) -> dict | None:
+    try:
+        data = json.loads((course_dir / SNAPSHOT_NAME).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and isinstance(data.get("sessions"), list) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _save_snapshot(course_dir: Path, draft: dict) -> None:
+    (course_dir / SNAPSHOT_NAME).write_text(json.dumps(draft, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _questions(data: dict, types: dict[str, str]) -> list[str]:
@@ -264,18 +349,19 @@ def _questions(data: dict, types: dict[str, str]) -> list[str]:
         kind = s.get("kind", "theory")
         if kind not in LESSON_KINDS:
             continue
+        name = s.get("id") or s.get("folder", "")
         if not s.get("lessons"):
             if kind in ("theory", "orientation", "combined"):
-                out.append(f"{s['id']} ('{s.get('title', '')}') chưa có lesson nào trong PM. Buổi này gồm những lesson nào?")
+                out.append(f"{name} ('{s.get('title', '')}') chưa có lesson nào trong PM. Buổi này gồm những lesson nào?")
             continue
         for l in s["lessons"]:
             present = {"nội dung chi tiết": l.get("details"), "chuẩn đầu ra": l.get("expected_output")}
             if kind != "orientation":
-                present["phạm vi (đã học, cấm)"] = l.get("allowed") or l.get("forbidden")
-            for name, value in present.items():
-                asked[name] += 1
+                present["phạm vi (đã học, cấm)"] = l.get("allowed") or l.get("forbidden") or s.get("allowed") or s.get("forbidden")
+            for label, value in present.items():
+                asked[label] += 1
                 if not value:
-                    missing[name].append(f"{s['id']} / {l.get('id', l.get('folder', ''))}")
+                    missing[label].append(f"{name} / {l.get('id', l.get('folder', ''))}")
     for name, where in missing.items():
         if where and len(where) == asked[name]:
             out.append(f"PM không có {name} cho lesson nào. Bạn bổ sung, hay để agent tự làm theo tên lesson và thứ tự môn?")
@@ -299,7 +385,7 @@ def _long_paths_enabled() -> bool:
 def _path_warning(data: dict, course_dir: Path) -> list[str]:
     """Windows không bật đường dẫn dài thì tệp quá 260 ký tự không mở được: báo trước khi viết."""
     def name(unit: dict) -> int:
-        return len(unit.get("folder") or "") or len(unit["id"]) + 3 + (len(clean_english_title(unit.get("title_en", ""))) or _ASSUMED_TITLE)
+        return len(unit.get("folder") or "") or len(unit.get("id") or "") + 3 + (len(clean_english_title(unit.get("title_en", ""))) or _ASSUMED_TITLE)
 
     longest = max((name(s) + 1 + name(l) for s in data["sessions"] for l in s.get("lessons") or []), default=0)
     total = len(str(course_dir)) + 1 + longest + len(_LONGEST_TAIL)
@@ -331,39 +417,53 @@ def _write(path: Path, data: dict) -> None:
 
 def init_from_pm(pm: Path, course_dir: Path | None = None, sheet: str | None = None, update: bool = False) -> InitResult:
     pm = Path(pm).resolve()
-    draft, types, used = _read(pm, sheet)
     course_dir = Path(course_dir).resolve() if course_dir else _default_course_dir(pm)
     path = course_dir / SPEC_NAME
+    old = None
+    if path.exists():
+        try:
+            load_spec(path)
+        except SpecError as exc:
+            raise PmError([f"Đặc tả đang có không hợp lệ, sửa trước khi đối chiếu với PM: {path}", *exc.messages]) from exc
+        old = yaml.safe_load(path.read_text(encoding="utf-8"))
+    draft, types, used, warnings = _read(pm, sheet or (old or {}).get("pm_sheet") or None)
     if course_dir.is_dir():
         try:
             ensure_ks26_layout(course_dir)
         except LegacyLayoutError as exc:
             raise PmError([str(exc)]) from exc
     pm_name = pm.relative_to(course_dir).as_posix() if pm.is_relative_to(course_dir) else pm.name
-    if not path.exists():
+    snapshot = copy.deepcopy(draft)
+    if old is None:
         notes = "course_spec.md" if (course_dir / "course_spec.md").is_file() else NOTES_NAME
-        data = {"course_id": course_dir.name, "pm": pm_name,
+        data = {"course_id": course_dir.name, "pm": pm_name, "pm_sheet": used,
                 "title": re.sub(r"^PM[_\s-]+", "", pm.stem, flags=re.I).replace("_", " ").strip() or course_dir.name,
                 "tech_stack": draft["tech_stack"], "notes": notes, "sessions": draft["sessions"]}
+        questions, warnings = _questions(data, types), warnings + _path_warning(data, course_dir)
         _write(path, data)
-        return InitResult(path, used, True, data["sessions"], questions=_questions(data, types),
-                          warnings=_path_warning(data, course_dir))
-    try:
-        load_spec(path)
-    except SpecError as exc:
-        raise PmError([f"Đặc tả đang có không hợp lệ, sửa trước khi đối chiếu với PM: {path}", *exc.messages]) from exc
-    old = yaml.safe_load(path.read_text(encoding="utf-8"))
+        _save_snapshot(course_dir, snapshot)
+        return InitResult(path, used, True, data["sessions"], questions=questions, warnings=warnings)
     undeclared = {sid for sid, text in types.items() if "đang tạm coi" in text}
-    data, changes, removed = _merge(old, draft, undeclared)
+    last = _load_snapshot(course_dir) if old.get("pm") else None
+    data, changes, removed = _merge(old, draft, undeclared, last)
     existing = {_unit_id(s, "session") for s in old["sessions"]}
-    types = {k: v for k, v in types.items() if not (k in undeclared and k in existing)}
+    kinds = {s["id"]: s["kind"] for s in draft["sessions"]}
+    answered = {_unit_id(s, "session") for s in data["sessions"] if s.get("kind", "theory") != kinds.get(_unit_id(s, "session"))}
+    if last is not None and data.get("tech_stack") != draft["tech_stack"]:
+        answered.add("tech_stack")
+    types = {k: v for k, v in types.items() if k not in answered and not (k in undeclared and k in existing)}
     if not old.get("pm"):
         changes.insert(0, f"Môn: gắn đặc tả với PM '{pm_name}'")
-    data = {"course_id": data.pop("course_id"), "pm": pm_name, **{k: v for k, v in data.items() if k != "pm"}}
+    elif old.get("pm_sheet") and old["pm_sheet"] != used:
+        changes.insert(0, f"Môn: đọc sheet '{old['pm_sheet']}' -> '{used}'")
+    data = {"course_id": data.pop("course_id"), "pm": pm_name, "pm_sheet": used,
+            **{k: v for k, v in data.items() if k not in ("pm", "pm_sheet")}}
     data.setdefault("notes", NOTES_NAME)
+    questions, warnings = _questions(data, types), warnings + _path_warning(data, course_dir)
     written = bool(update and changes)
     if written:
         path.with_name(path.name + ".bak").write_bytes(path.read_bytes())
         _write(path, data)
-    return InitResult(path, used, written, data["sessions"], changes, removed, _questions(data, types),
-                      _path_warning(data, course_dir))
+    if written or not changes:
+        _save_snapshot(course_dir, snapshot)
+    return InitResult(path, used, written, data["sessions"], changes, removed, questions, warnings)

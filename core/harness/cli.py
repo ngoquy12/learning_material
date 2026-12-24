@@ -7,6 +7,7 @@ import json
 import sys
 from collections import Counter
 from datetime import datetime, timezone
+from dataclasses import replace
 from pathlib import Path
 
 from core.harness import reviews
@@ -91,7 +92,7 @@ def _build_parser() -> argparse.ArgumentParser:
     r.add_argument("task_id", help="mã việc do `next` in ra, vd. s02/l01/reading")
     r.add_argument("--result", choices=reviews.RESULTS, required=True)
     r.add_argument("--by", required=True, help="ai soát; phải khác người viết")
-    r.add_argument("--note", default="", help="lý do; bắt buộc khi fail hoặc needs-person")
+    r.add_argument("--note", default="", help="lý do; bắt buộc khi khác pass")
 
     q = sub.add_parser("export-quiz", help="ghi md và xlsx (mẫu LMS) từ quiz.json trong thư mục quiz")
     q.add_argument("quiz_json")
@@ -309,8 +310,11 @@ def _block(t: st.TaskState, course_dir: Path, notes: str, spec, spec_path: Path)
     command = _verify_command(t, target)
     extra = {} if not spec.pm else {
         "action": _ACTIONS.get(t.status, "fix"), "brief": brief(spec, t),
-        "review_command": f'python -m core.harness review "{spec_path}" {t.id} --result pass|fail|needs-person '
+        "review_command": f'python -m core.harness review "{spec_path}" {t.id} --result pass|fail|needs-person|reopen '
                           '--by "<người soát>" --note "<lý do>"'}
+    if spec.pm:  # phạm vi ghi ở dòng của buổi áp cho mọi lesson
+        session = spec.sessions[t.session_index]
+        t = replace(t, allowed=[*session.allowed, *t.allowed], forbidden=[*session.forbidden, *t.forbidden])
     return {
         **extra,
         "id": t.id, "kind": t.kind, "wave": t.wave, "target": target, "status": t.status,
@@ -337,14 +341,17 @@ def _print_brief(b: dict) -> None:
     info = b["brief"]
     print(f"   Việc: {_ACTION_LABELS[b['action']]}")
     print(f"   Buổi: {info['session']}")
+    for label, key in (("Nội dung cả buổi", "details"), ("Chuẩn đầu ra cả buổi", "expected_output"),
+                       ("Đã học (cả buổi)", "allowed"), ("Cấm (cả buổi)", "forbidden")):
+        if value := info.get(f"session_{key}"):
+            print(f"      {label}: {'; '.join(value) if isinstance(value, list) else value}")
     _print_lessons("Lesson", info["lessons"])
     _print_lessons("Bài cũ", info.get("previous_lessons", []))
     for label, key in (("Lesson đã học trước đó", "learned"), ("Lesson chưa học, không dạy trước", "not_yet")):
         if info.get(key):
             print(f"   {label}: {'; '.join(info[key])}")
     print(f"   Công nghệ: {info['tech_stack'] or '(PM không ghi)'}")
-    if info["profile"]:
-        print(f"   Hồ sơ nhóm môn: {info['profile']}")
+    print(f"   Hồ sơ nhóm môn: {info['profile'] or '(môn này chưa có hồ sơ, bỏ qua)'}")
     print(f"   Kinh nghiệm phải đọc: {', '.join(info['experience_files'])}")
 
 
@@ -387,12 +394,17 @@ def _cmd_next(args) -> int:
         ready = ready[:args.limit]
     blocks = [_block(t, course_dir, notes, spec, spec_path) for t in ready]
     waiting = [t.id for t in snap.tasks.values() if t.status == "needs_person"]
+    blocked = [t for t in snap.tasks.values() if args.only and t.id.startswith(args.only) and t.status != "needs_person"
+               and any(snap.tasks[d].status != "done" for d in t.depends_on)]
     if args.json:
         print(json.dumps({"updated_at": snap.updated_at, "tasks": blocks,
                           **({"needs_person": waiting, "unsupported": snap.unsupported} if spec.pm else {})},
                          ensure_ascii=False, indent=2))
         return 0
     print(f"Trạng thái tính lúc {snap.updated_at}")
+    for t in blocked:
+        need = [d for d in t.depends_on if snap.tasks[d].status != "done"]
+        print(f"Chưa tới lượt: {t.id}, chờ {', '.join(need)} được soát đạt")
     if waiting:
         print(f"Chờ người dùng quyết định: {', '.join(waiting)}")
     if not blocks:

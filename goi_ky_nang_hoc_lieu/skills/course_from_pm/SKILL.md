@@ -33,11 +33,11 @@ python -m core.harness init --pm "<PM.xlsx>"
 - Fill every empty `title_en` in `course_spec.yaml`: short natural English, no accents, no session or lesson number, at most 60 characters. Folder names come from it.
 - Then show the user ONE message: number of sessions per kind, the table of Vietnamese and English names, and every line under "Cần người dùng trả lời". Wait for the answer, and write it into `course_spec.yaml`.
 
-PM changed later: run the same command. It prints the differences and exits 1 without writing. Show them, and after approval run it again with `--update`. Hand-made additions are kept; the previous file is saved as `course_spec.yaml.bak`. Material whose PM text changed goes back to "needs_review".
+PM changed later: run the same command. It prints the differences and exits 1 without writing. Show them, and after approval run it again with `--update`. Only what changed in the PM since the last run is applied, so answers and hand-made edits are kept; the previous file is saved as `course_spec.yaml.bak`. Do not delete `.pm_snapshot.json`: it is how the command knows. Read the lines about renamed or moved lessons before writing anything: the old folder may hold material of another lesson. Material whose PM text changed goes back to "needs_review".
 
 ## Step 2. One sample lesson
 
-The sample is the first lesson of the first theory session. Finish all three of its tasks with the loop in step 3, using `next <spec> --only sNN/lNN`. Then stop and ask the user to read the sample. Record the feedback (step 5). When the user approves, add the line `Lesson mẫu đã duyệt: <ngày>` to the notes file of the course (`notes` in the spec, normally `course_notes.md`). Do not start other lessons before that line exists.
+The sample is the first lesson of the first theory session. Use the loop in step 3 with `next <spec> --only sNN/lNN`: write the reading, have it reviewed (step 4), and only then do the questions and the lesson quiz appear. Finish and review all three. If no reviewer is available here, stop after the reading and say so. When the three tasks are done, stop and ask the user to read the sample. Record the feedback (step 5). When the user approves, add the line `Lesson mẫu đã duyệt: <ngày>` to the notes file of the course (`notes` in the spec, normally `course_notes.md`). Do not start other lessons before that line exists.
 
 ## Step 3. The loop
 
@@ -47,7 +47,7 @@ python -m core.harness next "<course_spec.yaml>" --limit 3
 
 Tasks come lesson by lesson. For each one:
 
-1. Read everything the block names: the skill, the notes of the course, the experience files, the group profile, the KS26 standard `docs/ks26/KS26_AI_FIRST.md`. For questions and quizzes also read the finished readings in the task's dependencies.
+1. Read everything the block names: the skill, the notes of the course, the experience files, the group profile, the KS26 standard `docs/ks26/KS26_AI_FIRST.md`. For questions and quizzes also read the finished readings in the task's dependencies. The placeholders `{{BANNED_WORDS}}` and `{{BANNED_PHRASES}}` in a skill stand for the lists in `core/harness/text_rules.py`. A Python course without a group profile may use the reading builder too (`reading_generator`, section 6).
 2. Act on the line "Việc":
    - **viết**: write the target, following the skill. Instructions there about prompts and batches describe the old pipeline; apply its content rules by hand.
    - **sửa**: fix the reason shown under "Lỗi đầu tiên".
@@ -79,9 +79,9 @@ The reviewer answers pass or fail with concrete places and reasons, and records 
 python -m core.harness review "<course_spec.yaml>" <task id> --result fail --by "<reviewer>" --note "<place and reason>"
 ```
 
-`pass` is refused while the gate fails or while a reading it depends on is not approved. After a fail, the writer fixes the material and a new review follows. Three fails in a row, or `needs-person`, hand the task to the user. After the user decides, record the outcome with `--by "<user>"`.
+`pass` is refused while the gate fails or while a reading it depends on is not approved. After a fail, the writer fixes the material and a new review follows. Three fails in a row, or `needs-person`, hand the task to the user. After the user decides, record the outcome with `--by "<user>"`: `pass` accepts it (the gate must pass), `reopen --note "<what to change>"` sends it back to the loop with the count of failures reset.
 
-A review stops counting when the material, a reading it depends on, or the PM text of the lesson changes.
+A review stops counting when the material, a reading it depends on, the PM text of the lesson or the technology of the course changes; when the PM has no scope, also when an earlier lesson is renamed or inserted. Run `export-quiz` before the review, not after: it rewrites the xlsx.
 
 ## Step 5. Learn from feedback
 
@@ -90,7 +90,7 @@ A review stops counting when the material, a reading it depends on, or the PM te
 3. **Propose.** When the same kind of error appears in 2 or more lessons, write a short, concrete rule into `rule_proposals.md` in the course folder, with the tasks where it happened. If a gate could catch it reliably, propose the gate change instead.
 4. **Try once.** Two fresh agents rewrite the same faulty part in `scratch/`: one gets the rule, the other does not. A reviewer compares the two versions without being told which is which. Never put a trial version into the course.
 5. **Ask.** At the end of the session, show the user each rule, where the error happened and the result of the comparison. The user picks: only this course (notes file), every course with this technology, or drop it.
-6. **Store.** Only after that choice, for a rule that serves several courses: read the existing rules on the same topic in `goi_ky_nang_hoc_lieu/skills/lessons_learned/` (`common.md`, `tech/<technology>.md` or `ks26.md`), merge or replace instead of adding a duplicate, and commit it alone with its source in the message. This is the one approved edit outside the course folder.
+6. **Store.** Only after that choice, for a rule that serves several courses: read the existing rules on the same topic in `goi_ky_nang_hoc_lieu/skills/lessons_learned/` (`common.md`, `tech/<technology>.md` or `ks26.md`), merge or replace instead of adding a duplicate, and commit it alone with its source in the message. This is the one approved edit outside the course folder; run `source_guard.py verify` before it and `snapshot` again after it, otherwise step 6 reports it as an unwanted change.
 
 One comparison is a hint, not proof. Say so when you show it.
 

@@ -36,20 +36,46 @@ def previous_theory(spec: CourseSpec, si: int) -> int | None:
 def pm_facts(spec: CourseSpec, kind: str, task_id: str, si: int, li: int | None) -> dict:
     """Phần PM mà học liệu phải bám theo; đổi phần này thì phải soát lại."""
     session = spec.sessions[si]
-    facts = {"session": session.title, "lessons": [_lesson(l) for l in (session.lessons if li is None else [session.lessons[li]])]}
+    facts = {"session": session.title,
+             # Dòng của chính buổi trong PM: áp cho mọi lesson của buổi.
+             **{f"session_{k}": v for k in ("details", "expected_output", "allowed", "forbidden") if (v := getattr(session, k))},
+             "lessons": [_lesson(l) for l in (session.lessons if li is None else [session.lessons[li]])]}
     if kind == "quiz_session" and task_id.endswith("entrance_quiz") and (prev := previous_theory(spec, si)) is not None:
         facts["previous_lessons"] = [_lesson(l) for l in spec.sessions[prev].lessons]
     return facts
 
 
+def _around(spec: CourseSpec, task) -> tuple[list[tuple], list[tuple]]:
+    """(lesson đã học trước, lesson chưa học), mỗi mục là (thứ tự buổi, tên)."""
+    flat = [(i, j, l.title or l.folder) for i, s in enumerate(spec.sessions) if s.kind in LESSON_KINDS
+            for j, l in enumerate(s.lessons)]
+    li = task.lesson_index
+    first = (task.session_index, li if li is not None else 0)
+    last = (task.session_index, li if li is not None else len(flat))
+    return [(i, t) for i, j, t in flat if (i, j) < first], [(i, t) for i, j, t in flat if (i, j) > last]
+
+
+def _has_scope(facts: dict) -> bool:
+    return bool(facts.get("session_allowed") or facts.get("session_forbidden")
+                or any(l["allowed"] or l["forbidden"] for l in facts["lessons"]))
+
+
+def review_facts(spec: CourseSpec, task) -> dict:
+    """Mọi thông tin mà một lần soát dựa vào. PM không có phạm vi thì danh sách đã học là phạm vi; lesson thêm về sau
+    không làm hết hiệu lực bài đã soát."""
+    facts = pm_facts(spec, task.kind, task.id, task.session_index, task.lesson_index)
+    out = {"tech_stack": spec.tech_stack, **facts}
+    if not _has_scope(facts):
+        out["learned"] = [t for _, t in _around(spec, task)[0]]
+    return out
+
+
 def brief(spec: CourseSpec, task) -> dict:
-    out = {"tech_stack": spec.tech_stack, "profile": _profile(spec), "experience_files": experience_files(spec.tech_stack),
-           **pm_facts(spec, task.kind, task.id, task.session_index, task.lesson_index)}
-    if not any(l["allowed"] or l["forbidden"] for l in out["lessons"]):
-        flat = [(i, j, l.title or l.folder) for i, s in enumerate(spec.sessions) if s.kind in LESSON_KINDS
-                for j, l in enumerate(s.lessons)]
-        first = (task.session_index, task.lesson_index if task.lesson_index is not None else 0)
-        last = (task.session_index, task.lesson_index if task.lesson_index is not None else len(flat))
-        out["learned"] = [t for i, j, t in flat if (i, j) < first]
-        out["not_yet"] = [t for i, j, t in flat if (i, j) > last]
+    facts = pm_facts(spec, task.kind, task.id, task.session_index, task.lesson_index)
+    out = {"tech_stack": spec.tech_stack, "profile": _profile(spec), "experience_files": experience_files(spec.tech_stack), **facts}
+    learned, later = _around(spec, task)
+    if _has_scope(facts):  # phạm vi do PM ghi; chỉ nhắc thêm lesson sau trong cùng buổi
+        out["not_yet"] = [t for i, t in later if i == task.session_index]
+    else:
+        out["learned"], out["not_yet"] = [t for _, t in learned], [t for _, t in later]
     return out
