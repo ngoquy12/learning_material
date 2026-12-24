@@ -17,6 +17,7 @@ from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
 from core.harness.pm_spec import PmError, init_from_pm
 from core.harness.planner import PlanError, build_tasks
+from core.harness.quiz_export import QuizExportError, export_quiz
 from core.harness.report_io import default_report_dir, is_inside, write_report
 from core.harness.spec_init import write_spec
 from core.harness.verify import _summary, verify_path
@@ -91,6 +92,10 @@ def _build_parser() -> argparse.ArgumentParser:
     r.add_argument("--result", choices=reviews.RESULTS, required=True)
     r.add_argument("--by", required=True, help="ai soát; phải khác người viết")
     r.add_argument("--note", default="", help="lý do; bắt buộc khi fail hoặc needs-person")
+
+    q = sub.add_parser("export-quiz", help="ghi md và xlsx (mẫu LMS) từ quiz.json trong thư mục quiz")
+    q.add_argument("quiz_json")
+    q.add_argument("--balance", action="store_true", help="dàn đều vị trí đáp án đúng, ghi lại cả tệp json")
     return parser
 
 
@@ -441,8 +446,20 @@ def _cmd_review(args) -> int:
     return 0
 
 
+def _cmd_export_quiz(args) -> int:
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            written = export_quiz(Path(args.quiz_json), balance=args.balance)
+    except QuizExportError as exc:
+        raise _UserError(exc.messages) from exc
+    for path in written:
+        print(f"Đã ghi: {path}")
+    return 0
+
+
 _COMMANDS = {"verify": _cmd_verify, "init": _cmd_init, "plan": _cmd_plan,
-             "status": _cmd_status, "next": _cmd_next, "review": _cmd_review}
+             "status": _cmd_status, "next": _cmd_next, "review": _cmd_review,
+             "export-quiz": _cmd_export_quiz}
 
 
 def main(argv: list[str] | None = None) -> int:
