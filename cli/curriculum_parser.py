@@ -30,7 +30,19 @@ def lesson_dir_for(session_dir: Path, lesson: dict) -> Path:
     """Thư mục của lesson, cùng quy tắc với session_dir_for."""
     return to_long_path(lesson_path(session_dir, lesson["lesson_id"], lesson.get("title_en", "")))
 
-def parse_all_sessions(excel_path: str):
+PTIT_DETAIL_SHEET = "Chương trình đào tạo chi tiết"
+
+def pm_sheet_names(excel_path: str) -> tuple[list[str], str]:
+    """(mọi sheet, sheet mà parse_all_sessions đọc khi không chỉ định); PM dạng JSON không có sheet."""
+    if str(excel_path).endswith(".json"):
+        return [], ""
+    wb = openpyxl.load_workbook(excel_path, read_only=True)
+    try:
+        return list(wb.sheetnames), PTIT_DETAIL_SHEET if PTIT_DETAIL_SHEET in wb.sheetnames else wb.active.title
+    finally:
+        wb.close()
+
+def parse_all_sessions(excel_path: str, sheet: str | None = None):
     """
     Parses all sessions and their corresponding lessons
     from the PM software engineering spreadsheet or a JSON syllabus template.
@@ -67,7 +79,9 @@ def parse_all_sessions(excel_path: str):
 
     wb = openpyxl.load_workbook(excel_path)
     
-    target_sheet = "Chương trình đào tạo chi tiết"
+    target_sheet = sheet or PTIT_DETAIL_SHEET
+    if sheet and sheet not in wb.sheetnames:
+        raise ValueError(f"PM không có sheet '{sheet}'; các sheet đang có: {', '.join(wb.sheetnames)}")
     ws = wb[target_sheet] if target_sheet in wb.sheetnames else wb.active
     
     # Auto-detect PTIT detailed module sheet layout
@@ -197,6 +211,9 @@ def parse_all_sessions(excel_path: str):
             existing = [s for s in sessions if s["session_id"] == session_val]
             if existing:
                 current_session = existing[0]
+                if content_val and content_val != current_session["title"]:
+                    # Cùng số buổi nhưng khác tên: gộp như cũ, nơi gọi tự quyết định có báo lỗi không.
+                    current_session.setdefault("other_titles", []).append(content_val)
             else:
                 current_session = {
                     "session_id": session_val,

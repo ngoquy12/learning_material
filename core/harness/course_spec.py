@@ -1,16 +1,22 @@
 """Mô hình đặc tả môn học (course_spec.yaml), kiểm khi nạp."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from core.course_layout import LayoutError, find_numbered_dir
+from core.course_titles import clean_english_title
 from core.harness.registry import normalize_name
 
 LESSON_RESOURCES = ("reading", "reading_questions", "quiz_lesson")
 SESSION_RESOURCES = ("quiz_session", "exercises", "slide_html", "slide_pptx", "lab")
+# Buổi có học liệu cấp lesson được giao tự động; các loại khác chờ đợt 2 và 3.
+LESSON_KINDS = ("theory", "orientation", "combined", "test")
+_ID_RE = {"session": re.compile(r"Session (\d{2,})"), "lesson": re.compile(r"Lesson (\d{2,})")}
 
 
 class SpecError(Exception):
@@ -23,17 +29,29 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class LessonSpec(_Strict):
-    folder: str
+class _Unit(_Strict):
+    """Phần chung của buổi và lesson. `id` (môn tạo từ PM) thay được `folder`: thư mục suy từ số và `title_en`."""
+    id: str = ""
+    folder: str = ""
     title: str = ""
+    title_en: str = ""
+    details: str = ""
+    expected_output: str = ""
     allowed: list[str] = Field(default_factory=list)
     forbidden: list[str] = Field(default_factory=list)
+
+    @property
+    def number(self) -> int | None:
+        return int(self.id.split()[-1]) if self.id else None
+
+
+class LessonSpec(_Unit):
     resources: list[str] | None = None
 
 
-class SessionSpec(_Strict):
-    folder: str
-    kind: Literal["theory", "practice"] = "theory"
+class SessionSpec(_Unit):
+    kind: Literal["theory", "practice", "orientation", "combined", "test",
+                  "mini_project", "hackathon", "exam", "project"] = "theory"
     resources: list[str] = Field(default_factory=list)
     exercises: int = 0
     lessons: list[LessonSpec] = Field(default_factory=list)
@@ -46,6 +64,7 @@ class Defaults(_Strict):
 
 class CourseSpec(_Strict):
     course_id: str
+    pm: str = ""
     title: str = ""
     program: Literal["", "KS26"] = "KS26"
     tech_stack: str = ""
@@ -98,8 +117,48 @@ def _check_resources(path: str, names: list[str], allowed: tuple[str, ...], out:
             out.append(f"{path}: tài nguyên '{name}' không hợp lệ, chỉ nhận: {', '.join(allowed)}")
 
 
-def _check_semantics(spec: CourseSpec) -> list[str]:
+def _resolve_folder(unit: _Unit, level: str, path: str, parent: Path | None, errors: list[str]) -> Path | None:
+    """Điền `folder` từ `id`: thư mục đang có theo số, chưa có thì `<id> - <title_en>`. Trả thư mục (có thể chưa tồn tại)."""
+    title = clean_english_title(unit.title_en)
+    if unit.title_en.strip() and not title:
+        errors.append(f"{path}.title_en: phải là tên tiếng Anh không dấu, hiện là '{unit.title_en}'")
+    if unit.id and not _ID_RE[level].fullmatch(unit.id):
+        errors.append(f"{path}.id: phải có dạng '{level.capitalize()} NN', hiện là '{unit.id}'")
+        return None
+    if not unit.folder.strip():
+        if not unit.id:
+            errors.append(f"{path}.folder: thiếu trường bắt buộc")
+            return None
+        try:
+            found = find_numbered_dir(parent, unit.id) if parent else None
+        except LayoutError as exc:
+            errors.append(f"{path}: {exc}")
+            return None
+        unit.folder = found.name if found else f"{unit.id} - {title}" if title else unit.id
+    return parent / unit.folder if parent else None
+
+
+def missing_titles(spec: CourseSpec, course_dir: Path) -> list[str]:
+    """Buổi, lesson của môn tạo từ PM chưa có tên tiếng Anh mà cũng chưa có thư mục."""
+    out = []
+    for session in spec.sessions if spec.pm else []:
+        session_dir = Path(course_dir) / session.folder
+        if session.id and session.folder == session.id and not session_dir.is_dir():
+            out.append(session.id)
+        for lesson in session.lessons if session.kind in LESSON_KINDS else []:
+            if lesson.id and lesson.folder == lesson.id and not (session_dir / lesson.folder).is_dir():
+                out.append(f"{session.id or session.folder} / {lesson.id}")
+    return out
+
+
+def _check_semantics(spec: CourseSpec, course_dir: Path) -> list[str]:
     errors: list[str] = []
+    for si, session in enumerate(spec.sessions):
+        session_dir = _resolve_folder(session, "session", f"sessions[{si}]", course_dir, errors)
+        for li, lesson in enumerate(session.lessons):
+            _resolve_folder(lesson, "lesson", f"sessions[{si}].lessons[{li}]", session_dir, errors)
+    if errors:
+        return errors
     if not spec.course_id.strip():
         errors.append("course_id: không được để trống")
     elif (spec.course_id in (".", "..") or "/" in spec.course_id or "\\" in spec.course_id
@@ -158,7 +217,7 @@ def load_spec(path: Path) -> CourseSpec:
         spec = CourseSpec.model_validate(data)
     except ValidationError as exc:
         raise SpecError([_translate(e) for e in exc.errors()]) from exc
-    errors = _check_semantics(spec)
+    errors = _check_semantics(spec, Path(path).parent)
     if errors:
         raise SpecError(errors)
     return spec

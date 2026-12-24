@@ -10,9 +10,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from core.harness import state as st
-from core.harness.course_spec import SpecError, load_spec
+from core.harness.course_spec import SpecError, load_spec, missing_titles
 from core.harness.gates import GATES
 from core.harness.options import VerifyOptions
+from core.harness.pm_spec import PmError, init_from_pm
 from core.harness.planner import PlanError, build_tasks
 from core.harness.report_io import default_report_dir, is_inside, write_report
 from core.harness.spec_init import write_spec
@@ -54,9 +55,13 @@ def _build_parser() -> argparse.ArgumentParser:
     v.add_argument("--json", action="store_true")
     v.add_argument("--report-dir")
 
-    i = sub.add_parser("init", help="dựng course_spec.yaml nháp từ thư mục môn đã có")
-    i.add_argument("course_dir")
-    i.add_argument("--force", action="store_true", help="ghi đè course_spec.yaml đã có")
+    i = sub.add_parser("init", help="dựng course_spec.yaml từ PM (--pm) hoặc từ thư mục môn đã có")
+    i.add_argument("course_dir", nargs="?", help="thư mục môn")
+    i.add_argument("--force", action="store_true", help="ghi đè course_spec.yaml đã có (chỉ khi dựng từ thư mục)")
+    i.add_argument("--pm", help="tệp PM (.xlsx hoặc .json)")
+    i.add_argument("--sheet", help="sheet của môn trong tệp PM có nhiều sheet")
+    i.add_argument("--course-dir", dest="course_dir_opt", help="thư mục môn; mặc định output/pms/<tên PM>")
+    i.add_argument("--update", action="store_true", help="cập nhật đặc tả đang có theo PM, giữ phần người đã thêm")
 
     p = sub.add_parser("plan", help="in nhiệm vụ theo đợt, không chạy cổng")
     p.add_argument("spec")
@@ -107,9 +112,54 @@ def _cmd_verify(args) -> int:
 
 # ---------------------------------------------------------------- init / plan
 
-def _cmd_init(args) -> int:
+def _cmd_init_pm(args, course_dir: str | None) -> int:
+    if args.force:
+        raise _UserError(["--force không dùng cùng --pm: dùng --update để cập nhật mà vẫn giữ phần người đã thêm"])
     try:
-        path = write_spec(Path(args.course_dir), force=args.force)
+        # Bộ đọc PM có thể in cảnh báo của thư viện: dồn sang stderr.
+        with contextlib.redirect_stdout(sys.stderr):
+            result = init_from_pm(Path(args.pm), Path(course_dir) if course_dir else None, args.sheet, args.update)
+    except PmError as exc:
+        raise _UserError(exc.messages) from exc
+    except OSError as exc:
+        raise _UserError([f"Không ghi được đặc tả: {exc}"]) from exc
+    if result.sheet:
+        print(f"Đã đọc sheet: {result.sheet}")
+    kinds = Counter(s.get("kind", "theory") for s in result.sessions)
+    print(f"{len(result.sessions)} buổi: " + ", ".join(f"{n} {k}" for k, n in kinds.items()))
+    pending = bool(result.changes) and not result.written
+    if result.changes:
+        print("PM khác đặc tả (chưa ghi; thêm --update để cập nhật):" if pending else "Đã cập nhật theo PM:")
+        for line in result.changes:
+            print(f"  - {line}")
+    if result.removed:
+        print("Không còn trong PM (vẫn giữ trong đặc tả và trên đĩa; muốn bỏ thì xóa bằng tay):")
+        for line in result.removed:
+            print(f"  - {line}")
+    if result.questions:
+        print("Cần người dùng trả lời:")
+        for line in result.questions:
+            print(f"  - {line}")
+    for line in result.warnings:
+        print(f"Cảnh báo: {line}")
+    if not pending:
+        titles = missing_titles(_load(result.path), result.path.parent)
+        if titles:
+            print(f"Cần điền title_en (tên tiếng Anh để đặt thư mục) cho {len(titles)} mục: {', '.join(titles)}")
+    print(f"Đặc tả: {result.path}" if result.written or not result.changes else f"Đặc tả giữ nguyên: {result.path}")
+    return 1 if pending else 0
+
+
+def _cmd_init(args) -> int:
+    if args.course_dir and args.course_dir_opt:
+        raise _UserError(["Chỉ ghi thư mục môn một lần"])
+    course_dir = args.course_dir or args.course_dir_opt
+    if args.pm:
+        return _cmd_init_pm(args, course_dir)
+    if not course_dir or args.sheet or args.update:
+        raise _UserError(["Cần --pm <tệp PM>, hoặc thư mục môn đã có để dựng đặc tả từ thư mục"])
+    try:
+        path = write_spec(Path(course_dir), force=args.force)
     except (OSError, ValueError) as exc:  # FileExistsError, NotADirectoryError là OSError
         raise _UserError([str(exc)]) from exc
     print(f"Đã ghi đặc tả nháp: {path}")
